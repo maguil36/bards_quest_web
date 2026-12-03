@@ -1,0 +1,183 @@
+# Switch map: the Derse towers
+
+Design and contract for the Switch game's map. Everything lives in `public/games/switch/`.
+
+## The shape of the world
+
+Eight floors. Each floor is a separate area; stairs warp between them with a short fade, like stairs in a classic top-down RPG.
+
+```
+           WEST SPIRE                       EAST SPIRE
+   west5  Withered Vault (5F)       skia   Skia Observatory (5F)
+   west4  Collapsed Barracks (4F)   east4  Cipher Archive (4F)
+   west3  Boulder Gallery (3F)      east3  Broken Span (3F)
+              \                               /
+   base2  Practice Concourse (2F)  - west stair up ... east stair up -
+   base1  Dreamer's Ground (1F)    - one grand stair up to 2F -
+```
+
+| id | Label | Size (cols x rows, outer walls included) | Warded | Purpose |
+|----|-------|------|--------|---------|
+| base1 | Dreamer's Ground · 1F | 66 x 22 | no | Safe. All 8 characters wait here. No guards, chests or puzzles. |
+| base2 | Practice Concourse · 2F | 66 x 22 | no | Intro. Teaches every mechanic with small optional rewards. |
+| west3 | West Spire · 3F | 42 x 32 | no | Boulder Gallery. Solvable by Opal alone. Lost pet, HB boss. |
+| west4 | West Spire · 4F | 42 x 32 | no | Collapsed Barracks. Alexis and party puzzles, Tyson lever. |
+| west5 | West Spire · 5F | 42 x 32 | yes | Withered Vault. Chloe and Tyson. CD boss. |
+| east3 | East Spire · 3F | 42 x 32 | no | Broken Span. Isabela and Nicholas. |
+| east4 | East Spire · 4F | 42 x 32 | yes | Cipher Archive. Nicholas, Austine, cross-tower gate. SS boss. |
+| skia | East Spire · 5F | 42 x 32 | yes | Skia Observatory. Austine with a party. DD boss. Victor's bonus. |
+
+Floors 3 to 5 have only puzzles and enemies.
+
+## Map verbs
+
+| Who | Verb |
+|-----|------|
+| Opal (Space) | Walks into a boulder to push it. Clicks to teleport: same floor, not on warded floors, at most 5 tiles away, clear line of sight. |
+| Alexis (Rage) | SPACE smashes rubble `R`. |
+| Chloe (Life) | SPACE revives dead growth `V` (it clears). |
+| Nicholas (Light) | SPACE shoots a target `T` when standing in the same row or column with a clear line (void and gaps don't block). Latches its signal. |
+| Isabela (Blood) | SPACE fills a gap `o` (costs 10 grist). Clicks to make grist. |
+| Austine (Mind) | SPACE opens a mind seal `K` (it clears and latches its signal). Solves puzzle chests instantly. |
+| Tyson (Doom) | Walks through doom miasma `X`. Nobody else can. Holds 10 items. |
+| Anyone | SPACE pulls a lever `L` (latches). Standing on a plate `P` holds it down. |
+
+**Teleport line of sight.** Walls, closed gates, rubble, growth, seals, levers, targets, chests, signs, lamps and boulders block it. Void `~`, gaps `o` and miasma `X` do not block sight, but you can't land on them.
+
+### Signals and gates
+
+Plates, levers, targets and seals each emit a named **signal**. Signal names are global, so a lever on one floor can open a gate on another. A gate `G` lists the signals it needs (`opens: ['a', 'b']`) and is open while all of them are on.
+
+- Levers, targets and seals **latch**: once on, they stay on forever (saved).
+- Plates are on only while something stands on them: the player, any other playable character, or a boulder.
+- A gate never closes on someone standing in it.
+
+### The party (multi-character play)
+
+Switching by talking to a character (the story switch) still works as before. On top of that:
+
+- **F** beside a teammate you're allowed to switch to (`gameState.canSwitchToCharacter(id)`): they join your party and follow you.
+- **F** beside a party member toggles them between *follow* and *wait here*.
+- **TAB** switches control to the next party member, wherever they are (with the floor fade if they're on another floor). The character you leave joins the party and waits where they stand.
+- Followers trail behind you, pass through each other, warp with you on stairs and teleports, and hold plates down like anyone else.
+
+Typical plate puzzle: walk Opal onto the plate, TAB to Alexis, and walk Alexis through the open gate.
+
+## ASCII format
+
+Each floor is a full grid of rows, outer walls included, every row the same length.
+
+```
+.  floor              #  wall              ~  void (open sky, impassable)
+=  carpet (floor)     *  lamp (solid wall with a violet flame)
+o  gap      (Isabela) B  boulder (Opal)    R  rubble (Alexis)    V  dead growth (Chloe)
+X  miasma   (Tyson)   K  mind seal (Austine)
+T  target   (Nicholas)  L  lever   P  pressure plate   G  gate
+C  chest    E  guard    S  sign
+^  stairs up          v  stairs down
+1-8  character spawns (base1 only): 1 opal 2 austine 3 alexis 4 tyson 5 chloe 6 isabela 7 nicholas 8 victor
+p  lost pet spawn (exactly one, on west3)
+```
+
+Each marker type that needs data takes it from a list on the floor, **in reading order** (row by row, left to right):
+
+```js
+{
+  id: 'west3', name: 'Boulder Gallery', label: 'West Spire · 3F', warded: false,
+  rows: [ '##########...', ... ],
+  signs:   ['text', ...],                        // S
+  chests:  [{ item, amount?, restrictedTo?, requiresPuzzle?, needs?, party? }],   // C
+  guards:  [{ type, dir, range, patrol? }],      // E
+  stairs:  [{ to: 'west4', needs?, party? }],    // ^ and v together, in reading order
+  plates:  [{ signal, boulder? }],               // P
+  levers:  [{ signal }],                         // L
+  targets: [{ signal }],                         // T
+  seals:   [{ signal }],                         // K
+  gates:   [{ opens: ['signal', ...] }],         // G
+}
+```
+
+- `guards[].type`: `derseGuard`, `derseAgent`, `derseArchagent`, or a boss `hb`, `ss`, `dd`, `cd`. `dir`: `up|down|left|right`. `range`: sight in tiles. `patrol`: waypoints as `[dx, dy]` offsets from the `E` tile, visited in order then back again; each leg must be a straight line over open floor.
+- `needs` / `party` on chests and stairs are **design assertions** checked by `node map/checkMap.mjs`: every listed character must be truly required, and `party: true` means it must be impossible without a second body.
+- `plates[].boulder: true` means a boulder on that floor is meant to be pushed onto it; the checker proves a push solution exists.
+- A floor has at most one stair to any other floor, and stairs come in pairs (base1 `^` to base2 has a matching base2 `v` to base1).
+- Floor data lives in `map/floors/base.js`, `map/floors/west.js`, `map/floors/east.js`, each exporting `export const FLOORS = [...]`.
+
+## `buildMap()` output (the contract)
+
+`map/mapData.js` exports `TILE = { FLOOR: 0, WALL: 1, VOID: 2 }`, `MAP_VERSION = 3`, `FLOOR_ORDER`, `SPAWNS` (pixel coords) and `buildMap()`.
+
+Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, west5, east3, east4, skia`), each in a slot 100 tiles wide, with origin `(8 + i * 100, 8)`. They are separated by void, so the camera (clamped to the current floor) never shows two floors.
+
+`buildMap()` returns tile coordinates:
+
+```
+{
+  cols, rows,                       // world size in tiles
+  tiles,                            // rows x cols of TILE; ~ VOID, # * WALL, everything else FLOOR
+  floors: [{ id, name, label, warded, x, y, width, height }],
+  rooms,                            // same array as floors (old code reads rooms)
+  stairs:    [{ x, y, dir: 'up'|'down', floor, to, link, arrive: {x, y} }],
+              // link = index in stairs of the paired stair; arrive = the first FLOOR tile beside
+              // this stair (checking down, up, right, left) with nothing solid on it: where you
+              // land when you come in through this stair.
+  chests:    [{ x, y, floor, opened: false, item, ... }],
+  agents:    [{ x, y, floor, type, direction, detectionRange, patrolPath: [[x, y], ...],
+                patrolIndex: 0, patrolReverse: false, speed: 1, animationFrame: 0, animationTimer: 0 }],
+  obstacles: [{ x, y, floor, type: 'rubble'|'growth'|'gate'|'target'|'lever'|'seal',
+                broken: false, signal?, opens? }],
+  plates:    [{ x, y, floor, signal, boulder }],
+  boulders:  [{ x, y, floor }],
+  chasms:    [{ x, y, floor, filled: false }],
+  miasma:    [{ x, y, floor }],
+  signs:     [{ x, y, floor, text }],
+  decor:     [{ x, y, floor, type: 'carpet'|'lamp' }],
+  spawns:    { opal: {x, y}, ..., victor: {x, y}, pet: {x, y} }     // tiles
+}
+```
+
+`buildMap()` throws a clear error (floor id, row, marker) when a row has the wrong length, a marker list is too short or too long, or a stair has no partner.
+
+## Progression (who unlocks when)
+
+1. Start as Opal on base1. Talking to all six others unlocks Isabela.
+2. base2 → west3: Opal alone gets the lost pet (unlocks Chloe) and can beat HB (unlocks Alexis).
+3. Nicholas unlocks from his mini-game.
+4. Alexis smashes into the west3 stair, and with a party gets up through west4.
+5. Isabela fills the east3 span and reaches east4. Nicholas gets the guidebook on east4.
+6. Opal finishes her quests: Tyson unlocks. Tyson pulls the west4 miasma lever (opens the east4 stair gate), and with Chloe reaches the necessary item on west5. Delivering it unlocks Austine.
+7. Austine opens the east4 seal next to the stair gate, climbs to the Skia Observatory and, with a party, gets the queen map.
+8. Victor's bonus quest is to visit `skia`.
+
+## Item placement
+
+| Floor | Chest | needs | party |
+|-------|-------|-------|-------|
+| base2 | puzzlePiece (boulder onto plate opens its gate) | | |
+| base2 | a few small grist chests behind rubble, growth, gaps, target and a two-plate gate | one character each; the two-plate one is party | |
+| west3 | lost_pet (boulder pocket) | | |
+| west3 | shieldOfValor (boulder onto plate, `boulder: true`) | | |
+| west3 | grist behind growth | chloe | |
+| west4 | heroicSword | alexis | |
+| west5 | necessary_item, restrictedTo tyson | chloe, tyson | |
+| west5 | healingTool | chloe | |
+| east3 | zillian_zillium, restrictedTo isabela | isabela, nicholas | |
+| east4 | guidebook, restrictedTo nicholas | nicholas | |
+| east4 | opalMap, austineMap (requiresPuzzle, restrictedTo opal + austine) | | |
+| east4 | grist behind a seal | austine | |
+| skia | queen_map, restrictedTo austine | austine | yes |
+| skia | finalWeapon, restrictedTo isabela | isabela, alexis | |
+
+Stairs: base2 → west3 and base2 → east3 need nothing. west3 → west4 needs alexis. west4 → west5 needs alexis and a party. east3 → east4 needs isabela. east4 → skia needs tyson (west4 lever `westMiasmaLever` opens one of the gate's signals) and austine (a seal next to the gate).
+
+Bosses: `hb` on west3, `cd` on west5, `ss` on east4, `dd` on skia.
+
+## Look and feel
+
+Derse is a purple, gold-trimmed castle city in permanent night. Floors should feel like the inside of a tower:
+
+- Symmetric architecture, long corridors with pillar rows, walls with 2-3 tile doorways, alcoves, balconies.
+- Void `~` along an outer edge reads as an open balcony onto the night sky. Use it for broken bridges and observatory wells.
+- Carpet `=` runners down main halls. Lamps `*` along walls and beside doors.
+- Every area has a reason to exist: a puzzle, a guard, a reward or a view. No big empty fields.
+- On unwarded floors Opal can teleport up to 5 tiles with clear sight, so a locked reward must be fully enclosed by walls and blockers, and a gap run that guards something must be at least 6 tiles long. The checker models this.

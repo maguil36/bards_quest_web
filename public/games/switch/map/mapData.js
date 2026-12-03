@@ -1,343 +1,207 @@
-// The Derse towers. Each room is a tower floor on a grid, joined by walled bridges
-// over the void. Edit the ASCII to change a room, then run `node map/checkMap.mjs`.
-//
-// Each room's interior is 15 x 11. Doorways are columns 6-8 (north/south)
-// and rows 4-6 (east/west).
-//
-//   .  floor              #  wall / pillar       ~  open void
-//   o  gap (Isabela fills)                        B  boulder (Opal pushes)
-//   R  rubble (Alexis smashes)                    V  dead growth (Chloe revives)
-//   G  sealed gate         T  target (Nicholas shoots it to open the room's gates)
-//   C  chest   E  guard    S  sign                (listed per room, in reading order)
+// The Derse towers map. Each floor is an ASCII grid plus lists of data for the markers in it
+// (chests, guards, stairs, signals...). buildMap() turns the floors into one world of tiles and
+// objects. Format and output shape: docs/game-switch-map-towers.md.
+// After editing a floor, run `node map/checkMap.mjs` from public/games/switch.
+// Row numbers in error messages are 0-based.
+import { FLOORS as BASE_FLOORS } from './floors/base.js';
+import { FLOORS as WEST_FLOORS } from './floors/west.js';
+import { FLOORS as EAST_FLOORS } from './floors/east.js';
 
 export const TILE = { FLOOR: 0, WALL: 1, VOID: 2 };
-export const MAP_VERSION = 2;
+export const MAP_VERSION = 3;
+export const FLOOR_ORDER = ['base1', 'base2', 'west3', 'west4', 'west5', 'east3', 'east4', 'skia'];
 
-const ROOM_W = 17;
-const ROOM_H = 13;
-const PITCH_X = 21;
-const PITCH_Y = 17;
-const MARGIN = 6;
+const SLOT = 100;   // columns given to each floor
+const MARGIN = 8;   // space around the world and each floor
+const PX = 32;     // pixels per tile
 
-const ROOMS = [
-    { id: 'dreamHall', name: 'Dreamer\'s Hall', at: [2, 4], rows: [
-        '...............',
-        '.#...........#.',
-        '...............',
-        '...............',
-        '...............',
-        '...............',
-        '...............',
-        '...............',
-        '.S.............',
-        '.#...........#.',
-        '...............'],
-      signs: ['Safe floor. Talk to your team here with SPACE. No guards climb this high.'] },
+const SPAWN_NAMES = { 1: 'opal', 2: 'austine', 3: 'alexis', 4: 'tyson', 5: 'chloe', 6: 'isabela', 7: 'nicholas', 8: 'victor' };
+// The list on a floor that supplies each marker's data, in reading order.
+const LIST_FOR = { S: 'signs', C: 'chests', E: 'guards', '^': 'stairs', v: 'stairs', P: 'plates', L: 'levers', T: 'targets', K: 'seals', G: 'gates' };
+const KNOWN = new Set('.#~*=oBRVXKTLPGCES^vp12345678');
+const BESIDE = [[0, 1], [0, -1], [1, 0], [-1, 0]]; // down, up, right, left
 
-    { id: 'tutorial', name: 'Practice Floor', at: [2, 3], rows: [
-        '...............',
-        '.S..........S..',
-        '...............',
-        '####.....######',
-        '.C.#.....#...E.',
-        '...#.....#.....',
-        '...B.....S.....',
-        '...#.....#.....',
-        '####.....####.#',
-        '.S..........#C.',
-        '............#..'],
-      signs: [
-        'Q shows quests, E shows stats. Walk into a doorway to move between floors.',
-        'Guards only see straight ahead (red line). Stay out of it, or step in to fight.',
-        'The guard post is optional. Winning counts toward Opal\'s quest.',
-        'Opal: walk into a boulder to push it. Click open floor to teleport.'],
-      chests: [{ item: 'puzzlePiece' }, { item: 'grist', amount: 20 }],
-      guards: [{ type: 'derseGuard', dir: 'left', range: 3 }] },
+const ALL_FLOORS = [...BASE_FLOORS, ...WEST_FLOORS, ...EAST_FLOORS];
 
-    { id: 'concourse', name: 'Violet Concourse', at: [2, 2], rows: [
-        '...............',
-        '..##.......##..',
-        '..##.......##..',
-        '...............',
-        '.....~~~~~.....',
-        '.....~~~~~.....',
-        '.....~~~~~.....',
-        '...............',
-        '..##.......##..',
-        '..##...S...##..',
-        '...............'],
-      signs: ['West: the old galleries. East: the broken span. North: the royal watch.'] },
-
-    { id: 'gallery', name: 'Boulder Gallery', at: [1, 2], rows: [
-        '...............',
-        '.####..........',
-        '.#..B......E...',
-        '.#C.#..........',
-        '...............',
-        '.....B...B.....',
-        '...............',
-        '.######B######.',
-        '.#..S........#.',
-        '.#.........C.#.',
-        '.#############.'],
-      signs: ['Some weights only a Space player can shift.'],
-      chests: [{ item: 'shieldOfValor' }, { item: 'lost_pet' }],
-      guards: [{ type: 'derseAgent', dir: 'left', range: 2 }] },
-
-    { id: 'barracks', name: 'Collapsed Barracks', at: [0, 2], rows: [
-        '...............',
-        '.##..##..##....',
-        '...............',
-        '.S.............',
-        'RRRRR..........',
-        '....R.....E....',
-        'C...R..........',
-        '....R..........',
-        'RRRRR..........',
-        '...............',
-        '.##..##..##....'],
-      signs: ['A cracked barricade. Alexis could smash straight through it.'],
-      chests: [{ item: 'heroicSword' }],
-      guards: [{ type: 'hb', dir: 'right', range: 4 }] },
-
-    { id: 'garden', name: 'Withered Terrace', at: [1, 1], rows: [
-        '...............',
-        '.VVV.......VVV.',
-        '.VCV.......VCV.',
-        '.VVV..~~~..VVV.',
-        '......~~~......',
-        '......~~~......',
-        '..E.......S....',
-        '...............',
-        '.##.........##.',
-        '...............',
-        '...............'],
-      signs: ['The royal garden has gone grey. A Life player could wake it.'],
-      chests: [{ item: 'grist', amount: 20 }, { item: 'healingTool' }],
-      guards: [{ type: 'derseAgent', dir: 'right', range: 4, patrolTo: 7 }] },
-
-    { id: 'vault', name: 'Overgrown Vault', at: [0, 1], warded: true, rows: [
-        '...............',
-        '.#####.........',
-        '.#...#.........',
-        '.#.C.V.....E...',
-        '.#...#.........',
-        '.#####.........',
-        '...............',
-        '.........#####.',
-        '.........R.C.#.',
-        '.S.......#####.',
-        '...............'],
-      signs: ['Warded floor: no teleporting. Only Tyson has pockets deep enough for the vault.'],
-      chests: [{ item: 'necessary_item', restrictedTo: ['tyson'] }, { item: 'grist', amount: 20 }],
-      guards: [{ type: 'derseArchagent', dir: 'left', range: 5 }] },
-
-    { id: 'span', name: 'Broken Span', at: [3, 2], rows: [
-        '......ooo......',
-        '......ooo......',
-        '~~~~~~...~~~~~~',
-        '~~~~~~...~~~~~~',
-        '...~~~ooo~~~...',
-        '......ooo......',
-        '.S.~~~ooo~~~...',
-        '~~~~~~...~~~~~~',
-        '~~~~~~...~~~~~~',
-        '~~~~~~~~~~~~~~~',
-        '~~~~~~~~~~~~~~~'],
-      signs: ['The bridge has fallen. Isabela can rebuild it with grist (click to make more).'] },
-
-    { id: 'forge', name: 'Moonstone Forge', at: [4, 2], warded: true, rows: [
-        '...............',
-        '.##.........##.',
-        '....ooooooo....',
-        '....o.....o....',
-        '....o.C.C.o....',
-        '....o.....o....',
-        '....ooooooo....',
-        '...............',
-        '.S.........E...',
-        '.##.........##.',
-        '...............'],
-      signs: ['Warded floor. The anvil sits inside a ring of open air.'],
-      chests: [{ item: 'zillian_zillium', restrictedTo: ['isabela'] }, { item: 'finalWeapon', restrictedTo: ['isabela'] }],
-      guards: [{ type: 'cd', dir: 'left', range: 4 }] },
-
-    { id: 'archive', name: 'Cipher Archive', at: [3, 1], rows: [
-        '...............',
-        '.##.##...##.##.',
-        '.##.##...##.##.',
-        '..C.........C..',
-        '.##.##...##.##.',
-        '.##.##...##.##.',
-        '...............',
-        '.##.##.S.##.##.',
-        '.##.##...##.##.',
-        '...............',
-        '...............'],
-      signs: ['Two sealed cases. Only Space or Mind can read the locks, and Austine reads them fastest.'],
-      chests: [
-        { item: 'opalMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] },
-        { item: 'austineMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] }] },
-
-    { id: 'range', name: 'Archer\'s Gallery', at: [4, 1], warded: true, rows: [
-        '...............',
-        '.S.............',
-        '...............',
-        '..~~~~~~~~~~~~~',
-        '..~~~~~T~~~~~~~',
-        '..~~~~~~~~~~~~~',
-        '...............',
-        '.........#GGG#.',
-        '.........#...#.',
-        '..E......#.C.#.',
-        '.........#####.'],
-      signs: ['Warded floor. Nicholas can put an arrow in that target: stand in line and press SPACE.'],
-      chests: [{ item: 'guidebook', restrictedTo: ['nicholas'] }],
-      guards: [{ type: 'derseArchagent', dir: 'right', range: 4, patrolTo: 6 }] },
-
-    { id: 'watch', name: 'Royal Watch', at: [2, 1], rows: [
-        '...............',
-        '.##...###...##.',
-        '.E.............',
-        '...............',
-        '##.##.....##.##',
-        '...............',
-        '##.##.....##.##',
-        '...............',
-        '.............E.',
-        '.##...###...##.',
-        '.......S.......'],
-      signs: ['Two sentries sweep this floor. Cross between their passes.'],
-      guards: [
-        { type: 'derseAgent', dir: 'right', range: 4, patrolTo: 12 },
-        { type: 'derseAgent', dir: 'left', range: 4, patrolTo: -12 }] },
-
-    { id: 'antechamber', name: 'Black Antechamber', at: [2, 0], rows: [
-        '...............',
-        '.#..#.....#..#.',
-        '...............',
-        '.#..#..E..#..#.',
-        '...............',
-        '...............',
-        '...............',
-        '.#..#.....#..#.',
-        '...............',
-        '.#..#..S..#..#.',
-        '...............'],
-      signs: ['The Sovereign Slayer waits ahead. A lost fight restarts the game.'],
-      guards: [{ type: 'ss', dir: 'down', range: 3 }] },
-
-    { id: 'study', name: 'Queen\'s Study', at: [3, 0], warded: true, rows: [
-        '...............',
-        '.##.........##.',
-        '.........ooooo.',
-        '.........o...o.',
-        '.........R.C.o.',
-        '.........o...o.',
-        '.........ooooo.',
-        '...............',
-        '.S....E........',
-        '.##.........##.',
-        '...............'],
-      signs: ['Warded floor. The Queen\'s papers are for Austine\'s eyes.'],
-      chests: [{ item: 'queen_map', restrictedTo: ['austine'] }],
-      guards: [{ type: 'dd', dir: 'right', range: 4 }] },
-
-    { id: 'skia', name: 'Skia Observatory', at: [1, 0], rows: [
-        '...............',
-        '....#.....#....',
-        '..#.........#..',
-        '.....~~~~~.....',
-        '....~~~~~~~....',
-        '..#.~~~~~~~....',
-        '....~~~~~~~....',
-        '.....~~~~~.....',
-        '..#....S....#..',
-        '....#.....#....',
-        '...............'],
-      signs: ['From here you can see Skaia. Someone who keeps time should come back one day.'] },
-];
-
-const CONNECTIONS = [
-    ['dreamHall', 'tutorial'], ['tutorial', 'concourse'],
-    ['concourse', 'gallery'], ['gallery', 'barracks'], ['gallery', 'garden'], ['garden', 'vault'],
-    ['concourse', 'span'], ['span', 'forge'], ['span', 'archive'], ['archive', 'range'],
-    ['concourse', 'watch'], ['watch', 'antechamber'], ['antechamber', 'study'], ['antechamber', 'skia'],
-];
-
-const originOf = (room) => ({ x: MARGIN + room.at[0] * PITCH_X, y: MARGIN + room.at[1] * PITCH_Y });
-
-export function buildMap(rows, cols) {
-    const tiles = Array.from({ length: rows }, () => new Array(cols).fill(TILE.VOID));
-    const world = { tiles, rooms: [], chests: [], agents: [], obstacles: [], boulders: [], chasms: [], signs: [] };
-    const byId = {};
-
-    for (const room of ROOMS) {
-        const { x: ox, y: oy } = originOf(room);
-        byId[room.id] = room;
-        world.rooms.push({ id: room.id, name: room.name, warded: !!room.warded, x: ox, y: oy, width: ROOM_W, height: ROOM_H });
-
-        for (let y = 0; y < ROOM_H; y++) {
-            for (let x = 0; x < ROOM_W; x++) {
-                const edge = x === 0 || y === 0 || x === ROOM_W - 1 || y === ROOM_H - 1;
-                tiles[oy + y][ox + x] = edge ? TILE.WALL : TILE.FLOOR;
-            }
-        }
-
-        let chest = 0, guard = 0, sign = 0;
-        room.rows.forEach((line, row) => {
-            [...line].forEach((mark, col) => {
-                const x = ox + 1 + col;
-                const y = oy + 1 + row;
-                if (mark === '#') tiles[y][x] = TILE.WALL;
-                else if (mark === '~') tiles[y][x] = TILE.VOID;
-                else if (mark === 'o') world.chasms.push({ x, y, filled: false });
-                else if (mark === 'B') world.boulders.push({ x, y });
-                else if (mark === 'R') world.obstacles.push({ x, y, type: 'rubble', broken: false });
-                else if (mark === 'V') world.obstacles.push({ x, y, type: 'growth', broken: false });
-                else if (mark === 'G') world.obstacles.push({ x, y, type: 'gate', room: room.id, broken: false });
-                else if (mark === 'T') world.obstacles.push({ x, y, type: 'target', room: room.id, broken: false });
-                else if (mark === 'S') world.signs.push({ x, y, text: room.signs[sign++] });
-                else if (mark === 'C') world.chests.push({ x, y, opened: false, ...room.chests[chest++] });
-                else if (mark === 'E') {
-                    const g = room.guards[guard++];
-                    world.agents.push({
-                        x, y, type: g.type, direction: g.dir, detectionRange: g.range,
-                        patrolPath: g.patrolTo ? [[x, y], [x + g.patrolTo, y]] : [[x, y]],
-                        patrolIndex: 0, patrolReverse: false, speed: 1, animationFrame: 0, animationTimer: 0
-                    });
-                }
-            });
-        });
+function orderFloors(floors) {
+    const byId = new Map();
+    for (const floor of floors) {
+        if (!FLOOR_ORDER.includes(floor.id)) throw new Error(`Unknown floor id '${floor.id}' (expected one of ${FLOOR_ORDER.join(', ')})`);
+        if (byId.has(floor.id)) throw new Error(`Floor ${floor.id} is defined twice`);
+        byId.set(floor.id, floor);
     }
+    return FLOOR_ORDER.filter(id => byId.has(id)).map(id => byId.get(id));
+}
 
-    for (const [a, b] of CONNECTIONS) carveBridge(tiles, originOf(byId[a]), originOf(byId[b]));
+export const FLOORS = orderFloors(ALL_FLOORS);
+
+export function buildMap(floors = ALL_FLOORS) {
+    const ordered = orderFloors(floors);
+    for (const floor of ordered) if (!floor.rows?.length) throw new Error(`Floor ${floor.id} has no rows`);
+    const world = emptyWorld(Math.max(0, ...ordered.map(f => f.rows.length)));
+    for (const spec of ordered) placeFloor(world, spec, FLOOR_ORDER.indexOf(spec.id));
+    world.rooms = world.floors;
+    linkStairs(world);
+    for (const name of [...Object.values(SPAWN_NAMES), 'pet']) {
+        if (!world.spawns[name]) throw new Error(`Missing spawn: ${name} (${name === 'pet' ? "the lost pet 'p' on west3" : 'its digit on base1'})`);
+    }
     return world;
 }
 
-// A three-wide walkway with a parapet on each side, from one doorway to the other.
-function carveBridge(tiles, a, b) {
-    const horizontal = a.y === b.y;
-    const [from, to] = (horizontal ? a.x < b.x : a.y < b.y) ? [a, b] : [b, a];
-    const length = horizontal ? to.x - (from.x + ROOM_W) + 2 : to.y - (from.y + ROOM_H) + 2;
+function emptyWorld(maxHeight) {
+    const cols = MARGIN + FLOOR_ORDER.length * SLOT;
+    const rows = MARGIN + maxHeight + MARGIN;
+    return {
+        cols, rows,
+        tiles: Array.from({ length: rows }, () => new Array(cols).fill(TILE.VOID)),
+        floors: [], rooms: null, stairs: [], chests: [], agents: [], obstacles: [], plates: [],
+        boulders: [], chasms: [], miasma: [], signs: [], decor: [], spawns: {},
+    };
+}
 
-    for (let i = 0; i < length; i++) {
-        for (let side = -2; side <= 2; side++) {
-            const x = horizontal ? from.x + ROOM_W - 1 + i : from.x + 8 + side;
-            const y = horizontal ? from.y + 6 + side : from.y + ROOM_H - 1 + i;
-            if (Math.abs(side) <= 1) tiles[y][x] = TILE.FLOOR;
-            else if (tiles[y][x] === TILE.VOID) tiles[y][x] = TILE.WALL;
+function checkRows({ id, rows }) {
+    const width = rows[0].length;
+    rows.forEach((line, row) => {
+        if (line.length !== width) throw new Error(`Floor ${id} row ${row}: length ${line.length}, expected ${width}`);
+        [...line].forEach((mark, col) => {
+            if (!KNOWN.has(mark)) throw new Error(`Floor ${id} row ${row} col ${col}: unknown character '${mark}'`);
+        });
+    });
+}
+
+function checkCounts(spec) {
+    const marksFor = {};
+    for (const [mark, list] of Object.entries(LIST_FOR)) (marksFor[list] ??= []).push(mark);
+    const text = spec.rows.join('');
+    for (const [list, marks] of Object.entries(marksFor)) {
+        const found = [...text].filter(c => marks.includes(c)).length;
+        const wanted = (spec[list] ?? []).length;
+        if (found !== wanted) {
+            throw new Error(`Floor ${spec.id}: ${found} ${marks.map(m => `'${m}'`).join(' or ')} markers but ${wanted} ${list}`);
         }
     }
 }
 
-// Where each character waits in Dreamer's Hall, in tiles.
-const hall = originOf(ROOMS[0]);
-export const SPAWNS = Object.fromEntries(Object.entries({
-    opal: [8, 7], austine: [5, 3], alexis: [11, 3], tyson: [3, 6],
-    chloe: [13, 6], isabela: [5, 9], nicholas: [11, 9], victor: [8, 10]
-}).map(([id, [x, y]]) => [id, { x: (hall.x + x) * 32, y: (hall.y + y) * 32 }]));
+// Hands out list entries in reading order, one per marker.
+function listReader(spec) {
+    const used = {};
+    return (list) => {
+        const i = used[list] ?? 0;
+        used[list] = i + 1;
+        return spec[list][i];
+    };
+}
 
-// The lost pet hides beside its chest in the Boulder Gallery.
-const gallery = originOf(ROOMS.find(r => r.id === 'gallery'));
-SPAWNS.pet = { x: (gallery.x + 9) * 32, y: (gallery.y + 10) * 32 };
+function placeFloor(world, spec, slot) {
+    const { id, rows } = spec;
+    checkRows(spec);
+    checkCounts(spec);
+    const width = rows[0].length;
+    if (width > SLOT) throw new Error(`Floor ${id} is ${width} columns wide; the limit is ${SLOT}`);
+    const ox = MARGIN + slot * SLOT;
+    const oy = MARGIN;
+    world.floors.push({ id, name: spec.name, label: spec.label, warded: !!spec.warded, x: ox, y: oy, width, height: rows.length });
+    const next = listReader(spec);
+    rows.forEach((line, row) => [...line].forEach((mark, col) => {
+        const p = { x: ox + col, y: oy + row, floor: id };
+        world.tiles[p.y][p.x] = tileFor(mark);
+        placeMark(world, mark, p, `${id} (${col},${row})`, next);
+    }));
+}
+
+function tileFor(mark) {
+    if (mark === '#' || mark === '*') return TILE.WALL;
+    if (mark === '~') return TILE.VOID;
+    return TILE.FLOOR;
+}
+
+function placeMark(world, mark, p, where, next) {
+    if (/^[1-8]$/.test(mark)) return placeSpawn(world, SPAWN_NAMES[mark], p, where);
+    switch (mark) {
+        case '*': return world.decor.push({ ...p, type: 'lamp' });
+        case '=': return world.decor.push({ ...p, type: 'carpet' });
+        case 'p': return placeSpawn(world, 'pet', p, where);
+        case 'o': return world.chasms.push({ ...p, filled: false });
+        case 'B': return world.boulders.push(p);
+        case 'X': return world.miasma.push(p);
+        case 'R': return obstacle(world, p, 'rubble', {});
+        case 'V': return obstacle(world, p, 'growth', {});
+        case 'K': return obstacle(world, p, 'seal', { signal: next('seals').signal });
+        case 'T': return obstacle(world, p, 'target', { signal: next('targets').signal });
+        case 'L': return obstacle(world, p, 'lever', { signal: next('levers').signal });
+        case 'G': return obstacle(world, p, 'gate', { opens: next('gates').opens });
+        case 'P': {
+            const plate = next('plates');
+            return world.plates.push({ ...p, signal: plate.signal, boulder: !!plate.boulder });
+        }
+        case 'C': return world.chests.push({ ...next('chests'), ...p, opened: false });
+        case 'E': return world.agents.push(agentAt(p, next('guards')));
+        case 'S': return world.signs.push({ ...p, text: next('signs') });
+        case '^':
+        case 'v': return world.stairs.push({
+            ...next('stairs'), ...p, dir: mark === '^' ? 'up' : 'down', link: -1, arrive: null,
+        });
+        default: return undefined; // floor, wall and void have no object
+    }
+}
+
+function obstacle(world, p, type, fields) {
+    return world.obstacles.push({ ...p, type, broken: false, ...fields });
+}
+
+function agentAt(p, guard) {
+    const patrolPath = [[p.x, p.y], ...(guard.patrol ?? []).map(([dx, dy]) => [p.x + dx, p.y + dy])];
+    return {
+        ...p, type: guard.type, direction: guard.dir, detectionRange: guard.range, patrolPath,
+        patrolIndex: 0, patrolReverse: false, speed: 1, animationFrame: 0, animationTimer: 0,
+    };
+}
+
+function placeSpawn(world, name, p, where) {
+    const home = name === 'pet' ? 'west3' : 'base1';
+    if (p.floor !== home) throw new Error(`Floor ${where}: spawn ${name} must be on ${home}`);
+    if (world.spawns[name]) throw new Error(`Floor ${where}: spawn ${name} is placed twice`);
+    world.spawns[name] = { x: p.x, y: p.y };
+}
+
+function solidKeys(world) {
+    const solid = [...world.chests, ...world.signs, ...world.boulders, ...world.obstacles,
+        ...world.chasms, ...world.miasma, ...world.stairs];
+    return new Set(solid.map(o => `${o.x},${o.y}`));
+}
+
+// Pairs every stair with its partner on the floor it leads to, and finds where you land.
+function linkStairs(world) {
+    const { stairs } = world;
+    const floorIds = new Set(world.floors.map(f => f.id));
+    const pairs = new Set();
+    for (const s of stairs) {
+        if (s.to === s.floor) throw new Error(`Floor ${s.floor}: stair leads back to its own floor`);
+        if (!floorIds.has(s.to)) throw new Error(`Floor ${s.floor}: stair goes to unknown floor '${s.to}'`);
+        const pair = `${s.floor}>${s.to}`;
+        if (pairs.has(pair)) throw new Error(`Floor ${s.floor}: more than one stair to ${s.to}`);
+        pairs.add(pair);
+    }
+    const solid = solidKeys(world);
+    for (const s of stairs) {
+        const link = stairs.findIndex(t => t.floor === s.to && t.to === s.floor);
+        if (link < 0) throw new Error(`Floor ${s.floor}: stair to ${s.to} has no partner (${s.to} needs a stair back to ${s.floor})`);
+        s.link = link;
+        s.arrive = landingFor(world, s, solid);
+    }
+}
+
+function landingFor(world, s, solid) {
+    for (const [dx, dy] of BESIDE) {
+        const x = s.x + dx;
+        const y = s.y + dy;
+        if (world.tiles[y]?.[x] === TILE.FLOOR && !solid.has(`${x},${y}`)) return { x, y };
+    }
+    throw new Error(`Floor ${s.floor}: stair to ${s.to} has no free floor tile beside it to land on`);
+}
+
+// Where each character (and the lost pet) starts, in pixels, from the real floors.
+const real = buildMap();
+export const SPAWNS = Object.fromEntries(
+    Object.entries(real.spawns).map(([name, { x, y }]) => [name, { x: x * PX, y: y * PX }]),
+);
