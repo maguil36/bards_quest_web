@@ -145,10 +145,11 @@ export class MapQuestLogic {
 
     let autoCompleted = false;
 
-    while (progress.currentStep < questData.steps.length) {
+    while (!progress.completed && progress.currentStep < questData.steps.length) {
       const step = questData.steps[progress.currentStep];
 
-      const conditionMet = this.checkStepConditionMet(step, characterId);
+      // Some steps must be done by another character, so check that character's history.
+      const conditionMet = this.checkStepConditionMet(step, step.characterRequired || characterId);
 
       if (conditionMet) {
         this.completeQuestStep(characterId);
@@ -159,6 +160,19 @@ export class MapQuestLogic {
     }
 
     return autoCompleted;
+  }
+
+  // Credit anything already done. Repeats because one quest can depend on another.
+  syncAll() {
+    let changed = false;
+    let progressed;
+    do {
+      progressed = false;
+      for (const characterId of Object.keys(CHARACTER_QUESTS)) {
+        if (this.autoCompleteHistoricalActions(characterId)) progressed = changed = true;
+      }
+    } while (progressed);
+    return changed;
   }
 
   checkStepConditionMet(step, characterId) {

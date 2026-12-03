@@ -217,6 +217,13 @@ const NPCS = [
 
 console.log('mapCharacters.js: NPCS array defined');
 
+// Progress history that quests are checked against. All of it has to survive a reload.
+const HISTORY_KEYS = [
+  'interactions', 'dialogues', 'itemsGiven', 'bossesDefeated', 'bossesEntered',
+  'enemiesDefeatedBy', 'characterLevels', 'characterSwitches', 'weaponsCollected',
+  'visitedLocations', 'weaponUpgrades', 'stolenWeapons', 'xp', 'levels'
+];
+
 // Game state management
 class GameState {
   constructor() {
@@ -614,8 +621,12 @@ class GameState {
       pendingCombat: this.pendingCombat,
       characters: this.characters,
       petFollowing: this.petFollowing,
-      petGivenToChloe: this.petGivenToChloe
+      petGivenToChloe: this.petGivenToChloe,
+      fraymotifsUsed: Object.fromEntries(
+        Object.entries(this.fraymotifsUsed || {}).map(([id, used]) => [id, Array.from(used)])
+      )
     };
+    HISTORY_KEYS.forEach((key) => { data[key] = this[key]; });
     try {
       localStorage.setItem('switchGameState', JSON.stringify(data));
     } catch (e) {
@@ -666,6 +677,11 @@ class GameState {
       if (data.characters) this.characters = data.characters;
       this.petFollowing = data.petFollowing || false;
       this.petGivenToChloe = data.petGivenToChloe || false;
+
+      HISTORY_KEYS.forEach((key) => { if (data[key]) this[key] = data[key]; });
+      this.fraymotifsUsed = Object.fromEntries(
+        Object.entries(data.fraymotifsUsed || {}).map(([id, used]) => [id, new Set(used)])
+      );
 
       this.migrateDefeatedAgents();
     } catch (e) {
@@ -720,6 +736,9 @@ class GameState {
     };
     this.grist = 50;
     this.defeatedAgents = [];
+    const fresh = new GameState();
+    HISTORY_KEYS.forEach((key) => { this[key] = fresh[key]; });
+    this.fraymotifsUsed = {};
 
     Object.keys(CHARACTERS).forEach((charId) => {
       this.characterPositions[charId] = { ...CHARACTERS[charId].position };

@@ -224,6 +224,10 @@ class SwitchGame {
                 }
             }
 
+            if (this.questLogic.syncAll()) {
+                this.gameState.save();
+            }
+
             this.updateCharacterUI();
 
             this.setupEventListeners();
