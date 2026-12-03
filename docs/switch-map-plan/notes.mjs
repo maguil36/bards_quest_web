@@ -1,10 +1,10 @@
 // Plan text and proposed overlays for render.mjs. Tile coordinates are local to each floor.
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const label = (T, x, y, s, color, dy = -10) => {
+const label = (T, x, y, s, color, dy = -10, size = 10) => {
     const cx = x * T + 8, cy = y * T + 8 + dy;
-    return `<text x="${cx}" y="${cy}" stroke="#000" stroke-width="3" font-size="10" font-weight="bold" text-anchor="middle" font-family="Menlo,monospace">${esc(s)}</text>` +
-        `<text x="${cx}" y="${cy}" fill="${color}" font-size="10" font-weight="bold" text-anchor="middle" font-family="Menlo,monospace">${esc(s)}</text>`;
+    const t = (more) => `<text x="${cx}" y="${cy}" ${more} font-size="${size}" font-weight="bold" text-anchor="middle" font-family="Menlo,monospace">${esc(s)}</text>`;
+    return t('stroke="#000" stroke-width="3"') + t(`fill="${color}"`);
 };
 
 // Someone standing at (x, y) and looking toward (fx, fy).
@@ -17,150 +17,169 @@ const person = (x, y, name, color, fx, fy, dy = -11) => T => {
         `<circle cx="${cx}" cy="${cy}" r="7" fill="${color}" stroke="#000"/>` + label(T, x, y, name, color, dy);
 };
 
-const newGuard = (x, y, patrol) => T => {
-    const cx = x * T + 8, cy = y * T + 8;
-    const line = patrol ? `<line x1="${cx}" y1="${cy}" x2="${cx + patrol[0] * T}" y2="${cy + patrol[1] * T}" stroke="#ff5a5a" stroke-width="1.5" stroke-dasharray="3,2"/>` : '';
-    return line + `<circle cx="${cx}" cy="${cy}" r="8" fill="none" stroke="#7dffb0" stroke-width="2"/><circle cx="${cx}" cy="${cy}" r="5.5" fill="#c0392b" stroke="#000"/>`;
+const arrowHead = (x, y, a, color) => {
+    const p = (d, s) => `${x + Math.cos(a) * d - Math.sin(a) * s},${y + Math.sin(a) * d + Math.cos(a) * s}`;
+    return `<polygon points="${p(6, 0)} ${p(-4, 4.5)} ${p(-4, -4.5)}" fill="${color}" stroke="#000" stroke-width="0.8"/>`;
 };
 
-const note = (x, y, s, color = '#ffb86b', dy = -12) => T => label(T, x, y, s, color, dy);
+// A guard's route. 'loop' and 'oneway' get forward arrows; 'pingpong' gets arrows both ways.
+const route = (points, mode, color = '#ff5a5a') => T => {
+    const px = points.map(([x, y]) => [x * T + 8, y * T + 8]);
+    if (mode === 'loop') px.push(px[0]);
+    let svg = `<polyline points="${px.map(p => p.join(',')).join(' ')}" fill="none" stroke="${color}" stroke-width="2" opacity="0.9"/>`;
+    for (let i = 0; i < px.length - 1; i++) {
+        const [[x1, y1], [x2, y2]] = [px[i], px[i + 1]];
+        const a = Math.atan2(y2 - y1, x2 - x1);
+        const len = Math.hypot(x2 - x1, y2 - y1);
+        const steps = Math.max(1, Math.round(len / (T * 7)));
+        for (let k = 1; k <= steps; k++) {
+            const f = k / (steps + 1);
+            const [mx, my] = [x1 + (x2 - x1) * f, y1 + (y2 - y1) * f];
+            if (mode === 'pingpong') {
+                svg += arrowHead(mx + Math.cos(a) * 7, my + Math.sin(a) * 7, a, color) + arrowHead(mx - Math.cos(a) * 7, my - Math.sin(a) * 7, a + Math.PI, color);
+            } else svg += arrowHead(mx, my, a, color);
+        }
+    }
+    return svg;
+};
+
+const guard = (x, y, color = '#c0392b', r = 5.5, text = '') => T =>
+    `<circle cx="${x * T + 8}" cy="${y * T + 8}" r="${r}" fill="${color}" stroke="#000" stroke-width="1.5"/>` +
+    (text ? label(T, x, y, text, '#fff', 3, 7.5) : '');
+
+const note = (x, y, s, color = '#ffb86b', dy = -12, size = 10) => T => label(T, x, y, s, color, dy, size);
 const ring = (x, y, r, color) => T => `<circle cx="${x * T + 8}" cy="${y * T + 8}" r="${r * T}" fill="none" stroke="${color}" stroke-width="1.5" stroke-dasharray="5,4"/>`;
 const cross = (x, y) => T => `<path d="M${x * T - 2} ${y * T - 2} L${x * T + 18} ${y * T + 18} M${x * T + 18} ${y * T - 2} L${x * T - 2} ${y * T + 18}" stroke="#ff4040" stroke-width="3"/>`;
 
-// Austine speaks from the foot of the grand stair. Everyone else faces him.
-const A = [33, 5];
+// The Prospit transport pad the dreamers arrived on.
+const pad = (x, y) => T => {
+    const cx = x * T, cy = y * T;
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${T * 2.2}" ry="${T * 1.6}" fill="#f7e27a" opacity="0.18"/>` +
+        `<ellipse cx="${cx}" cy="${cy}" rx="${T * 1.7}" ry="${T * 1.2}" fill="none" stroke="#f7e27a" stroke-width="2.5"/>` +
+        `<ellipse cx="${cx}" cy="${cy}" rx="${T * 1.1}" ry="${T * 0.75}" fill="none" stroke="#fff6c4" stroke-width="1.5" stroke-dasharray="3,3"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="4" fill="#fffbe0"/>`;
+};
+
+// Austine speaks from the west end of the hall. Everyone else faces him.
+const A = [5, 10];
 export const PROPOSED = {
     base1: {
         hideSpawns: true,
         overlays: [
-            ring(33, 5, 6.5, '#00b35c'),
-            person(33, 5, 'Austine (speaking)', '#00b35c', 33, 9),
-            person(32, 9, 'Opal', '#e8e8e8', ...A, 20),
-            person(34, 9, 'Tyson', '#7aa83a', ...A, 20),
-            person(37, 10, 'Victor', '#ff5050', ...A, 20),
-            person(28, 9, 'Isabela', '#e03030', ...A, 20),
-            person(26, 7, 'Chloe', '#4ac925', ...A),
-            person(24, 4, 'Nicholas', '#f2a400', ...A, 20),
-            person(46, 13, 'Alexis', '#b04ad0', ...A, 20),
+            ring(5, 10, 9, '#00b35c'),
+            person(5, 10, 'Austine', '#00b35c', 9, 10),
+            note(5, 10, '(speech)', '#00b35c', 20, 9),
+            person(9, 10, 'Opal', '#e8e8e8', ...A),
+            person(9, 11, 'Tyson', '#7aa83a', ...A, 20),
+            person(12, 8, 'Victor', '#ff5050', ...A),
+            person(12, 13, 'Isabela', '#e03030', ...A, 20),
+            person(14, 16, 'Chloe', '#4ac925', ...A, 20),
+            person(18, 17, 'Nicholas', '#f2a400', ...A, 20),
+            person(16, 4, 'Alexis', '#b04ad0', ...A, 20),
+            pad(60.5, 11),
+            note(60, 13, 'Prospit transport pad', '#f7e27a', 6),
+            note(60, 14, '(where everyone arrived)', '#f7e27a', 6, 9),
         ],
     },
     base2: {
+        hide: ['E'],
+        hideAt: ['15,3'],
         overlays: [
-            newGuard(8, 16, [5, 0]), newGuard(14, 18, [5, 0]), newGuard(25, 8, [0, 4]), newGuard(40, 8, [0, 4]),
-            newGuard(13, 10), newGuard(60, 10),
+            // Two guards keep coming down the tower stairs until Opal's quests are done.
+            route([[0, 10], [1, 9], [64, 9], [65, 10]], 'oneway', '#ff7ad9'),
+            route([[65, 10], [64, 11], [1, 11], [0, 10]], 'oneway', '#ff7ad9'),
+            note(16, 6, 'comes down the West Spire stair', '#ff7ad9', 3, 9),
+            note(56, 14, 'comes down the East Spire stair', '#ff7ad9', 3, 9),
+            // Four guards on fixed routes.
+            route([[3, 8], [20, 8], [20, 13], [3, 13]], 'loop'), guard(3, 8),
+            route([[2, 15], [9, 15], [9, 19], [16, 19], [16, 15], [21, 15]], 'pingpong'), guard(2, 15),
+            route([[24, 3], [24, 17], [39, 17], [39, 3]], 'loop'), guard(24, 3),
+            route([[45, 7], [64, 7], [64, 13], [45, 13]], 'loop'), guard(45, 7),
+            // The lost pet, locked in the cell the boulder lesson opens, with an agent at the door.
+            T => `<circle cx="${15 * T + 8}" cy="${3 * T + 8}" r="6" fill="#ff9ad5" stroke="#000"/>`,
+            note(15, 3, 'lost pet', '#ff9ad5', -12),
+            guard(4, 6, '#ff8c1a', 7.5, 'AG'),
+            note(4, 6, 'Derse agent', '#ff8c1a', 22),
             cross(0, 10), cross(65, 10),
-            note(4, 9, 'Opal stops here', '#ff6060', -4),
-            note(61, 9, 'Opal stops here', '#ff6060', -4),
+            note(4, 11, 'Opal stops here', '#ff6060', 10, 9),
+            note(61, 11, 'Opal stops here', '#ff6060', 10, 9),
         ],
     },
-    west3: {
-        overlays: [
-            note(4, 13, 'pet room: boulder door', '#ffb86b', -6),
-            note(4, 13, 'becomes a gap bridge', '#ffb86b', 6),
-            note(35, 13, 'boulder: Alexis pushes', '#ffb86b', -4),
-        ],
-    },
-    skia: { overlays: [note(34, 16, 'boulder: Alexis pushes', '#ffb86b', -4)] },
-    east4: { overlays: [note(28, 3, 'map cases: Austine only', '#ffb86b', -4)] },
+    west3: { overlays: [note(4, 13, 'pet moves to 2F', '#ffb86b', -4)] },
 };
 
 export const INTRO = `
-<h3>How the game flows (proposed)</h3>
+<h3>Round 2: 1F and 2F (the towers come next, once these are right)</h3>
 <div class="flow">
-  <div><b>1F · opening</b><br>Everyone listens to Austine's speech. You start as Opal in the front row next to Tyson.</div>
-  <div><b>2F · Opal's tutorial</b><br>Opal finishes <i>all</i> her quests on 1F–2F: talk to Austine, win a fight, use her 5 strife moves, talk to Austine again, switch to someone. Guards here respawn until she's done.</div>
-  <div><b>Opal stays below</b><br>Opal can't climb the tower stairs. After her quests she can't start fights. If she ever gets upstairs anyway, her only move is Apparate.</div>
-  <div><b>Switch out</b><br>Talking to all six unlocks Isabela, and Opal switches to her. Finishing Opal's quests unlocks Tyson. Nicholas unlocks from his mini-game.</div>
-  <div><b>West 3F</b><br>Isabela bridges the gaps to the lost pet, which unlocks Chloe. Anyone beats HB, which unlocks Alexis. Alexis smashes into the stair up.</div>
-  <div><b>West 4F</b><br>Alexis clears rubble. Two people work the drill-yard plate and lever to reach the stair up. Tyson walks the miasma to the lever that opens East 4F's stair gate.</div>
-  <div><b>West 5F</b><br>Chloe clears growth to the vault lever. Tyson crosses the miasma for the necessary item, and delivering it unlocks Austine. CD boss.</div>
-  <div><b>East 3F–4F</b><br>Isabela rebuilds the span, Nicholas shoots targets (zillium, guidebook), Austine reads the seals. The East 4F stair gate needs Tyson's lever and Austine's seal. SS boss.</div>
-  <div><b>East 5F · Skia</b><br>The Queen's study: one person holds the plate, Austine reads the seal to reach the queen map. The forge needs Alexis and Isabela for the final weapon. DD boss. Victor's bonus is to return here.</div>
+  <div><b>1F · opening</b><br>The dreamers have just arrived from Prospit by the transport pad on the east side. They've gathered at the west end round Austine, who is giving a speech. You start as Opal in the front row beside Tyson. The grand stair up is clear.</div>
+  <div><b>2F · Opal's tutorial</b><br>Opal finishes <i>all</i> her quests on 1F–2F. Derse guards patrol, two more keep coming down the tower stairs while she still has quests, and a Derse agent guards the cell holding the lost pet.</div>
+  <div><b>Rescue the pet</b><br>Push the boulder onto the plate, the cell bars open, then talk to the pet and it follows you. That finishes "rescue the lost pet" and unlocks Chloe.</div>
+  <div><b>Opal stays below</b><br>The tower stairs refuse Opal. Once her quests are done she can't start fights. Apparate always takes her back to her 1F spot.</div>
 </div>
-<h3>Rules this plan adds</h3>
+<h3>Changes in this round</h3>
 <ul>
-  <li class="new"><b>Speech opening.</b> 1F starts with everyone gathered round Austine, each facing him (arrows on the 1F map).</li>
-  <li class="new"><b>Six tutorial guards on 2F</b> (green-ringed on the 2F map). A defeated guard comes back about 20 seconds later, once it's out of sight, until Opal's quests are complete. Then they stay down.</li>
-  <li class="new"><b>No fights as Opal after her quests.</b> Guards ignore her and don't trigger encounters.</li>
-  <li class="new"><b>Opal can't climb the tower stairs</b> on 2F ("I'm needed down here"). The stairs between 1F and 2F stay open to her.</li>
-  <li class="new"><b>Apparate always takes Opal home.</b> Using it ends the fight and puts her back at her 1F spot. Outside 1F–2F it is the only strife move she has.</li>
-  <li class="change"><b>Boulders upstairs are pushed by Alexis</b> (Rage, brute strength), since Opal can't go up. Opal still pushes the 2F boulder.</li>
-  <li class="change"><b>The lost pet moves behind gaps (Isabela)</b> instead of a boulder, because it unlocks Chloe and must be reachable by the first characters who can go upstairs.</li>
-  <li class="change"><b>The map cases on East 4F become Austine-only</b> (they were Opal or Austine).</li>
-  <li><b>Party (designed, not built yet).</b> F next to a teammate you can switch to brings them along. TAB swaps who you control, and the one you leave waits where they stand, e.g. holding a plate. Opal can join the party on 1F–2F, but won't follow anyone up the tower stairs.</li>
+  <li class="new"><b>1F gathering at the west end</b>, so nobody blocks the grand stair. Austine speaks, and everyone faces him.</li>
+  <li class="new"><b>Prospit transport pad on the east side</b> of 1F (decoration), showing where everyone arrived.</li>
+  <li class="new"><b>2F guards walk real routes.</b> Arrows show the direction: one-way arrows are loops, and double arrows are back-and-forth routes.</li>
+  <li class="new"><b>Two guards come down the stairs</b> (pink). One comes down the West Spire stair and walks the length of 2F to the East Spire stair, where it goes up. The other walks the opposite way. Until the east lever is pulled, the east-hall gates block them, so each turns back at the gates and goes back up the stair it came from. A new one comes down about 15 seconds after the last one leaves or is beaten, until Opal's quests are complete. The four route guards don't come back once beaten.</li>
+  <li class="new"><b>The lost pet is a character, not an item.</b> It waits behind bars where the puzzle piece was. A Derse agent (tougher than the guards) stands at the cell-block door.</li>
+  <li class="new"><b>Enemies:</b> 2F has only Derse guards plus that one agent. Above 2F there are only agents, archagents and the bosses (we'll do those floors next).</li>
+  <li class="change"><b>Placeholder items become grist.</b> See the table below.</li>
 </ul>
+<h3>Items: what the quests actually need</h3>
+<table class="items">
+<tr><th>Item</th><th>Needed by</th><th>Keep?</th></tr>
+<tr><td>necessary_item</td><td>Tyson finds it and delivers it to Austine (unlocks Austine)</td><td class="new">keep</td></tr>
+<tr><td>queen_map</td><td>Austine: "intel on the Black Queen"</td><td class="new">keep</td></tr>
+<tr><td>zillian_zillium</td><td>Isabela: collect it</td><td class="new">keep</td></tr>
+<tr><td>finalWeapon</td><td>Isabela: "upgrade her weapon" (picking it up is what counts)</td><td class="new">keep</td></tr>
+<tr><td>guidebook</td><td>Nicholas finds it and delivers it to Austine</td><td class="new">keep</td></tr>
+<tr><td>lost_pet</td><td>Chloe: "rescue the lost pet"</td><td class="change">becomes a character (above)</td></tr>
+<tr><td>puzzlePiece, shieldOfValor, heroicSword, healingTool, opalMap, austineMap</td><td>No quest checks them. Only an old, unused completion check mentions them.</td><td class="change">replace with grist</td></tr>
+</table>
+<p>Alexis's "collect 6 weapons" is filled by weapons taken in battle, not from chests, so no chest is needed for it.</p>
 <h3>Questions for you</h3>
 <ul class="q">
-  <li>Opal's quest currently says "Win a battle". You mentioned defeating a certain number of enemies. Keep one win, or make it a count (e.g. 3)?</li>
+  <li>Opal's quest says "Win a battle". Keep one win, or make it a count (e.g. 3)?</li>
   <li>Should Austine's speech play as a short dialogue when a new game starts, or is the arrangement enough?</li>
-  <li>OK for Alexis to be the tower boulder-pusher? The alternative is to remove boulders from the towers.</li>
-  <li>By "respawn downwards" I read "keep respawning". Tell me if you meant something else, e.g. each one comes back weaker.</li>
+  <li>Towers (next round): is Alexis OK as the boulder-pusher upstairs, since Opal can't go up?</li>
+  <li>opalMap and austineMap open a small logic-puzzle mini-game. Keep that mini-game guarding grist, or make them plain chests?</li>
 </ul>`;
 
 export const NOTES = {
     base1: `
-<h3>Purpose</h3><ul><li>Safe floor. No guards, chests or puzzles. Signs teach the controls.</li></ul>
-<h3 class="new">Opening scene (proposed positions, arrows show facing)</h3>
+<h3 class="new">Opening scene (arrows show who faces where)</h3>
 <ul>
-  <li><b>Austine</b>: centre, on the carpet at the foot of the grand stair, giving the speech.</li>
-  <li><b>Opal and Tyson</b>: side by side in the front row, looking straight at Austine. You start as Opal here.</li>
-  <li><b>Victor</b>: close to the centre but a step further out.</li>
-  <li><b>Isabela</b>: with the group on the left. <b>Chloe</b> is between Isabela and Nicholas.</li>
-  <li><b>Nicholas</b>: alone against the north wall, listening as an outsider.</li>
-  <li><b>Alexis</b>: alone, leaning on a pillar on the far east side.</li>
+  <li><b>Austine</b>: west end, on the carpet, giving the speech.</li>
+  <li><b>Opal and Tyson</b>: shoulder to shoulder in the front row, looking straight at Austine. You start as Opal here, and this is the spot Apparate returns her to.</li>
+  <li><b>Victor</b>: near the front but a step further out.</li>
+  <li><b>Isabela</b>: with the group. <b>Chloe</b> stands between Isabela and Nicholas.</li>
+  <li><b>Nicholas</b>: alone against the south wall, listening as an outsider.</li>
+  <li><b>Alexis</b>: alone against the north wall, apart from everyone.</li>
 </ul>
-<h3>Current layout</h3><ul><li>A long hall with a carpet cross, pillar rows and alcoves. The grand stair is north-centre.</li>
-<li class="q">The alcoves were spawn nooks. With everyone gathered, they could become the dreamers' beds (decoration). OK?</li></ul>`,
+<h3 class="new">East side</h3>
+<ul><li>A glowing Prospit transport pad on the carpet, where the group arrived. Decoration only.</li></ul>
+<h3>Unchanged</h3><ul><li>Safe floor with no guards or puzzles. Signs teach the controls. The grand stair to 2F is north-centre.</li>
+<li class="q">The empty alcoves could become the dreamers' beds (decoration). OK?</li></ul>`,
     base2: `
-<h3>Purpose</h3><ul><li>Opal's whole tutorial. Every puzzle lesson here is optional, except that the 2F guards are how she finishes her fight quests.</li></ul>
-<h3 class="new">Proposed</h3><ul>
-  <li>6 guards (green rings): 2 in the south-west gallery, 1 in the west hall, 2 pacing the plaza, 1 in the east hall. They respawn until Opal's quests are done.</li>
-  <li>Red crosses: the tower stairs refuse Opal.</li></ul>
-<h3>Built lessons</h3><ul>
-  <li>West: Opal pushes the boulder onto the plate, the gate opens, and she gets the puzzle piece.</li>
-  <li>East: the lever opens the east hall (3 gates). The closets preview each character: rubble (Alexis), growth (Chloe), the party plate (two people), a seal (Austine), a target over a pit (Nicholas), a 7-tile gap run (Isabela) and a 7-tile miasma run (Tyson). Each holds a little grist.</li></ul>`,
-    west3: `
-<h3>Built</h3><ul>
-  <li>Statue gallery with 2 patrolling guards. HB boss in the throne hall (north), before the stair chamber, which is blocked by rubble (Alexis).</li>
-  <li>Shield room (east): a boulder onto the plate opens the shield of valor.</li>
-  <li>Conservatory (north-west) behind dead growth: grist (Chloe).</li></ul>
-<h3 class="change">Changes for "Opal stays below"</h3><ul>
-  <li>The pet room (west) loses its boulder door and gets a 7-tile gap bridge (Isabela). The rescue unlocks Chloe.</li>
-  <li>The shield-room boulder is pushed by Alexis.</li>
-  <li>HB is reachable without any ability, so whoever comes up first can fight it (unlocks Alexis).</li>
-  <li>Rename to "Statue Gallery"?</li></ul>`,
-    west4: `
-<h3>Built</h3><ul>
-  <li>Arrival room sealed by rubble. Alexis smashes out.</li>
-  <li>Armory (west) behind rubble: heroic sword (Alexis).</li>
-  <li>Drill yard (south-east, two people): one stands on the plate, the yard gate opens, the other walks in and pulls the lever, and the stair corridor stays open for good.</li>
-  <li>Miasma corridor (north-west, Tyson) leads to the lever that powers the East 4F stair gate.</li>
-  <li>2 guards in the barracks halls.</li></ul>`,
-    west5: `
-<h3>Built</h3><ul>
-  <li>The Queen's dead garden: hedges of dead growth. CD boss patrols the middle row.</li>
-  <li>Greenhouse (north-west) behind growth: healing tool (Chloe).</li>
-  <li>Vault (north): Chloe clears the growth to the lever (north-east), which opens the vault gate. The necessary item sits on an island in miasma that only Tyson can cross.</li>
-  <li>East balcony: grist.</li></ul>`,
-    east3: `
-<h3>Built</h3><ul>
-  <li>A ruined bridge hall over open sky.</li>
-  <li>Stair up (north-east): Isabela fills an 8-gap causeway.</li>
-  <li>Shrine (south-east): Isabela fills 6 gaps, and Nicholas shoots the lone target across the void to open its gate (zillian zillium).</li>
-  <li>West island: grist. 2 guards on the causeways.</li></ul>`,
-    east4: `
-<h3>Built</h3><ul>
-  <li>Library stacks and two reading rooms with sealed map cases.</li>
-  <li>Archer's gallery (south-west): Nicholas shoots the target across the void, and the closet with the guidebook opens.</li>
-  <li>Sealed reading room (north-east): Austine opens the seal for grist.</li>
-  <li>Stair gate (south-east) needs <i>both</i> Tyson's West 4F lever and Austine's seal beside it.</li>
-  <li>SS boss patrols the main hall, with 2 archagents.</li></ul>
-<h3 class="change">Change</h3><ul><li>The map cases become Austine-only.</li></ul>`,
-    skia: `
-<h3>Built</h3><ul>
-  <li>A ring walkway around the observatory well (Skaia glows in it in-game). A carpeted processional leads from the stair.</li>
-  <li>Queen's study (north, two people): one holds the plate, the gate opens, Austine reads the seal, and the queen map is inside. The DD boss patrols the approach.</li>
-  <li>Forge (west): Alexis smashes in, Isabela fills a gap into the anvil ring, and the final weapon is there.</li>
-  <li>Boulder room (east): a boulder onto the plate gives grist.</li></ul>
-<h3 class="change">Change</h3><ul><li>The boulder here is pushed by Alexis.</li></ul>`,
+<h3 class="new">Enemies (all Derse guards except the agent)</h3>
+<ul>
+  <li><b>Pink:</b> two guards that come down the tower stairs, one from each end, and walk the length of the floor. They keep coming until Opal's quests are done.</li>
+  <li><b>West hall</b>: loops clockwise round the hall.</li>
+  <li><b>South-west gallery</b>: zig-zags between the pillars and back.</li>
+  <li><b>Plaza</b>: loops round the plaza.</li>
+  <li><b>East hall</b>: loops round the hall (behind the lever gates).</li>
+  <li><b>Derse agent</b> (orange): stands at the door of the cell block, a tougher fight.</li>
+</ul>
+<h3 class="new">Lost pet</h3>
+<ul><li>The pet replaces the puzzle piece in the cell. Push the boulder onto the plate, the bars open, then talk to the pet and it follows you.</li></ul>
+<h3>Unchanged lessons</h3><ul>
+  <li>The east lever opens the east hall. Closets preview each character's ability, with grist inside.</li>
+  <li>The red crosses mark the tower stairs, which refuse Opal.</li></ul>`,
+    west3: `<h3>Not revised yet</h3><ul><li>We'll redo the tower floors after 1F and 2F. Placeholder chests already show as grist. The lost pet moves to 2F.</li></ul>`,
+    west4: `<h3>Not revised yet</h3>`,
+    west5: `<h3>Not revised yet</h3>`,
+    east3: `<h3>Not revised yet</h3>`,
+    east4: `<h3>Not revised yet</h3>`,
+    skia: `<h3>Not revised yet</h3>`,
 };

@@ -14,6 +14,8 @@ const CHAR = {
     7: ['nicholas', 'Nicholas', '#f2a400'], 8: ['victor', 'Victor', '#ff5050'],
 };
 const BOSS = { hb: 'HB', ss: 'SS', dd: 'DD', cd: 'CD' };
+// Chest items that were only placeholders; the plan turns them into grist.
+const PLACEHOLDERS = ['puzzlePiece', 'shieldOfValor', 'heroicSword', 'healingTool', 'opalMap', 'austineMap'];
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 function listByMarker(floor) {
@@ -49,6 +51,7 @@ function svgFor(floor, extra = {}) {
     }
     for (const { x, y, m, data } of cells) {
         const cx = x * T + 8, cy = y * T + 8;
+        if (extra.hide?.includes(m) || extra.hideAt?.includes(`${x},${y}`)) continue;
         if (m === 'B') parts.push(`<circle cx="${cx}" cy="${cy}" r="6.5" fill="#8d8d99" stroke="#555"/>`);
         if (m === 'R') parts.push(`<rect x="${x * T + 2}" y="${y * T + 2}" width="12" height="12" fill="#8a5a33"/>`);
         if (m === 'V') parts.push(`<rect x="${x * T + 2}" y="${y * T + 2}" width="12" height="12" fill="#6f7a5e"/>`);
@@ -61,7 +64,8 @@ function svgFor(floor, extra = {}) {
         if (m === 'S') { parts.push(`<rect x="${x * T + 3}" y="${y * T + 4}" width="10" height="7" fill="#d8c28a"/>`); }
         if (m === 'C') {
             parts.push(`<rect x="${x * T + 2}" y="${y * T + 3}" width="12" height="10" fill="#f0c419" stroke="#7a5a00"/>`);
-            if (data) labels.push([cx, cy - 10, data.item === 'grist' ? `grist ${data.amount}` : data.item, '#ffe27a']);
+            const placeholder = PLACEHOLDERS.includes(data?.item);
+            if (data) labels.push([cx, cy - 10, data.item === 'grist' ? `grist ${data.amount}` : placeholder ? `grist (was ${data.item})` : data.item, placeholder ? '#ffb86b' : '#ffe27a']);
         }
         if (m === 'E') {
             const boss = BOSS[data?.type];
@@ -99,7 +103,8 @@ function svgFor(floor, extra = {}) {
     }
 
     for (const p of extra.overlays || []) parts.push(p(T));
-    for (const [x, y, s, c] of labels) {
+    for (let [x, y, s, c] of labels) {
+        x = Math.max(s.length * 3 + 4, Math.min(w * T - s.length * 3 - 4, x));
         parts.push(`<text x="${x}" y="${y}" fill="#000" stroke="#000" stroke-width="3" font-size="9.5" font-weight="bold" text-anchor="middle" font-family="Menlo,monospace">${esc(s)}</text>`);
         text(x, y, s, c, 9.5);
     }
@@ -141,6 +146,7 @@ h3{color:#f0c419;margin:12px 0 4px;font-size:14px}
 .flow{display:grid;grid-template-columns:repeat(4,minmax(200px,1fr));gap:10px;margin-top:10px}
 .flow div{background:#1f1630;border:1px solid #3a2b55;border-radius:6px;padding:8px 10px;font-size:13px}
 .flow b{color:#f0c419}
+.items{border-collapse:collapse;margin:6px 0;font-size:13px} .items td,.items th{border:1px solid #3a2b55;padding:4px 8px;text-align:left} .items th{color:#f0c419}
 </style></head><body>
 <h1>Switch: Derse towers map plan</h1>
 <div>Draft for approval. The floor layouts are built; the green and orange items are not. <span class="new">Green</span> = new from your notes, <span class="change">orange</span> = a change to what's built, <span class="q">blue</span> = a question for you.</div>
