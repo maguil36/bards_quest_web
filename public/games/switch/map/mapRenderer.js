@@ -38,6 +38,7 @@ class GameRenderer {
     this.drawNPCs(ctx, canvas, camera, npcs, sprites);
     this.drawAgents(ctx, canvas, camera, agents, sprites);
     this.drawPlayer(ctx, canvas, camera, player, sprites, gameState.gameState);
+    this.drawInteractionPrompt(ctx, camera, gameState.interactionTarget);
     this.drawFloatingTexts(ctx, canvas, camera, floatingTexts);
 
     if (inMiniGame && miniGame) {
@@ -479,6 +480,22 @@ class GameRenderer {
     ctx.font = 'bold 14px Arial';
     ctx.textAlign = 'center';
     ctx.fillText(currentChar.name, playerScreenX + (tile / 2), playerScreenY - 5);
+  }
+
+  drawInteractionPrompt(ctx, camera, target) {
+    if (!target) return;
+    ctx.save();
+    ctx.font = 'bold 12px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const x = Math.round(target.x - camera.x);
+    const y = Math.round(target.y - camera.y) + 9;
+    const width = ctx.measureText(target.label).width + 12;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
+    ctx.fillRect(x - width / 2, y - 9, width, 18);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(target.label, x, y);
+    ctx.restore();
   }
 
   drawFloatingTexts(ctx, canvas, camera, floatingTexts) {

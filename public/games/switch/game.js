@@ -1627,6 +1627,7 @@ class SwitchGame {
             inMiniGame: this.inMiniGame,
             miniGame: this.miniGame,
             logicPuzzle: this.logicPuzzle,
+            interactionTarget: this.showingDialogue ? null : this.interactionTarget,
             gameState: this.gameState
         });
     }
@@ -1636,10 +1637,15 @@ class SwitchGame {
             this.lastFrameTime = currentTime;
         }
 
-        const deltaTime = currentTime - this.lastFrameTime;
+        // Movement, patrols and timers are tuned per tick, so run them at a fixed 60Hz.
+        const step = 1000 / 60;
+        this.accumulator = Math.min((this.accumulator || 0) + currentTime - this.lastFrameTime, step * 5);
         this.lastFrameTime = currentTime;
 
-        this.update(deltaTime);
+        while (this.accumulator >= step - 1) {
+            this.update(step);
+            this.accumulator -= step;
+        }
         this.render();
 
         if (this.isGameRunning) {

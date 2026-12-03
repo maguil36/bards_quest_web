@@ -46,7 +46,8 @@ export class MapCharacterStatsUI {
     const characterTitleEl = document.getElementById('statsCharacterTitle');
 
     if (portraitImg) {
-      portraitImg.src = `sprites/${characterId}_portrait.png`;
+      portraitImg.style.display = '';
+      portraitImg.src = `images/characters/${characterId}/talk_1.png`;
       portraitImg.onerror = () => {
         portraitImg.style.display = 'none';
       };

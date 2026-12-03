@@ -75,7 +75,7 @@ const CHARACTERS = {
    },
    isabela: {
      id: 'isabela',
-     name: 'isabela',
+     name: 'Isabela',
      color: CHAR_COLORS.isabela,
      position: { x: 896, y: 768 },
      quest: {
@@ -179,7 +179,7 @@ const NPCS = [
   },
   {
     id: 'isabela',
-    name: 'isabela',
+    name: 'Isabela',
     position: { x: 2816, y: 4512 },
     color: CHAR_COLORS.isabela,
   },

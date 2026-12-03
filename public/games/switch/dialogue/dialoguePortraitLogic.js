@@ -163,12 +163,12 @@ class DialoguePortraitManager {
     }
 
     hidePlayerPortrait() {
-        this.playerPortraitContainer.style.right = '-300px';
+        this.playerPortraitContainer.style.right = '-100vh';
         this.isPlayerVisible = false;
     }
 
     hideNPCPortrait() {
-        this.npcPortraitContainer.style.left = '-300px';
+        this.npcPortraitContainer.style.left = '-100vh';
         this.isNPCVisible = false;
     }
 

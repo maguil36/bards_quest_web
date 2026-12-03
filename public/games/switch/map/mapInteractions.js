@@ -772,20 +772,31 @@ export class MapInteractions {
         this.game.camera.y += (targetCameraY - this.game.camera.y) * 0.1;
     }
 
+    // Records what SPACE would act on, so the renderer can show a prompt.
     checkForInteractions() {
-        const playerCenterX = this.game.player.x + this.game.player.width / 2;
-        const playerCenterY = this.game.player.y + this.game.player.height / 2;
-        const interactionDistance = 50;
+        const { player, npcs, chests, gameState, tileSize } = this.game;
+        const centerX = player.x + player.width / 2;
+        const centerY = player.y + player.height / 2;
+        let target = null;
+        let closest = 50; // same reach as tryInteract()
 
-        for (const npc of this.game.npcs) {
-            const dx = playerCenterX - (npc.position.x + 16);
-            const dy = playerCenterY - (npc.position.y + 16);
-            const distance = Math.hypot(dx, dy);
-
-            if (distance < interactionDistance) {
-                return;
+        for (const npc of npcs) {
+            if (npc.id === gameState.currentCharacter) continue;
+            const distance = Math.hypot(centerX - (npc.position.x + 16), centerY - (npc.position.y + 16));
+            if (distance < closest) {
+                closest = distance;
+                target = { x: npc.position.x + tileSize / 2, y: npc.position.y + tileSize + 4, label: 'SPACE: Talk' };
             }
         }
+
+        if (!target) {
+            const chest = chests.find(c => !c.opened && Math.hypot(player.x - c.x, player.y - c.y) < getInteractionRange());
+            if (chest) {
+                target = { x: chest.x + tileSize / 2, y: chest.y + tileSize + 4, label: 'SPACE: Open' };
+            }
+        }
+
+        this.game.interactionTarget = target;
     }
 
     tryInteract() {

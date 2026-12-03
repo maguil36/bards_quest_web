@@ -149,17 +149,9 @@ class BattleUI {
 
     const enemyVitalDiv = document.getElementById('enemy-health-vital');
     if (enemyVitalDiv) {
-      const vitalCanvas = this.createPixelatedText('HEALTH VITAL', {
-        color: '#ff0000',
-        bgColor: 'transparent',
-        shadowColor: null,
-        shadowOffset: 0,
-        scale: .5,
-        dilate: false,
-        baseFontSize: 14
-      });
-      enemyVitalDiv.innerHTML = '';
-      enemyVitalDiv.appendChild(vitalCanvas);
+      // The bitmap renderer is illegible at this size, so use the pixel webfont directly.
+      enemyVitalDiv.textContent = 'HEALTH VITAL';
+      enemyVitalDiv.style.cssText += "; font: 10px 'Press Start 2P', monospace; color: #fff; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;";
     }
   }
   
@@ -672,6 +664,24 @@ class BattleUI {
               width: 227px;
               height: 43px;
             `;
+            img.onerror = () => {
+              const label = document.createElement('div');
+              label.textContent = `>${btn.label.toUpperCase()}`;
+              label.style.cssText = `
+                width: 227px;
+                height: 43px;
+                box-sizing: border-box;
+                border: 5px solid ${aspectColor};
+                background: #fff;
+                color: #000;
+                font: 18px/33px 'Press Start 2P', monospace;
+                text-align: left;
+                padding-left: 5px;
+                white-space: nowrap;
+                overflow: hidden;
+              `;
+              img.replaceWith(label);
+            };
             buttonElement.appendChild(img);
           }
         }
