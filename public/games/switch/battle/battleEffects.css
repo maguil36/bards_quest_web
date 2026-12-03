@@ -258,3 +258,16 @@
 .stat-debuff {
     color: rgba(156, 39, 176, 0.5);
 }
+
+/* Strife buttons ignore input during the cooldown, so show it. */
+.cooling-down .action-button {
+    cursor: wait !important;
+}
+
+.cooling-down .action-button > * {
+    filter: brightness(0.55);
+}
+
+.action-button > * {
+    transition: filter 0.2s;
+}

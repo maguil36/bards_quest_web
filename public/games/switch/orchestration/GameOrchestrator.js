@@ -352,6 +352,16 @@ export class GameOrchestrator extends BaseOrchestrator {
 
         // console.log('[GameOrchestrator] Calling switchToMapMode');
         this.switchToMapMode();
+
+        if (won && !resetOnly) {
+            const xp = CHARACTER_STATS[summary?.enemy?.id]?.xpDrop;
+            this.game.showFloatingText(
+                this.game.player.x + this.game.player.width / 2,
+                this.game.player.y - 24,
+                xp ? `Victory! +${xp.toLocaleString()} XP` : 'Victory!',
+                '#FFD700'
+            );
+        }
         this.emit('combatEnded', { won, resetOnly });
     }
 

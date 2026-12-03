@@ -608,6 +608,8 @@ export class BattleController {
         if (logEl) logEl.innerHTML = '';
 
         if (playerWon) {
+            const music = this.game.audioManager;
+            this.game.battleAudio?.playVictory(music?.isMuted ? 0 : music?.getVolume());
             const currentAgent = this.getCurrentAgent();
             if (currentAgent) {
                 currentAgent.defeated = true;

@@ -115,6 +115,20 @@ export class BattleAudio {
         };
     }
     
+    // Separate element so returning to the map doesn't cut the jingle off.
+    playVictory(volume = this.volume, duration = 6000) {
+        if (this.isMuted || volume <= 0) return;
+        const jingle = new Audio('audio/vs_derse_victory.mp3');
+        jingle.volume = volume;
+        jingle.play().catch((err) => console.warn('[BattleAudio] Victory play failed:', err));
+        const fade = () => {
+            jingle.volume = Math.max(0, jingle.volume - 0.05);
+            if (jingle.volume > 0) setTimeout(fade, 100);
+            else jingle.pause();
+        };
+        setTimeout(fade, duration);
+    }
+
     stopMusic() {
         this.audio.pause();
         this.audio.currentTime = 0;

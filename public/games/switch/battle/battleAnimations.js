@@ -703,7 +703,7 @@ class BattleAnimations {
 
     this.container.classList.add('victory-flash');
     if (commandPromptCallback) {
-      commandPromptCallback('==> VICTORY! You gained GRIST!');
+      commandPromptCallback('==> VICTORY!');
     }
 
     setTimeout(() => {

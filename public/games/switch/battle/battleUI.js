@@ -1237,11 +1237,15 @@ class BattleUI {
 
   startButtonCooldown() {
     this.buttonCooldownActive = true;
+    // render() restarts the cooldown, so drop the old timer or it ends this one early.
+    clearTimeout(this.cooldownTimer);
+    this.container?.classList.add('cooling-down');
     console.log('[COOLDOWN] Button cooldown started - Duration: 4.5s');
     console.log('[COOLDOWN] Cooldown active:', this.buttonCooldownActive);
 
-    setTimeout(() => {
+    this.cooldownTimer = setTimeout(() => {
       this.buttonCooldownActive = false;
+      this.container?.classList.remove('cooling-down');
       console.log('[COOLDOWN] Button cooldown ended!');
       console.log('[COOLDOWN] Cooldown active:', this.buttonCooldownActive);
     }, this.cooldownDuration);

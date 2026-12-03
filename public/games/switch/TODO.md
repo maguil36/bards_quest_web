@@ -10,7 +10,7 @@
 7. Implement map quest logic and checks 
 8. Implement alternative ending check
 9. ~~Fix bug when switching old character becomes a block~~ FIXED: ghost NPC sprite now uses sprites.characters[id] fallback so the starting character renders correctly instead of as a colored block
-10. Fix quests to be backward compatiable if you have already completed their prerequists but haven't progressed far enough to meet that prequesite. 
+10. ~~Fix quests to be backward compatiable if you have already completed their prerequists but haven't progressed far enough to meet that prequesite.~~ FIXED
 11. Seperate ending with incomplete ending, ending will play an animation .mp4 file, while incomplete ending will display what happens when you swap to victor. The check it will preform to see if you have the ability to do the complete ending is it'll see if you have been on read/2/1 yet. If yes it'll display the complete ending else the static victor swap ending will play. When you arrive to this page you'll be given an option to start the game again.
 
 ## Section 2: Dialogue Changes
@@ -42,7 +42,7 @@
 2. Add in more animations for combat
 3. Fraymotif bar for within fraymotif UI
 4. Draw sprites to fight one another
-5. Add in victory sound, and add in victory text
+5. ~~Add in victory sound, and add in victory text~~ FIXED
 6. Fix the text display for battling
 7. Draw additional strife option boxes
 8. Alchamy UI for Isabela
