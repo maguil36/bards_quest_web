@@ -1,14 +1,14 @@
 export const GAME_CONSTANTS = {
   TILE_SIZE: 32,
-  MAP_WIDTH: 5120,
-  MAP_HEIGHT: 5120,
-  
+
+  // Stairs: fade out, warp, fade in. The floor banner stays up for FLOOR_BANNER_MS.
+  FLOOR_FADE_MS: 250,
+  FLOOR_BANNER_MS: 1600,
+
   PLAYER_WIDTH: 32,
   PLAYER_HEIGHT: 32,
   PLAYER_SPEED: 2,
-  PLAYER_START_X: 1824,
-  PLAYER_START_Y: 2464,
-  
+
   SPRITE_FRAME_SIZE: 32,
   SPRITE_SHEET_SIZE: 128,
   

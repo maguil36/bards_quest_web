@@ -343,8 +343,7 @@ export class EndingManager {
                 const orig = this._origPositions.npcs.find(o => o.id === npc.id);
                 if (orig) { npc.position.x = orig.x; npc.position.y = orig.y; }
             }
-            this.game.camera.x = this.game.player.x - this.game.canvas.width / 2;
-            this.game.camera.y = this.game.player.y - this.game.canvas.height / 2;
+            this.game.mapInteractions.snapCamera();
             this._nextScrambleAt = performance.now() + restDuration;
         }, activeDuration);
     }

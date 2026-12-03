@@ -1,4 +1,4 @@
-import { buildMap } from './map/mapData.js';
+import { buildMap, SPAWNS } from './map/mapData.js';
 
 import { PokemonCombatSystem } from './battle/battleCombat.js';
 import { EndingManager } from './map/mapEnding.js';
@@ -6,6 +6,7 @@ import { BattleController } from './battle/battleController.js';
 import { BattleUI } from './battle/battleUI.js';
 import { BattleAudio } from './battle/BattleAudio.js';
 import { MapInteractions } from './map/mapInteractions.js';
+import { MapSignals } from './map/mapSignals.js';
 import { MapAI } from './map/mapAI.js';
 import { MapQuests } from './map/mapQuests.js';
 import { MapCharacterStatsUI } from './map/mapCharacterStatsUI.js';
@@ -19,7 +20,6 @@ import { GameOrchestrator } from './orchestration/GameOrchestrator.js';
  // Main game logic for the Switch game
 class SwitchGame {
     constructor() {
-
         try {
             this.canvas = document.getElementById('gameCanvas');
             if (!this.canvas) {
@@ -75,8 +75,9 @@ class SwitchGame {
             this.questLogUI = new MapQuestLogUI(this.gameState);
             this.questLogic = new MapQuestLogic(this.gameState);
 
-            this.mapWidth = GAME_CONSTANTS.MAP_WIDTH;
-            this.mapHeight = GAME_CONSTANTS.MAP_HEIGHT;
+            // World size in pixels is set by initializeMap() from the built world.
+            this.mapWidth = 0;
+            this.mapHeight = 0;
             this.tileSize = GAME_CONSTANTS.TILE_SIZE;
 
             this.camera = {
@@ -87,8 +88,8 @@ class SwitchGame {
             };
 
             this.player = {
-                x: GAME_CONSTANTS.PLAYER_START_X,
-                y: GAME_CONSTANTS.PLAYER_START_Y,
+                x: SPAWNS.opal.x,
+                y: SPAWNS.opal.y,
                 width: GAME_CONSTANTS.PLAYER_WIDTH,
                 height: GAME_CONSTANTS.PLAYER_HEIGHT,
                 speed: GAME_CONSTANTS.PLAYER_SPEED,
@@ -149,9 +150,14 @@ class SwitchGame {
 
             this.floatingTexts = [];
 
+            // Floor changes: fade state while stairs warp the player, and the banner shown after.
+            this.transition = null;
+            this.floorBanner = null;
+            this.currentFloor = null;
+
             this.mapTiles = [];
-            this.mapCols = Math.floor(this.mapWidth / this.tileSize);
-            this.mapRows = Math.floor(this.mapHeight / this.tileSize);
+            this.mapCols = 0;
+            this.mapRows = 0;
 
             this.chests = [];
             this.boulders = [];
@@ -163,6 +169,8 @@ class SwitchGame {
             this.gameState.load();
 
             this.initializeMap();
+            this.signals = new MapSignals(this);
+            this.signals.sync({ announce: false });
 
             this.mapInteractions = new MapInteractions(this);
 
@@ -248,8 +256,7 @@ class SwitchGame {
             this.gameOrchestrator.initialize();
             this.gameOrchestrator.start();
 
-            this.camera.x = this.player.x - this.camera.width / 2;
-            this.camera.y = this.player.y - this.camera.height / 2;
+            this.setCurrentFloor(this.getFloorAt(this.player.x + this.player.width / 2, this.player.y + this.player.height / 2));
             this.gameLoop();
 
             const pc = this.gameState.pendingCombat;
@@ -749,6 +756,9 @@ class SwitchGame {
         const settingsModal = document.getElementById('settingsModal');
         if (settingsModal && settingsModal.style.display === 'block') return;
 
+        // Input is frozen while the stairs fade.
+        if (this.transition) return;
+
         switch(e.code) {
             case 'Space':
                 e.preventDefault();
@@ -877,23 +887,37 @@ class SwitchGame {
 
 
     initializeMap() {
-        const world = buildMap(this.mapRows, this.mapCols);
+        const world = buildMap();
         const t = this.tileSize;
         const scale = (item) => ({ ...item, x: item.x * t, y: item.y * t });
 
+        // The world is every floor side by side; sizes come from it, not from the constants.
+        this.mapCols = world.cols;
+        this.mapRows = world.rows;
+        this.mapWidth = world.cols * t;
+        this.mapHeight = world.rows * t;
+
         this.mapTiles = world.tiles;
-        this.rooms = world.rooms;
+        this.rooms = world.rooms;   // floors, in tile units
+        this.stairs = world.stairs.map(s => ({
+            ...scale(s), arrive: { x: s.arrive.x * t, y: s.arrive.y * t }
+        }));
         this.signs = world.signs.map(scale);
         this.chests = world.chests.map(scale);
         this.obstacles = world.obstacles.map(scale);
         this.fillableChasms = world.chasms.map(scale);
+        this.plates = world.plates.map(scale);
+        this.miasma = world.miasma.map(scale);
+        this.decor = world.decor.map(scale);
 
-        // Cleared obstacles, filled gaps and pushed boulders stay that way.
+        // Cleared obstacles, filled gaps, pushed boulders and latched signals stay that way.
         const saved = this.gameState.mapState || {};
+        this.latchedSignals = new Set(saved.signals || []);
         const cleared = new Set(saved.cleared || []);
         this.obstacles.forEach(o => {
             if (!cleared.has(`${o.x}_${o.y}`)) return;
             if (o.type === 'target') o.hit = true;
+            else if (o.type === 'lever') o.pulled = true;
             else o.broken = true;
         });
         const filled = new Set(saved.filled || []);
@@ -922,16 +946,136 @@ class SwitchGame {
     saveMapState() {
         const id = (o) => `${o.x}_${o.y}`;
         this.gameState.mapState = {
-            cleared: this.obstacles.filter(o => o.broken || o.hit).map(id),
+            cleared: this.obstacles.filter(o => o.broken || o.hit || o.pulled).map(id),
             filled: this.fillableChasms.filter(c => c.filled).map(id),
-            boulders: this.boulders.map(({ x, y }) => ({ x, y }))
+            boulders: this.boulders.map(({ x, y, floor }) => ({ x, y, floor })),
+            signals: [...this.latchedSignals]
         };
         this.gameState.save();
     }
 
+    // ---- Floors ----
+
+    // The floor (tile-unit rect, see this.rooms) that contains a pixel point, or null in the void.
+    getFloorAt(px, py) {
+        const col = px / this.tileSize;
+        const row = py / this.tileSize;
+        return this.rooms.find(f => col >= f.x && col < f.x + f.width && row >= f.y && row < f.y + f.height) || null;
+    }
+
+    // Makes `floor` the current floor. Snaps the camera and resets guards left behind on the old floor.
+    setCurrentFloor(floor) {
+        const from = this.currentFloor;
+        if (!floor || floor === from) return;
+        this.currentFloor = floor;
+        this.mapInteractions.snapCamera();
+        if (from) {
+            this.mapAI.resetAgentsOn(from.id);
+            this.onFloorChanged?.(from, floor);
+        }
+    }
+
+    trackCurrentFloor() {
+        const { player } = this;
+        this.setCurrentFloor(this.getFloorAt(player.x + player.width / 2, player.y + player.height / 2));
+    }
+
+    // ---- Signals (named switches shared by every floor) ----
+
+    // Includes plates that are held down right now (see map/mapSignals.js).
+    isSignalOn(name) {
+        return this.signals.isOn(name);
+    }
+
+    // Latches a signal on for good. Saving is up to the caller (saveMapState).
+    latchSignal(name) {
+        if (!name || this.latchedSignals.has(name)) return;
+        this.latchedSignals.add(name);
+        this.refreshGates();
+    }
+
+    // Recomputes plates and gates, announcing any gate that changed.
+    refreshGates() {
+        this.signals.refreshGates();
+    }
+
+    // ---- Stairs ----
+
+    // Steps onto a stair start a fade. The warp happens at the black point of the fade.
+    checkStairs() {
+        if (this.transition || this.gameOrchestrator.currentMode !== 'map') return;
+        if (this.inCombat || this.showingDialogue || this.inMiniGame || this.playerFrozen) return;
+        if (this.logicPuzzle?.active) return;
+
+        const { player, tileSize: t } = this;
+        const cx = player.x + player.width / 2;
+        const cy = player.y + player.height / 2;
+        const stair = this.stairs.find(s => cx >= s.x && cx < s.x + t && cy >= s.y && cy < s.y + t);
+        if (stair) this.startFloorTransition(stair);
+    }
+
+    startFloorTransition(stair) {
+        this.transition = { phase: 'out', t: 0, duration: GAME_CONSTANTS.FLOOR_FADE_MS, from: stair, to: this.stairs[stair.link] };
+    }
+
+    updateFloorTransition(deltaTime) {
+        const tr = this.transition;
+        tr.t += deltaTime;
+        if (tr.phase === 'out' && tr.t >= GAME_CONSTANTS.FLOOR_FADE_MS) {
+            this.warpToStair(tr.to);
+            tr.phase = 'in';
+            tr.t = 0;
+        } else if (tr.phase === 'in' && tr.t >= GAME_CONSTANTS.FLOOR_FADE_MS) {
+            this.transition = null;
+        }
+    }
+
+    // Puts the player on the landing beside `partner` (the stair they came in through).
+    warpToStair(partner) {
+        const { player, gameState, tileSize: t } = this;
+        const arrive = partner.arrive;
+        const dx = arrive.x - partner.x;
+        const dy = arrive.y - partner.y;
+
+        player.x = arrive.x;
+        player.y = arrive.y;
+        player.isMoving = false;
+        player.animationFrame = 0;
+        // Face away from the stair.
+        player.direction = dy > 0 ? 'down' : dy < 0 ? 'up' : dx > 0 ? 'right' : 'left';
+
+        const pet = this.npcs.find(npc => npc.id === 'pet');
+        if (pet && gameState.petFollowing) {
+            pet.position = { x: player.x, y: player.y };
+            pet.isMoving = false;
+        }
+
+        const currentChar = gameState.getCurrentCharacter();
+        if (currentChar) gameState.characterPositions[currentChar.id] = { x: player.x, y: player.y };
+        gameState.save();
+
+        const floor = this.getFloorAt(arrive.x + t / 2, arrive.y + t / 2);
+        this.setCurrentFloor(floor);
+        this.floorBanner = { label: floor.label, name: floor.name, t: 0, duration: GAME_CONSTANTS.FLOOR_BANNER_MS };
+    }
+
+    updateFloorBanner(deltaTime) {
+        if (!this.floorBanner) return;
+        this.floorBanner.t += deltaTime;
+        if (this.floorBanner.t >= this.floorBanner.duration) this.floorBanner = null;
+    }
+
     update(deltaTime) {
         if (!this.isGameRunning || this.showingSwitchPrompt) return;
+        this.updateFloorBanner(deltaTime);
+        if (this.transition) {
+            this.updateFloorTransition(deltaTime);
+            return;
+        }
         this.gameOrchestrator.update(deltaTime);
+        this.signals.sync({ announce: true });
+        this.trackCurrentFloor();
+        this.checkStairs();
     }
 
     updateAgents() {
@@ -1569,6 +1713,13 @@ class SwitchGame {
             logicPuzzle: this.logicPuzzle,
             interactionTarget: this.showingDialogue ? null : this.interactionTarget,
             rooms: this.rooms,
+            floor: this.currentFloor,
+            stairs: this.stairs,
+            plates: this.plates,
+            miasma: this.miasma,
+            decor: this.decor,
+            transition: this.transition,
+            floorBanner: this.floorBanner,
             signs: this.signs,
             playerBusy: this.showingDialogue,
             gameState: this.gameState

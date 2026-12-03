@@ -35,8 +35,11 @@ export class MapAI {
     updateAgents() {
         if (this.getInCombat()) return;
 
+        // Only guards on the player's floor move or look for the player.
+        const floorId = this.game?.currentFloor?.id;
         for (const agent of this.agents) {
             if (agent.defeated) continue;
+            if (this.game && agent.floor !== floorId) continue;
 
             let isMoving = false;
 
@@ -302,6 +305,30 @@ export class MapAI {
                 }
                 break;
         }
+    }
+
+    // Guards that were chasing or alerted when the player left their floor go back to their post.
+    resetAgentsOn(floorId) {
+        if (!this.game) return;
+        const gs = this.game.gameState;
+        let changed = false;
+        for (const agent of this.agents) {
+            if (agent.floor !== floorId || (!agent.alerted && !agent.chasing)) continue;
+            const key = this._agentKey(agent);
+            agent.alerted = false;
+            agent.chasing = false;
+            agent.alertTime = undefined;
+            agent.encounterStarted = false;
+            agent.stuckCounter = 0;
+            agent.x = agent.spawnX;
+            agent.y = agent.spawnY;
+            agent.patrolIndex = 0;
+            agent.patrolReverse = false;
+            gs.alertedAgents = (gs.alertedAgents || []).filter(k => k !== key);
+            gs.chasingAgents = (gs.chasingAgents || []).filter(k => k !== key);
+            changed = true;
+        }
+        if (changed) gs.save();
     }
 
     _agentKey(agent) {

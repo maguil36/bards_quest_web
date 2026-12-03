@@ -28,16 +28,27 @@ class GameRenderer {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
+    // Only the current floor is drawn. Objects carry their floor id.
+    const floor = gameState.floor;
+    const onFloor = (list = []) => (floor ? list.filter(o => o.floor === floor.id) : list);
+    const decor = onFloor(gameState.decor);
+
     this.drawBackground(ctx, canvas, camera);
-    this.drawMapTiles(ctx, canvas, camera, mapTiles, mapCols, mapRows, gameState.rooms);
-    this.drawFillableChasms(ctx, canvas, camera, fillableChasms);
-    this.drawBoulders(ctx, canvas, camera, boulders);
-    this.drawObstacles(ctx, canvas, camera, obstacles);
-    this.drawChests(ctx, canvas, camera, chests);
-    this.drawSigns(ctx, camera, gameState.signs);
+    if (floor && floor.id === 'skia') this.drawSkaiaOrb(ctx, camera, floor);
+    this.drawMapTiles(ctx, canvas, camera, mapTiles, mapCols, mapRows, gameState.rooms, floor);
+    this.drawCarpets(ctx, camera, decor);
+    this.drawMiasma(ctx, canvas, camera, onFloor(gameState.miasma));
+    this.drawPlates(ctx, canvas, camera, onFloor(gameState.plates));
+    this.drawStairs(ctx, canvas, camera, onFloor(gameState.stairs));
+    this.drawFillableChasms(ctx, canvas, camera, onFloor(fillableChasms));
+    this.drawBoulders(ctx, canvas, camera, onFloor(boulders));
+    this.drawObstacles(ctx, canvas, camera, onFloor(obstacles));
+    this.drawLamps(ctx, camera, decor);
+    this.drawChests(ctx, canvas, camera, onFloor(chests));
+    this.drawSigns(ctx, camera, onFloor(gameState.signs));
     this.drawItems(ctx, canvas, camera, gameState.gameState);
     this.drawNPCs(ctx, canvas, camera, npcs, sprites);
-    this.drawAgents(ctx, canvas, camera, agents, sprites);
+    this.drawAgents(ctx, canvas, camera, onFloor(agents), sprites);
     this.drawPlayer(ctx, canvas, camera, player, sprites, gameState.gameState);
     this.drawInteractionPrompt(ctx, camera, gameState.interactionTarget);
     this.drawRoomHud(ctx, canvas, gameState);
@@ -50,6 +61,10 @@ class GameRenderer {
     if (logicPuzzle && logicPuzzle.active) {
       logicPuzzle.render();
     }
+
+    // Stair fade and floor banner sit above the world (DOM modals sit above the canvas).
+    this.drawFloorBanner(ctx, canvas, gameState.floorBanner);
+    this.drawTransition(ctx, canvas, gameState.transition);
   }
 
   // The void around the towers: stars and two depths of distant Derse spires.
@@ -81,12 +96,17 @@ class GameRenderer {
     }
   }
 
-  drawMapTiles(ctx, canvas, camera, mapTiles, mapCols, mapRows, rooms = []) {
+  drawMapTiles(ctx, canvas, camera, mapTiles, mapCols, mapRows, rooms = [], floor = null) {
     const t = this.tileSize;
-    const startCol = Math.max(0, Math.floor(camera.x / t));
-    const endCol = Math.min(mapCols, Math.ceil((camera.x + canvas.width) / t));
-    const startRow = Math.max(0, Math.floor(camera.y / t));
-    const endRow = Math.min(mapRows, Math.ceil((camera.y + canvas.height) / t));
+    // Tiles outside the current floor are void, which the backdrop already covers.
+    const minCol = floor ? floor.x : 0;
+    const minRow = floor ? floor.y : 0;
+    const maxCol = Math.min(mapCols, floor ? floor.x + floor.width : mapCols);
+    const maxRow = Math.min(mapRows, floor ? floor.y + floor.height : mapRows);
+    const startCol = Math.max(minCol, Math.floor(camera.x / t));
+    const endCol = Math.min(maxCol, Math.ceil((camera.x + canvas.width) / t));
+    const startRow = Math.max(minRow, Math.floor(camera.y / t));
+    const endRow = Math.min(maxRow, Math.ceil((camera.y + canvas.height) / t));
 
     for (let row = startRow; row < endRow; row++) {
       for (let col = startCol; col < endCol; col++) {
@@ -130,9 +150,217 @@ class GameRenderer {
     }
   }
 
+  // The Skaia orb hangs in the observatory well. Drawn under the floor tiles, so it shows through the void.
+  drawSkaiaOrb(ctx, camera, floor) {
+    const t = this.tileSize;
+    const cx = (floor.x + floor.width / 2) * t - camera.x;
+    const cy = (floor.y + floor.height / 2) * t - camera.y;
+    const now = Date.now() / 1000;
+
+    const glow = ctx.createRadialGradient(cx, cy, 10, cx, cy, 190);
+    glow.addColorStop(0, 'rgba(255, 252, 230, 0.95)');
+    glow.addColorStop(0.18, 'rgba(255, 226, 150, 0.85)');
+    glow.addColorStop(0.45, 'rgba(120, 170, 255, 0.45)');
+    glow.addColorStop(1, 'rgba(40, 60, 170, 0)');
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 190, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.lineWidth = 6;
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = i % 2 ? 'rgba(244, 200, 90, 0.7)' : 'rgba(150, 200, 255, 0.6)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, 70 + i * 28, 22 + i * 10, now * (0.5 + i * 0.2) + i, 0, Math.PI * 1.6);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fffdf0';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Royal purple runners with thin gold edges where they stop.
+  drawCarpets(ctx, camera, decor) {
+    const t = this.tileSize;
+    const carpet = new Set(decor.filter(d => d.type === 'carpet').map(d => `${d.x},${d.y}`));
+    for (const d of decor) {
+      if (d.type !== 'carpet') continue;
+      const x = Math.floor(d.x - camera.x);
+      const y = Math.floor(d.y - camera.y);
+      const has = (dx, dy) => carpet.has(`${d.x + dx * t},${d.y + dy * t}`);
+      ctx.fillStyle = '#5b1f7e';
+      ctx.fillRect(x, y, t, t);
+      ctx.fillStyle = '#6f2c96';
+      ctx.fillRect(x + 4, y + 4, t - 8, t - 8);
+      ctx.fillStyle = '#d9a441';
+      ctx.fillRect(x + t / 2 - 1, y + t / 2 - 1, 2, 2);
+      if (!has(0, -1)) ctx.fillRect(x, y, t, 2);
+      if (!has(0, 1)) ctx.fillRect(x, y + t - 2, t, 2);
+      if (!has(-1, 0)) ctx.fillRect(x, y, 2, t);
+      if (!has(1, 0)) ctx.fillRect(x + t - 2, y, 2, t);
+    }
+  }
+
+  // A violet-flame brazier on the wall tile, with a soft glow.
+  drawLamps(ctx, camera, decor) {
+    const t = this.tileSize;
+    const flicker = Math.sin(Date.now() / 120) * 1.5;
+    for (const d of decor) {
+      if (d.type !== 'lamp') continue;
+      const x = Math.floor(d.x - camera.x);
+      const y = Math.floor(d.y - camera.y);
+      const cx = x + t / 2;
+
+      const glow = ctx.createRadialGradient(cx, y + 12, 2, cx, y + 12, 26);
+      glow.addColorStop(0, 'rgba(180, 110, 255, 0.5)');
+      glow.addColorStop(1, 'rgba(180, 110, 255, 0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(cx - 26, y - 14, 52, 52);
+
+      ctx.fillStyle = '#3a2a16';
+      ctx.fillRect(x + 13, y + 26, 6, 4);
+      ctx.fillStyle = '#d9a441';
+      ctx.fillRect(x + 8, y + 19, 16, 3);
+      ctx.fillRect(x + 9, y + 22, 14, 2);
+
+      ctx.fillStyle = '#8a3fd6';
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 3 + flicker);
+      ctx.quadraticCurveTo(cx + 8, y + 12, cx, y + 19);
+      ctx.quadraticCurveTo(cx - 8, y + 12, cx, y + 3 + flicker);
+      ctx.fill();
+      ctx.fillStyle = '#e7c8ff';
+      ctx.beginPath();
+      ctx.moveTo(cx, y + 9);
+      ctx.quadraticCurveTo(cx + 3, y + 13, cx, y + 17);
+      ctx.quadraticCurveTo(cx - 3, y + 13, cx, y + 9);
+      ctx.fill();
+    }
+  }
+
+  // Up: steps climb toward a lit top. Down: steps sink into darkness.
+  drawStairs(ctx, canvas, camera, stairs) {
+    const t = this.tileSize;
+    for (const s of stairs) {
+      const x = Math.floor(s.x - camera.x);
+      const y = Math.floor(s.y - camera.y);
+      if (!this.onScreen(canvas, x, y)) continue;
+      const rect = (color, dx, dy, w, h) => { ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, w, h); };
+
+      if (s.dir === 'up') {
+        rect('#1a0b33', 0, 0, t, t);
+        ['#2d1650', '#43267a', '#5c3a9c', '#7a55bb'].forEach((color, i) => {
+          rect(color, 2 + i * 3, t - 8 * (i + 1), t - 4 - i * 6, 8);
+        });
+        rect('#f4c85a', 2, 0, t - 4, 2);
+      } else {
+        ['#4a2a80', '#2e1856', '#1c0c38', '#0a0414'].forEach((color, i) => {
+          rect(color, 2 + i * 3, i * 8, t - 4 - i * 6, 8);
+        });
+      }
+      rect('#d9a441', 0, 0, 2, t);
+      rect('#d9a441', t - 2, 0, 2, t);
+    }
+  }
+
+  // Stone squares with a rune. Glows gold while something holds them down.
+  drawPlates(ctx, canvas, camera, plates) {
+    const t = this.tileSize;
+    for (const p of plates) {
+      const x = Math.floor(p.x - camera.x);
+      const y = Math.floor(p.y - camera.y);
+      if (!this.onScreen(canvas, x, y)) continue;
+      const rect = (color, dx, dy, w, h) => { ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, w, h); };
+      const pressed = !!p.pressed;
+
+      rect('#1b1426', 2, 2, t - 4, t - 4);
+      rect(pressed ? '#7a5a22' : '#4d4262', 4, 4, t - 8, t - 8);
+      rect('#2b2236', 4, t / 2 - 1, t - 8, 1);
+
+      ctx.save();
+      ctx.strokeStyle = pressed ? '#ffe39a' : '#9a86b8';
+      ctx.lineWidth = 2;
+      if (pressed) {
+        ctx.shadowColor = '#f4c85a';
+        ctx.shadowBlur = 12;
+      }
+      ctx.beginPath();
+      ctx.moveTo(x + t / 2, y + 8);
+      ctx.lineTo(x + t - 8, y + t / 2);
+      ctx.lineTo(x + t / 2, y + t - 8);
+      ctx.lineTo(x + 8, y + t / 2);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // Dark green-black fog that drifts over its tile.
+  drawMiasma(ctx, canvas, camera, miasma) {
+    const t = this.tileSize;
+    const now = Date.now() / 900;
+    for (const m of miasma) {
+      const x = Math.floor(m.x - camera.x);
+      const y = Math.floor(m.y - camera.y);
+      if (!this.onScreen(canvas, x, y)) continue;
+      ctx.fillStyle = 'rgba(8, 24, 14, 0.85)';
+      ctx.fillRect(x, y, t, t);
+      for (let i = 0; i < 3; i++) {
+        const phase = now + i * 2.1 + (m.x + m.y) * 0.05;
+        const bx = x + t / 2 + Math.cos(phase) * 6;
+        const by = y + t / 2 + Math.sin(phase * 1.3) * 6;
+        ctx.fillStyle = i % 2 ? 'rgba(40, 110, 60, 0.35)' : 'rgba(20, 70, 40, 0.4)';
+        ctx.beginPath();
+        ctx.arc(bx, by, 9 + i * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+
   onScreen(canvas, x, y) {
     const t = this.tileSize;
     return x > -t && x < canvas.width && y > -t && y < canvas.height;
+  }
+
+  // Black-out for the stair fade. Fades out to black, then back in.
+  drawTransition(ctx, canvas, tr) {
+    if (!tr) return;
+    const p = Math.min(1, tr.t / tr.duration);
+    const alpha = tr.phase === 'out' ? p : 1 - p;
+    if (alpha <= 0) return;
+    ctx.fillStyle = `rgba(0, 0, 0, ${alpha})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  // Floor name card shown after a stair warp: fades in, holds, fades out.
+  drawFloorBanner(ctx, canvas, banner) {
+    if (!banner) return;
+    const alpha = Math.min(1, banner.t / 200, (banner.duration - banner.t) / 400);
+    if (alpha <= 0) return;
+    const w = 320;
+    const h = 56;
+    const x = (canvas.width - w) / 2;
+    const y = 44;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(11, 2, 20, 0.9)';
+    ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = '#d9a441';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    const repeated = banner.label.includes(banner.name);
+    if (!repeated) {
+      ctx.fillStyle = '#d9a441';
+      ctx.font = '12px monospace';
+      ctx.fillText(banner.label, canvas.width / 2, y + 16);
+    }
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px monospace';
+    ctx.fillText(banner.name, canvas.width / 2, repeated ? y + h / 2 : y + 38);
+    ctx.restore();
   }
 
   drawFillableChasms(ctx, canvas, camera, chasms) {
@@ -207,10 +435,48 @@ class GameRenderer {
         ctx.stroke();
         rect('#5b584c', 8, 10, 5, 5);
         rect('#5b584c', 20, 20, 5, 5);
+      } else if (o.type === 'gate' && o.open) {
+        // Open: the floor shows through, with recessed grooves.
+        rect('rgba(10, 4, 20, 0.45)', 0, 0, t, t);
+        for (let i = 4; i < t; i += 8) rect('#0b0416', i, 2, 2, t - 4);
       } else if (o.type === 'gate') {
-        rect('#d9a441', 0, 3, t, 4);
-        rect('#d9a441', 0, t - 8, t, 4);
-        for (let i = 3; i < t; i += 8) rect('#f4c85a', i, 0, 3, t);
+        // Closed: an iron portcullis with a gold top rail.
+        rect('#d9a441', 0, 0, t, 3);
+        rect('#5d5a6c', 0, 14, t, 3);
+        for (let i = 2; i < t; i += 8) {
+          rect('#8d8a9c', i, 3, 3, t - 3);
+          rect('#c8c3d6', i, 3, 1, t - 3);
+        }
+      } else if (o.type === 'lever') {
+        const up = !!o.pulled;
+        const hx = x + (up ? 24 : 8);
+        rect('#1d1030', 6, 22, 20, 8);
+        rect('#5d4a82', 4, 28, 24, 3);
+        ctx.strokeStyle = up ? '#f4c85a' : '#9a86b8';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x + 16, y + 22);
+        ctx.lineTo(hx, y + 6);
+        ctx.stroke();
+        ctx.fillStyle = up ? '#ffe39a' : '#d9d0ec';
+        ctx.beginPath();
+        ctx.arc(hx, y + 6, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (o.type === 'seal') {
+        // Mind seal: a green glyph door.
+        rect('#06170e', 1, 1, t - 2, t - 2);
+        rect('#1f5a3a', 3, 3, t - 6, t - 6);
+        ctx.strokeStyle = '#5fe39b';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x + 16, y + 16, 9, 0, Math.PI * 2);
+        ctx.moveTo(x + 20, y + 16);
+        ctx.arc(x + 16, y + 16, 4, 0, Math.PI * 2);
+        ctx.moveTo(x + 16, y + 3);
+        ctx.lineTo(x + 16, y + 29);
+        ctx.moveTo(x + 3, y + 16);
+        ctx.lineTo(x + 29, y + 16);
+        ctx.stroke();
       } else {
         rect('#2a1448', 13, 18, 6, 14);
         for (const [color, r] of [['#fff', 14], ['#f2a400', 10], ['#fff', 6], ['#f2a400', 3]]) {
@@ -256,13 +522,10 @@ class GameRenderer {
     }
   }
 
-  // Room name, grist, and the text of any plaque the player is standing beside.
+  // Floor label and name, grist, and the text of any plaque the player is standing beside.
   drawRoomHud(ctx, canvas, state) {
-    const { player, rooms = [], signs = [], gameState, playerBusy } = state;
+    const { player, floor, signs = [], gameState, playerBusy } = state;
     if (playerBusy) return;
-    const col = player.x / this.tileSize;
-    const row = player.y / this.tileSize;
-    const room = rooms.find(r => col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height);
 
     ctx.save();
     ctx.textAlign = 'left';
@@ -276,7 +539,10 @@ class GameRenderer {
       ctx.fillStyle = '#f4c85a';
       ctx.fillText(text, left + 8, y + 12);
     };
-    if (room) panel(room.warded ? `${room.name}  [warded]` : room.name, 8, 8);
+    if (floor) {
+      const title = floor.label.includes(floor.name) ? floor.label : `${floor.label} — ${floor.name}`;
+      panel(floor.warded ? `${title}  [warded]` : title, 8, 8);
+    }
     panel(`Grist ${gameState.grist}`, canvas.width - 8, 8, 'right');
 
     const sign = signs.find(s => Math.hypot(player.x - s.x, player.y - s.y) < this.tileSize * 1.6);

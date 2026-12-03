@@ -1,4 +1,18 @@
 import { getInteractionRange } from '../constants.js';
+import { TILE } from './mapData.js';
+import { centreTile } from './mapSignals.js';
+
+const TELEPORT_RANGE = 5; // tiles, between tile centres
+
+// Obstacles SPACE acts on when the player is near them. Targets are handled by line of sight.
+const SPACE_OBSTACLES = ['rubble', 'growth', 'gate', 'lever', 'seal'];
+// [who may act, floating text on success, hint for anyone else]. Gates have no one: a signal opens them.
+const RULES = {
+    rubble: ['alexis', 'Smashed!', 'Needs raw strength (Alexis)'],
+    growth: ['chloe', 'It blooms and parts', 'Needs a Life player (Chloe)'],
+    gate: [null, '', 'Sealed. Look for a target'],
+    seal: ['austine', 'The seal unravels', 'A mind-lock. Austine could read it.'],
+};
 
 export class MapInteractions {
     constructor(game) {
@@ -47,6 +61,22 @@ export class MapInteractions {
             this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, 'Cannot teleport while being watched!', '#ff6666');
             return;
         }
+        if (this.game.getFloorAt(targetX, targetY) !== this.game.currentFloor) {
+            this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, 'Too far', '#ff6666');
+            return;
+        }
+
+        const { player, tileSize: t } = this.game;
+        const from = centreTile({ x: player.x, y: player.y, w: player.width, h: player.height }, t);
+        const to = { col: Math.floor(targetX / t), row: Math.floor(targetY / t) };
+        if (Math.hypot(to.col - from.col, to.row - from.row) > TELEPORT_RANGE) {
+            this.game.showFloatingText(player.x, player.y - 40, 'Too far to teleport', '#ff6666');
+            return;
+        }
+        if (!this.clearLine(from, to)) {
+            this.game.showFloatingText(player.x, player.y - 40, "Can't see there", '#ff6666');
+            return;
+        }
 
         const centerOffsetX = this.game.player.width / 2;
         const centerOffsetY = this.game.player.height / 2;
@@ -88,14 +118,7 @@ export class MapInteractions {
             }
         }
 
-        for (const boulder of this.game.boulders) {
-            if (newX < boulder.x + this.game.tileSize + safetyMargin &&
-                newX + this.game.player.width > boulder.x - safetyMargin &&
-                newY < boulder.y + this.game.tileSize + safetyMargin &&
-                newY + this.game.player.height > boulder.y - safetyMargin) {
-                return false;
-            }
-        }
+        if (this.solidAt(newX, newY, this.game.player.width, this.game.player.height, safetyMargin)) return false;
 
         for (const npc of this.game.npcs) {
             if (npc && npc.position && npc.id !== 'pet') {
@@ -119,29 +142,30 @@ export class MapInteractions {
             }
         }
 
-        for (const chasm of this.game.fillableChasms) {
-            if (!chasm.filled) {
-                if (newX < chasm.x + this.game.tileSize + safetyMargin &&
-                    newX + this.game.player.width > chasm.x - safetyMargin &&
-                    newY < chasm.y + this.game.tileSize + safetyMargin &&
-                    newY + this.game.player.height > chasm.y - safetyMargin) {
-                    return false;
-                }
-            }
-        }
-
-        for (const obstacle of this.game.obstacles) {
-            if (!obstacle.broken) {
-                if (newX < obstacle.x + this.game.tileSize + safetyMargin &&
-                    newX + this.game.player.width > obstacle.x - safetyMargin &&
-                    newY < obstacle.y + this.game.tileSize + safetyMargin &&
-                    newY + this.game.player.height > obstacle.y - safetyMargin) {
-                    return false;
-                }
-            }
-        }
-
         return true;
+    }
+
+    // A gate is solid until it opens. Rubble, growth, levers, targets and seals are solid until broken or hit.
+    isSolidObstacle(o) {
+        if (o.broken) return false;
+        if (o.type === 'gate') return o.open !== true;
+        return true;
+    }
+
+    // Anything on the current floor that stops the player (or a guard) in the box x,y,w,h.
+    // Walkable on purpose: stairs and plates. Miasma stops everyone except Tyson.
+    solidAt(x, y, w, h, margin = 0) {
+        const { tileSize: t, boulders, obstacles, fillableChasms, chests, signs, miasma } = this.game;
+        const hit = (o) => x < o.x + t + margin && x + w > o.x - margin &&
+            y < o.y + t + margin && y + h > o.y - margin;
+
+        if (boulders.some(hit)) return true;
+        if (obstacles.some(o => this.isSolidObstacle(o) && hit(o))) return true;
+        if (fillableChasms.some(c => !c.filled && hit(c))) return true;
+        if (chests.some(c => !c.opened && hit(c))) return true;
+        if (signs.some(hit)) return true;
+        if (this.game.gameState.getCurrentCharacter()?.id !== 'tyson' && miasma.some(hit)) return true;
+        return false;
     }
 
     handleGristCreation(worldX, worldY) {
@@ -321,43 +345,117 @@ export class MapInteractions {
         return false;
     }
 
-    // Alexis smashes rubble, Chloe revives dead growth, Nicholas shoots targets.
+    // Alexis smashes rubble, Chloe revives growth, Austine opens seals, anyone pulls levers,
+    // Nicholas shoots targets in line with him.
     handleObstacleInteraction(currentChar, interactionRange) {
         const { player, obstacles, tileSize } = this.game;
         const say = (o, text, color) => this.game.showFloatingText(o.x + tileSize / 2, o.y, text, color);
         const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < interactionRange;
 
-        const target = obstacles.find(o => o.type === 'target' && !o.hit &&
-            Math.abs(player.x - o.x) < tileSize && Math.abs(player.y - o.y) < tileSize * 6);
-        if (target) {
-            if (currentChar.id !== 'nicholas') {
-                say(target, 'Needs an archer (Nicholas)', '#ff6666');
-                return true;
-            }
+        const target = this.targetInLine();
+        if (target && currentChar.id === 'nicholas') {
             target.hit = true;
-            obstacles.filter(o => o.type === 'gate' && o.room === target.room).forEach(o => { o.broken = true; });
-            say(target, 'Bullseye! A gate opens', '#f2a400');
+            this.game.latchSignal(target.signal);
+            say(target, 'Bullseye!', '#f2a400');
             this.game.saveMapState();
             return true;
         }
 
-        const rules = {
-            rubble: ['alexis', 'Smashed!', 'Needs raw strength (Alexis)'],
-            growth: ['chloe', 'It blooms and parts', 'Needs a Life player (Chloe)'],
-            gate: [null, '', 'Sealed. Look for a target']
-        };
-        const obstacle = obstacles.find(o => !o.broken && rules[o.type] && near(o));
-        if (!obstacle) return false;
+        const obstacle = obstacles.find(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) &&
+            !(o.type === 'lever' && o.pulled) && near(o));
+        if (obstacle) {
+            if (obstacle.type === 'lever') {
+                obstacle.pulled = true;
+                this.game.latchSignal(obstacle.signal);
+                say(obstacle, 'Lever pulled', '#f4c85a');
+                this.game.saveMapState();
+                return true;
+            }
 
-        const [who, done, hint] = rules[obstacle.type];
-        if (currentChar.id !== who) {
-            say(obstacle, hint, '#ff6666');
+            const [who, done, hint] = RULES[obstacle.type];
+            if (currentChar.id !== who) {
+                say(obstacle, hint, '#ff6666');
+                return true;
+            }
+            obstacle.broken = true;
+            this.game.latchSignal(obstacle.signal);
+            say(obstacle, done, '#a0e080');
+            this.game.saveMapState();
             return true;
         }
-        obstacle.broken = true;
-        say(obstacle, done, '#a0e080');
-        this.game.saveMapState();
-        return true;
+
+        if (target) {
+            say(target, 'A target. Nicholas could hit that.', '#ff6666');
+            return true;
+        }
+        return false;
+    }
+
+    // Is a tile a wall, closed gate, unbroken obstacle, boulder, unopened chest or sign? Those stop
+    // a shot or a teleport line. Void, gaps, miasma and plates do not.
+    blocksSight(col, row) {
+        const { mapTiles, mapRows, mapCols, tileSize: t, boulders, chests, signs, obstacles } = this.game;
+        if (row < 0 || row >= mapRows || col < 0 || col >= mapCols) return true;
+        if (mapTiles[row][col] === TILE.WALL) return true;
+        const at = (o) => Math.round(o.x / t) === col && Math.round(o.y / t) === row;
+        return boulders.some(at) ||
+            obstacles.some(o => this.isSolidObstacle(o) && at(o)) ||
+            chests.some(c => !c.opened && at(c)) ||
+            signs.some(at);
+    }
+
+    // Bresenham line between two tiles: true when no tile strictly between them blocks sight.
+    clearLine(from, to) {
+        let x = from.col;
+        let y = from.row;
+        const dx = Math.abs(to.col - x);
+        const dy = -Math.abs(to.row - y);
+        const sx = x < to.col ? 1 : -1;
+        const sy = y < to.row ? 1 : -1;
+        let err = dx + dy;
+        for (;;) {
+            if (x === to.col && y === to.row) return true;
+            const e2 = 2 * err;
+            if (e2 >= dy) { err += dy; x += sx; }
+            if (e2 <= dx) { err += dx; y += sy; }
+            if (x === to.col && y === to.row) return true;
+            if (this.blocksSight(x, y)) return false;
+        }
+    }
+
+    // The nearest unhit target on this floor in the player's row or column with a clear line, or null.
+    targetInLine() {
+        const { player, obstacles, tileSize: t, currentFloor } = this.game;
+        const me = centreTile({ x: player.x, y: player.y, w: player.width, h: player.height }, t);
+        let best = null;
+        let bestDistance = Infinity;
+        for (const o of obstacles) {
+            if (o.type !== 'target' || o.hit || o.floor !== currentFloor?.id) continue;
+            const to = { col: Math.round(o.x / t), row: Math.round(o.y / t) };
+            if (to.col !== me.col && to.row !== me.row) continue;
+            const distance = Math.abs(to.col - me.col) + Math.abs(to.row - me.row);
+            if (distance < bestDistance && this.clearLine(me, to)) {
+                best = o;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    // The SPACE prompt for a lever, seal or target the current character can act on, or null.
+    signalPrompt(charId) {
+        const { player, obstacles, tileSize: t } = this.game;
+        const range = getInteractionRange();
+        const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < range;
+        const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
+
+        const lever = obstacles.find(o => o.type === 'lever' && !o.pulled && near(o));
+        if (lever) return at(lever, 'SPACE: Pull');
+        const seal = obstacles.find(o => o.type === 'seal' && !o.broken && near(o));
+        if (seal && charId === 'austine') return at(seal, 'SPACE: Read seal');
+        const target = charId === 'nicholas' ? this.targetInLine() : null;
+        if (target) return at(target, 'SPACE: Shoot');
+        return null;
     }
 
     handleChasmInteraction(currentChar, interactionRange) {
@@ -436,7 +534,7 @@ export class MapInteractions {
             return;
         }
 
-        if (this.game.inCombat) {
+        if (this.game.inCombat || this.game.transition) {
             return;
         }
 
@@ -519,36 +617,7 @@ export class MapInteractions {
             }
         }
 
-        for (const boulder of this.game.boulders) {
-            if (x < boulder.x + this.game.tileSize &&
-                x + width > boulder.x &&
-                y < boulder.y + this.game.tileSize &&
-                y + height > boulder.y) {
-                return true;
-            }
-        }
-
-        for (const obstacle of this.game.obstacles) {
-            if (!obstacle.broken) {
-                if (x < obstacle.x + this.game.tileSize &&
-                    x + width > obstacle.x &&
-                    y < obstacle.y + this.game.tileSize &&
-                    y + height > obstacle.y) {
-                    return true;
-                }
-            }
-        }
-
-        for (const chasm of this.game.fillableChasms) {
-            if (!chasm.filled) {
-                if (x < chasm.x + this.game.tileSize &&
-                    x + width > chasm.x &&
-                    y < chasm.y + this.game.tileSize &&
-                    y + height > chasm.y) {
-                    return true;
-                }
-            }
-        }
+        if (this.solidAt(x, y, width, height)) return true;
 
         for (const npc of this.game.npcs) {
             if (npc && npc.position && npc.id !== 'pet') {
@@ -588,7 +657,7 @@ export class MapInteractions {
     }
 
     updatePlayerMovement() {
-        if (this.game.inCombat) return;
+        if (this.game.inCombat || this.game.transition) return;
         if (this.game.dialogueManager.showingMenu) return;
         if (this.game.playerFrozen) return;
 
@@ -659,11 +728,10 @@ export class MapInteractions {
             }
         }
 
+        if (this.solidAt(x, y, player.width, player.height)) return true;
+
         const hits = (ox, oy) => x < ox + tileSize && x + player.width > ox && y < oy + tileSize && y + player.height > oy;
-        return this.game.boulders.some(b => hits(b.x, b.y)) ||
-            this.game.obstacles.some(o => !o.broken && hits(o.x, o.y)) ||
-            this.game.fillableChasms.some(c => !c.filled && hits(c.x, c.y)) ||
-            this.game.npcs.some(n => n.position && n.id !== 'pet' && hits(n.position.x, n.position.y)) ||
+        return this.game.npcs.some(n => n.position && n.id !== 'pet' && hits(n.position.x, n.position.y)) ||
             this.game.agents.some(a => !a.defeated && hits(a.x, a.y));
     }
 
@@ -693,12 +761,15 @@ export class MapInteractions {
         const toX = boulder.x + pushX;
         const toY = boulder.y + pushY;
         const occupies = (o) => o.x === toX && o.y === toY;
-        const free = this.game.mapTiles[toY / t]?.[toX / t] === 0 &&
+        // Floor only: void, stairs, miasma, gaps, chests, signs, closed gates and other obstacles stop it.
+        const free = this.game.mapTiles[toY / t]?.[toX / t] === TILE.FLOOR &&
             !boulders.some(occupies) &&
             !this.game.chests.some(c => !c.opened && occupies(c)) &&
             !this.game.signs.some(occupies) &&
-            !this.game.obstacles.some(o => !o.broken && occupies(o)) &&
-            !this.game.fillableChasms.some(occupies);
+            !this.game.obstacles.some(o => this.isSolidObstacle(o) && occupies(o)) &&
+            !this.game.fillableChasms.some(occupies) &&
+            !this.game.stairs.some(occupies) &&
+            !this.game.miasma.some(occupies);
         if (!free) return;
 
         this.game.boulderPushing = true;
@@ -726,18 +797,35 @@ export class MapInteractions {
         return room ? room.id : null;
     }
 
+    // Where the camera wants to be: centred on the player, kept inside the current floor.
+    // A floor smaller than the view is centred on that axis.
+    cameraTarget() {
+        const { player, camera, currentFloor: floor, tileSize: t } = this.game;
+        const centerX = player.x + player.width / 2;
+        const centerY = player.y + player.height / 2;
+        const box = floor
+            ? { x: floor.x * t, y: floor.y * t, w: floor.width * t, h: floor.height * t }
+            : { x: 0, y: 0, w: this.game.mapWidth, h: this.game.mapHeight };
+        const fit = (value, start, size, view) => (size <= view
+            ? start + size / 2 - view / 2
+            : Math.max(start, Math.min(start + size - view, value)));
+        return {
+            x: fit(centerX - camera.width / 2, box.x, box.w, camera.width),
+            y: fit(centerY - camera.height / 2, box.y, box.h, camera.height),
+        };
+    }
+
+    // Jumps the camera to its target (used when the floor changes, so there is no slide across).
+    snapCamera() {
+        const target = this.cameraTarget();
+        this.game.camera.x = target.x;
+        this.game.camera.y = target.y;
+    }
+
     updateCamera() {
-        const centerX = this.game.player.x + this.game.player.width / 2;
-        const centerY = this.game.player.y + this.game.player.height / 2;
-
-        let targetCameraX = centerX - this.game.camera.width / 2;
-        let targetCameraY = centerY - this.game.camera.height / 2;
-
-        targetCameraX = Math.max(0, Math.min(this.game.mapWidth - this.game.camera.width, targetCameraX));
-        targetCameraY = Math.max(0, Math.min(this.game.mapHeight - this.game.camera.height, targetCameraY));
-
-        this.game.camera.x += (targetCameraX - this.game.camera.x) * 0.1;
-        this.game.camera.y += (targetCameraY - this.game.camera.y) * 0.1;
+        const target = this.cameraTarget();
+        this.game.camera.x += (target.x - this.game.camera.x) * 0.1;
+        this.game.camera.y += (target.y - this.game.camera.y) * 0.1;
     }
 
     // Records what SPACE would act on, so the renderer can show a prompt.
@@ -762,6 +850,10 @@ export class MapInteractions {
             if (chest) {
                 target = { x: chest.x + tileSize / 2, y: chest.y + tileSize + 4, label: 'SPACE: Open' };
             }
+        }
+
+        if (!target) {
+            target = this.signalPrompt(gameState.currentCharacter);
         }
 
         this.game.interactionTarget = target;
