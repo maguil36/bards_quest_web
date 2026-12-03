@@ -1,11 +1,13 @@
 import { getInteractionRange } from '../constants.js';
 import { TILE } from './mapData.js';
 import { centreTile } from './mapSignals.js';
+import { petIsFollowing, freePet } from './mapPet.js';
 
 const TELEPORT_RANGE = 5; // tiles, between tile centres
 
 // Obstacles SPACE acts on when the player is near them. Targets are handled by line of sight.
-const SPACE_OBSTACLES = ['rubble', 'growth', 'gate', 'lever', 'seal'];
+// Reset stones are handled by resetStones(), not by RULES.
+const SPACE_OBSTACLES = ['rubble', 'growth', 'gate', 'lever', 'seal', 'reset'];
 // [who may act, floating text on success, hint for anyone else]. Gates have no one: a signal opens them.
 const RULES = {
     rubble: ['alexis', 'Smashed!', 'Needs raw strength (Alexis)'],
@@ -155,13 +157,14 @@ export class MapInteractions {
     // Anything on the current floor that stops the player (or a guard) in the box x,y,w,h.
     // Walkable on purpose: stairs and plates. Miasma stops everyone except Tyson.
     solidAt(x, y, w, h, margin = 0) {
-        const { tileSize: t, boulders, obstacles, fillableChasms, chests, signs, miasma } = this.game;
+        const { tileSize: t, boulders, obstacles, fillableChasms, holes, chests, signs, miasma } = this.game;
         const hit = (o) => x < o.x + t + margin && x + w > o.x - margin &&
             y < o.y + t + margin && y + h > o.y - margin;
 
         if (boulders.some(hit)) return true;
         if (obstacles.some(o => this.isSolidObstacle(o) && hit(o))) return true;
         if (fillableChasms.some(c => !c.filled && hit(c))) return true;
+        if (holes.some(h => !h.filled && hit(h))) return true;
         if (chests.some(c => !c.opened && hit(c))) return true;
         if (signs.some(hit)) return true;
         if (this.game.gameState.getCurrentCharacter()?.id !== 'tyson' && miasma.some(hit)) return true;
@@ -372,6 +375,11 @@ export class MapInteractions {
                 return true;
             }
 
+            if (obstacle.type === 'reset') {
+                this.resetStones(obstacle);
+                return true;
+            }
+
             const [who, done, hint] = RULES[obstacle.type];
             if (currentChar.id !== who) {
                 say(obstacle, hint, '#ff6666');
@@ -389,6 +397,40 @@ export class MapInteractions {
             return true;
         }
         return false;
+    }
+
+    // SPACE at the reset stone: every boulder on its floor goes back to its start and every hole there
+    // opens again. Refused while anyone (player or NPC, the pet included) stands on a start or a hole.
+    resetStones(stone) {
+        const { player, npcs, boulders, holes, boulderStarts, tileSize: t } = this.game;
+        const floor = stone.floor;
+        const say = (text, color) => this.game.showFloatingText(stone.x + t / 2, stone.y, text, color);
+
+        const starts = boulderStarts.filter(b => b.floor === floor);
+        const floorHoles = holes.filter(h => h.floor === floor);
+        const spots = [...starts.map(b => b.home), ...floorHoles];
+        const bodies = [
+            { x: player.x, y: player.y, w: player.width, h: player.height },
+            ...npcs.filter(n => n.position).map(n => ({ x: n.position.x, y: n.position.y, w: t, h: t })),
+        ];
+        const occupied = spots.some(s => bodies.some(b =>
+            b.x < s.x + t && b.x + b.w > s.x && b.y < s.y + t && b.y + b.h > s.y));
+        if (occupied) {
+            say('Something is standing in the way', '#ff6666');
+            return;
+        }
+
+        for (let i = boulders.length - 1; i >= 0; i--) {
+            if (boulders[i].floor === floor) boulders.splice(i, 1);
+        }
+        for (const start of starts) {
+            boulders.push({ ...start, home: { ...start.home } });
+        }
+        floorHoles.forEach(h => { h.filled = false; });
+
+        this.game.refreshGates();
+        say('The stones roll back', '#a0e080');
+        this.game.saveMapState();
     }
 
     // Is a tile a wall, closed gate, unbroken obstacle, boulder, unopened chest or sign? Those stop
@@ -449,6 +491,8 @@ export class MapInteractions {
         const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < range;
         const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
 
+        const stone = obstacles.find(o => o.type === 'reset' && near(o));
+        if (stone) return at(stone, 'SPACE: Reset the stones');
         const lever = obstacles.find(o => o.type === 'lever' && !o.pulled && near(o));
         if (lever) return at(lever, 'SPACE: Pull');
         const seal = obstacles.find(o => o.type === 'seal' && !o.broken && near(o));
@@ -750,7 +794,7 @@ export class MapInteractions {
 
     // Only Opal can shift boulders, one tile at a time.
     tryPushBoulder(x, y) {
-        const { player, tileSize: t, boulders } = this.game;
+        const { player, tileSize: t, boulders, holes } = this.game;
         if (this.game.boulderPushing || this.game.gameState.getCurrentCharacter().id !== 'opal') return;
 
         const boulder = boulders.find(b =>
@@ -761,15 +805,18 @@ export class MapInteractions {
         const toX = boulder.x + pushX;
         const toY = boulder.y + pushY;
         const occupies = (o) => o.x === toX && o.y === toY;
+        // An unfilled hole on this floor swallows the boulder.
+        const hole = holes.find(h => !h.filled && h.floor === boulder.floor && occupies(h));
         // Floor only: void, stairs, miasma, gaps, chests, signs, closed gates and other obstacles stop it.
-        const free = this.game.mapTiles[toY / t]?.[toX / t] === TILE.FLOOR &&
+        const free = hole || (
+            this.game.mapTiles[toY / t]?.[toX / t] === TILE.FLOOR &&
             !boulders.some(occupies) &&
             !this.game.chests.some(c => !c.opened && occupies(c)) &&
             !this.game.signs.some(occupies) &&
             !this.game.obstacles.some(o => this.isSolidObstacle(o) && occupies(o)) &&
-            !this.game.fillableChasms.some(occupies) &&
+            !this.game.fillableChasms.some(c => !c.filled && occupies(c)) &&
             !this.game.stairs.some(occupies) &&
-            !this.game.miasma.some(occupies);
+            !this.game.miasma.some(occupies));
         if (!free) return;
 
         this.game.boulderPushing = true;
@@ -783,6 +830,12 @@ export class MapInteractions {
                 requestAnimationFrame(animate);
             } else {
                 this.game.boulderPushing = false;
+                if (hole) {
+                    const index = boulders.indexOf(boulder);
+                    if (index >= 0) boulders.splice(index, 1);
+                    hole.filled = true;
+                    this.game.showFloatingText(hole.x + t / 2, hole.y, 'The stone fills the hole', '#6a5a7a');
+                }
                 this.game.saveMapState();
             }
         };
@@ -838,10 +891,12 @@ export class MapInteractions {
 
         for (const npc of npcs) {
             if (npc.id === gameState.currentCharacter) continue;
+            if (npc.id === 'pet' && petIsFollowing(gameState)) continue;
             const distance = Math.hypot(centerX - (npc.position.x + 16), centerY - (npc.position.y + 16));
             if (distance < closest) {
                 closest = distance;
-                target = { x: npc.position.x + tileSize / 2, y: npc.position.y + tileSize + 4, label: 'SPACE: Talk' };
+                const label = npc.id === 'pet' ? 'SPACE: Free the pet' : 'SPACE: Talk';
+                target = { x: npc.position.x + tileSize / 2, y: npc.position.y + tileSize + 4, label };
             }
         }
 
@@ -869,6 +924,7 @@ export class MapInteractions {
 
         for (const npc of this.game.npcs) {
             if (npc.id === this.game.gameState.currentCharacter) continue;
+            if (npc.id === 'pet' && petIsFollowing(this.game.gameState)) continue;
 
             const dx = playerCenterX - (npc.position.x + 16);
             const dy = playerCenterY - (npc.position.y + 16);
@@ -878,6 +934,11 @@ export class MapInteractions {
                 closestNPC = npc;
                 closestDistance = distance;
             }
+        }
+
+        if (closestNPC?.id === 'pet') {
+            freePet(this.game);
+            return true;
         }
 
         if (closestNPC) {

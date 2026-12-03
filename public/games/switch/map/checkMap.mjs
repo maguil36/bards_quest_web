@@ -1,20 +1,22 @@
 // Verifies the Derse towers map is completable. Run from public/games/switch: node map/checkMap.mjs
 // Flood-fills the world with signals and boulder pushing, then checks the design assertions.
+// Floors with holes are solved by a boulder search (analyseHoleFloor), also used by the design scratch tools.
+import { pathToFileURL } from 'node:url';
 import { buildMap, FLOOR_ORDER, SPAWNS, TILE } from './mapData.js';
 
 const CHARACTERS = ['opal', 'austine', 'alexis', 'tyson', 'chloe', 'isabela', 'nicholas', 'victor'];
-const REQUIRED_ITEMS = ['puzzlePiece', 'lost_pet', 'shieldOfValor', 'heroicSword', 'necessary_item', 'healingTool',
+const REQUIRED_ITEMS = ['shieldOfValor', 'heroicSword', 'necessary_item', 'healingTool',
     'zillian_zillium', 'guidebook', 'opalMap', 'austineMap', 'queen_map', 'finalWeapon'];
 const BOSSES = ['hb', 'cd', 'ss', 'dd'];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const TELEPORT_RANGE_SQ = 25; // 5 tiles
 const SEARCH_CAP = 300000;
 const NEEDS = { chasm: 'isabela', miasma: 'tyson', rubble: 'alexis', growth: 'chloe', seal: 'austine', boulder: 'opal' };
-const SIGHT_BLOCKERS = new Set(['rubble', 'growth', 'seal', 'lever', 'target', 'chest', 'sign', 'boulder']);
-const PUSH_BLOCKERS = new Set(['rubble', 'growth', 'seal', 'lever', 'target', 'chest', 'sign', 'gate', 'chasm', 'miasma']);
+const SIGHT_BLOCKERS = new Set(['rubble', 'growth', 'seal', 'lever', 'target', 'chest', 'sign', 'boulder', 'reset']);
+const PUSH_BLOCKERS = new Set(['rubble', 'growth', 'seal', 'lever', 'target', 'chest', 'sign', 'gate', 'chasm', 'miasma', 'reset']);
 const SOURCE_KINDS = new Set(['plate', 'lever', 'target', 'seal']);
-const SOLID_KINDS = new Set(['chest', 'sign', 'lever', 'target']);
-const ADJACENT_KINDS = new Set(['chest', 'sign', 'lever']); // reached by standing beside them
+const SOLID_KINDS = new Set(['chest', 'sign', 'lever', 'target', 'reset']);
+const ADJACENT_KINDS = new Set(['chest', 'sign', 'lever', 'reset']); // reached by standing beside them
 const NO_BASE1 = new Set(['chest', 'plate', 'lever', 'target', 'seal', 'gate', 'rubble', 'growth', 'chasm', 'miasma']);
 
 let failures = 0;
@@ -44,6 +46,7 @@ function allObjects(world) {
     add('chest', world.chests);
     add('sign', world.signs);
     add('boulder', world.boulders);
+    add('hole', world.holes);
     add('plate', world.plates);
     add('chasm', world.chasms);
     add('miasma', world.miasma);
@@ -62,6 +65,7 @@ function indexWorld(world) {
         sources: [],   // plates, levers, targets and seals: each sets a signal
         teleMemo: new Map(),
         pushMemo: new Map(),
+        holeResults: new Map(), // floor index -> analyseHoleFloor result (floors with holes)
         start: 0,
     };
     world.tiles.forEach((row, y) => row.forEach((t, x) => { m.tile[y * cols + x] = t; }));
@@ -90,8 +94,9 @@ function canEnter(m, i, chars, on) {
     const { kind, obj } = entry;
     if (kind === 'gate') return gateOpen(obj, on);
     if (kind === 'plate' || kind === 'stair') return true;
+    if (kind === 'hole') return chars.has('opal') && !!m.holeResults.get(m.floorOf[i])?.solvable;
     if (NEEDS[kind]) return chars.has(NEEDS[kind]);
-    return false; // levers, targets, chests and signs are solid
+    return false; // levers, targets, chests, signs and reset stones are solid
 }
 
 function blocksSight(m, k, on) {
@@ -211,17 +216,19 @@ function sourceOn(m, s, seen, chars, party, on) {
 }
 
 // Flood fill, re-run whenever a new signal turns on (signals only ever turn on, so this ends).
-function reach(m, chars, party) {
+function reachOn(m, chars, party) {
     const on = new Set();
     for (;;) {
         const seen = fill(m, chars, on);
         const fresh = m.sources.filter(s => !on.has(s.signal) && sourceOn(m, s, seen, chars, party, on));
-        if (fresh.length === 0) return seen;
+        if (fresh.length === 0) return { seen, on };
         for (const s of fresh) on.add(s.signal);
     }
 }
 
-// ---------- boulder pushing ----------
+const reach = (m, chars, party) => reachOn(m, chars, party).seen;
+
+// ---------- boulder pushing (floors without holes) ----------
 
 // Where a character enters a floor: the landing of its down stair (any stair on the base floors).
 function startTiles(m, fi) {
@@ -268,9 +275,369 @@ function boulderCanReach(m, plateI) {
     return boulders.some(b => pushSearch(m, fi, starts, b, boulders, plateI));
 }
 
+// A plate on a floor with holes is pushable only if the hole solver can hold every boulder plate of that floor.
 function pushable(m, i) {
+    const fi = m.floorOf[i];
+    if (m.holeResults.has(fi)) return m.holeResults.get(fi).solvable;
     if (!m.pushMemo.has(i)) m.pushMemo.set(i, boulderCanReach(m, i));
     return m.pushMemo.get(i);
+}
+
+// ---------- holes: the boulder puzzle solver ----------
+// Model (shared with the design scratch tools). The puzzle box is the bounding box of the floor's boulders,
+// holes, gaps, gates, reset stones, boulder plates and the pet spawn. Opal's area is a connected region over
+// the box's tiles plus one OUT node standing for every floor tile outside the box. Walking and teleports link
+// tiles; a teleport needs a clear line both ways (walls, closed gates, boulders, signs, solid objects block;
+// holes and gaps do not). A push moves a boulder one tile into a floor, plate or filled hole; into an unfilled
+// hole it falls in and the hole fills. Goal: every boulder plate on the floor held at once, and the pet can
+// walk out of the box (gaps passable, unfilled holes and boulders blocking).
+
+// The box: the bounding box of the floor's boulders, holes, boulder plates, reset stones and the pet spawn,
+// grown to take in any gap or gate within two tiles of that core (the door gap, the pet's gate).
+function puzzleBox(m, fi) {
+    const onFloor = (o) => m.floorOf[idx(m, o.x, o.y)] === fi;
+    const core = [];
+    for (const { kind, obj } of allObjects(m.world)) {
+        if (!onFloor(obj)) continue;
+        if (['boulder', 'hole', 'reset'].includes(kind) || (kind === 'plate' && obj.boulder)) core.push([obj.x, obj.y]);
+    }
+    const pet = m.world.spawns.pet;
+    if (m.floorOf[idx(m, pet.x, pet.y)] === fi) core.push([pet.x, pet.y]);
+    const bounds = (pts) => ({
+        x0: Math.min(...pts.map(p => p[0])), x1: Math.max(...pts.map(p => p[0])),
+        y0: Math.min(...pts.map(p => p[1])), y1: Math.max(...pts.map(p => p[1])),
+    });
+    const c = bounds(core);
+    const near = [];
+    for (const { kind, obj } of allObjects(m.world)) {
+        if (!onFloor(obj) || !(kind === 'chasm' || kind === 'gate')) continue;
+        if (obj.x >= c.x0 - 2 && obj.x <= c.x1 + 2 && obj.y >= c.y0 - 2 && obj.y <= c.y1 + 2) near.push([obj.x, obj.y]);
+    }
+    const b = bounds([...core, ...near]);
+    return { x0: b.x0, y0: b.y0, bw: b.x1 - b.x0 + 1, bh: b.y1 - b.y0 + 1 };
+}
+
+// Bit words (32 per word, up to 128 box tiles) for a list of box tile ids.
+function maskWords(ids) {
+    const w = [0, 0, 0, 0];
+    for (const k of ids) w[k >> 5] |= 1 << (k & 31);
+    return w;
+}
+
+function buildPuzzle(m, fi) {
+    const { world } = m;
+    const box = puzzleBox(m, fi);
+    const { bw, bh } = box;
+    const n = bw * bh;
+    if (n > 128) throw new Error(`puzzle box of ${n} tiles is too large for the solver`);
+    const gid = Array.from({ length: n }, (_, k) => idx(m, box.x0 + (k % bw), box.y0 + Math.floor(k / bw)));
+    const bidOf = new Map(gid.map((t, k) => [t, k]));
+    const onFloor = (t) => t >= 0 && m.floorOf[t] === fi;
+    const onThisFloor = (list) => list.filter(o => onFloor(idx(m, o.x, o.y)));
+    const walkCode = (t) => {
+        if (m.tile[t] !== TILE.FLOOR) return 0;
+        switch (kindAt(m, t)) {
+            case undefined: case 'plate': case 'boulder': return 1;
+            case 'hole': return 2;
+            case 'gate': return 3;
+            case 'chasm': return 4;
+            default: return 0;
+        }
+    };
+    const sightS = (t) => {
+        if (m.tile[t] === TILE.WALL) return true;
+        const kind = kindAt(m, t);
+        if (kind === undefined) return false;
+        if (kind === 'gate' || kind === 'boulder') return !bidOf.has(t);
+        return SIGHT_BLOCKERS.has(kind);
+    };
+    const holes = onThisFloor(world.holes);
+    const holeOf = new Int16Array(n).fill(-1);
+    holes.forEach((h, hid) => { holeOf[bidOf.get(idx(m, h.x, h.y))] = hid; });
+    const gates = onThisFloor(world.obstacles.filter(o => o.type === 'gate'));
+    const gateOf = new Int16Array(n).fill(-1);
+    gates.forEach((g, gi) => { gateOf[bidOf.get(idx(m, g.x, g.y))] = gi; });
+    const plates = onThisFloor(world.plates.filter(p => p.boulder))
+        .map(p => ({ k: bidOf.get(idx(m, p.x, p.y)), signal: p.signal }));
+    const starts = onThisFloor(world.boulders).map(b => bidOf.get(idx(m, b.x, b.y)));
+    const agents = new Set(onThisFloor(world.agents).map(a => idx(m, a.x, a.y)));
+    const petT = idx(m, world.spawns.pet.x, world.spawns.pet.y);
+    const petK = onFloor(petT) ? bidOf.get(petT) : undefined;
+    const wc = Uint8Array.from(gid, walkCode);
+
+    const outWalk = new Uint8Array(n); // a landable box tile next to a walkable tile outside the box
+    const exitOut = new Uint8Array(n); // any box tile next to a walkable tile outside the box (the pet's exit)
+    const pairs = Array.from({ length: n }, () => []);
+    for (let a = 0; a < n; a++) {
+        const ta = gid[a];
+        const [ax, ay] = xyOf(m, ta);
+        for (const [dx, dy] of DIRS) {
+            const t2 = idx(m, ax + dx, ay + dy);
+            if (t2 < 0 || !onFloor(t2) || bidOf.has(t2) || walkCode(t2) !== 1) continue;
+            exitOut[a] = 1;
+            if (wc[a] === 1 || wc[a] === 2 || wc[a] === 3) outWalk[a] = 1;
+        }
+        if (wc[a] === 0 || wc[a] === 4) continue;
+        for (let dy = -5; dy <= 5; dy++) {
+            for (let dx = -5; dx <= 5; dx++) {
+                if ((dx === 0 && dy === 0) || dx * dx + dy * dy > TELEPORT_RANGE_SQ) continue;
+                const t2 = idx(m, ax + dx, ay + dy);
+                if (t2 < 0 || !onFloor(t2)) continue;
+                const k2 = bidOf.get(t2);
+                const w2 = k2 === undefined ? walkCode(t2) : wc[k2];
+                if (k2 === undefined ? w2 !== 1 : (w2 !== 1 && w2 !== 2 && w2 !== 3)) continue;
+                const tiles = new Set();
+                for (const [x, y] of between(ax, ay, ax + dx, ay + dy)) tiles.add(idx(m, x, y));
+                for (const [x, y] of between(ax + dx, ay + dy, ax, ay)) tiles.add(idx(m, x, y));
+                let ok = true;
+                const mids = [];
+                for (const t of tiles) {
+                    if (t < 0 || sightS(t)) { ok = false; break; }
+                    const k = bidOf.get(t);
+                    if (k !== undefined) mids.push(k);
+                }
+                if (ok) pairs[a].push({ b: k2 === undefined ? -1 : k2, mids, w: maskWords(mids) });
+            }
+        }
+    }
+    return { m, fi, box, bw, bh, n, gid, bidOf, wc, holes, holeOf, gates, gateOf, plates, agents, starts,
+        petK, outWalk, exitOut, pairs, walkCode };
+}
+
+// Dynamic state from the boulder set B and filled holes F (both Uint8Arrays over the box).
+function derive(P, B, F) {
+    const on = new Set();
+    for (const p of P.plates) if (B[p.k]) on.add(p.signal);
+    const gateOpen = P.gates.map(g => g.opens.every(s => on.has(s)));
+    const land = new Uint8Array(P.n);
+    const sightBlock = new Uint8Array(P.n);
+    for (let k = 0; k < P.n; k++) {
+        const c = P.wc[k];
+        const gate = c === 3 && gateOpen[P.gateOf[k]];
+        const open = c === 1 || (c === 2 && F[P.holeOf[k]] === 1) || gate;
+        land[k] = open && !B[k] ? 1 : 0;
+        sightBlock[k] = B[k] || (c === 3 && !gate) ? 1 : 0;
+    }
+    const sb = [0, 0, 0, 0];
+    for (let k = 0; k < P.n; k++) if (sightBlock[k]) sb[k >> 5] |= 1 << (k & 31);
+    return { land, sightBlock, sb, gateOpen };
+}
+
+// The region Opal can stand in, from a box tile, or from OUT when start < 0. rep is its smallest box tile, or -1 for OUT.
+function component(P, D, start) {
+    const mask = new Uint8Array(P.n);
+    const queue = [];
+    let out = false;
+    const sb = D.sb;
+    const clear = (pr) => (pr.w[0] & sb[0]) === 0 && (pr.w[1] & sb[1]) === 0 && (pr.w[2] & sb[2]) === 0 && (pr.w[3] & sb[3]) === 0;
+    const add = (k) => { if (!mask[k] && D.land[k]) { mask[k] = 1; queue.push(k); } };
+    const goOut = () => {
+        if (out) return;
+        out = true;
+        for (let k = 0; k < P.n; k++) {
+            if (D.land[k] && (P.outWalk[k] || P.pairs[k].some(pr => pr.b < 0 && clear(pr)))) add(k);
+        }
+    };
+    if (start < 0) goOut(); else add(start);
+    for (let h = 0; h < queue.length; h++) {
+        const k = queue[h];
+        const x = k % P.bw;
+        const y = (k - x) / P.bw;
+        if (x > 0) add(k - 1);
+        if (x < P.bw - 1) add(k + 1);
+        if (y > 0) add(k - P.bw);
+        if (y < P.bh - 1) add(k + P.bw);
+        if (P.outWalk[k]) goOut();
+        for (const pr of P.pairs[k]) {
+            if (!clear(pr)) continue;
+            if (pr.b < 0) goOut(); else add(pr.b);
+        }
+    }
+    let rep = -1;
+    if (!out) rep = mask.findIndex(v => v === 1);
+    return { mask, out, rep };
+}
+
+// Pushes Opal can make from the region C: boulder at box tile k, pushed one tile into a legal target.
+function pushOptions(P, B, F, C, k) {
+    const options = [];
+    const bx = k % P.bw;
+    const by = Math.floor(k / P.bw);
+    for (const [dx, dy] of DIRS) {
+        const sx = bx - dx;
+        const sy = by - dy;
+        const tx = bx + dx;
+        const ty = by + dy;
+        if (tx < 0 || ty < 0 || tx >= P.bw || ty >= P.bh) continue;
+        const inside = sx >= 0 && sy >= 0 && sx < P.bw && sy < P.bh;
+        const standG = idx(P.m, P.box.x0 + sx, P.box.y0 + sy);
+        const stood = inside ? !!C.mask[sy * P.bw + sx]
+            : C.out && P.walkCode(standG) === 1 && P.m.floorOf[standG] === P.fi;
+        if (!stood) continue;
+        const t = ty * P.bw + tx;
+        if (B[t] || P.agents.has(P.gid[t])) continue;
+        const w = P.wc[t];
+        if (w !== 1 && w !== 2) continue;
+        options.push({ k, t, falls: w === 2 && F[P.holeOf[t]] === 0, standG });
+    }
+    return options;
+}
+
+// The pet can walk from its spawn to a tile outside the box (gaps passable, closed gates block).
+function petOut(P, B, F) {
+    if (P.petK === undefined) return true;
+    const D = derive(P, B, F);
+    const pass = (k) => {
+        const c = P.wc[k];
+        if (c === 1) return !B[k];
+        if (c === 2) return F[P.holeOf[k]] === 1 && !B[k];
+        if (c === 3) return D.gateOpen[P.gateOf[k]] && !B[k];
+        return c === 4;
+    };
+    if (!pass(P.petK)) return false;
+    const seen = new Uint8Array(P.n);
+    const queue = [P.petK];
+    seen[P.petK] = 1;
+    for (let h = 0; h < queue.length; h++) {
+        const k = queue[h];
+        if (P.exitOut[k]) return true;
+        const x = k % P.bw;
+        const y = (k - x) / P.bw;
+        const nbs = [];
+        if (x > 0) nbs.push(k - 1);
+        if (x < P.bw - 1) nbs.push(k + 1);
+        if (y > 0) nbs.push(k - P.bw);
+        if (y < P.bh - 1) nbs.push(k + P.bw);
+        for (const nb of nbs) if (!seen[nb] && pass(nb)) { seen[nb] = 1; queue.push(nb); }
+    }
+    return false;
+}
+
+function holeGoal(P, B, F) {
+    if (P.plates.some(p => !B[p.k])) return false;
+    return petOut(P, B, F);
+}
+
+// Solves the boulder puzzle on floor fi by breadth-first search over (boulders, filled holes, Opal's region).
+export function analyseHoleFloor(m, fi, cap = SEARCH_CAP * 2) {
+    const P = buildPuzzle(m, fi);
+    const f = m.world.floors[fi];
+    const local = (t) => [t % m.cols - f.x, Math.floor(t / m.cols) - f.y];
+    const B0 = new Uint8Array(P.n);
+    for (const k of P.starts) B0[k] = 1;
+    const F0 = new Uint8Array(P.holes.length);
+    const holeKey = (B, F, rep) => {
+        let s = '';
+        for (let k = 0; k < B.length; k++) if (B[k]) s += `${k},`;
+        return `${s}|${F.join('')}|${rep}`;
+    };
+    const C0 = component(P, derive(P, B0, F0), -1);
+    const boulderReach = P.starts.filter(k => pushOptions(P, B0, F0, C0, k).length > 0).length;
+    const k0 = holeKey(B0, F0, C0.rep);
+    const nodes = new Map();
+    nodes.set(k0, { B: B0, F: F0, rep: C0.rep, depth: 0, parent: null, move: null, goal: holeGoal(P, B0, F0), out: [] });
+    const queue = [k0];
+    for (let h = 0; h < queue.length; h++) {
+        if (queue.length > cap) return { solvable: false, reason: `search cap ${cap} reached`, states: nodes.size };
+        const key = queue[h];
+        const node = nodes.get(key);
+        if (node.goal) continue;
+        const C = component(P, derive(P, node.B, node.F), node.rep);
+        for (let k = 0; k < P.n; k++) {
+            if (!node.B[k]) continue;
+            for (const o of pushOptions(P, node.B, node.F, C, k)) {
+                const B2 = Uint8Array.from(node.B);
+                const F2 = Uint8Array.from(node.F);
+                B2[k] = 0;
+                if (o.falls) F2[P.holeOf[o.t]] = 1; else B2[o.t] = 1;
+                const C2 = component(P, derive(P, B2, F2), k);
+                const ck = holeKey(B2, F2, C2.rep);
+                node.out.push(ck);
+                if (!nodes.has(ck)) {
+                    nodes.set(ck, {
+                        B: B2, F: F2, rep: C2.rep, depth: node.depth + 1, parent: key, goal: holeGoal(P, B2, F2), out: [],
+                        move: {
+                            boulder: local(P.gid[k]), stand: local(o.standG), falls: o.falls,
+                            to: o.falls ? null : local(P.gid[o.t]),
+                        },
+                    });
+                    queue.push(ck);
+                }
+            }
+        }
+    }
+    const goals = [...nodes].filter(([, v]) => v.goal).map(([key]) => key);
+    const preds = new Map();
+    for (const [key, v] of nodes) for (const c of v.out) { if (!preds.has(c)) preds.set(c, []); preds.get(c).push(key); }
+    const live = new Set(goals);
+    const stack = [...goals];
+    while (stack.length) {
+        const x = stack.pop();
+        for (const p of preds.get(x) ?? []) if (!live.has(p)) { live.add(p); stack.push(p); }
+    }
+    let best = null;
+    for (const g of goals) if (best === null || nodes.get(g).depth < nodes.get(best).depth) best = g;
+    const moves = [];
+    if (best !== null) {
+        for (let key = best; nodes.get(key).parent !== null; key = nodes.get(key).parent) moves.unshift(nodes.get(key).move);
+    }
+    const startNode = nodes.get(k0);
+    let livePushes = 0;
+    let liveToDead = 0;
+    for (const [key, v] of nodes) {
+        if (!live.has(key) || v.goal) continue;
+        for (const c of v.out) { livePushes++; if (!live.has(c)) liveToDead++; }
+    }
+    const goalNode = best === null ? null : nodes.get(best);
+    return {
+        solvable: best !== null,
+        reason: best === null ? 'no state holds every boulder plate with the pet route open' : '',
+        pushes: moves.length,
+        moves,
+        states: nodes.size,
+        goalStates: goals.length,
+        deadStates: nodes.size - live.size,
+        startPushes: startNode.out.length,
+        startDeadPushes: startNode.out.filter(c => !live.has(c)).length,
+        livePushes,
+        liveToDeadPushes: liveToDead,
+        deadShare: livePushes ? liveToDead / livePushes : 0,
+        boulderReach,
+        boulders: P.starts.length,
+        goal: goalNode && {
+            boulders: P.gid.filter((_, k) => goalNode.B[k]),
+            filled: P.holes.filter((_, hid) => goalNode.F[hid]).map(h => idx(m, h.x, h.y)),
+        },
+    };
+}
+
+// Global walk for the pet: gaps passable only when gapsOK, boulders and unfilled holes block, closed gates block.
+function petPasses(m, t, cfg) {
+    if (m.tile[t] !== TILE.FLOOR) return false;
+    switch (kindAt(m, t)) {
+        case undefined: case 'plate': return true;
+        case 'boulder': return !cfg.boulders.has(t);
+        case 'hole': return cfg.filled.has(t);
+        case 'gate': return cfg.gates.has(t);
+        case 'chasm': return cfg.gapsOK;
+        default: return false;
+    }
+}
+
+function petWalk(m, fi, from, to, cfg) {
+    const seen = new Set([from]);
+    const queue = [from];
+    for (let h = 0; h < queue.length; h++) {
+        const t = queue[h];
+        if (t === to) return true;
+        for (const nb of neighbours(m, t)) {
+            if (seen.has(nb) || m.floorOf[nb] !== fi) continue;
+            if (nb !== to && !petPasses(m, nb, cfg)) continue;
+            seen.add(nb);
+            queue.push(nb);
+        }
+    }
+    return false;
 }
 
 // ---------- design assertions ----------
@@ -292,7 +659,7 @@ function checkCompletable(m) {
     const { world } = m;
     const all = reach(m, new Set(CHARACTERS), true);
     for (const { kind, obj } of allObjects(world)) {
-        if (['chest', 'sign', 'lever', 'stair', 'plate'].includes(kind) && !isReached(m, all, kind, at(m, obj))) {
+        if (['chest', 'sign', 'lever', 'stair', 'plate', 'reset'].includes(kind) && !isReached(m, all, kind, at(m, obj))) {
             fail(`${describe(m, kind, obj)} is unreachable`);
         }
     }
@@ -326,14 +693,36 @@ function checkRequirements(m) {
 function checkOpalAlone(m) {
     const { world } = m;
     const seen = reach(m, new Set(['opal']), false);
-    const pet = world.chests.find(c => c.item === 'lost_pet');
     const hb = world.agents.find(a => a.type === 'hb');
-    if (!pet || !isReached(m, seen, 'chest', at(m, pet))) fail('lost_pet is not reachable by Opal alone');
     if (!hb || !seen[at(m, hb)]) fail('hb is not reachable by Opal alone');
     for (const to of ['west3', 'east3']) {
         const stair = world.stairs.find(s => s.floor === 'base2' && s.to === to);
         if (!stair || !seen[at(m, stair)]) fail(`base2 stairs to ${to} are not reachable by Opal alone`);
     }
+}
+
+// The pet starts in its cell on base2 and must walk out, through the holes, the gate and the door gap.
+function checkPet(m) {
+    const { world } = m;
+    const from = at(m, world.spawns.pet);
+    const fi = m.floorOf[from];
+    if (world.floors[fi]?.id !== 'base2') { fail('the pet spawn is not on base2'); return; }
+    const res = m.holeResults.get(fi);
+    if (!res?.solvable) return; // the hole solver already failed
+    const stair = world.stairs.find(s => s.floor === 'base2' && s.to === 'base1');
+    const to = at(m, stair);
+    const { on } = reachOn(m, new Set(CHARACTERS), true);
+    const gates = new Set(world.obstacles.filter(o => o.type === 'gate' && m.floorOf[at(m, o)] === fi && gateOpen(o, on))
+        .map(o => at(m, o)));
+    const cfg = (gapsOK, holesFilled) => ({
+        boulders: new Set(res.goal.boulders),
+        filled: new Set(holesFilled ? res.goal.filled : []),
+        gates,
+        gapsOK,
+    });
+    if (!petWalk(m, fi, from, to, cfg(true, true))) fail('the pet cannot walk to the base2 stair to base1 once the wing is solved');
+    if (petWalk(m, fi, from, to, cfg(false, true))) fail('the pet can walk out without Isabela (the gap is not required)');
+    if (petWalk(m, fi, from, to, cfg(true, false))) fail('the pet can walk out while the holes are unfilled');
 }
 
 function legTiles(ax, ay, bx, by) {
@@ -411,7 +800,8 @@ function checkItems(world) {
 
 // ---------- main ----------
 
-function main() {
+export function main() {
+    failures = 0;
     let world;
     try {
         world = buildMap();
@@ -423,9 +813,16 @@ function main() {
         if (!world.floors.some(f => f.id === id)) fail(`floor ${id} is missing`);
     }
     const m = indexWorld(world);
+    world.floors.forEach((f, fi) => {
+        if (!world.holes.some(h => h.floor === f.id)) return;
+        const res = analyseHoleFloor(m, fi);
+        m.holeResults.set(fi, res);
+        if (!res.solvable) fail(`${f.id}: the holes cannot be solved (${res.reason})`);
+    });
     checkCompletable(m);
     checkRequirements(m);
     checkOpalAlone(m);
+    checkPet(m);
     checkPatrols(m);
     checkSignals(m);
     checkSpawns(m);
@@ -433,10 +830,16 @@ function main() {
     if (failures === 0) {
         console.log(`OK: ${world.floors.length} floors, ${world.chests.length} chests, ${world.agents.length} guards, ${world.stairs.length / 2} stair pairs`);
     }
+    return failures;
 }
 
-main();
-if (failures > 0) {
-    console.log(`${failures} problem(s)`);
-    process.exitCode = 1;
+const isEntry = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
+if (isEntry) {
+    main();
+    if (failures > 0) {
+        console.log(`${failures} problem(s)`);
+        process.exitCode = 1;
+    }
 }
+
+export { indexWorld, buildPuzzle };

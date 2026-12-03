@@ -229,6 +229,10 @@ export class MapAI {
             if (this.game.mapTiles[Math.floor(y / t)]?.[Math.floor(x / t)] === 1) return false;
             const inside = (o) => x >= o.x && x < o.x + t && y >= o.y && y < o.y + t;
             if (this.game.obstacles.some(o => !o.broken && inside(o)) || this.game.boulders.some(inside)) return false;
+            // Pits and miasma block sight too, so a guard can't spot the player across a gap it can't cross.
+            if (this.game.fillableChasms.some(c => !c.filled && inside(c))) return false;
+            if ((this.game.holes || []).some(h => !h.filled && inside(h))) return false;
+            if (this.game.miasma.some(inside)) return false;
         }
         return true;
     }

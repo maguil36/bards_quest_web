@@ -108,6 +108,9 @@ export class MapQuests {
             case 'weapon_upgrade':
                 return this.checkWeaponUpgrade(step.checkData, currentChar);
 
+            case 'pet_delivered':
+                return { met: !!this.gameState.petGivenToChloe, reason: this.gameState.petGivenToChloe ? '' : 'Bring the lost pet to Chloe' };
+
             default:
                 return { met: false, reason: 'Unknown check type' };
         }

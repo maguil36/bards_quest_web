@@ -389,7 +389,7 @@ class PokemonCombatSystem {
     const results = { success: true, messages: [], damage: 0, critical: false, moveName: baseMoveData.name };
 
     if (baseMoveData.requiresQuest && attacker.isPlayer) {
-      const hasCompletedQuest = this.gameState.hasItem('lostAnimal');
+      const hasCompletedQuest = !!this.gameState.petGivenToChloe;
       if (!hasCompletedQuest) {
         results.success = false;
         results.messages.push(`Cannot use ${baseMoveData.name} - quest not completed!`);

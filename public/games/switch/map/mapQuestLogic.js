@@ -260,6 +260,9 @@ export class MapQuestLogic {
       case 'weapon_upgrade':
         return gs.weaponUpgrades && gs.weaponUpgrades[characterId] === true;
 
+      case 'pet_delivered':
+        return !!gs.petGivenToChloe;
+
       default:
         return false;
     }

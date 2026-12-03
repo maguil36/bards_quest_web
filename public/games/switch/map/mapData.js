@@ -8,7 +8,7 @@ import { FLOORS as WEST_FLOORS } from './floors/west.js';
 import { FLOORS as EAST_FLOORS } from './floors/east.js';
 
 export const TILE = { FLOOR: 0, WALL: 1, VOID: 2 };
-export const MAP_VERSION = 3;
+export const MAP_VERSION = 4;
 export const FLOOR_ORDER = ['base1', 'base2', 'west3', 'west4', 'west5', 'east3', 'east4', 'skia'];
 
 const SLOT = 100;   // columns given to each floor
@@ -18,7 +18,7 @@ const PX = 32;     // pixels per tile
 const SPAWN_NAMES = { 1: 'opal', 2: 'austine', 3: 'alexis', 4: 'tyson', 5: 'chloe', 6: 'isabela', 7: 'nicholas', 8: 'victor' };
 // The list on a floor that supplies each marker's data, in reading order.
 const LIST_FOR = { S: 'signs', C: 'chests', E: 'guards', '^': 'stairs', v: 'stairs', P: 'plates', L: 'levers', T: 'targets', K: 'seals', G: 'gates' };
-const KNOWN = new Set('.#~*=oBRVXKTLPGCES^vp12345678');
+const KNOWN = new Set('.#~*=oBRVXKTLPGCES^vpHZ12345678');
 const BESIDE = [[0, 1], [0, -1], [1, 0], [-1, 0]]; // down, up, right, left
 
 const ALL_FLOORS = [...BASE_FLOORS, ...WEST_FLOORS, ...EAST_FLOORS];
@@ -43,7 +43,7 @@ export function buildMap(floors = ALL_FLOORS) {
     world.rooms = world.floors;
     linkStairs(world);
     for (const name of [...Object.values(SPAWN_NAMES), 'pet']) {
-        if (!world.spawns[name]) throw new Error(`Missing spawn: ${name} (${name === 'pet' ? "the lost pet 'p' on west3" : 'its digit on base1'})`);
+        if (!world.spawns[name]) throw new Error(`Missing spawn: ${name} (${name === 'pet' ? "the lost pet 'p' on base2" : 'its digit on base1'})`);
     }
     return world;
 }
@@ -55,7 +55,7 @@ function emptyWorld(maxHeight) {
         cols, rows,
         tiles: Array.from({ length: rows }, () => new Array(cols).fill(TILE.VOID)),
         floors: [], rooms: null, stairs: [], chests: [], agents: [], obstacles: [], plates: [],
-        boulders: [], chasms: [], miasma: [], signs: [], decor: [], spawns: {},
+        boulders: [], holes: [], chasms: [], miasma: [], signs: [], decor: [], spawns: {},
     };
 }
 
@@ -122,7 +122,9 @@ function placeMark(world, mark, p, where, next) {
         case '=': return world.decor.push({ ...p, type: 'carpet' });
         case 'p': return placeSpawn(world, 'pet', p, where);
         case 'o': return world.chasms.push({ ...p, filled: false });
-        case 'B': return world.boulders.push(p);
+        case 'B': return world.boulders.push({ ...p, home: { x: p.x, y: p.y } });
+        case 'H': return world.holes.push({ ...p, filled: false });
+        case 'Z': return obstacle(world, p, 'reset', {});
         case 'X': return world.miasma.push(p);
         case 'R': return obstacle(world, p, 'rubble', {});
         case 'V': return obstacle(world, p, 'growth', {});
@@ -158,7 +160,7 @@ function agentAt(p, guard) {
 }
 
 function placeSpawn(world, name, p, where) {
-    const home = name === 'pet' ? 'west3' : 'base1';
+    const home = name === 'pet' ? 'base2' : 'base1';
     if (p.floor !== home) throw new Error(`Floor ${where}: spawn ${name} must be on ${home}`);
     if (world.spawns[name]) throw new Error(`Floor ${where}: spawn ${name} is placed twice`);
     world.spawns[name] = { x: p.x, y: p.y };

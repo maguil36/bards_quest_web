@@ -693,6 +693,8 @@ class GameState {
         Object.keys(this.characterPositions).forEach((id) => {
           if (SPAWNS[id]) this.characterPositions[id] = { ...SPAWNS[id] };
         });
+        // The lost pet is back in its cell (its spawn moved), so it stops following.
+        this.petFollowing = false;
         this.chestStates = [];
         this.defeatedAgents = [];
         this.alertedAgents = [];

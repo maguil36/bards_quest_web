@@ -282,11 +282,11 @@ export const CHARACTER_QUESTS = {
       },
       {
         id: 'chloe_3',
-        name: 'Retrieve lost pet',
-        description: 'Find and rescue the lost pet',
+        name: 'Rescue the lost pet',
+        description: 'Free the lost pet on 2F and bring it to Chloe',
         characterRequired: null,
-        checkType: 'item',
-        checkData: { item: 'lost_pet' },
+        checkType: 'pet_delivered',
+        checkData: {},
         unlockPlayable: 'chloe'
       },
       {

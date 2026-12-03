@@ -7,6 +7,7 @@ import { BattleUI } from './battle/battleUI.js';
 import { BattleAudio } from './battle/BattleAudio.js';
 import { MapInteractions } from './map/mapInteractions.js';
 import { MapSignals } from './map/mapSignals.js';
+import { carryPetThroughStair, deliverPetToChloe } from './map/mapPet.js';
 import { MapAI } from './map/mapAI.js';
 import { MapQuests } from './map/mapQuests.js';
 import { MapCharacterStatsUI } from './map/mapCharacterStatsUI.js';
@@ -806,6 +807,11 @@ class SwitchGame {
         this.mapInteractions.handleSpaceKeyInteractions();
     }
 
+    // Called by the dialogue when the player talks to Chloe (see map/mapPet.js).
+    deliverPetToChloe() {
+        return deliverPetToChloe(this);
+    }
+
 
     async loadCharacterSprites(characterId) {
         const sprites = {
@@ -906,6 +912,7 @@ class SwitchGame {
         this.chests = world.chests.map(scale);
         this.obstacles = world.obstacles.map(scale);
         this.fillableChasms = world.chasms.map(scale);
+        this.holes = (world.holes || []).map(h => ({ ...scale(h), filled: false }));
         this.plates = world.plates.map(scale);
         this.miasma = world.miasma.map(scale);
         this.decor = world.decor.map(scale);
@@ -922,7 +929,17 @@ class SwitchGame {
         });
         const filled = new Set(saved.filled || []);
         this.fillableChasms.forEach(c => { c.filled = filled.has(`${c.x}_${c.y}`); });
-        this.boulders = saved.boulders ? saved.boulders.map(b => ({ ...b })) : world.boulders.map(scale);
+        const holesFilled = new Set(saved.holesFilled || []);
+        this.holes.forEach(h => { h.filled = holesFilled.has(`${h.x}_${h.y}`); });
+        // Where each boulder starts (the reset stone puts them back). Boulders that fell into a hole
+        // are not in this.boulders any more, so a saved list is the only record of them.
+        this.boulderStarts = world.boulders.map(b => {
+            const home = b.home || b;
+            return { x: b.x * t, y: b.y * t, floor: b.floor, home: { x: home.x * t, y: home.y * t } };
+        });
+        this.boulders = saved.boulders
+            ? saved.boulders.map(b => ({ ...b, home: b.home ? { ...b.home } : undefined }))
+            : this.boulderStarts.map(b => ({ ...b, home: { ...b.home } }));
 
         this.agents = world.agents.map(agent => {
             const agentX = agent.x * t;
@@ -948,7 +965,8 @@ class SwitchGame {
         this.gameState.mapState = {
             cleared: this.obstacles.filter(o => o.broken || o.hit || o.pulled).map(id),
             filled: this.fillableChasms.filter(c => c.filled).map(id),
-            boulders: this.boulders.map(({ x, y, floor }) => ({ x, y, floor })),
+            holesFilled: this.holes.filter(h => h.filled).map(id),
+            boulders: this.boulders.map(({ x, y, floor, home }) => ({ x, y, floor, home })),
             signals: [...this.latchedSignals]
         };
         this.gameState.save();
@@ -1022,7 +1040,7 @@ class SwitchGame {
         const tr = this.transition;
         tr.t += deltaTime;
         if (tr.phase === 'out' && tr.t >= GAME_CONSTANTS.FLOOR_FADE_MS) {
-            this.warpToStair(tr.to);
+            this.warpToStair(tr.to, tr.from);
             tr.phase = 'in';
             tr.t = 0;
         } else if (tr.phase === 'in' && tr.t >= GAME_CONSTANTS.FLOOR_FADE_MS) {
@@ -1030,12 +1048,14 @@ class SwitchGame {
         }
     }
 
-    // Puts the player on the landing beside `partner` (the stair they came in through).
-    warpToStair(partner) {
+    // Puts the player on the landing beside `partner` (the stair they came in through). `from` is the
+    // stair they took, which a following pet uses to decide whether it comes along.
+    warpToStair(partner, from) {
         const { player, gameState, tileSize: t } = this;
         const arrive = partner.arrive;
         const dx = arrive.x - partner.x;
         const dy = arrive.y - partner.y;
+        const oldPlayer = { x: player.x, y: player.y };
 
         player.x = arrive.x;
         player.y = arrive.y;
@@ -1044,11 +1064,7 @@ class SwitchGame {
         // Face away from the stair.
         player.direction = dy > 0 ? 'down' : dy < 0 ? 'up' : dx > 0 ? 'right' : 'left';
 
-        const pet = this.npcs.find(npc => npc.id === 'pet');
-        if (pet && gameState.petFollowing) {
-            pet.position = { x: player.x, y: player.y };
-            pet.isMoving = false;
-        }
+        if (from) carryPetThroughStair(this, from, oldPlayer, arrive);
 
         const currentChar = gameState.getCurrentCharacter();
         if (currentChar) gameState.characterPositions[currentChar.id] = { x: player.x, y: player.y };
@@ -1535,11 +1551,6 @@ class SwitchGame {
             }
             this.gameState.playedCharacters.add(characterId);
 
-            if (characterId === 'chloe' && this.gameState.petFollowing && !this.gameState.petGivenToChloe) {
-                this.gameState.petGivenToChloe = true;
-                this.gameState.petFollowing = true;
-            }
-
             // Rebuild NPCs list: remove new character, add old character
             this.npcs = NPCS.filter(npc => npc.id !== characterId).map(npc => ({
                 ...npc,
@@ -1701,6 +1712,7 @@ class SwitchGame {
             mapCols: this.mapCols,
             mapRows: this.mapRows,
             fillableChasms: this.fillableChasms,
+            holes: this.holes,
             boulders: this.boulders,
             obstacles: this.obstacles,
             chests: this.chests,

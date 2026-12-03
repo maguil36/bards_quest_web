@@ -1,3 +1,10 @@
+// Is a pixel position inside a floor (tile-unit rect, see game.rooms)?
+function inFloor(floor, pos, t) {
+  const col = (pos.x + t / 2) / t;
+  const row = (pos.y + t / 2) / t;
+  return col >= floor.x && col < floor.x + floor.width && row >= floor.y && row < floor.y + floor.height;
+}
+
 class GameRenderer {
   constructor() {
     this.tileSize = 32;
@@ -41,13 +48,16 @@ class GameRenderer {
     this.drawPlates(ctx, canvas, camera, onFloor(gameState.plates));
     this.drawStairs(ctx, canvas, camera, onFloor(gameState.stairs));
     this.drawFillableChasms(ctx, canvas, camera, onFloor(fillableChasms));
+    this.drawHoles(ctx, canvas, camera, onFloor(gameState.holes));
     this.drawBoulders(ctx, canvas, camera, onFloor(boulders));
     this.drawObstacles(ctx, canvas, camera, onFloor(obstacles));
     this.drawLamps(ctx, camera, decor);
     this.drawChests(ctx, canvas, camera, onFloor(chests));
     this.drawSigns(ctx, camera, onFloor(gameState.signs));
     this.drawItems(ctx, canvas, camera, gameState.gameState);
-    this.drawNPCs(ctx, canvas, camera, npcs, sprites);
+    // NPCs only show on the floor the camera is on (each floor is its own area).
+    const npcsHere = floor ? (npcs || []).filter(n => n.position && inFloor(floor, n.position, this.tileSize)) : npcs;
+    this.drawNPCs(ctx, canvas, camera, npcsHere, sprites, gameState.gameState);
     this.drawAgents(ctx, canvas, camera, onFloor(agents), sprites);
     this.drawPlayer(ctx, canvas, camera, player, sprites, gameState.gameState);
     this.drawInteractionPrompt(ctx, camera, gameState.interactionTarget);
@@ -387,6 +397,42 @@ class GameRenderer {
     }
   }
 
+  // Holes: unfilled is a round pit with a rim (Isabela's gaps are square and orange-edged).
+  // Filled is floor with a sunk stone disc, so boulders can roll over it.
+  drawHoles(ctx, canvas, camera, holes) {
+    const t = this.tileSize;
+    for (const hole of holes) {
+      const x = hole.x - camera.x;
+      const y = hole.y - camera.y;
+      if (!this.onScreen(canvas, x, y)) continue;
+      const cx = x + t / 2;
+      const cy = y + t / 2;
+      const disc = (color, r, dx = 0, dy = 0) => {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(cx + dx, cy + dy, r, 0, Math.PI * 2);
+        ctx.fill();
+      };
+
+      if (hole.filled) {
+        disc('rgba(0, 0, 0, 0.3)', 11, 0, 2);
+        disc('#5f4d74', 11);
+        disc('#7d6a94', 9, -1, -1);
+        disc('#9d8ab4', 4, -3, -3);
+      } else {
+        disc('#4a3868', 15);
+        disc('#2a1d40', 13, 0, 1);
+        disc('#05010b', 11, 0, 1);
+        const pulse = 0.2 + Math.sin(Date.now() / 500) * 0.1;
+        ctx.strokeStyle = `rgba(160, 120, 220, ${pulse + 0.2})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+  }
+
   drawBoulders(ctx, canvas, camera, boulders) {
     const t = this.tileSize;
     for (const boulder of boulders) {
@@ -476,6 +522,26 @@ class GameRenderer {
         ctx.lineTo(x + 16, y + 29);
         ctx.moveTo(x + 3, y + 16);
         ctx.lineTo(x + 29, y + 16);
+        ctx.stroke();
+      } else if (o.type === 'reset') {
+        // Reset stone: a violet rune slab that glows.
+        const glow = 0.5 + Math.sin(Date.now() / 300) * 0.3;
+        ctx.fillStyle = `rgba(170, 100, 255, ${glow * 0.45})`;
+        ctx.beginPath();
+        ctx.arc(x + 16, y + 16, 15, 0, Math.PI * 2);
+        ctx.fill();
+        rect('#2b1450', 4, 4, t - 8, t - 8);
+        rect('#5c3a9a', 6, 6, t - 12, t - 12);
+        ctx.strokeStyle = `rgba(230, 200, 255, ${0.6 + glow * 0.4})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x + 16, y + 8);
+        ctx.lineTo(x + 16, y + 24);
+        ctx.moveTo(x + 10, y + 13);
+        ctx.lineTo(x + 16, y + 8);
+        ctx.lineTo(x + 22, y + 13);
+        ctx.moveTo(x + 10, y + 19);
+        ctx.lineTo(x + 22, y + 19);
         ctx.stroke();
       } else {
         rect('#2a1448', 13, 18, 6, 14);
@@ -598,7 +664,7 @@ class GameRenderer {
     }
   }
 
-  drawNPCs(ctx, canvas, camera, npcs, sprites) {
+  drawNPCs(ctx, canvas, camera, npcs, sprites, saveState) {
     const tile = this.tileSize;
 
     if (Array.isArray(npcs)) {
@@ -609,6 +675,10 @@ class GameRenderer {
 
         if (screenX > -tile && screenX < canvas.width &&
             screenY > -tile && screenY < canvas.height) {
+          if (npc.id === 'pet') {
+            this.drawPet(ctx, screenX, screenY, npc, !!saveState?.petGivenToChloe);
+            continue;
+          }
           const frame = npc.animationFrame || 0;
           const sprite = sprites && sprites.npcs && sprites.npcs[npc.id];
 
@@ -662,6 +732,47 @@ class GameRenderer {
         }
       }
     }
+  }
+
+  // The lost pet: a small procedural four-legged critter, facing left or right, trotting while it moves.
+  drawPet(ctx, x, y, pet, belongsToChloe) {
+    const t = this.tileSize;
+    const ox = x + 6;
+    const oy = y + 12;
+    const right = pet.facing !== 'left';
+    const trot = pet.isMoving ? Math.floor(Date.now() / 110) % 2 : 0;
+    const rect = (color, dx, dy, w, h) => { ctx.fillStyle = color; ctx.fillRect(ox + dx, oy + dy, w, h); };
+    const brown = '#8b4513';
+    const cream = '#e8d3a8';
+    const dark = '#4a2409';
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    ctx.beginPath();
+    ctx.ellipse(x + t / 2, y + t - 2, 8, 2.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Legs: the two diagonal pairs swap while trotting.
+    const legs = [[3, 0], [7, 1], [11, 1], [15, 0]];
+    for (const [lx, pair] of legs) {
+      const lift = trot === pair ? 2 : 0;
+      rect(dark, lx, 12 + lift, 2, 4 - lift);
+    }
+    // Tail, body and belly.
+    rect(brown, right ? 1 : 17, 6, 2, 2);
+    rect(brown, right ? 2 : 16, 4, 2, 2);
+    rect(brown, 3, 6, 15, 6);
+    rect(cream, 5, 10, 11, 2);
+    // Head with an ear, eye and snout on the facing side.
+    const hx = right ? 14 : 1;
+    rect(brown, hx, 3, 6, 6);
+    rect(dark, hx + (right ? 2 : 1), 0, 2, 4);
+    rect('#000', hx + (right ? 4 : 1), 5, 1, 1);
+    rect(cream, right ? hx + 4 : hx, 7, 2, 2);
+
+    ctx.fillStyle = belongsToChloe ? '#f4d8a8' : '#fff';
+    ctx.font = '12px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(belongsToChloe ? "Chloe's pet" : (pet.name || 'Lost Pet'), x + t / 2, y - 5);
   }
 
   drawAgents(ctx, canvas, camera, agents, sprites) {

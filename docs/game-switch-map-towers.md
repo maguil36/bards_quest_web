@@ -19,8 +19,8 @@ Eight floors. Each floor is a separate area; stairs warp between them with a sho
 | id | Label | Size (cols x rows, outer walls included) | Warded | Purpose |
 |----|-------|------|--------|---------|
 | base1 | Dreamer's Ground · 1F | 66 x 22 | no | Safe. All 8 characters wait here. No guards, chests or puzzles. |
-| base2 | Practice Concourse · 2F | 66 x 22 | no | Intro. Teaches every mechanic with small optional rewards. |
-| west3 | West Spire · 3F | 42 x 32 | no | Boulder Gallery. Solvable by Opal alone. Lost pet, HB boss. |
+| base2 | Practice Concourse · 2F | 66 x 22 | no | Intro. Teaches every mechanic with small optional rewards. Pet wing (NW). |
+| west3 | West Spire · 3F | 42 x 32 | no | Boulder Gallery. Solvable by Opal alone. HB boss. |
 | west4 | West Spire · 4F | 42 x 32 | no | Collapsed Barracks. Alexis and party puzzles, Tyson lever. |
 | west5 | West Spire · 5F | 42 x 32 | yes | Withered Vault. Chloe and Tyson. CD boss. |
 | east3 | East Spire · 3F | 42 x 32 | no | Broken Span. Isabela and Nicholas. |
@@ -63,6 +63,19 @@ Switching by talking to a character (the story switch) still works as before. On
 
 Typical plate puzzle: walk Opal onto the plate, TAB to Alexis, and walk Alexis through the open gate.
 
+### Holes and the reset stone
+
+- A **hole** `H` (`holes: [{ x, y, floor, filled }]`) is solid for walking and for guards, can't be a teleport landing, and does not block teleport sight. Opal pushes a boulder into it: the boulder is used up, the hole is filled (`filled: true`, saved) and becomes ordinary floor that boulders can roll over.
+- The **reset stone** `Z` (an obstacle of `type: 'reset'`) is solid and never breaks. SPACE beside it (anyone) puts every boulder on its floor back at its `home` and re-opens its holes. It is refused with "Something is standing in the way" while the player or any NPC (the pet included) stands on a boulder start or a hole on that floor.
+- Guards can't see across unfilled gaps, unfilled holes or miasma, so they can't spot you across a pit they can't cross.
+
+### The lost pet
+
+- The pet is an NPC (`id: 'pet'`) on base2, in a cell behind a gate. SPACE beside it frees it: it follows the player (`gameState.petFollowing`) and never asks anything.
+- A following pet walks tile by tile (map/mapPet.js): a BFS over tiles it can cross, stepping in straight lines. It never crosses gaps, holes, miasma, boulders, closed gates, chests, signs, stairs or undefeated agents, and it waits in place when no path exists (other floors included). Characters don't block it, and it doesn't block them.
+- On stairs it comes along when it is on the same floor as the stair you took and within 4 tiles. Opal's teleport never takes it.
+- Talk to Chloe while it follows you and she takes it (`gameState.petGivenToChloe`, quest chloe_3 "Rescue the lost pet"). From then on it follows Chloe, or you when you play as her.
+
 ## ASCII format
 
 Each floor is a full grid of rows, outer walls included, every row the same length.
@@ -76,7 +89,8 @@ T  target   (Nicholas)  L  lever   P  pressure plate   G  gate
 C  chest    E  guard    S  sign
 ^  stairs up          v  stairs down
 1-8  character spawns (base1 only): 1 opal 2 austine 3 alexis 4 tyson 5 chloe 6 isabela 7 nicholas 8 victor
-p  lost pet spawn (exactly one, on west3)
+p  lost pet spawn (exactly one, on base2)
+H  hole (a boulder pushed in fills it)     Z  reset stone (SPACE: roll the boulders back)
 ```
 
 Each marker type that needs data takes it from a list on the floor, **in reading order** (row by row, left to right):
@@ -105,7 +119,7 @@ Each marker type that needs data takes it from a list on the floor, **in reading
 
 ## `buildMap()` output (the contract)
 
-`map/mapData.js` exports `TILE = { FLOOR: 0, WALL: 1, VOID: 2 }`, `MAP_VERSION = 3`, `FLOOR_ORDER`, `SPAWNS` (pixel coords) and `buildMap()`.
+`map/mapData.js` exports `TILE = { FLOOR: 0, WALL: 1, VOID: 2 }`, `MAP_VERSION = 4`, `FLOOR_ORDER`, `SPAWNS` (pixel coords) and `buildMap()`.
 
 Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, west5, east3, east4, skia`), each in a slot 100 tiles wide, with origin `(8 + i * 100, 8)`. They are separated by void, so the camera (clamped to the current floor) never shows two floors.
 
@@ -124,10 +138,11 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
   chests:    [{ x, y, floor, opened: false, item, ... }],
   agents:    [{ x, y, floor, type, direction, detectionRange, patrolPath: [[x, y], ...],
                 patrolIndex: 0, patrolReverse: false, speed: 1, animationFrame: 0, animationTimer: 0 }],
-  obstacles: [{ x, y, floor, type: 'rubble'|'growth'|'gate'|'target'|'lever'|'seal',
+  obstacles: [{ x, y, floor, type: 'rubble'|'growth'|'gate'|'target'|'lever'|'seal'|'reset',
                 broken: false, signal?, opens? }],
   plates:    [{ x, y, floor, signal, boulder }],
-  boulders:  [{ x, y, floor }],
+  boulders:  [{ x, y, floor, home: { x, y } }],   // home = start tile (reset returns it there)
+  holes:     [{ x, y, floor, filled: false }],
   chasms:    [{ x, y, floor, filled: false }],
   miasma:    [{ x, y, floor }],
   signs:     [{ x, y, floor, text }],
@@ -141,7 +156,7 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 ## Progression (who unlocks when)
 
 1. Start as Opal on base1. Talking to all six others unlocks Isabela.
-2. base2 → west3: Opal alone gets the lost pet (unlocks Chloe) and can beat HB (unlocks Alexis).
+2. base2 → west3: Opal and Isabela free the lost pet on base2 (Opal solves the pet wing, Isabela fills its door gap) and take it to Chloe (completing chloe_3 unlocks her); Opal alone can beat HB (unlocks Alexis).
 3. Nicholas unlocks from his mini-game.
 4. Alexis smashes into the west3 stair, and with a party gets up through west4.
 5. Isabela fills the east3 span and reaches east4. Nicholas gets the guidebook on east4.
@@ -153,9 +168,7 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 
 | Floor | Chest | needs | party |
 |-------|-------|-------|-------|
-| base2 | puzzlePiece (boulder onto plate opens its gate) | | |
 | base2 | a few small grist chests behind rubble, growth, gaps, target and a two-plate gate | one character each; the two-plate one is party | |
-| west3 | lost_pet (boulder pocket) | | |
 | west3 | shieldOfValor (boulder onto plate, `boulder: true`) | | |
 | west3 | grist behind growth | chloe | |
 | west4 | heroicSword | alexis | |
@@ -167,6 +180,8 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 | east4 | grist behind a seal | austine | |
 | skia | queen_map, restrictedTo austine | austine | yes |
 | skia | finalWeapon, restrictedTo isabela | isabela, alexis | |
+
+**Pet wing (base2).** The lost pet is a character, not an item, so it has no chest. Its cell `p` (cols 20-21, rows 1-3) sits behind the gate `G` at (19,2), opened by a boulder on the plate `P` at (14,2). The way out runs past the guard `E` at (18,2), through the plate room, the two holes `H` at (10,3) and (11,3) (boulders fill them), the boulder room, and the door gap `o` at (5,5)-(5,6) (Isabela fills it). The reset stone `Z` at (2,5) puts the boulders and holes back. `checkMap.mjs` solves the boulder puzzle with a search (`analyseHoleFloor`) and checks that the pet walks out only with Isabela and only once the holes are filled.
 
 Stairs: base2 → west3 and base2 → east3 need nothing. west3 → west4 needs alexis. west4 → west5 needs alexis and a party. east3 → east4 needs isabela. east4 → skia needs tyson (west4 lever `westMiasmaLever` opens one of the gate's signals) and austine (a seal next to the gate).
 
