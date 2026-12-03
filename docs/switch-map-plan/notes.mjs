@@ -54,10 +54,9 @@ const cross = (x, y) => T => `<path d="M${x * T - 2} ${y * T - 2} L${x * T + 18}
 // The Prospit transport pad the dreamers arrived on.
 const pad = (x, y) => T => {
     const cx = x * T, cy = y * T;
-    return `<ellipse cx="${cx}" cy="${cy}" rx="${T * 2.2}" ry="${T * 1.6}" fill="#f7e27a" opacity="0.18"/>` +
-        `<ellipse cx="${cx}" cy="${cy}" rx="${T * 1.7}" ry="${T * 1.2}" fill="none" stroke="#f7e27a" stroke-width="2.5"/>` +
-        `<ellipse cx="${cx}" cy="${cy}" rx="${T * 1.1}" ry="${T * 0.75}" fill="none" stroke="#fff6c4" stroke-width="1.5" stroke-dasharray="3,3"/>` +
-        `<circle cx="${cx}" cy="${cy}" r="4" fill="#fffbe0"/>`;
+    return `<circle cx="${cx}" cy="${cy}" r="${T * 0.75}" fill="#f7e27a" opacity="0.2"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="${T * 0.45}" fill="none" stroke="#f7e27a" stroke-width="2"/>` +
+        `<circle cx="${cx}" cy="${cy}" r="2.5" fill="#fffbe0"/>`;
 };
 
 // Austine speaks from the west end of the hall. Everyone else faces him.
@@ -72,13 +71,12 @@ export const PROPOSED = {
             person(9, 10, 'Opal', '#e8e8e8', ...A),
             person(9, 11, 'Tyson', '#7aa83a', ...A, 20),
             person(12, 8, 'Victor', '#ff5050', ...A),
-            person(12, 13, 'Isabela', '#e03030', ...A, 20),
-            person(14, 16, 'Chloe', '#4ac925', ...A, 20),
-            person(18, 17, 'Nicholas', '#f2a400', ...A, 20),
-            person(16, 4, 'Alexis', '#b04ad0', ...A, 20),
-            pad(60.5, 11),
-            note(60, 13, 'Prospit transport pad', '#f7e27a', 6),
-            note(60, 14, '(where everyone arrived)', '#f7e27a', 6, 9),
+            person(10, 6, 'Chloe', '#4ac925', ...A),
+            person(7, 6, 'Isabela', '#e03030', ...A),
+            person(5, 2, 'Nicholas', '#f2a400', ...A),
+            person(13, 13, 'Alexis', '#b04ad0', ...A, 20),
+            pad(60.5, 10.5),
+            note(60, 12, 'Prospit transport pad', '#f7e27a', 6, 9),
         ],
     },
     base2: {
@@ -95,11 +93,13 @@ export const PROPOSED = {
             route([[2, 15], [9, 15], [9, 19], [16, 19], [16, 15], [21, 15]], 'pingpong'), guard(2, 15),
             route([[24, 3], [24, 17], [39, 17], [39, 3]], 'loop'), guard(24, 3),
             route([[45, 7], [64, 7], [64, 13], [45, 13]], 'loop'), guard(45, 7),
-            // The lost pet, locked in the cell the boulder lesson opens, with an agent at the door.
+            // The lost pet, locked in the cell the boulder lesson opens. The agent stands just
+            // outside the bars, looking at the plate, so moving the boulder means a fight.
             T => `<circle cx="${15 * T + 8}" cy="${3 * T + 8}" r="6" fill="#ff9ad5" stroke="#000"/>`,
             note(15, 3, 'lost pet', '#ff9ad5', -12),
-            guard(4, 6, '#ff8c1a', 7.5, 'AG'),
-            note(4, 6, 'Derse agent', '#ff8c1a', 22),
+            T => `<polygon points="${12 * T + 2},${3 * T + 8} ${8 * T},${2 * T + 2} ${8 * T},${4 * T + 14}" fill="#ff8c1a" opacity="0.22"/>`,
+            guard(12, 3, '#ff8c1a', 7.5, 'AG'),
+            note(10, 5, 'Derse agent watches the plate', '#ff8c1a', 6, 9),
             cross(0, 10), cross(65, 10),
             note(4, 11, 'Opal stops here', '#ff6060', 10, 9),
             note(61, 11, 'Opal stops here', '#ff6060', 10, 9),
@@ -122,7 +122,7 @@ export const INTRO = `
   <li class="new"><b>Prospit transport pad on the east side</b> of 1F (decoration), showing where everyone arrived.</li>
   <li class="new"><b>2F guards walk real routes.</b> Arrows show the direction: one-way arrows are loops, and double arrows are back-and-forth routes.</li>
   <li class="new"><b>Two guards come down the stairs</b> (pink). One comes down the West Spire stair and walks the length of 2F to the East Spire stair, where it goes up. The other walks the opposite way. Until the east lever is pulled, the east-hall gates block them, so each turns back at the gates and goes back up the stair it came from. A new one comes down about 15 seconds after the last one leaves or is beaten, until Opal's quests are complete. The four route guards don't come back once beaten.</li>
-  <li class="new"><b>The lost pet is a character, not an item.</b> It waits behind bars where the puzzle piece was. A Derse agent (tougher than the guards) stands at the cell-block door.</li>
+  <li class="new"><b>The lost pet is a character, not an item.</b> It waits behind bars where the puzzle piece was. A Derse agent (tougher than the guards) stands just outside the bars, looking straight at the plate the boulder has to go on, so freeing the pet means fighting him.</li>
   <li class="new"><b>Enemies:</b> 2F has only Derse guards plus that one agent. Above 2F there are only agents, archagents and the bosses (we'll do those floors next).</li>
   <li class="change"><b>Placeholder items become grist.</b> See the table below.</li>
 </ul>
@@ -153,12 +153,13 @@ export const NOTES = {
   <li><b>Austine</b>: west end, on the carpet, giving the speech.</li>
   <li><b>Opal and Tyson</b>: shoulder to shoulder in the front row, looking straight at Austine. You start as Opal here, and this is the spot Apparate returns her to.</li>
   <li><b>Victor</b>: near the front but a step further out.</li>
-  <li><b>Isabela</b>: with the group. <b>Chloe</b> stands between Isabela and Nicholas.</li>
-  <li><b>Nicholas</b>: alone against the south wall, listening as an outsider.</li>
-  <li><b>Alexis</b>: alone against the north wall, apart from everyone.</li>
+  <li><b>Nicholas</b>: off to the side in the upper-left alcove, looking straight at Austine but not really part of the group.</li>
+  <li><b>Chloe</b>: between Victor and Nicholas, closer to Victor, a little further forward than him, facing Austine from the side.</li>
+  <li><b>Isabela</b>: between Nicholas, Chloe and Austine, facing Austine from that same side.</li>
+  <li><b>Alexis</b>: on the opposite side of the group, facing Austine.</li>
 </ul>
 <h3 class="new">East side</h3>
-<ul><li>A glowing Prospit transport pad on the carpet, where the group arrived. Decoration only.</li></ul>
+<ul><li>A small glowing Prospit transport pad on the carpet, where the group arrived. Decoration only.</li></ul>
 <h3>Unchanged</h3><ul><li>Safe floor with no guards or puzzles. Signs teach the controls. The grand stair to 2F is north-centre.</li>
 <li class="q">The empty alcoves could become the dreamers' beds (decoration). OK?</li></ul>`,
     base2: `
@@ -169,7 +170,7 @@ export const NOTES = {
   <li><b>South-west gallery</b>: zig-zags between the pillars and back.</li>
   <li><b>Plaza</b>: loops round the plaza.</li>
   <li><b>East hall</b>: loops round the hall (behind the lever gates).</li>
-  <li><b>Derse agent</b> (orange): stands at the door of the cell block, a tougher fight.</li>
+  <li><b>Derse agent</b> (orange): stands just outside the pet's bars, looking at the plate (the shaded area is what he sees). Pushing the boulder puts you in his sight, so freeing the pet means beating him. Once beaten he stays down.</li>
 </ul>
 <h3 class="new">Lost pet</h3>
 <ul><li>The pet replaces the puzzle piece in the cell. Push the boulder onto the plate, the bars open, then talk to the pet and it follows you.</li></ul>
