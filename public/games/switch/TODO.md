@@ -2,9 +2,9 @@
 
 ## Section 1: Map Changes
 1. Create map assets. Draw them out, replace AI generated versions of these assets
-2. Fill in map with puzzles, chests, and encounters
-3. fill in map with chests
-4. fill in map with encounters
+2. ~~Fill in map with puzzles, chests, and encounters~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
+3. ~~fill in map with chests~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
+4. ~~fill in map with encounters~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
 5. create a failure ending, it should be the same as victors incomplete ending
 6. Fix up the map quests
 7. Implement map quest logic and checks 

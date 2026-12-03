@@ -1,14 +1,4 @@
-import {
-    initializeMapTiles,
-    createRoom,
-    createGap,
-    roomDefinitions,
-    boulderPositions,
-    obstaclePositions,
-    fillableChasmPositions,
-    chestPositions,
-    agentConfigs
-} from './map/mapData.js';
+import { buildMap } from './map/mapData.js';
 
 import { PokemonCombatSystem } from './battle/battleCombat.js';
 import { EndingManager } from './map/mapEnding.js';
@@ -258,6 +248,8 @@ class SwitchGame {
             this.gameOrchestrator.initialize();
             this.gameOrchestrator.start();
 
+            this.camera.x = this.player.x - this.camera.width / 2;
+            this.camera.y = this.player.y - this.camera.height / 2;
             this.gameLoop();
 
             const pc = this.gameState.pendingCombat;
@@ -856,8 +848,6 @@ class SwitchGame {
             }
         }
 
-        this.sprites.backgrounds.main = this.createBackgroundSprite();
-
         this.spritesLoaded = true;
     }
 
@@ -887,110 +877,56 @@ class SwitchGame {
 
 
     initializeMap() {
-        initializeMapTiles(this.mapTiles, this.mapRows, this.mapCols);
+        const world = buildMap(this.mapRows, this.mapCols);
+        const t = this.tileSize;
+        const scale = (item) => ({ ...item, x: item.x * t, y: item.y * t });
 
-        for (const room of roomDefinitions) {
-            if (room.type === 'gap') {
-                createGap(this.mapTiles, this.mapRows, this.mapCols, room.x, room.y, room.width, room.height);
-            } else if (room.type === 'room') {
-                createRoom(this.mapTiles, this.mapRows, this.mapCols, room.x, room.y, room.width, room.height, room.walled);
-            }
-        }
+        this.mapTiles = world.tiles;
+        this.rooms = world.rooms;
+        this.signs = world.signs.map(scale);
+        this.chests = world.chests.map(scale);
+        this.obstacles = world.obstacles.map(scale);
+        this.fillableChasms = world.chasms.map(scale);
 
-        this.boulders = boulderPositions.map(pos => ({
-            x: pos.x * this.tileSize,
-            y: pos.y * this.tileSize
-        }));
+        // Cleared obstacles, filled gaps and pushed boulders stay that way.
+        const saved = this.gameState.mapState || {};
+        const cleared = new Set(saved.cleared || []);
+        this.obstacles.forEach(o => {
+            if (!cleared.has(`${o.x}_${o.y}`)) return;
+            if (o.type === 'target') o.hit = true;
+            else o.broken = true;
+        });
+        const filled = new Set(saved.filled || []);
+        this.fillableChasms.forEach(c => { c.filled = filled.has(`${c.x}_${c.y}`); });
+        this.boulders = saved.boulders ? saved.boulders.map(b => ({ ...b })) : world.boulders.map(scale);
 
-        this.obstacles = obstaclePositions.map(pos => ({
-            x: pos.x * this.tileSize,
-            y: pos.y * this.tileSize,
-            broken: pos.broken
-        }));
-
-        this.fillableChasms = fillableChasmPositions.map(pos => ({
-            x: pos.x * this.tileSize,
-            y: pos.y * this.tileSize,
-            filled: pos.filled
-        }));
-
-        this.chests = chestPositions.map(chest => ({
-            x: chest.x * this.tileSize,
-            y: chest.y * this.tileSize,
-            opened: chest.opened,
-            item: chest.item,
-            requiresPuzzle: chest.requiresPuzzle,
-            restrictedTo: chest.restrictedTo
-        }));
-
-        this.agents = agentConfigs.map(agent => {
-            const agentX = agent.x * this.tileSize;
-            const agentY = agent.y * this.tileSize;
+        this.agents = world.agents.map(agent => {
+            const agentX = agent.x * t;
+            const agentY = agent.y * t;
             const agentKey = `${agentX}_${agentY}`;
-            const isDefeated = this.gameState.defeatedAgents && this.gameState.defeatedAgents.includes(agentKey);
-            const isAlerted = this.gameState.alertedAgents && this.gameState.alertedAgents.includes(agentKey);
-            const isChasing = this.gameState.chasingAgents && this.gameState.chasingAgents.includes(agentKey);
-
+            const isAlerted = this.gameState.alertedAgents?.includes(agentKey);
             return {
+                ...agent,
                 x: agentX,
                 y: agentY,
                 spawnX: agentX,
                 spawnY: agentY,
-                direction: agent.direction,
-                patrolPath: agent.patrolPath,
-                patrolIndex: agent.patrolIndex,
-                patrolReverse: agent.patrolReverse,
-                speed: agent.speed,
-                detectionRange: agent.detectionRange,
                 alerted: isAlerted,
                 alertTime: isAlerted ? Date.now() : undefined,
-                chasing: isChasing,
-                defeated: isDefeated,
-                animationFrame: agent.animationFrame,
-                animationTimer: agent.animationTimer,
-                type: agent.type || 'derseAgent'
+                chasing: this.gameState.chasingAgents?.includes(agentKey),
+                defeated: this.gameState.defeatedAgents?.includes(agentKey)
             };
         });
     }
 
-    createBackgroundSprite() {
-        const canvas = document.createElement('canvas');
-        canvas.width = this.mapWidth;
-        canvas.height = this.mapHeight;
-        const ctx = canvas.getContext('2d');
-
-        // Create purple Derse-themed tiled background with patterns
-        const tileSize = 64;
-        for (let x = 0; x < this.mapWidth; x += tileSize) {
-            for (let y = 0; y < this.mapHeight; y += tileSize) {
-                const isEven = ((x / tileSize) + (y / tileSize)) % 2 === 0;
-                // Purple color palette
-                ctx.fillStyle = isEven ? '#2a1a3a' : '#1a0a2a';
-                ctx.fillRect(x, y, tileSize, tileSize);
-
-                // Add Derse-like checkerboard pattern
-                ctx.fillStyle = isEven ? '#3a2a4a' : '#2a1a3a';
-                const patternSize = 8;
-                for (let px = 0; px < tileSize; px += patternSize * 2) {
-                    for (let py = 0; py < tileSize; py += patternSize * 2) {
-                        if ((px / patternSize + py / patternSize) % 2 === 0) {
-                            ctx.fillRect(x + px, y + py, patternSize, patternSize);
-                        }
-                    }
-                }
-            }
-        }
-
-        // Add decorative purple patches
-        ctx.fillStyle = '#4a3a5a';
-        for (let i = 0; i < 20; i++) {
-            const x = Math.random() * this.mapWidth;
-            const y = Math.random() * this.mapHeight;
-            const size = 20 + Math.random() * 40;
-            ctx.fillRect(x, y, size, size);
-        }
-
-        return canvas;
+    saveMapState() {
+        const id = (o) => `${o.x}_${o.y}`;
+        this.gameState.mapState = {
+            cleared: this.obstacles.filter(o => o.broken || o.hit).map(id),
+            filled: this.fillableChasms.filter(c => c.filled).map(id),
+            boulders: this.boulders.map(({ x, y }) => ({ x, y }))
+        };
+        this.gameState.save();
     }
 
     update(deltaTime) {
@@ -1632,6 +1568,9 @@ class SwitchGame {
             miniGame: this.miniGame,
             logicPuzzle: this.logicPuzzle,
             interactionTarget: this.showingDialogue ? null : this.interactionTarget,
+            rooms: this.rooms,
+            signs: this.signs,
+            playerBusy: this.showingDialogue,
             gameState: this.gameState
         });
     }

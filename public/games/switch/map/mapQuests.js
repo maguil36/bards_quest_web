@@ -129,7 +129,7 @@ export class MapQuests {
     checkItem(data, character) {
         if (!this.gameState.inventory) this.gameState.inventory = {};
         if (!this.gameState.inventory[character]) this.gameState.inventory[character] = [];
-        const hasItem = this.gameState.inventory[character].includes(data.item);
+        const hasItem = Object.values(this.gameState.inventory).some(items => items.includes(data.item));
         return { met: hasItem, reason: hasItem ? '' : `Collect ${data.item}` };
     }
 

@@ -1,5 +1,7 @@
 console.log('mapCharacters.js: File loading started');
 
+import { SPAWNS, MAP_VERSION } from './mapData.js';
+
 // Character definitions now use site CSS variables for colors
 // The 8 characters map 1:1 to CSS variables defined in public/styles.css
 // --alexis, --austine, --chloe, --isabela, --nicholas, --opal, --tyson, --victor
@@ -41,7 +43,7 @@ const CHARACTERS = {
      id: 'alexis',
      name: 'Alexis',
      color: CHAR_COLORS.alexis,
-     position: { x: 704, y: 864 },
+     position: { ...SPAWNS.alexis },
      quest: {
        unlockCriteria: 'defeat1Boss',
        completionCriteria: 'collect10Weapons',
@@ -53,7 +55,7 @@ const CHARACTERS = {
      id: 'austine',
      name: 'Austine',
      color: CHAR_COLORS.austine,
-     position: { x: 736, y: 864 },
+     position: { ...SPAWNS.austine },
      quest: {
        unlockCriteria: 'findPuzzlePiece',
        completionCriteria: 'locateBlackQueen',
@@ -65,7 +67,7 @@ const CHARACTERS = {
      id: 'chloe',
      name: 'Chloe',
      color: CHAR_COLORS.chloe,
-     position: { x: 864, y: 864 },
+     position: { ...SPAWNS.chloe },
      quest: {
        unlockCriteria: 'bringLostAnimal',
        completionCriteria: 'getHealingTool',
@@ -77,7 +79,7 @@ const CHARACTERS = {
      id: 'isabela',
      name: 'Isabela',
      color: CHAR_COLORS.isabela,
-     position: { x: 896, y: 768 },
+     position: { ...SPAWNS.isabela },
      quest: {
        unlockCriteria: 'talkToAll',
        completionCriteria: 'upgradeWeapon',
@@ -89,7 +91,7 @@ const CHARACTERS = {
      id: 'nicholas',
      name: 'Nicholas',
      color: CHAR_COLORS.nicholas,
-     position: { x: 704, y: 768 },
+     position: { ...SPAWNS.nicholas },
      quest: {
        unlockCriteria: 'beatMiniGame',
        completionCriteria: 'reachFinalLevel',
@@ -101,7 +103,7 @@ const CHARACTERS = {
      id: 'opal',
      name: 'Opal',
      color: CHAR_COLORS.opal,
-     position: { x: 800, y: 800 },
+     position: { ...SPAWNS.opal },
      quest: {
        unlockCriteria: 'startingCharacter',
        completionCriteria: 'getBlackKingCoordinates',
@@ -113,7 +115,7 @@ const CHARACTERS = {
      id: 'tyson',
      name: 'Tyson',
      color: CHAR_COLORS.tyson,
-     position: { x: 896, y: 864 },
+     position: { ...SPAWNS.tyson },
      quest: {
        unlockCriteria: 'beOpalCompleted',
        completionCriteria: 'findNotebook',
@@ -126,7 +128,7 @@ const CHARACTERS = {
      id: 'victor',
      name: 'Victor',
      color: CHAR_COLORS.victor,
-     position: { x: 800, y: 896 },
+     position: { ...SPAWNS.victor },
      isFinalCharacter: true,
      quest: {
        unlockCriteria: 'playedAllCharacters',
@@ -162,55 +164,55 @@ const NPCS = [
   {
     id: 'alexis',
     name: 'Alexis',
-    position: { x: 2496, y: 4384 },
+    position: { ...SPAWNS.alexis },
     color: CHAR_COLORS.alexis,
   },
   {
     id: 'austine',
     name: 'Austine',
-    position: { x: 2752, y: 4384 },
+    position: { ...SPAWNS.austine },
     color: CHAR_COLORS.austine,
   },
   {
     id: 'chloe',
     name: 'Chloe',
-    position: { x: 2624, y: 4576 },
+    position: { ...SPAWNS.chloe },
     color: CHAR_COLORS.chloe,
   },
   {
     id: 'isabela',
     name: 'Isabela',
-    position: { x: 2816, y: 4512 },
+    position: { ...SPAWNS.isabela },
     color: CHAR_COLORS.isabela,
   },
   {
     id: 'nicholas',
     name: 'Nicholas',
-    position: { x: 2432, y: 4512 },
+    position: { ...SPAWNS.nicholas },
     color: CHAR_COLORS.nicholas,
   },
   {
     id: 'opal',
     name: 'Opal',
-    position: { x: 2624, y: 4480 },
+    position: { ...SPAWNS.opal },
     color: CHAR_COLORS.opal,
   },
   {
     id: 'tyson',
     name: 'Tyson',
-    position: { x: 2496, y: 4640 },
+    position: { ...SPAWNS.tyson },
     color: CHAR_COLORS.tyson,
   },
   {
     id: 'victor',
     name: 'Victor',
-    position: { x: 2752, y: 4640 },
+    position: { ...SPAWNS.victor },
     color: CHAR_COLORS.victor,
   },
   {
     id: 'pet',
     name: 'Lost Pet',
-    position: { x: 2400, y: 4300 },
+    position: { ...SPAWNS.pet },
     color: '#8B4513',
   },
 ];
@@ -221,7 +223,7 @@ console.log('mapCharacters.js: NPCS array defined');
 const HISTORY_KEYS = [
   'interactions', 'dialogues', 'itemsGiven', 'bossesDefeated', 'bossesEntered',
   'enemiesDefeatedBy', 'characterLevels', 'characterSwitches', 'weaponsCollected',
-  'visitedLocations', 'weaponUpgrades', 'stolenWeapons', 'xp', 'levels'
+  'visitedLocations', 'weaponUpgrades', 'stolenWeapons', 'xp', 'levels', 'mapState'
 ];
 
 // Game state management
@@ -622,6 +624,7 @@ class GameState {
       characters: this.characters,
       petFollowing: this.petFollowing,
       petGivenToChloe: this.petGivenToChloe,
+      mapVersion: MAP_VERSION,
       fraymotifsUsed: Object.fromEntries(
         Object.entries(this.fraymotifsUsed || {}).map(([id, used]) => [id, Array.from(used)])
       )
@@ -668,7 +671,7 @@ class GameState {
       this.playedCharacters = new Set(data.playedCharacters || ['opal']);
       if (data.miniGameScores) this.miniGameScores = data.miniGameScores;
       if (data.buildProgress) this.buildProgress = data.buildProgress;
-      this.grist = data.grist || 0;
+      this.grist = data.grist ?? 50;
       if (data.chestStates) this.chestStates = data.chestStates;
       if (data.defeatedAgents) this.defeatedAgents = data.defeatedAgents;
       this.alertedAgents = data.alertedAgents || [];
@@ -684,6 +687,19 @@ class GameState {
       );
 
       this.migrateDefeatedAgents();
+
+      // A save from an older layout keeps its progress but not its positions on the map.
+      if (data.currentCharacter && data.mapVersion !== MAP_VERSION) {
+        Object.keys(this.characterPositions).forEach((id) => {
+          if (SPAWNS[id]) this.characterPositions[id] = { ...SPAWNS[id] };
+        });
+        this.chestStates = [];
+        this.defeatedAgents = [];
+        this.alertedAgents = [];
+        this.chasingAgents = [];
+        this.pendingCombat = null;
+        this.mapState = undefined;
+      }
     } catch (e) {
       console.warn('Failed to load game state:', e);
     }

@@ -216,7 +216,22 @@ export class MapAI {
         }
     }
 
+    // Walls and solid objects block a guard's view.
+    canSee(agent) {
+        const t = this.tileSize;
+        const distance = Math.hypot(this.player.x - agent.x, this.player.y - agent.y);
+        for (let d = t / 2; d < distance; d += t / 2) {
+            const x = agent.x + t / 2 + (this.player.x - agent.x) * d / distance;
+            const y = agent.y + t / 2 + (this.player.y - agent.y) * d / distance;
+            if (this.game.mapTiles[Math.floor(y / t)]?.[Math.floor(x / t)] === 1) return false;
+            const inside = (o) => x >= o.x && x < o.x + t && y >= o.y && y < o.y + t;
+            if (this.game.obstacles.some(o => !o.broken && inside(o)) || this.game.boulders.some(inside)) return false;
+        }
+        return true;
+    }
+
     checkAgentDetection(agent) {
+        if (this.game && !this.canSee(agent)) return;
         const detectionDistance = agent.detectionRange * this.tileSize;
         let checkX = agent.x;
         let checkY = agent.y;

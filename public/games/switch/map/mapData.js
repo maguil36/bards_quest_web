@@ -1,342 +1,343 @@
-export function initializeMapTiles(mapTiles, mapRows, mapCols) {
-    for (let y = 0; y < mapRows; y++) {
-        mapTiles[y] = [];
-        for (let x = 0; x < mapCols; x++) {
-            mapTiles[y][x] = 1;
+// The Derse towers. Each room is a tower floor on a grid, joined by walled bridges
+// over the void. Edit the ASCII to change a room, then run `node map/checkMap.mjs`.
+//
+// Each room's interior is 15 x 11. Doorways are columns 6-8 (north/south)
+// and rows 4-6 (east/west).
+//
+//   .  floor              #  wall / pillar       ~  open void
+//   o  gap (Isabela fills)                        B  boulder (Opal pushes)
+//   R  rubble (Alexis smashes)                    V  dead growth (Chloe revives)
+//   G  sealed gate         T  target (Nicholas shoots it to open the room's gates)
+//   C  chest   E  guard    S  sign                (listed per room, in reading order)
+
+export const TILE = { FLOOR: 0, WALL: 1, VOID: 2 };
+export const MAP_VERSION = 2;
+
+const ROOM_W = 17;
+const ROOM_H = 13;
+const PITCH_X = 21;
+const PITCH_Y = 17;
+const MARGIN = 6;
+
+const ROOMS = [
+    { id: 'dreamHall', name: 'Dreamer\'s Hall', at: [2, 4], rows: [
+        '...............',
+        '.#...........#.',
+        '...............',
+        '...............',
+        '...............',
+        '...............',
+        '...............',
+        '...............',
+        '.S.............',
+        '.#...........#.',
+        '...............'],
+      signs: ['Safe floor. Talk to your team here with SPACE. No guards climb this high.'] },
+
+    { id: 'tutorial', name: 'Practice Floor', at: [2, 3], rows: [
+        '...............',
+        '.S..........S..',
+        '...............',
+        '####.....######',
+        '.C.#.....#...E.',
+        '...#.....#.....',
+        '...B.....S.....',
+        '...#.....#.....',
+        '####.....####.#',
+        '.S..........#C.',
+        '............#..'],
+      signs: [
+        'Q shows quests, E shows stats. Walk into a doorway to move between floors.',
+        'Guards only see straight ahead (red line). Stay out of it, or step in to fight.',
+        'The guard post is optional. Winning counts toward Opal\'s quest.',
+        'Opal: walk into a boulder to push it. Click open floor to teleport.'],
+      chests: [{ item: 'puzzlePiece' }, { item: 'grist', amount: 20 }],
+      guards: [{ type: 'derseGuard', dir: 'left', range: 3 }] },
+
+    { id: 'concourse', name: 'Violet Concourse', at: [2, 2], rows: [
+        '...............',
+        '..##.......##..',
+        '..##.......##..',
+        '...............',
+        '.....~~~~~.....',
+        '.....~~~~~.....',
+        '.....~~~~~.....',
+        '...............',
+        '..##.......##..',
+        '..##...S...##..',
+        '...............'],
+      signs: ['West: the old galleries. East: the broken span. North: the royal watch.'] },
+
+    { id: 'gallery', name: 'Boulder Gallery', at: [1, 2], rows: [
+        '...............',
+        '.####..........',
+        '.#..B......E...',
+        '.#C.#..........',
+        '...............',
+        '.....B...B.....',
+        '...............',
+        '.######B######.',
+        '.#..S........#.',
+        '.#.........C.#.',
+        '.#############.'],
+      signs: ['Some weights only a Space player can shift.'],
+      chests: [{ item: 'shieldOfValor' }, { item: 'lost_pet' }],
+      guards: [{ type: 'derseAgent', dir: 'left', range: 2 }] },
+
+    { id: 'barracks', name: 'Collapsed Barracks', at: [0, 2], rows: [
+        '...............',
+        '.##..##..##....',
+        '...............',
+        '.S.............',
+        'RRRRR..........',
+        '....R.....E....',
+        'C...R..........',
+        '....R..........',
+        'RRRRR..........',
+        '...............',
+        '.##..##..##....'],
+      signs: ['A cracked barricade. Alexis could smash straight through it.'],
+      chests: [{ item: 'heroicSword' }],
+      guards: [{ type: 'hb', dir: 'right', range: 4 }] },
+
+    { id: 'garden', name: 'Withered Terrace', at: [1, 1], rows: [
+        '...............',
+        '.VVV.......VVV.',
+        '.VCV.......VCV.',
+        '.VVV..~~~..VVV.',
+        '......~~~......',
+        '......~~~......',
+        '..E.......S....',
+        '...............',
+        '.##.........##.',
+        '...............',
+        '...............'],
+      signs: ['The royal garden has gone grey. A Life player could wake it.'],
+      chests: [{ item: 'grist', amount: 20 }, { item: 'healingTool' }],
+      guards: [{ type: 'derseAgent', dir: 'right', range: 4, patrolTo: 7 }] },
+
+    { id: 'vault', name: 'Overgrown Vault', at: [0, 1], warded: true, rows: [
+        '...............',
+        '.#####.........',
+        '.#...#.........',
+        '.#.C.V.....E...',
+        '.#...#.........',
+        '.#####.........',
+        '...............',
+        '.........#####.',
+        '.........R.C.#.',
+        '.S.......#####.',
+        '...............'],
+      signs: ['Warded floor: no teleporting. Only Tyson has pockets deep enough for the vault.'],
+      chests: [{ item: 'necessary_item', restrictedTo: ['tyson'] }, { item: 'grist', amount: 20 }],
+      guards: [{ type: 'derseArchagent', dir: 'left', range: 5 }] },
+
+    { id: 'span', name: 'Broken Span', at: [3, 2], rows: [
+        '......ooo......',
+        '......ooo......',
+        '~~~~~~...~~~~~~',
+        '~~~~~~...~~~~~~',
+        '...~~~ooo~~~...',
+        '......ooo......',
+        '.S.~~~ooo~~~...',
+        '~~~~~~...~~~~~~',
+        '~~~~~~...~~~~~~',
+        '~~~~~~~~~~~~~~~',
+        '~~~~~~~~~~~~~~~'],
+      signs: ['The bridge has fallen. Isabela can rebuild it with grist (click to make more).'] },
+
+    { id: 'forge', name: 'Moonstone Forge', at: [4, 2], warded: true, rows: [
+        '...............',
+        '.##.........##.',
+        '....ooooooo....',
+        '....o.....o....',
+        '....o.C.C.o....',
+        '....o.....o....',
+        '....ooooooo....',
+        '...............',
+        '.S.........E...',
+        '.##.........##.',
+        '...............'],
+      signs: ['Warded floor. The anvil sits inside a ring of open air.'],
+      chests: [{ item: 'zillian_zillium', restrictedTo: ['isabela'] }, { item: 'finalWeapon', restrictedTo: ['isabela'] }],
+      guards: [{ type: 'cd', dir: 'left', range: 4 }] },
+
+    { id: 'archive', name: 'Cipher Archive', at: [3, 1], rows: [
+        '...............',
+        '.##.##...##.##.',
+        '.##.##...##.##.',
+        '..C.........C..',
+        '.##.##...##.##.',
+        '.##.##...##.##.',
+        '...............',
+        '.##.##.S.##.##.',
+        '.##.##...##.##.',
+        '...............',
+        '...............'],
+      signs: ['Two sealed cases. Only Space or Mind can read the locks, and Austine reads them fastest.'],
+      chests: [
+        { item: 'opalMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] },
+        { item: 'austineMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] }] },
+
+    { id: 'range', name: 'Archer\'s Gallery', at: [4, 1], warded: true, rows: [
+        '...............',
+        '.S.............',
+        '...............',
+        '..~~~~~~~~~~~~~',
+        '..~~~~~T~~~~~~~',
+        '..~~~~~~~~~~~~~',
+        '...............',
+        '.........#GGG#.',
+        '.........#...#.',
+        '..E......#.C.#.',
+        '.........#####.'],
+      signs: ['Warded floor. Nicholas can put an arrow in that target: stand in line and press SPACE.'],
+      chests: [{ item: 'guidebook', restrictedTo: ['nicholas'] }],
+      guards: [{ type: 'derseArchagent', dir: 'right', range: 4, patrolTo: 6 }] },
+
+    { id: 'watch', name: 'Royal Watch', at: [2, 1], rows: [
+        '...............',
+        '.##...###...##.',
+        '.E.............',
+        '...............',
+        '##.##.....##.##',
+        '...............',
+        '##.##.....##.##',
+        '...............',
+        '.............E.',
+        '.##...###...##.',
+        '.......S.......'],
+      signs: ['Two sentries sweep this floor. Cross between their passes.'],
+      guards: [
+        { type: 'derseAgent', dir: 'right', range: 4, patrolTo: 12 },
+        { type: 'derseAgent', dir: 'left', range: 4, patrolTo: -12 }] },
+
+    { id: 'antechamber', name: 'Black Antechamber', at: [2, 0], rows: [
+        '...............',
+        '.#..#.....#..#.',
+        '...............',
+        '.#..#..E..#..#.',
+        '...............',
+        '...............',
+        '...............',
+        '.#..#.....#..#.',
+        '...............',
+        '.#..#..S..#..#.',
+        '...............'],
+      signs: ['The Sovereign Slayer waits ahead. A lost fight restarts the game.'],
+      guards: [{ type: 'ss', dir: 'down', range: 3 }] },
+
+    { id: 'study', name: 'Queen\'s Study', at: [3, 0], warded: true, rows: [
+        '...............',
+        '.##.........##.',
+        '.........ooooo.',
+        '.........o...o.',
+        '.........R.C.o.',
+        '.........o...o.',
+        '.........ooooo.',
+        '...............',
+        '.S....E........',
+        '.##.........##.',
+        '...............'],
+      signs: ['Warded floor. The Queen\'s papers are for Austine\'s eyes.'],
+      chests: [{ item: 'queen_map', restrictedTo: ['austine'] }],
+      guards: [{ type: 'dd', dir: 'right', range: 4 }] },
+
+    { id: 'skia', name: 'Skia Observatory', at: [1, 0], rows: [
+        '...............',
+        '....#.....#....',
+        '..#.........#..',
+        '.....~~~~~.....',
+        '....~~~~~~~....',
+        '..#.~~~~~~~....',
+        '....~~~~~~~....',
+        '.....~~~~~.....',
+        '..#....S....#..',
+        '....#.....#....',
+        '...............'],
+      signs: ['From here you can see Skaia. Someone who keeps time should come back one day.'] },
+];
+
+const CONNECTIONS = [
+    ['dreamHall', 'tutorial'], ['tutorial', 'concourse'],
+    ['concourse', 'gallery'], ['gallery', 'barracks'], ['gallery', 'garden'], ['garden', 'vault'],
+    ['concourse', 'span'], ['span', 'forge'], ['span', 'archive'], ['archive', 'range'],
+    ['concourse', 'watch'], ['watch', 'antechamber'], ['antechamber', 'study'], ['antechamber', 'skia'],
+];
+
+const originOf = (room) => ({ x: MARGIN + room.at[0] * PITCH_X, y: MARGIN + room.at[1] * PITCH_Y });
+
+export function buildMap(rows, cols) {
+    const tiles = Array.from({ length: rows }, () => new Array(cols).fill(TILE.VOID));
+    const world = { tiles, rooms: [], chests: [], agents: [], obstacles: [], boulders: [], chasms: [], signs: [] };
+    const byId = {};
+
+    for (const room of ROOMS) {
+        const { x: ox, y: oy } = originOf(room);
+        byId[room.id] = room;
+        world.rooms.push({ id: room.id, name: room.name, warded: !!room.warded, x: ox, y: oy, width: ROOM_W, height: ROOM_H });
+
+        for (let y = 0; y < ROOM_H; y++) {
+            for (let x = 0; x < ROOM_W; x++) {
+                const edge = x === 0 || y === 0 || x === ROOM_W - 1 || y === ROOM_H - 1;
+                tiles[oy + y][ox + x] = edge ? TILE.WALL : TILE.FLOOR;
+            }
         }
+
+        let chest = 0, guard = 0, sign = 0;
+        room.rows.forEach((line, row) => {
+            [...line].forEach((mark, col) => {
+                const x = ox + 1 + col;
+                const y = oy + 1 + row;
+                if (mark === '#') tiles[y][x] = TILE.WALL;
+                else if (mark === '~') tiles[y][x] = TILE.VOID;
+                else if (mark === 'o') world.chasms.push({ x, y, filled: false });
+                else if (mark === 'B') world.boulders.push({ x, y });
+                else if (mark === 'R') world.obstacles.push({ x, y, type: 'rubble', broken: false });
+                else if (mark === 'V') world.obstacles.push({ x, y, type: 'growth', broken: false });
+                else if (mark === 'G') world.obstacles.push({ x, y, type: 'gate', room: room.id, broken: false });
+                else if (mark === 'T') world.obstacles.push({ x, y, type: 'target', room: room.id, broken: false });
+                else if (mark === 'S') world.signs.push({ x, y, text: room.signs[sign++] });
+                else if (mark === 'C') world.chests.push({ x, y, opened: false, ...room.chests[chest++] });
+                else if (mark === 'E') {
+                    const g = room.guards[guard++];
+                    world.agents.push({
+                        x, y, type: g.type, direction: g.dir, detectionRange: g.range,
+                        patrolPath: g.patrolTo ? [[x, y], [x + g.patrolTo, y]] : [[x, y]],
+                        patrolIndex: 0, patrolReverse: false, speed: 1, animationFrame: 0, animationTimer: 0
+                    });
+                }
+            });
+        });
     }
-    return mapTiles;
+
+    for (const [a, b] of CONNECTIONS) carveBridge(tiles, originOf(byId[a]), originOf(byId[b]));
+    return world;
 }
 
-export function createRoom(mapTiles, mapRows, mapCols, startX, startY, width, height, walled = 0) {
-    for (let y = startY; y < startY + height; y++) {
-        for (let x = startX; x < startX + width; x++) {
-            if (x >= 0 && x < mapCols && y >= 0 && y < mapRows) {
-                mapTiles[y][x] = 0;
-            }
-        }
-    }
+// A three-wide walkway with a parapet on each side, from one doorway to the other.
+function carveBridge(tiles, a, b) {
+    const horizontal = a.y === b.y;
+    const [from, to] = (horizontal ? a.x < b.x : a.y < b.y) ? [a, b] : [b, a];
+    const length = horizontal ? to.x - (from.x + ROOM_W) + 2 : to.y - (from.y + ROOM_H) + 2;
 
-    if (walled === 1) {
-        for (let x = startX; x < startX + width; x++) {
-            if (x >= 0 && x < mapCols) {
-                if (startY >= 0 && startY < mapRows) {
-                    mapTiles[startY][x] = 1;
-                }
-                if (startY + height - 1 >= 0 && startY + height - 1 < mapRows) {
-                    mapTiles[startY + height - 1][x] = 1;
-                }
-            }
-        }
-        for (let y = startY; y < startY + height; y++) {
-            if (y >= 0 && y < mapRows) {
-                if (startX >= 0 && startX < mapCols) {
-                    mapTiles[y][startX] = 1;
-                }
-                if (startX + width - 1 >= 0 && startX + width - 1 < mapCols) {
-                    mapTiles[y][startX + width - 1] = 1;
-                }
-            }
+    for (let i = 0; i < length; i++) {
+        for (let side = -2; side <= 2; side++) {
+            const x = horizontal ? from.x + ROOM_W - 1 + i : from.x + 8 + side;
+            const y = horizontal ? from.y + 6 + side : from.y + ROOM_H - 1 + i;
+            if (Math.abs(side) <= 1) tiles[y][x] = TILE.FLOOR;
+            else if (tiles[y][x] === TILE.VOID) tiles[y][x] = TILE.WALL;
         }
     }
 }
 
-export function createGap(mapTiles, mapRows, mapCols, startX, startY, width, height) {
-    for (let y = startY; y < startY + height; y++) {
-        for (let x = startX; x < startX + width; x++) {
-            if (x >= 0 && x < mapCols && y >= 0 && y < mapRows) {
-                mapTiles[y][x] = 2;
-            }
-        }
-    }
-}
+// Where each character waits in Dreamer's Hall, in tiles.
+const hall = originOf(ROOMS[0]);
+export const SPAWNS = Object.fromEntries(Object.entries({
+    opal: [8, 7], austine: [5, 3], alexis: [11, 3], tyson: [3, 6],
+    chloe: [13, 6], isabela: [5, 9], nicholas: [11, 9], victor: [8, 10]
+}).map(([id, [x, y]]) => [id, { x: (hall.x + x) * 32, y: (hall.y + y) * 32 }]));
 
-export const roomDefinitions = [
-    { type: 'gap', x: 0, y: 0, width: 160, height: 160, walled: 1 },
-    { type: 'room', x: 65, y: 65, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 5, y: 65, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 5, y: 5, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 65, y: 5, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 125, y: 65, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 65, y: 125, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 125, y: 125, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 125, y: 5, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 5, y: 125, width: 30, height: 30, walled: 1 },
-    { type: 'room', x: 17, y: 35, width: 6, height: 30, walled: 1 },
-    { type: 'room', x: 17, y: 95, width: 6, height: 30, walled: 1 },
-    { type: 'room', x: 137, y: 35, width: 6, height: 30, walled: 1 },
-    { type: 'room', x: 137, y: 95, width: 6, height: 30, walled: 1 },
-    { type: 'room', x: 35, y: 17, width: 30, height: 6, walled: 1 },
-    { type: 'room', x: 35, y: 137, width: 30, height: 6, walled: 1 },
-    { type: 'room', x: 95, y: 137, width: 30, height: 6, walled: 1 },
-    { type: 'room', x: 77, y: 95, width: 6, height: 30, walled: 1 },
-    { type: 'room', x: 18, y: 34, width: 4, height: 32, walled: 0 },
-    { type: 'room', x: 18, y: 94, width: 4, height: 32, walled: 0 },
-    { type: 'room', x: 138, y: 34, width: 4, height: 32, walled: 0 },
-    { type: 'room', x: 138, y: 94, width: 4, height: 32, walled: 0 },
-    { type: 'room', x: 34, y: 18, width: 32, height: 4, walled: 0 },
-    { type: 'room', x: 34, y: 138, width: 32, height: 4, walled: 0 },
-    { type: 'room', x: 94, y: 138, width: 32, height: 4, walled: 0 },
-    { type: 'room', x: 78, y: 94, width: 4, height: 32, walled: 0 },
-];
-
-export const boulderPositions = [
-    { x: 78, y: 83 },
-    { x: 82, y: 85 },
-    { x: 86, y: 87 },
-    { x: 80, y: 91 },
-    { x: 84, y: 93 },
-    { x: 15, y: 83 },
-    { x: 18, y: 86 },
-    { x: 22, y: 89 },
-    { x: 25, y: 92 },
-    { x: 75, y: 23 },
-    { x: 78, y: 26 },
-    { x: 82, y: 29 },
-    { x: 86, y: 32 },
-    { x: 90, y: 35 },
-];
-
-export const obstaclePositions = [
-    { x: 76, y: 83, broken: false },
-    { x: 80, y: 85, broken: false },
-    { x: 84, y: 87, broken: false },
-    { x: 88, y: 89, broken: false },
-    { x: 82, y: 92, broken: false },
-    { x: 115, y: 83, broken: false },
-    { x: 118, y: 85, broken: false },
-    { x: 122, y: 87, broken: false },
-    { x: 126, y: 89, broken: false },
-    { x: 130, y: 91, broken: false },
-    { x: 12, y: 133, broken: false },
-    { x: 15, y: 135, broken: false },
-    { x: 18, y: 137, broken: false },
-    { x: 22, y: 139, broken: false },
-    { x: 142, y: 138, broken: false },
-    { x: 145, y: 140, broken: false },
-    { x: 148, y: 142, broken: false },
-    { x: 152, y: 144, broken: false },
-    { x: 156, y: 146, broken: false },
-];
-
-export const fillableChasmPositions = [
-    { x: 145, y: 33, filled: false },
-    { x: 146, y: 33, filled: false },
-    { x: 147, y: 33, filled: false },
-    { x: 148, y: 33, filled: false },
-    { x: 149, y: 33, filled: false },
-
-
-    { x: 21, y: 45, filled: false },
-];
-
-export const chestPositions = [
-    { x: 82, y: 87, opened: false, item: 'puzzlePiece' },
-    { x: 22, y: 87, opened: false, item: 'lost_pet' },
-    { x: 82, y: 142, opened: false, item: 'guidebook' },
-    { x: 82, y: 27, opened: false, item: 'opalMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] },
-    { x: 152, y: 37, opened: false, item: 'austineMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] },
-    { x: 122, y: 87, opened: false, item: 'necessary_item' },
-    { x: 20, y: 42, opened: false, item: 'zillian_zillium' },
-    { x: 147, y: 142, opened: false, item: 'heroicSword' },
-    { x: 17, y: 135, opened: false, item: 'shieldOfValor' },
-    { x: 122, y: 42, opened: false, item: 'queen_map' },
-];
-
-export const agentConfigs = [
-    {
-        x: 20,
-        y: 69,
-        direction: 'right',
-        patrolPath: [[20, 69], [30, 69]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 5,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseGuard'
-    },
-    {
-        x: 80,
-        y: 80,
-        direction: 'down',
-        patrolPath: [[80, 80], [80, 90]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 5,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseAgent'
-    },
-    {
-        x: 20,
-        y: 80,
-        direction: 'right',
-        patrolPath: [[20, 80], [30, 80]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 5,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseAgent'
-    },
-    {
-        x: 20,
-        y: 75,
-        direction: 'right',
-        patrolPath: [[20, 75], [30, 75]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 5,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseAgent'
-    },
-        {
-        x: 20,
-        y: 74,
-        direction: 'right',
-        patrolPath: [[20, 74], [30, 74]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 5,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseAgent'
-    },
-    {
-        x: 20,
-        y: 73,
-        direction: 'right',
-        patrolPath: [[20, 73], [30, 73]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 5,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseAgent'
-    },
-    {
-        x: 20,
-        y: 70,
-        direction: 'right',
-        patrolPath: [[20, 70], [30, 70]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 5,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseAgent'
-    },
-    {
-        x: 120,
-        y: 80,
-        direction: 'left',
-        patrolPath: [[120, 80]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 4,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseAgent'
-    },
-    {
-        x: 20,
-        y: 81,
-        direction: 'right',
-        patrolPath: [[20, 81], [30, 81]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 6,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'derseArchagent'
-    },
-    {
-        x: 20,
-        y: 82,
-        direction: 'right',
-        patrolPath: [[20, 82], [30, 82]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 6,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'dd'
-    },
-    {
-        x: 20,
-        y: 83,
-        direction: 'right',
-        patrolPath: [[20, 83], [30, 83]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 6,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'cd'
-    },
-    {
-        x: 20,
-        y: 84,
-        direction: 'right',
-        patrolPath: [[20, 84], [30, 84]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 6,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'hb'
-    },
-    {
-        x: 20,
-        y: 85,
-        direction: 'right',
-        patrolPath: [[20, 85], [30, 85]],
-        patrolIndex: 0,
-        patrolReverse: false,
-        speed: 1,
-        detectionRange: 6,
-        chasing: false,
-        defeated: false,
-        animationFrame: 0,
-        animationTimer: 0,
-        type: 'ss'
-    },
-];
+// The lost pet hides beside its chest in the Boulder Gallery.
+const gallery = originOf(ROOMS.find(r => r.id === 'gallery'));
+SPAWNS.pet = { x: (gallery.x + 9) * 32, y: (gallery.y + 10) * 32 };

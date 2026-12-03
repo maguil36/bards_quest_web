@@ -187,8 +187,11 @@ export class MapQuestLogic {
         return gs.dialogues && gs.dialogues[dialogueKey] === true;
 
       case 'item':
-        return gs.inventory && gs.inventory[characterId] &&
-               gs.inventory[characterId].includes(step.checkData.item);
+        if (!gs.inventory) return false;
+        if (!step.characterRequired) {
+          return Object.values(gs.inventory).some(items => items.includes(step.checkData.item));
+        }
+        return !!gs.inventory[characterId]?.includes(step.checkData.item);
 
       case 'give_item':
         const key = `${characterId}_${step.checkData.item}_${step.checkData.recipient}`;
