@@ -40,16 +40,6 @@ export class MapQuests {
         return progress;
     }
 
-    getActiveQuestStep(characterId) {
-        const questData = CHARACTER_QUESTS[characterId];
-        if (!questData) return null;
-
-        const progress = this.getCurrentQuestStep(characterId);
-        if (progress.completed) return null;
-
-        return questData.steps[progress.currentStep] || null;
-    }
-
     checkQuestStepCondition(step, characterId = null) {
         const currentChar = characterId || this.gameState.currentCharacter;
 
@@ -255,34 +245,6 @@ export class MapQuests {
         if (!this.gameState.weaponUpgrades) this.gameState.weaponUpgrades = {};
         const upgraded = this.gameState.weaponUpgrades[character] === true;
         return { met: upgraded, reason: upgraded ? '' : `Upgrade weapon` };
-    }
-
-    completeQuestStep(characterId) {
-        const progress = this.getCurrentQuestStep(characterId);
-        const questData = CHARACTER_QUESTS[characterId];
-
-        if (!questData || progress.completed) return { success: false };
-
-        const currentStep = questData.steps[progress.currentStep];
-        if (!currentStep) return { success: false };
-
-        const check = this.checkQuestStepCondition(currentStep, characterId);
-        if (!check.met) return { success: false, reason: check.reason };
-
-        if (currentStep.unlockPlayable) {
-            if (!this.gameState.unlockedCharacters) {
-                this.gameState.unlockedCharacters = new Set(['opal']);
-            }
-            this.gameState.unlockedCharacters.add(currentStep.unlockPlayable);
-        }
-
-        progress.currentStep++;
-
-        if (progress.currentStep >= questData.steps.length || currentStep.completes) {
-            progress.completed = true;
-        }
-
-        return { success: true, step: currentStep, completed: progress.completed };
     }
 
     getQuestProgressText(characterId) {

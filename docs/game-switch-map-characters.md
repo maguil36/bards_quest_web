@@ -4,7 +4,7 @@ Covers the eight playable characters and their data, `GameState` (the one object
 
 ## How it connects
 
-- `map/mapCharacters.js` exports `CHARACTERS` (eight playable characters, each with a colour, start position and quest unlock/completion criteria), `NPCS` (the people on the map), `CHAR_COLORS`, `CHARACTER_BASE_HP`, `refreshCharacterColors()` (reads the site CSS variables, see `public/styles.css`), and `GameState`.
+- `map/mapCharacters.js` exports `CHARACTERS` (eight playable characters, each with a colour, start position and quest unlock/completion criteria), `NPCS` (the people on the map), `CHAR_COLORS`, `CHARACTER_BASE_HP`, `refreshCharacterColors()` (reads the site CSS variables, see `public/styles/01-theme.css`), and `GameState`.
 - `game.js` creates `this.gameState = new GameState()`. Every map module reads and writes that one object. `gameState.combatSystem` and `gameState.battleController` are attached to it at startup so battle code can reach them.
 - Each frame `MapOrchestrator.update()` calls `updatePet()` (`mapPet.js`) and `updateParty()` (`mapParty.js`). Both use the shared walker in `mapFollow.js`.
 - Progress is written by `GameState.save()` and read by `GameState.load()`. `GameOrchestrator.saveGame()` and `loadGame()` call them. Save is called on key changes, for example when the pet is freed.

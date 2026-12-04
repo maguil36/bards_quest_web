@@ -40,10 +40,6 @@ Each enemy move has an `aiWeight` (default 1) that sets how often the enemy pick
 
 `playEnemyMusic(enemyId)` looks up the track in `getEnemyMusicConfig(enemyId)` and plays it, unless muted. `playVictory(volume, duration)` plays the victory jingle. `stopMusic()`, `setVolume()` and `toggleMute()` control the battle track. The map's own music is in `map/mapAudio.js`.
 
-## Standalone battle (`StandaloneBattle.js`)
-
-`StandaloneBattle` is a wrapper that would start a battle without the map. **It is not loaded by `index.html`, nothing in the repo uses it, and its import of `../gameState.js` points at a file that does not exist**, so importing it would fail. Treat it as dead code; it is kept for reference only. It also sets `window.StandaloneBattle`.
-
 ## Shared globals
 
 Some battle code reads `window` globals instead of importing. `battleCombatData.js` publishes `window.CHARACTER_STATS`, `WEAPON_DATABASE`, `DEFAULT_WEAPONS`, `ABILITY_DESCRIPTIONS`, `STRIFE_OPTIONS`, `STRIFE_CATEGORIES`, `ENEMY_MOVES` and `ABILITIES`. `battleFraymotifData.js` publishes `window.getFraymotifAbilities` and `window.getFraymotifBackground`. `battleController.js`, `battleUIPanels.js` and `dialogueLogic.js` read them through `window`. The import is the reliable source; the globals only work because the module has already run. New code should import the value instead.
@@ -57,7 +53,6 @@ Some battle code reads `window` globals instead of importing. `battleCombatData.
 | `battle/battleController.js` | `BattleController`: fight flow for player moves, strife, Fraymotifs, enemy turn, end of combat and defeat handling. |
 | `battle/battleAI.js` | Enemy move weights (`pickEnemyMoveIndex`) and `BattleAI`. |
 | `battle/BattleAudio.js` | `BattleAudio`: enemy music, victory jingle, volume and mute. |
-| `battle/StandaloneBattle.js` | Unused standalone wrapper. Broken import (`../gameState.js`). Not loaded. |
 | `orchestration/GameOrchestrator.js` | `switchToBattleMode`, `onCombatTriggered`, `onCombatEnded`, XP and level-up, boss tracking. |
 | `gameAgents.js` | `SwitchGame` mixin: `startAgentCombat` (map to battle), and the battle-facing helpers forwarded to `BattleController`. |
 | `map/mapAI.js` | Guard detection that starts the encounter (see the map core doc). |

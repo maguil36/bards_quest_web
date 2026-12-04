@@ -52,7 +52,7 @@ Helper functions (not normally edited):
 
 ## Transition Types
 
-All transition types are set via the `data-transition` attribute on `<html>` and matched in `public/styles.css`.
+All transition types are set via the `data-transition` attribute on `<html>` and matched in `public/styles/01-theme.css` (the site stylesheet index is `public/styles.css`).
 
 | Type | CSS duration | Notes |
 |------|-------------|-------|
@@ -76,7 +76,7 @@ Implemented in `setupCrawlTransition(fromTheme, toTheme)` in `reader.js` (line 2
 
 ## Available Themes
 
-12 themes are defined in `public/styles.css` as `html[data-theme="..."]` selectors:
+12 themes are defined in `public/styles/01-theme.css` as `html[data-theme="..."]` selectors:
 
 | Theme name | Key color / style |
 |------------|------------------|
@@ -174,7 +174,7 @@ When the player switches characters in the Switch game, the game sends a `postMe
 
 ## How to Add a New Theme
 
-1. **Add CSS vars** — In `public/styles.css`, after the existing `html[data-theme="void"]` block (around line 190), add:
+1. **Add CSS vars** — In `public/styles/01-theme.css`, after the existing `html[data-theme="void"]` block (around line 181), add:
    ```css
    html[data-theme="yourtheme"] {
      --accent: #...;

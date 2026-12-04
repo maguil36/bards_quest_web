@@ -6,7 +6,7 @@ Each playable character has a quest: an ordered list of steps. A step with `unlo
 
 - `game.js` creates `this.questLogic = new MapQuestLogic(gameState)`, which is the engine. `questLogic.syncAll()` checks every active step and advances it when its condition is met; `game.js` runs it when a save is loaded and saves if anything changed. `MapOrchestrator.onQuestCompleted()` emits `questCompleted`, which `GameOrchestrator.onQuestCompleted()` handles.
 - Dialogue completes switch steps through `questLogic.completeQuestStep()` (`dialogueLogic.js`). Dialogue, battle, minigame, interaction, character-switch and ending code call `questLogic.autoCompleteHistoricalActions(id)` so a player who already did a step's work is not stuck on it (see "Backwards compatibility" below).
-- `game.mapQuests` (`MapQuests`) does not advance steps. It supplies the unlock requirement message (`getUnlockRequirementMessage`, used by `gameCharacters.js`) and the quest description and progress text in the HUD (`updateQuestUI`, called from `gameUI.js`). It also has its own copy of the step checks, which the engine does not call.
+- `game.mapQuests` (`MapQuests`) does not advance steps. It supplies the unlock requirement message (`getUnlockRequirementMessage`, used by `gameCharacters.js`) and the quest description and progress text in the HUD (`updateQuestUI`, called from `gameUI.js`). It also has its own copy of the step checks (`checkQuestStepCondition` and the `check*` methods). Those are not used for progression, but the HUD progress text calls them to show each step's status and reason, so they must stay in sync with `MapQuestLogic.checkStepConditionMet`.
 - The quest HUD box (`#questUI`, with `#questDescription` and `#questProgress`) is updated by `MapQuests.updateQuestUI()`. `MapQuestUI.updateQuestDisplay()` writes the quest list into `#questLogContainer`. The quest log modal (`#questLogModal`, opened with `Q`) is drawn by `MapQuestLogUI.updateQuestLog()`.
 - Quest notices (`completionNotice`) are queued with `queueCompletionNotice()` and shown by `MapOrchestrator.showQuestNotices()` as floating text.
 
@@ -57,7 +57,7 @@ The engine reads the game state directly:
 |------|--------------|
 | `map/mapQuestData.js` | `CHARACTER_QUESTS` (exported as `QUESTS`): every character's steps, check types, unlocks and notices. |
 | `map/mapQuestLogic.js` | `MapQuestLogic`: the step engine (`syncAll`, `getCurrentQuestStep`, `completeQuestStep`, `checkStepConditionMet`, `unlockCharacter`, `autoCompleteHistoricalActions`, progress getters). Also `queueCompletionNotice`, `repairQuestProgress`. |
-| `map/mapQuests.js` | `MapQuests`: unlock requirement messages and the quest HUD text (`updateQuestUI`, `getQuestProgressText`). Has a second copy of the step checks that the engine does not use. |
+| `map/mapQuests.js` | `MapQuests`: unlock requirement messages and the quest HUD text (`updateQuestUI`, `getQuestProgressText`). Has a second copy of the step checks, used only for the HUD text (progression uses `MapQuestLogic`). |
 | `map/mapQuestUI.js` | `MapQuestUI`: the quest HUD box (`updateQuestDisplay`, `renderQuestLog`). |
 | `map/mapQuestLogUI.js` | `MapQuestLogUI`: the quest log modal, with expandable quest chains (`updateQuestLog`, `renderCharacterQuest`). |
 | `map/mapItems.js` | Item names shown in quest text (`itemName`). |

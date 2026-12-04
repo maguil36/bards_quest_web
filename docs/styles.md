@@ -1,30 +1,49 @@
-# Styles Reference
-
-**File:** `public/styles.css` (2678 lines total)
+**Entry file:** `public/styles.css` is an index of `@import` lines (no rules of its own). The rules live in `public/styles/` and are loaded in the order below. Pages load `/styles.css` (`src/layouts/BaseLayout.astro`, and `public/games/switch/index.html` as `../../styles.css`).
 
 All styles are global — there is no CSS module system or scoped styling (Astro component `<style>` tags are used only in a few layout files). The bulk of site styling lives here.
+
+**Cascade order matters.** The imports must stay in this order, and the files must not be reordered. Concatenating `public/styles/01-theme.css` through `public/styles/08-pass3-pesterlog-options-map.css` in order reproduces the original single-file stylesheet byte for byte, so the cascade is the same as before the split.
+
+---
+
+## Files and Load Order
+
+| File | Lines | Original `styles.css` lines | Contents |
+|------|-------|-------------------------------|----------|
+| `styles/01-theme.css` | 332 | 1–332 | Theme Variables, Aspect Themes, Theme Transition Animations |
+| `styles/02-base-layout.css` | 363 | 333–695 | Desktop & Accessibility, Global Reset & Utilities, Header & Footer, Bards Quest Layout |
+| `styles/03-reader-pesterlog.css` | 329 | 696–1024 | Reader, Quest Log (Pesterlog) |
+| `styles/04-options-map.css` | 173 | 1025–1197 | Options Page, Map Page |
+| `styles/05-pass2-base-reader.css` | 315 | 1198–1512 | Second copy of Desktop & Accessibility through Reader |
+| `styles/06-pass2-pesterlog-options-map.css` | 421 | 1513–1933 | Second copy of Quest Log (Pesterlog) through Map Page |
+| `styles/07-pass3-base-reader.css` | 315 | 1934–2248 | Third copy of Desktop & Accessibility through Reader |
+| `styles/08-pass3-pesterlog-options-map.css` | 430 | 2249–2678 | Third copy of Quest Log (Pesterlog) through Map Page |
+
+The `pass2` and `pass3` files are repeated copies of the layout sections (see below). Their names only say which copy they are.
 
 ---
 
 ## Top-Level Section Map
 
-The file is divided into named sections using `/* ============================= */` banners. Note: several sections appear more than once (the file has duplicate blocks from development). The canonical/first occurrence of each section is listed here.
+The original file is divided into named sections using `/* ============================= */` banners. The line numbers in this table are from the **original single file**. Use the file table above to find the file that holds each range.
 
-| Section | Approx. line range | Contents |
-|---------|-------------------|---------|
-| Theme Variables | 1–62 | `:root` CSS custom properties: core surfaces, accent, dynamic scroll-transition aliases, reader sizing, character persona colors |
-| Aspect Themes | 63–243 | `html[data-theme="..."]` overrides for all 12 themes |
-| Theme Transition Animations | 244–332 | `html[data-transition="..."]` rules controlling CSS transition durations |
-| Desktop & Accessibility | 333–351 | `html[data-desktop="1"]` wide layout, `html[data-contrast="high"]` pesterlog overrides |
-| Global Reset & Utilities | 352–390 | `box-sizing`, `body` base styles, font variants, `.container`, utility classes |
-| Header & Footer | 391–449 | `.header`, `.navbar`, `.brand`, `.nav-links`, `.footer` |
-| Bards Quest Layout | 450–695 | `.wrap`, `.mspa-nav`, `.mspa-card`, `.panel`, `.ctas`, `.cta`, `.mspa-footer`, `.sprite`, grist counter UI |
-| Reader | 696–777 | `.reader .frame`, `.reader img.page`, `.mspa-pester-toggle`, `.mspa-utility`, `.mspa-command` |
-| Quest Log (Pesterlog) | 778–1024 | `.pesterlog`, `.pesterlog-content`, per-character color classes, high-contrast overrides, special animations |
-| Options Page | 1025–1146 | `.opt-list`, `.opt-row`, `.opt-control`, `.check-line`, selects, range inputs, buttons |
-| Map Page | 1147–1197 | `.mspa-chapter`, `.mspa-waypoints`, `.mspa-waypoint` |
+| Section | Original line range | File | Contents |
+|---------|---------------------|------|---------|
+| Theme Variables | 1–62 | `01-theme.css` | `:root` CSS custom properties: core surfaces, accent, dynamic scroll-transition aliases, reader sizing, character persona colors |
+| Aspect Themes | 63–243 | `01-theme.css` | `html[data-theme="..."]` overrides for all 12 themes |
+| Theme Transition Animations | 244–332 | `01-theme.css` | `html[data-transition="..."]` rules controlling CSS transition durations |
+| Desktop & Accessibility | 333–351 | `02-base-layout.css` | `html[data-desktop="1"]` wide layout, `html[data-contrast="high"]` pesterlog overrides |
+| Global Reset & Utilities | 352–390 | `02-base-layout.css` | `box-sizing`, `body` base styles, font variants, `.container`, utility classes |
+| Header & Footer | 391–449 | `02-base-layout.css` | `.header`, `.navbar`, `.brand`, `.nav-links`, `.footer` |
+| Bards Quest Layout | 450–695 | `02-base-layout.css` | `.wrap`, `.mspa-nav`, `.mspa-card`, `.panel`, `.ctas`, `.cta`, `.mspa-footer`, `.sprite`, grist counter UI |
+| Reader | 696–777 | `03-reader-pesterlog.css` | `.reader .frame`, `.reader img.page`, `.mspa-pester-toggle`, `.mspa-utility`, `.mspa-command` |
+| Quest Log (Pesterlog) | 778–1024 | `03-reader-pesterlog.css` | `.pesterlog`, `.pesterlog-content`, per-character color classes, high-contrast overrides, special animations |
+| Options Page | 1025–1146 | `04-options-map.css` | `.opt-list`, `.opt-row`, `.opt-control`, `.check-line`, selects, range inputs, buttons |
+| Map Page | 1147–1197 | `04-options-map.css` | `.mspa-chapter`, `.mspa-waypoints`, `.mspa-waypoint` |
 
-The file also contains duplicate copies of several sections (Desktop & Accessibility, Global Reset, Header & Footer, Bards Quest Layout, Reader, Quest Log, Options Page, Map Page) starting around line 1198. These are redundant but do not break anything because later rules with equal specificity override earlier ones. If cleaning up the file, the duplicates starting at line 1198 onward can be removed.
+### Repeated section copies
+
+Lines 1198–2678 of the original file repeat the layout sections (Desktop & Accessibility through Map Page) two more times, as `05`–`08`. The copies are **not identical**: they differ in several rules. For example, the `html[data-transition="fade"]` rules appear in some copies and not others, and the `metallic-shine` and `shine-sweep` keyframes and the final `h1`–`h6` / `.brand-title` `font-size: revert` rules exist only in `08-pass3-pesterlog-options-map.css`. Because later rules override earlier ones, the copies are not interchangeable. They were kept as they are so the cascade does not change. Removing or merging a copy needs a visual check of every page.
 
 ---
 
@@ -138,13 +157,13 @@ Site-wide bottom footer.
 
 | Component | Section | Key classes |
 |-----------|---------|-------------|
-| Comic reader | Reader (line ~696) | `.reader`, `.reader .frame`, `.mspa-utility`, `.mspa-command`, `.mspa-pester-toggle` |
-| Pesterlog / dialogue | Quest Log (line ~778) | `.pesterlog`, `.pesterlog-content`, `.pesterlog .line`, `.pesterlog .<character>` |
-| Options page | Options Page (line ~1025) | `.opt-list`, `.opt-row`, `.opt-control`, `.opt-title`, `.opt-desc`, `.check-line`, `.range-val` |
-| Map/chapter index | Map Page (line ~1147) | `.mspa-chapter`, `.mspa-chapter-header`, `.mspa-waypoints`, `.mspa-waypoint` |
-| MSPA layout chrome | Bards Quest Layout (line ~450) | `.mspa-card`, `.mspa-card .panel`, `.ctas`, `.cta`, `.mspa-footer`, `.sprite` |
-| Grist counter (game HUD) | Bards Quest Layout (line ~591) | `.grist-counter`, `.grist-list`, `.grist-item`, `.grist-icon`, `.grist-amount` |
-| Accessibility / desktop | Desktop & Accessibility (line ~333) | `[data-desktop="1"]`, `[data-contrast="high"]`, `[data-kbd]` |
+| Comic reader | Reader (`03-reader-pesterlog.css`) | `.reader`, `.reader .frame`, `.mspa-utility`, `.mspa-command`, `.mspa-pester-toggle` |
+| Pesterlog / dialogue | Quest Log (`03-reader-pesterlog.css`) | `.pesterlog`, `.pesterlog-content`, `.pesterlog .line`, `.pesterlog .<character>` |
+| Options page | Options Page (`04-options-map.css`) | `.opt-list`, `.opt-row`, `.opt-control`, `.opt-title`, `.opt-desc`, `.check-line`, `.range-val` |
+| Map/chapter index | Map Page (`04-options-map.css`) | `.mspa-chapter`, `.mspa-chapter-header`, `.mspa-waypoints`, `.mspa-waypoint` |
+| MSPA layout chrome | Bards Quest Layout (`02-base-layout.css`) | `.mspa-card`, `.mspa-card .panel`, `.ctas`, `.cta`, `.mspa-footer`, `.sprite` |
+| Grist counter (game HUD) | Bards Quest Layout (`02-base-layout.css`) | `.grist-counter`, `.grist-list`, `.grist-item`, `.grist-icon`, `.grist-amount` |
+| Accessibility / desktop | Desktop & Accessibility (`02-base-layout.css`) | `[data-desktop="1"]`, `[data-contrast="high"]`, `[data-kbd]` |
 
 ---
 

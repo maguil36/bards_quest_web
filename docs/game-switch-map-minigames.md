@@ -64,7 +64,7 @@ The ending clears the game save only through `restartGame()`, so a player can st
 
 | File | What it does |
 |------|--------------|
-| `map/mapMiniGames.js` | Classic script. `NicholasMiniGame` (click game). `CombatSystem` (an older standalone combat helper, not instantiated anywhere). `LogicPuzzleEngine` (patterns, board generation, GF(2) solver). `LogicPuzzleMiniGame` (puzzle UI, input, move limit, auto-solve). |
+| `map/mapMiniGames.js` | Classic script. `NicholasMiniGame` (click game). `LogicPuzzleEngine` (patterns, board generation, GF(2) solver). `LogicPuzzleMiniGame` (puzzle UI, input, move limit, auto-solve). |
 | `map/mapEnding.js` | `EndingManager`: glitch ending for Victor, complete and incomplete endings, failure ending, restart. Exports `ENDING_VIDEO_SRC` and `COMPLETE_ENDING_PAGE`. |
 | `gameMiniGames.js` | `SwitchGame` mixin: start the Nicholas game, handle its result (unlock or challenge), start and finish logic puzzles, the minigame prompt. |
 | `dialogue/dialogueSpecial.js` | Result lines for the Nicholas game (`nicholasMinigame`). |
