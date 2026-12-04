@@ -34,6 +34,7 @@ class GameRenderer {
     } = gameState;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    this.labels = [];
 
     // Only the current floor is drawn. Objects carry their floor id.
     const floor = gameState.floor;
@@ -60,7 +61,8 @@ class GameRenderer {
     this.drawNPCs(ctx, canvas, camera, npcsHere, sprites, gameState.gameState);
     this.drawAgents(ctx, canvas, camera, onFloor(agents), sprites);
     this.drawPlayer(ctx, canvas, camera, player, sprites, gameState.gameState);
-    this.drawInteractionPrompt(ctx, camera, gameState.interactionTarget);
+    this.drawLabels(ctx, canvas);
+    if (!inMiniGame) this.drawInteractionPrompt(ctx, camera, gameState.interactionTarget);
     this.drawRoomHud(ctx, canvas, gameState);
     this.drawFloatingTexts(ctx, canvas, camera, floatingTexts);
 
@@ -364,36 +366,6 @@ class GameRenderer {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
 
-  // Floor name card shown after a stair warp: fades in, holds, fades out.
-  drawFloorBanner(ctx, canvas, banner) {
-    if (!banner) return;
-    const alpha = Math.min(1, banner.t / 200, (banner.duration - banner.t) / 400);
-    if (alpha <= 0) return;
-    const w = 320;
-    const h = 56;
-    const x = (canvas.width - w) / 2;
-    const y = 44;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(11, 2, 20, 0.9)';
-    ctx.fillRect(x, y, w, h);
-    ctx.strokeStyle = '#d9a441';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
-    const repeated = banner.label.includes(banner.name);
-    if (!repeated) {
-      ctx.fillStyle = '#d9a441';
-      ctx.font = '12px monospace';
-      ctx.fillText(banner.label, canvas.width / 2, y + 16);
-    }
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 20px monospace';
-    ctx.fillText(banner.name, canvas.width / 2, repeated ? y + h / 2 : y + 38);
-    ctx.restore();
-  }
-
   drawFillableChasms(ctx, canvas, camera, chasms) {
     const t = this.tileSize;
     for (const chasm of chasms) {
@@ -609,50 +581,6 @@ class GameRenderer {
     }
   }
 
-  // Floor label and name, grist, and the text of any plaque the player is standing beside.
-  drawRoomHud(ctx, canvas, state) {
-    const { player, floor, signs = [], gameState, playerBusy } = state;
-    if (playerBusy) return;
-
-    ctx.save();
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 13px monospace';
-    const panel = (text, x, y, align) => {
-      const width = ctx.measureText(text).width + 16;
-      const left = align === 'right' ? x - width : x;
-      ctx.fillStyle = 'rgba(11, 2, 20, 0.85)';
-      ctx.fillRect(left, y, width, 22);
-      ctx.fillStyle = '#f4c85a';
-      ctx.fillText(text, left + 8, y + 12);
-    };
-    if (floor) {
-      const title = floor.label.includes(floor.name) ? floor.label : `${floor.label} — ${floor.name}`;
-      panel(title, 8, 8);
-    }
-    panel(`Grist ${gameState.grist}`, canvas.width - 8, 8, 'right');
-
-    const sign = signs.find(s => Math.hypot(player.x - s.x, player.y - s.y) < this.tileSize * 1.6);
-    if (sign) {
-      const lines = [''];
-      for (const word of sign.text.split(' ')) {
-        const next = `${lines[lines.length - 1]} ${word}`.trim();
-        if (ctx.measureText(next).width > canvas.width - 60) lines.push(word);
-        else lines[lines.length - 1] = next;
-      }
-      const height = lines.length * 18 + 16;
-      const top = canvas.height - height - 10;
-      ctx.fillStyle = 'rgba(11, 2, 20, 0.92)';
-      ctx.fillRect(16, top, canvas.width - 32, height);
-      ctx.strokeStyle = '#d9a441';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(16, top, canvas.width - 32, height);
-      ctx.fillStyle = '#fff';
-      lines.forEach((line, i) => ctx.fillText(line, 30, top + 17 + i * 18));
-    }
-    ctx.restore();
-  }
-
   drawNPCs(ctx, canvas, camera, npcs, sprites, saveState) {
     const tile = this.tileSize;
 
@@ -714,10 +642,7 @@ class GameRenderer {
             ctx.fillRect(screenX, screenY, tile, tile);
           }
 
-          ctx.fillStyle = npc.color || '#fff';
-          ctx.font = '12px Arial';
-          ctx.textAlign = 'center';
-          ctx.fillText(npc.name || npc.id, screenX + (tile / 2), screenY - 5);
+          this.queueLabel(npc.name || npc.id, npc.color, screenX + (tile / 2), screenY - 4);
         }
       }
     }
@@ -758,10 +683,7 @@ class GameRenderer {
     rect('#000', hx + (right ? 4 : 1), 5, 1, 1);
     rect(cream, right ? hx + 4 : hx, 7, 2, 2);
 
-    ctx.fillStyle = belongsToChloe ? '#f4d8a8' : '#fff';
-    ctx.font = '12px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText(belongsToChloe ? "Chloe's pet" : (pet.name || 'Lost Pet'), x + t / 2, y - 5);
+    this.queueLabel(belongsToChloe ? "Chloe's pet" : (pet.name || 'Lost Pet'), belongsToChloe ? '#f4d8a8' : '#ffffff', x + t / 2, y - 4);
   }
 
   drawAgents(ctx, canvas, camera, agents, sprites) {
@@ -782,7 +704,7 @@ class GameRenderer {
             ctx.fillStyle = '#ff0000';
             ctx.strokeStyle = '#ffffff';
             ctx.lineWidth = 2;
-            ctx.font = 'bold 24px Arial';
+            ctx.font = '16px "Press Start 2P", monospace';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
             const alertX = screenX + tile / 2;
@@ -925,45 +847,7 @@ class GameRenderer {
       ctx.fillRect(playerScreenX, playerScreenY, tile, tile);
     }
 
-    ctx.fillStyle = currentChar.color || '#fff';
-    ctx.font = 'bold 14px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText(currentChar.name, playerScreenX + (tile / 2), playerScreenY - 5);
-  }
-
-  drawInteractionPrompt(ctx, camera, target) {
-    if (!target) return;
-    ctx.save();
-    ctx.font = 'bold 12px monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    const x = Math.round(target.x - camera.x);
-    const y = Math.round(target.y - camera.y) + 9;
-    const width = ctx.measureText(target.label).width + 12;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
-    ctx.fillRect(x - width / 2, y - 9, width, 18);
-    ctx.fillStyle = '#fff';
-    ctx.fillText(target.label, x, y);
-    ctx.restore();
-  }
-
-  drawFloatingTexts(ctx, canvas, camera, floatingTexts) {
-    if (floatingTexts && floatingTexts.length > 0) {
-      ctx.save();
-      for (const text of floatingTexts) {
-        ctx.globalAlpha = text.alpha;
-        ctx.fillStyle = text.color;
-        ctx.font = 'bold 16px Arial';
-        ctx.textAlign = 'center';
-        ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
-        ctx.shadowBlur = 4;
-        const screenX = text.x - camera.x;
-        const screenY = text.y - camera.y;
-        ctx.fillText(text.text, screenX, screenY);
-      }
-      ctx.shadowBlur = 0;
-      ctx.restore();
-    }
+    this.queueLabel(currentChar.name, currentChar.color, playerScreenX + (tile / 2), playerScreenY - 4, true);
   }
 
   drawHumanFrame(ctx, x, y, size, color, direction, frame) {

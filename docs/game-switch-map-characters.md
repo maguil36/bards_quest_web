@@ -19,7 +19,7 @@ Fields, grouped:
 | Dialogue | `completedDialogues` (Set of `character:npc` keys), `dialogues`, `interactions` |
 | Quests | `questProgress`, `completedQuests`, `buildProgress` |
 | Items | `inventory`, `inventoryCapacity`, `grist`, `stolenWeapons`, `itemsGiven` |
-| Map state | `chestStates`, `defeatedAgents`, `alertedAgents`, `chasingAgents`, `pendingCombat`, `petFollowing`, `petGivenToChloe`, `party` |
+| Map state | `chestStates`, `defeatedAgents`, `alertedAgents`, `chasingAgents`, `pendingCombat`, `petFollowing`, `petGivenToChloe`, `party`, `switchDialogueShown` |
 | Battle | `characters` (per-character stats, fraymotif charge), `levels`, `xp`, `usedFraymotifs`, `fraymotifsUsed`, `combatStats`, `miniGameScores`, `bossesDefeated`, `bossesEntered` |
 
 Key methods:
@@ -40,6 +40,8 @@ Key methods:
 - `MAP_VERSION` is `6` in `map/mapData.js`. It must be bumped when the map layout changes (floors, spawn points, chest or guard positions).
 - `load()` restores everything. When a save has a different `mapVersion`, it keeps the story progress (quests, dialogue, items, levels) but resets the layout-dependent state: positions go back to `SPAWNS`, the pet stops following, the party is cleared, and chest, defeated-agent, alerted, chasing and pending-combat state is reset.
 - The "Re-start game" button (`gameInput.js`) removes `switchGameState` and `switchAudioSettings`. The ending also clears the save (`EndingManager.restartGame`).
+- `switchDialogueShown` (first-time switch lines already shown, keys `from->to`) is saved and loaded. Older saves without it load as `{}`.
+- `load()` drops a saved `pendingCombat` when the player is at 0 HP (the snapshot or the character's saved HP), so a defeated fight never resumes. `reset()` clears `pendingCombat` too, so "Start again" is a fresh game.
 - `localStorage` errors are caught and logged; the game keeps running without saving.
 
 ## Characters and switching
@@ -50,7 +52,7 @@ Switching happens in `gameCharacters.js`:
 
 1. `handleCharacterSwitch(confirmed)` checks the switch prompt and the target's rules.
 2. `switchToCharacter(id)` sets `currentCharacter`, moves the player to the saved position, and calls `applyCharacterTheme()` (site theme colours, see `docs/theme-system.md`) and `updateCharacterUI()`.
-3. For Victor, `triggerGlitchEnding()` runs instead.
+3. Switching to Victor (the final character) with every other interaction done is not a switch: `switchToCharacter` calls `startFinalEnding()` (or defers it to `endingPending` while a dialogue is open). See `game-switch-map-minigames.md`.
 
 Dialogue-driven switches go through `DialogueManager.startSwitchDialogue` (see `game-switch-dialogue-core.md`).
 

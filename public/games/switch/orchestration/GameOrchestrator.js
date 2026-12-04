@@ -336,14 +336,7 @@ export class GameOrchestrator extends BaseOrchestrator {
                         console.log('bossesDefeated object:', this.game.gameState.bossesDefeated);
                     }
 
-                    this.game.questLogic.autoCompleteHistoricalActions('austine');
-                    this.game.questLogic.autoCompleteHistoricalActions('isabela');
-                    this.game.questLogic.autoCompleteHistoricalActions('alexis');
-                    this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-                    this.game.questLogic.autoCompleteHistoricalActions('tyson');
-                    this.game.questLogic.autoCompleteHistoricalActions('chloe');
-                    this.game.questLogic.autoCompleteHistoricalActions('opal');
-                    this.game.questLogic.autoCompleteHistoricalActions('victor');
+                    this.game.questLogic.autoCompleteAllQuests();
 
                     if (this.game.updateQuestUI) {
                         this.game.updateQuestUI();
@@ -386,26 +379,21 @@ export class GameOrchestrator extends BaseOrchestrator {
         const newXP = currentXP + xpAmount;
         this.game.gameState.xp[characterId] = newXP;
 
-        const xpForNextLevel = this.calculateXpForLevel(currentLevel + 1);
-
-        if (newXP >= xpForNextLevel && currentLevel < 100) {
+        // XP is cumulative, so one win can cross several thresholds (e.g. a big drop at level 98).
+        let level = currentLevel;
+        while (level < 100 && newXP >= this.calculateXpForLevel(level + 1)) {
             this.levelUp(characterId);
+            level++;
+        }
 
-            const newLevel = currentLevel + 1;
+        if (level > currentLevel) {
             if (!this.game.gameState.characterLevels) {
                 this.game.gameState.characterLevels = {};
             }
-            this.game.gameState.characterLevels[characterId] = newLevel;
+            this.game.gameState.characterLevels[characterId] = level;
 
             if (this.game.questLogic) {
-                this.game.questLogic.autoCompleteHistoricalActions('austine');
-                this.game.questLogic.autoCompleteHistoricalActions('isabela');
-                this.game.questLogic.autoCompleteHistoricalActions('alexis');
-                this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-                this.game.questLogic.autoCompleteHistoricalActions('tyson');
-                this.game.questLogic.autoCompleteHistoricalActions('chloe');
-                this.game.questLogic.autoCompleteHistoricalActions('opal');
-                this.game.questLogic.autoCompleteHistoricalActions('victor');
+                this.game.questLogic.autoCompleteAllQuests();
 
                 if (this.game.updateQuestUI) {
                     this.game.updateQuestUI();
@@ -476,6 +464,9 @@ export class GameOrchestrator extends BaseOrchestrator {
         } else {
             this.switchToMapMode();
         }
+
+        // A pending ending (a switch to Victor, see switchToCharacter) starts once the dialogue has closed.
+        if (this.game.endingPending) this.game.startFinalEnding();
 
         this.emit('dialogueEnded');
     }

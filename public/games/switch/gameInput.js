@@ -79,24 +79,45 @@ export const gameInputMethods = {
         if (settingsBtn) settingsBtn.addEventListener('click', openSettings);
         if (settingsClose) settingsClose.addEventListener('click', closeSettings);
 
-        // Restart game (hard reset)
-        if (restartBtn) {
+        // Restart game (hard reset), behind the themed in-game confirm (#swConfirm).
+        const confirmEl = document.getElementById('swConfirm');
+        const confirmYes = document.getElementById('swConfirmYes');
+        const confirmNo = document.getElementById('swConfirmNo');
+        const closeConfirm = () => {
+            if (confirmEl) confirmEl.classList.remove('show');
+            if (restartBtn) restartBtn.focus();
+        };
+        const doRestart = () => {
+            if (this.gameState && typeof this.gameState.reset === 'function') {
+                this.gameState.reset();
+            }
+            localStorage.removeItem('switchAudioSettings');
+            localStorage.removeItem('switchGameState');
+            window.location.reload();
+        };
+        if (restartBtn && confirmEl) {
             restartBtn.addEventListener('click', () => {
-                const confirmed = confirm('This will permanently erase your progress and restart the game. Continue?');
-                if (!confirmed) return;
-
-                // Reset game state if available
-                if (this.gameState && typeof this.gameState.reset === 'function') {
-                    this.gameState.reset();
-                }
-
-                // Clear saved audio settings
-                localStorage.removeItem('switchAudioSettings');
-                localStorage.removeItem('switchGameState');
-
-                // Reload page to reinitialize everything cleanly
-                window.location.reload();
+                confirmEl.classList.add('show');
+                if (confirmNo) confirmNo.focus();
             });
+            if (confirmYes) confirmYes.addEventListener('click', doRestart);
+            if (confirmNo) confirmNo.addEventListener('click', closeConfirm);
+            confirmEl.addEventListener('click', (e) => { if (e.target === confirmEl) closeConfirm(); });
+            // Capture phase so Escape closes only the confirm, not the settings panel under it.
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && confirmEl.classList.contains('show')) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    closeConfirm();
+                }
+            }, true);
+        }
+
+        // A missing portrait image is hidden instead of showing a broken-image icon.
+        const statsPortrait = document.getElementById('statsPortraitImage');
+        if (statsPortrait) {
+            statsPortrait.addEventListener('error', () => statsPortrait.classList.add('is-missing'));
+            statsPortrait.addEventListener('load', () => statsPortrait.classList.remove('is-missing'));
         }
 
         // Character stats modal
@@ -293,6 +314,7 @@ export const gameInputMethods = {
     },
 
     handleCanvasClick(e) {
+        if (!this.isGameRunning) return;
         this.mapInteractions.handleCanvasClick(e);
     },
 
@@ -305,6 +327,8 @@ export const gameInputMethods = {
 
     handleKeyPress(e) {
         const now = Date.now();
+        // The map loop has stopped for an ending or a defeat: no map input either.
+        if (!this.isGameRunning) return;
 
         // If settings modal is open, ignore gameplay keys (ESC is handled by a separate listener)
         const settingsModal = document.getElementById('settingsModal');
@@ -329,10 +353,9 @@ export const gameInputMethods = {
                         this.showDialogueUI();
                     }
                 } else if (!this.inCombat && this.gameOrchestrator.currentMode === 'map' && now - this.lastInteractionTime > 500) {
-                    // Never talk to a nearby NPC (or follower) while a battle is on screen.
-                    const npcInteracted = this.tryInteract();
-                    if (!npcInteracted) {
-                        this.tryInteractWithObjects();
+                    // Objects first: a lever, rubble or chest next to an NPC is what SPACE acts on. Talk only otherwise.
+                    if (!this.tryInteractWithObjects()) {
+                        this.tryInteract();
                     }
                     this.lastInteractionTime = now;
                 }
@@ -367,7 +390,7 @@ export const gameInputMethods = {
     },
 
     tryInteractWithObjects() {
-        this.mapInteractions.handleSpaceKeyInteractions();
+        return this.mapInteractions.handleSpaceKeyInteractions();
     },
 
     // F and TAB only work when nothing else has the controls: walking the map, not in a dialogue,

@@ -48,7 +48,9 @@ Some chests hold a logic puzzle instead of an item. Any character can open them,
 
 | Entry | Trigger | What plays |
 |-------|---------|-------------|
-| `triggerGlitchEnding()` | Victor's switch: last character, reached after all other interactions are done, from `gameCharacters.js` | Switches to Victor, completes his historical steps, then `startEndingSequence()` |
+| `triggerGlitchEnding()` | Switching to Victor once `getRemainingInteractionsToFinishGame() === 0` (and Victor can be switched to). `SwitchGame.switchToCharacter` calls `startFinalEnding()`, which stops the map loop (`isGameRunning = false`) and calls this | Switches to Victor, completes his historical steps, then `startEndingSequence()` |
+
+When the switch comes from a dialogue, `startFinalEnding()` waits: `switchToCharacter` sets `endingPending`, and `GameOrchestrator.onDialogueEnded` starts the ending once the dialogue has closed. Input is ignored while the loop is stopped (`handleKeyPress` and `handleCanvasClick` check `isGameRunning`).
 | `startEndingSequence()` | Above | `checkEndingType()` picks the ending |
 | `triggerFailureEnding()` | Battle defeat, called from `battleController.js` | The incomplete (Victor swap) ending with a Start again button |
 | `restartGame()` | The "Start again" button | Clears the saved game (`switchGameState`) and reloads |

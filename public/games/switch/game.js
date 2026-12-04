@@ -156,6 +156,7 @@ class SwitchGame {
             this.playerFrozen = false;
             this.boulderPushing = false;
             this.currentPuzzleChest = null;
+            this.endingPending = false;
 
             this.floatingTexts = [];
 
@@ -351,7 +352,7 @@ class SwitchGame {
             transition: this.transition,
             floorBanner: this.floorBanner,
             signs: this.signs,
-            playerBusy: this.showingDialogue,
+            playerBusy: this.syncChrome() || this.showingDialogue,
             gameState: this.gameState
         });
     }

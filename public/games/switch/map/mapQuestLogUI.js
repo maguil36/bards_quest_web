@@ -62,7 +62,7 @@ export class MapQuestLogUI {
       if (currentStep && currentStep.characterRequired && currentStep.characterRequired !== currentCharacter.id) {
         const requiredCharacter = CHARACTERS[currentStep.characterRequired];
         const characterName = requiredCharacter ? requiredCharacter.name : currentStep.characterRequired;
-        html += `<div class="quest-badge locked">🔒 ${characterName} only</div>`;
+        html += `<div class="quest-badge locked">${characterName} only</div>`;
       } else {
         html += '<div class="quest-badge active">Active</div>';
       }
@@ -111,7 +111,7 @@ export class MapQuestLogUI {
         if (currentStep.unlockPlayable) {
           const character = CHARACTERS[currentStep.unlockPlayable];
           const characterName = character ? character.name : currentStep.unlockPlayable;
-          html += `<div class="quest-reward-compact"><span>🔓</span> Unlocks ${characterName}</div>`;
+          html += `<div class="quest-reward-compact">Unlocks ${characterName}</div>`;
         }
       }
     } else {

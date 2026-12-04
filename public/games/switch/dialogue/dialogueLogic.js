@@ -42,7 +42,6 @@ class DialogueManager {
         this.showingMenu = false;
         this.menuOptions = [];
         this.selectedMenuOption = 0;
-        this.switchDialogueShown = {};
         this.isSwitchDialogue = false;
         this.pendingSwitch = null;
         this.pendingMiniGame = null;
@@ -331,24 +330,8 @@ class DialogueManager {
             this.gameState.dialogues[dialogueKey] = true;
         }
 
-        if (characterId === 'tyson' && npcIdNormalized === 'austine') {
-            if (!this.gameState.itemsGiven) this.gameState.itemsGiven = {};
-            this.gameState.itemsGiven['tyson_necessary_item_austine'] = true;
-        }
-
-        if (characterId === 'nicholas' && npcIdNormalized === 'austine') {
-            if (!this.gameState.itemsGiven) this.gameState.itemsGiven = {};
-            this.gameState.itemsGiven['nicholas_guidebook_austine'] = true;
-        }
-
-        this.game.questLogic.autoCompleteHistoricalActions('austine');
-        this.game.questLogic.autoCompleteHistoricalActions('isabela');
-        this.game.questLogic.autoCompleteHistoricalActions('alexis');
-        this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-        this.game.questLogic.autoCompleteHistoricalActions('tyson');
-        this.game.questLogic.autoCompleteHistoricalActions('chloe');
-        this.game.questLogic.autoCompleteHistoricalActions('opal');
-        this.game.questLogic.autoCompleteHistoricalActions('victor');
+        this.game.questLogic.recordItemsGiven(characterId, npcIdNormalized);
+        this.game.questLogic.autoCompleteAllQuests();
 
         if (this.game.mapQuests) {
             this.game.mapQuests.updateQuestUI();
@@ -643,7 +626,8 @@ class DialogueManager {
             const stolenWeapons = this.gameState.stolenWeapons || { stolen: [], available: ['austine', 'chloe', 'nicholas', 'opal', 'tyson', 'isabela'] };
             const alreadyStolen = stolenWeapons.stolen.includes(npcId);
             const isIsabela = npcId === 'isabela';
-            const isabelaQuestComplete = this.gameState.completedQuests && this.gameState.completedQuests.has('upgrade_weapon');
+            // Quest completion lives in questProgress; completedQuests only holds character ids.
+            const isabelaQuestComplete = this.gameState.questProgress?.isabela?.completed === true;
 
             let stealEnabled = !alreadyStolen;
             if (isIsabela && !isabelaQuestComplete) {
@@ -729,7 +713,8 @@ class DialogueManager {
         }
 
         const switchKey = `${currentCharacter.id}->${targetNpcId}`;
-        const hasShownFirst = this.switchDialogueShown[switchKey];
+        // Kept in GameState so the first-time line is not replayed after a reload.
+        const hasShownFirst = this.gameState.switchDialogueShown?.[switchKey];
 
         const switchData = SWITCH_DIALOGUES[currentCharacter.id]?.[targetNpcId];
 
@@ -796,7 +781,7 @@ class DialogueManager {
 
         if (!hasShownFirst) {
             dialogueToShow = switchData.firstTime;
-            this.switchDialogueShown[switchKey] = true;
+            this.gameState.switchDialogueShown = { ...this.gameState.switchDialogueShown, [switchKey]: true };
         } else {
             const criteriaMetNow = this.gameState.canSwitchToCharacter(targetNpcId);
 

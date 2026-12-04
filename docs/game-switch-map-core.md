@@ -61,7 +61,9 @@ This overwrites `docs/switch-map-plan/index.html` only. The map format and the t
 `MapAI` runs the Derse guards (`world.agents`). Each agent has a patrol route and a detection rule:
 
 - `updateAgents()` moves each agent along its patrol (`updateAgentPatrol`, `_advancePatrol`).
-- `checkAgentDetection(agent)` uses `canSee()`, which respects sight blockers. A guard that sees the player becomes alerted and chases. Contact starts combat through `startAgentCombat`.
+- `checkAgentDetection(agent)` uses `canSee()`, which respects sight blockers. A guard that sees the player becomes alerted (the player is frozen) and, after one second, chases.
+- `chaseStep(agent)` walks a chasing guard along a tile path from `_findChasePath` (a BFS over tiles that `checkCollision` allows, re-planned every `CHASE_REPATH_TICKS`). It keeps the guard on the tile grid and moves one axis at a time, so it does not clip wall corners. With no path it walks straight at the player.
+- The encounter starts when the guard is within 1.5 tiles, or when the chase gives up (`_chaseGaveUp`: no progress for `CHASE_STUCK_TICKS`, or more than `CHASE_MAX_TICKS` in all). The player is frozen during a chase, so a stuck guard must never leave them waiting. `resetAgentsOn` releases the freeze when no guard is still alerted or chasing.
 - `resetAgentsOn` and `_persistAgentState` keep defeated and chasing state in `GameState` (`defeatedAgents`, `alertedAgents`, `chasingAgents`).
 
 Agents keyed by spawn point (`${spawnX}_${spawnY}`) are how defeat is remembered between visits.

@@ -275,7 +275,7 @@ export class MapQuests {
         const statusIcon = check.met ? '✓' : '✗';
 
         const characterTag = currentStep.characterRequired ? ` [${currentStep.characterRequired}]` : ' [any]';
-        const unlockTag = currentStep.unlockPlayable ? ' 🔓' : '';
+        const unlockTag = currentStep.unlockPlayable ? ' (unlocks)' : '';
 
         const progressHTML = `<div style="margin-bottom: 4px;"><strong>Step ${progress.currentStep + 1}/${questData.steps.length}:</strong> ${currentStep.name}${characterTag}${unlockTag} <span style="color: ${check.met ? 'var(--success)' : 'var(--error)'};">${statusIcon}</span></div>
                               <div style="font-size: 0.9em; color: #aaa; margin-bottom: 6px;">${currentStep.description}</div>

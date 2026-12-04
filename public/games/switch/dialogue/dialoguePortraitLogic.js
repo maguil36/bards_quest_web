@@ -15,54 +15,61 @@ class DialoguePortraitManager {
         this.initializePortraitContainers();
     }
 
+    // Portraits live inside #gameStage (so they scale with the canvas) and are shown by toggling .is-shown.
+    // Their size and position come from css/switch-dialogue.css. A missing image is hidden, never a broken icon.
     initializePortraitContainers() {
-        this.playerPortraitContainer = document.createElement('div');
-        this.playerPortraitContainer.id = 'player-portrait-container';
-        this.playerPortraitContainer.style.cssText = `
-            position: fixed;
-            right: -100vh;
-            top: 10vh;
-            bottom: 0;
-            width: 40vh;
-            height: 80vh;
-            transition: right 0.4s ease-in-out;
-            z-index: 999;
-            pointer-events: none;
-        `;
+        const make = (id, flip) => {
+            const box = document.createElement('div');
+            box.id = id;
+            box.className = 'sw-portrait';
+            const img = document.createElement('img');
+            img.alt = '';
+            img.addEventListener('error', () => box.classList.add('is-hidden-img'));
+            img.addEventListener('load', () => box.classList.remove('is-hidden-img'));
+            box.appendChild(img);
+            (document.getElementById('gameStage') || document.body).appendChild(box);
+            return { box, img };
+        };
+        const player = make('player-portrait-container', false);
+        player.box.classList.add('side-right');
+        this.playerPortraitContainer = player.box;
+        this.playerImage = player.img;
+        const npc = make('npc-portrait-container', true);
+        npc.box.classList.add('side-left');
+        this.npcPortraitContainer = npc.box;
+        this.npcImage = npc.img;
+    }
 
-        this.playerImage = document.createElement('img');
-        this.playerImage.style.cssText = `
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        `;
-        this.playerPortraitContainer.appendChild(this.playerImage);
+    // Puts the portrait on its usual side unless a character sprite would be hidden behind it, then uses the other
+    // side. The dialogue box padding follows the side so the text never sits under the portrait.
+    placePortrait(box, preferred) {
+        const g = this.game;
+        const stageRect = (side) => side === 'left' ? { x: 12, w: 176 } : { x: 452, w: 176 };
+        const sprites = [];
+        const cam = g && g.camera;
+        if (cam && g.player) sprites.push({ x: g.player.x - cam.x, y: g.player.y - cam.y });
+        if (cam && g.npcs) {
+            const npc = g.npcs.find(n => n.id === this.currentNPCCharacter);
+            if (npc && npc.position) sprites.push({ x: npc.position.x - cam.x, y: npc.position.y - cam.y });
+        }
+        const covered = (side) => {
+            const r = stageRect(side);
+            // Portrait spans about y 262..466 of the 480px stage.
+            return sprites.filter(s => s.x + 40 > r.x && s.x - 8 < r.x + r.w && s.y + 40 > 262 && s.y - 8 < 466).length;
+        };
+        const other = preferred === 'left' ? 'right' : 'left';
+        const side = covered(preferred) > covered(other) ? other : preferred;
+        box.classList.toggle('side-left', side === 'left');
+        box.classList.toggle('side-right', side === 'right');
+        this.syncBoxPadding();
+    }
 
-        this.npcPortraitContainer = document.createElement('div');
-        this.npcPortraitContainer.id = 'npc-portrait-container';
-        this.npcPortraitContainer.style.cssText = `
-            position: fixed;
-            left: -100vh;
-            top: 10vh;
-            bottom: 0;
-            width: 40vh;
-            height: 80vh;
-            transition: left 0.4s ease-in-out;
-            z-index: 999;
-            pointer-events: none;
-        `;
-
-        this.npcImage = document.createElement('img');
-        this.npcImage.style.cssText = `
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transform: scaleX(-1);
-        `;
-        this.npcPortraitContainer.appendChild(this.npcImage);
-
-        document.body.appendChild(this.playerPortraitContainer);
-        document.body.appendChild(this.npcPortraitContainer);
+    syncBoxPadding() {
+        const dlg = document.getElementById('dialogueBox');
+        if (!dlg) return;
+        const shown = [this.playerPortraitContainer, this.npcPortraitContainer].find(b => b && b.classList.contains('is-shown'));
+        dlg.classList.toggle('portrait-left', !!shown && shown.classList.contains('side-left'));
+        dlg.classList.toggle('portrait-right', !!shown && shown.classList.contains('side-right'));
     }
 
     setEncounterMode(isEncounter) {
@@ -80,7 +87,7 @@ class DialoguePortraitManager {
             imageName,
             image2Name,
             duration,
-            containerStyleBefore: this.playerPortraitContainer.style.right
+            containerStyleBefore: ''
         });
 
         this.currentPlayerCharacter = characterId;
@@ -107,12 +114,13 @@ class DialoguePortraitManager {
             this.playerImage.src = basePath + imageName;
         }
 
-        this.playerPortraitContainer.style.right = '0';
+        this.playerPortraitContainer.classList.add('is-shown');
+        this.placePortrait(this.playerPortraitContainer, 'right');
         this.isPlayerVisible = true;
 
         console.log('[PortraitManager] Player portrait updated:', {
             imageSrc: this.playerImage.src,
-            containerStyleAfter: this.playerPortraitContainer.style.right,
+            containerStyleAfter: '',
             isVisible: this.isPlayerVisible
         });
     }
@@ -125,7 +133,7 @@ class DialoguePortraitManager {
             imageName,
             image2Name,
             duration,
-            containerStyleBefore: this.npcPortraitContainer.style.left
+            containerStyleBefore: ''
         });
 
         this.currentNPCCharacter = characterId;
@@ -152,23 +160,26 @@ class DialoguePortraitManager {
             this.npcImage.src = basePath + imageName;
         }
 
-        this.npcPortraitContainer.style.left = '0';
+        this.npcPortraitContainer.classList.add('is-shown');
+        this.placePortrait(this.npcPortraitContainer, 'left');
         this.isNPCVisible = true;
 
         console.log('[PortraitManager] NPC portrait updated:', {
             imageSrc: this.npcImage.src,
-            containerStyleAfter: this.npcPortraitContainer.style.left,
+            containerStyleAfter: '',
             isVisible: this.isNPCVisible
         });
     }
 
     hidePlayerPortrait() {
-        this.playerPortraitContainer.style.right = '-100vh';
+        this.playerPortraitContainer.classList.remove('is-shown');
+        this.syncBoxPadding();
         this.isPlayerVisible = false;
     }
 
     hideNPCPortrait() {
-        this.npcPortraitContainer.style.left = '-100vh';
+        this.npcPortraitContainer.classList.remove('is-shown');
+        this.syncBoxPadding();
         this.isNPCVisible = false;
     }
 

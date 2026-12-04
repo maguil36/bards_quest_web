@@ -19,7 +19,7 @@ class NicholasMiniGame {
     this.totalTargetsSpawned = 0;
     this.maxTotalTargets = 5;
     this.closeButton = {
-      x: this.canvas.width - 50,
+      x: this.canvas.width - 80,
       y: 10,
       size: 30
     };
@@ -142,10 +142,22 @@ class NicholasMiniGame {
 
     this.ctx.save();
 
-    this.ctx.fillStyle = '#fff';
-    this.ctx.font = '24px monospace';
+    // Dim the map (and its floor label) behind the game, then a themed score plate.
+    this.ctx.fillStyle = 'rgba(11, 9, 20, 0.88)';
+    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+    const plateW = 280;
+    const plateX = (this.canvas.width - plateW) / 2;
+    this.ctx.fillStyle = 'rgba(18, 16, 28, 0.95)';
+    this.ctx.fillRect(plateX, 10, plateW, 34);
+    this.ctx.strokeStyle = '#e8b64c';
+    this.ctx.lineWidth = 2;
+    this.ctx.strokeRect(plateX + 1, 11, plateW - 2, 32);
+    this.ctx.fillStyle = '#f2ecff';
+    this.ctx.font = '10px "Press Start 2P", monospace';
     this.ctx.textAlign = 'center';
-    this.ctx.fillText(`Bullseye Hits: ${this.bullseyeHits}/${this.requiredHits}`, this.canvas.width / 2, 40);
+    this.ctx.textBaseline = 'middle';
+    this.ctx.fillText(`BULLSEYES ${this.bullseyeHits}/${this.requiredHits}`, this.canvas.width / 2, 28);
+    this.ctx.textBaseline = 'alphabetic';
 
     for (const target of this.targets) {
       if (target.hit) continue;
@@ -171,13 +183,13 @@ class NicholasMiniGame {
     }
 
     const close = this.closeButton;
-    this.ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
+    this.ctx.fillStyle = 'rgba(18, 16, 28, 0.95)';
     this.ctx.fillRect(close.x, close.y, close.size, close.size);
-    this.ctx.strokeStyle = '#fff';
+    this.ctx.strokeStyle = '#e8b64c';
     this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(close.x, close.y, close.size, close.size);
+    this.ctx.strokeRect(close.x + 1, close.y + 1, close.size - 2, close.size - 2);
 
-    this.ctx.strokeStyle = '#fff';
+    this.ctx.strokeStyle = '#e8b64c';
     this.ctx.lineWidth = 3;
     this.ctx.beginPath();
     this.ctx.moveTo(close.x + 8, close.y + 8);
@@ -444,9 +456,22 @@ class LogicPuzzleMiniGame {
   // Layout of the main board, in canvas pixels.
   layout() {
     const W = this.canvas.width, H = this.canvas.height;
-    const cell = Math.min(W * 0.085, H * 0.10);
+    // Header (title, moves, instructions) takes the top 112px and a hint line the bottom 28px. The board and the
+    // target preview sit side by side, centred as a group in the space between.
+    const n = this.gridSize || 5;
+    const top = 112, bottom = H - 28;
+    const cell = Math.min(W * 0.085, (bottom - top - 24) / (n * 1.18 + 0.18));
     const pad = cell * 0.18;
-    return { W, H, cell, pad, offsetX: W * 0.08, offsetY: H * 0.24 };
+    const boardSize = n * (cell + pad) + pad;
+    const tc = Math.min(W * 0.045, cell * 0.55);
+    const targetSize = n * tc;
+    const gap = 56;
+    const startX = Math.round((W - (boardSize + gap + targetSize)) / 2);
+    const midY = (top + bottom) / 2;
+    return {
+      W, H, cell, pad, offsetX: startX, offsetY: Math.round(midY - boardSize / 2),
+      tc, targetX: startX + boardSize + gap, targetY: Math.round(midY - targetSize / 2 - 6)
+    };
   }
 
   cellRect(i, j) {
@@ -475,7 +500,7 @@ class LogicPuzzleMiniGame {
 
   closeRect() {
     const s = this.canvas.width * 0.04;
-    return { x: this.canvas.width * 0.94, y: this.canvas.height * 0.03, size: s };
+    return { x: this.canvas.width * 0.86, y: this.canvas.height * 0.03, size: s };
   }
 
   handleClick(mouseX, mouseY) {
@@ -568,22 +593,25 @@ class LogicPuzzleMiniGame {
     ctx.save();
     ctx.fillStyle = '#2a0845';
     ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = '#e8b64c';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, W - 2, H - 2);
 
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
-    ctx.font = `bold ${W * 0.034}px monospace`;
-    ctx.fillText(cfg.name, W / 2, H * 0.075);
+    ctx.font = '14px "Press Start 2P", monospace';
+    ctx.fillText(cfg.name.toUpperCase(), W / 2, 34);
 
-    ctx.font = `bold ${W * 0.026}px monospace`;
-    ctx.fillStyle = movesLeft <= 2 ? '#ff6b6b' : '#ffd86b';
-    ctx.fillText(`Moves left: ${movesLeft}`, W / 2, H * 0.135);
+    ctx.font = '10px "Press Start 2P", monospace';
+    ctx.fillStyle = movesLeft <= 2 ? '#e0556b' : '#e8b64c';
+    ctx.fillText(`MOVES LEFT: ${movesLeft}`, W / 2, 56);
 
     ctx.fillStyle = '#e8d8ff';
-    ctx.font = `${W * 0.019}px monospace`;
-    ctx.fillText(`Make the board match the target. ${cfg.rule}`, W / 2, H * 0.185);
-    ctx.fillStyle = '#b79ad6';
-    ctx.font = `${W * 0.016}px monospace`;
-    ctx.fillText('Pressing a switch twice undoes it (and costs 2 moves). Esc or X to quit.', W / 2, H * 0.22);
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillText('Make the board match the target.', W / 2, 78);
+    ctx.fillText(cfg.rule, W / 2, 96);
+    ctx.fillStyle = '#b8a9d6';
+    ctx.fillText('Pressing twice undoes it (2 moves). Esc or X to quit.', W / 2, H - 14);
 
     // hover preview
     const affected = new Set();
@@ -616,14 +644,14 @@ class LogicPuzzleMiniGame {
     }
 
     // target preview
-    const tc = Math.min(W * 0.045, H * 0.06);
+    const tc = L.tc;
     const tw = n * tc;
-    const tx = W * 0.72;
-    const ty = H * 0.34;
+    const tx = L.targetX;
+    const ty = L.targetY;
     ctx.fillStyle = '#fff';
-    ctx.font = `bold ${W * 0.02}px monospace`;
+    ctx.font = '8px "Press Start 2P", monospace';
     ctx.textAlign = 'center';
-    ctx.fillText('Target', tx + tw / 2, ty - H * 0.025);
+    ctx.fillText('TARGET', tx + tw / 2, ty - 12);
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
         const x = tx + j * tc, y = ty + i * tc;
@@ -636,32 +664,32 @@ class LogicPuzzleMiniGame {
       }
     }
     ctx.fillStyle = '#e8d8ff';
-    ctx.font = `${W * 0.016}px monospace`;
-    ctx.fillText(`Cells off: ${this.mismatchCount()}`, tx + tw / 2, ty + tw + H * 0.045);
-    ctx.fillStyle = '#b79ad6';
-    ctx.fillText('(green = matches)', tx + tw / 2, ty + tw + H * 0.08);
+    ctx.font = '8px "Press Start 2P", monospace';
+    ctx.fillText(`Cells off: ${this.mismatchCount()}`, tx + tw / 2, ty + tw + 22);
+    ctx.fillStyle = '#b8a9d6';
+    ctx.fillText('green = match', tx + tw / 2, ty + tw + 40);
 
     if (this.autoSolveButton) {
       const btn = this.autoSolveButton;
-      ctx.fillStyle = '#1e7b34';
+      ctx.fillStyle = '#12101c';
       ctx.fillRect(btn.x, btn.y, btn.width, btn.height);
-      ctx.strokeStyle = '#28a745';
-      ctx.lineWidth = 3;
-      ctx.strokeRect(btn.x, btn.y, btn.width, btn.height);
-      ctx.fillStyle = '#fff';
-      ctx.font = `bold ${W * 0.018}px monospace`;
+      ctx.strokeStyle = '#e8b64c';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(btn.x + 1, btn.y + 1, btn.width - 2, btn.height - 2);
+      ctx.fillStyle = '#e8b64c';
+      ctx.font = '8px "Press Start 2P", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('Auto-Solve', btn.x + btn.width / 2, btn.y + btn.height / 2);
+      ctx.fillText('AUTO-SOLVE', btn.x + btn.width / 2, btn.y + btn.height / 2);
       ctx.textBaseline = 'alphabetic';
     }
 
     const cb = this.closeRect();
-    ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
+    ctx.fillStyle = '#12101c';
     ctx.fillRect(cb.x, cb.y, cb.size, cb.size);
-    ctx.strokeStyle = '#fff';
+    ctx.strokeStyle = '#e8b64c';
     ctx.lineWidth = 2;
-    ctx.strokeRect(cb.x, cb.y, cb.size, cb.size);
+    ctx.strokeRect(cb.x + 1, cb.y + 1, cb.size - 2, cb.size - 2);
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(cb.x + cb.size * 0.25, cb.y + cb.size * 0.25);
@@ -674,7 +702,7 @@ class LogicPuzzleMiniGame {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
       ctx.fillRect(0, H * 0.38, W, H * 0.2);
       ctx.fillStyle = this.result.success ? '#6bff8e' : '#ff6b6b';
-      ctx.font = `bold ${W * 0.034}px monospace`;
+      ctx.font = '12px "Press Start 2P", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(this.result.message, W / 2, H * 0.50);
     }

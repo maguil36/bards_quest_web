@@ -48,6 +48,8 @@ The engine reads the game state directly:
 ## Backwards compatibility
 
 - `repairQuestProgress(gameState, characterId)` (`mapQuestLogic.js`, imported by `mapQuests.js`) settles saves where a quest's position is past its last step. The quest is marked complete.
+- `autoCompleteAllQuests()` runs `autoCompleteHistoricalActions` for every quest in data order. Every call site that used to list the eight characters by hand calls this instead.
+- `recordItemsGiven(characterId, npcId)` marks a `give_item` step done when its giver (`characterRequired`) talks to the recipient while still holding the item (`hasInInventory`). The item is not removed. Tyson's and Nicholas's steps are both data-driven, so no talk alone completes them.
 - `autoCompleteHistoricalActions(characterId)` looks at what the save already records (interactions, dialogues, items, defeated bosses, switches) and moves a quest past every step the player has already done. It is called from the code paths that produce those records, so a quest that was shortened or re-ordered in an update does not leave a player stuck.
 - Opal's old saves past step 3 are completed on load (see TODO).
 

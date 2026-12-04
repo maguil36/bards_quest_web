@@ -711,6 +711,9 @@ export class BattleController {
             }
             this.updateQuestUI();
         } else if (!resetOnly) {
+            // A defeat is final for this fight: a reload must not resume it with the player at 0 HP.
+            this.gameState.pendingCombat = null;
+            this.gameState.save();
             // this.player can be undefined (the controller is built before game.player exists), which threw here and skipped the ending.
             const mapPlayer = this.game?.player || this.player;
             if (mapPlayer) this.showFloatingText(mapPlayer.x, mapPlayer.y - 40, 'You have been defeated!', '#ff0000');

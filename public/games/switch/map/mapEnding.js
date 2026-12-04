@@ -102,21 +102,20 @@ export class EndingManager {
 
         const overlay = document.createElement('div');
         overlay.id = 'endingOverlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:#000;z-index:100000;display:flex;align-items:center;justify-content:center;';
+        overlay.className = 'sw-ending';
 
         const video = document.createElement('video');
         video.src = ENDING_VIDEO_SRC;
         video.playsInline = true;
         video.preload = 'auto';
-        video.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#000;';
-        overlay.appendChild(video);
+                overlay.appendChild(video);
 
         const skip = document.createElement('button');
         skip.textContent = 'Skip';
-        skip.style.cssText = 'position:absolute;top:16px;right:16px;padding:6px 14px;background:rgba(0,0,0,0.6);color:#fff;border:1px solid #fff;cursor:pointer;font-size:14px;';
+        skip.className = 'sw-button sw-ending-skip';
         overlay.appendChild(skip);
 
-        document.body.appendChild(overlay);
+        (document.getElementById('gameStage') || document.body).appendChild(overlay);
 
         let finished = false;
         let started = false;
@@ -130,10 +129,15 @@ export class EndingManager {
             video.load();
             overlay.replaceChildren();
             if (fallbackText) {
+                const cardEl = document.createElement('div');
+                cardEl.className = 'sw-ending-card';
+                const title = document.createElement('div');
+                title.className = 'sw-title';
+                title.textContent = 'The End';
                 const p = document.createElement('p');
                 p.textContent = fallbackText;
-                p.style.cssText = 'color:#fff;font-size:20px;text-align:center;font-family:inherit;';
-                overlay.appendChild(p);
+                cardEl.append(title, p);
+                overlay.appendChild(cardEl);
             }
             this.showEndCard();
         };
@@ -161,15 +165,15 @@ export class EndingManager {
         if (document.getElementById('endingCard')) return;
         const card = document.createElement('div');
         card.id = 'endingCard';
-        card.style.cssText = 'position:fixed;left:0;right:0;bottom:24px;display:flex;justify-content:center;z-index:100001;';
+        card.className = 'sw-ending-endcard';
 
         const btn = document.createElement('button');
         btn.textContent = 'Start again';
-        btn.style.cssText = 'padding:10px 20px;background:#111;color:#fff;border:2px solid #fff;cursor:pointer;font-size:16px;';
+        btn.className = 'sw-button';
         btn.addEventListener('click', () => this.restartGame());
         card.appendChild(btn);
 
-        document.body.appendChild(card);
+        (document.getElementById('gameStage') || document.body).appendChild(card);
     }
 
     // Clears only the switch game save. The comic reader's progress is kept.

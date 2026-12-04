@@ -236,6 +236,8 @@ class GameState {
     this.lastNPCTalkedId = null;
     this.lastNonFinalNPCTalkedId = null;
     this.formerSwapPartnerByCharacter = {};
+    // Switch pairs whose first-time dialogue has played, as "from->to" keys (see DialogueManager).
+    this.switchDialogueShown = {};
 
     this.questProgress = {};
     this.completedQuests = new Set();
@@ -660,6 +662,7 @@ class GameState {
       lastNPCTalkedId: this.lastNPCTalkedId,
       lastNonFinalNPCTalkedId: this.lastNonFinalNPCTalkedId,
       formerSwapPartnerByCharacter: this.formerSwapPartnerByCharacter,
+      switchDialogueShown: this.switchDialogueShown,
       questProgress: this.questProgress,
       completedQuests: Array.from(this.completedQuests),
       inventory: this.inventory,
@@ -715,6 +718,10 @@ class GameState {
       this.lastNPCTalkedId = data.lastNPCTalkedId || null;
       this.lastNonFinalNPCTalkedId = data.lastNonFinalNPCTalkedId || null;
       this.formerSwapPartnerByCharacter = data.formerSwapPartnerByCharacter || {};
+      // Older saves have no switchDialogueShown; they start with none shown.
+      this.switchDialogueShown = data.switchDialogueShown && typeof data.switchDialogueShown === 'object'
+        ? data.switchDialogueShown
+        : {};
 
       if (data.questProgress) this.questProgress = data.questProgress;
       this.completedQuests = new Set(data.completedQuests || []);
@@ -730,6 +737,10 @@ class GameState {
       this.chasingAgents = data.chasingAgents || [];
       this.pendingCombat = data.pendingCombat || null;
       if (data.characters) this.characters = data.characters;
+      // A battle is only resumed while the player is still standing. A defeat leaves 0 HP in the save.
+      if (this.pendingCombat && this.playerIsDownInCombat(this.pendingCombat)) {
+        this.pendingCombat = null;
+      }
       this.petFollowing = data.petFollowing || false;
       this.petGivenToChloe = data.petGivenToChloe || false;
       this.party = data.party && typeof data.party === 'object' ? { ...data.party } : {};
@@ -761,6 +772,13 @@ class GameState {
     } catch (e) {
       console.warn('Failed to load game state:', e);
     }
+  }
+
+  // True when a saved battle has the player at 0 HP (in the combat snapshot or the character's saved HP).
+  playerIsDownInCombat(pc) {
+    const savedHp = this.characters?.[pc.playerCharacterId]?.currentHp;
+    return (typeof pc.playerHp === 'number' && pc.playerHp <= 0) ||
+      (typeof savedHp === 'number' && savedHp <= 0);
   }
 
   // Reset game state
@@ -801,6 +819,8 @@ class GameState {
     this.grist = 50;
     this.defeatedAgents = [];
     this.party = {};
+    this.pendingCombat = null;
+    this.switchDialogueShown = {};
     const fresh = new GameState();
     HISTORY_KEYS.forEach((key) => { this[key] = fresh[key]; });
     this.fraymotifsUsed = {};

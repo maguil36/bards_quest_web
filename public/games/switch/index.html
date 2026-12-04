@@ -5,24 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Switch - Character Adventure Game</title>
     <link rel="stylesheet" href="../../styles.css">
+    <link rel="stylesheet" href="css/switch-theme.css">
     <link rel="stylesheet" href="battle/battleEffects.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/switch-base.css">
+    <link rel="stylesheet" href="css/switch-dialogue.css">
+    <link rel="stylesheet" href="css/switch-hud.css">
     <link rel="stylesheet" href="css/switch-stats.css">
     <link rel="stylesheet" href="css/switch-menus.css">
     <link rel="stylesheet" href="css/switch-battle-fx.css">
+    <link rel="stylesheet" href="css/switch-ending.css">
 </head>
 <body>
+    <!-- #gameFrame is sized by stageFit.js; #gameStage is the fixed 640x480 game space scaled to fit it.
+         Everything that belongs to the game (canvas and every overlay) lives inside the stage so it scales with the canvas. -->
     <div id="gameContainer">
+      <div id="gameFrame">
+        <div id="gameStage">
         <canvas id="gameCanvas" width="640" height="480"></canvas>
 
         <div id="ui">
             <div id="currentCharacter">Play as <span id="characterName">Alexis</span></div>
         </div>
 
-        <!-- Old instructions hidden; replaced by settings gear -->
         <div id="instructions">
             <strong>Controls:</strong><br>
             WASD or Arrow Keys - Move<br>
@@ -30,81 +34,89 @@
             ESC - Character Menu
         </div>
 
-        <!-- Settings gear button -->
-        <button id="settingsButton" aria-label="Open settings">
+        <button id="settingsButton" class="sw-panel" aria-label="Open settings">
             <svg class="gear" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
                 <path d="M19.14,12.94a7.43,7.43,0,0,0,.05-.94,7.43,7.43,0,0,0-.05-.94l2.11-1.65a.5.5,0,0,0,.12-.63l-2-3.46a.5.5,0,0,0-.6-.22L16.7,5a7.22,7.22,0,0,0-1.63-.94l-.25-2.6A.5.5,0,0,0,14.33.5H9.67a.5.5,0,0,0-.49.42L8.93,3.52A7.22,7.22,0,0,0,7.3,4.46L4.23,3.1a.5.5,0,0,0-.6.22l-2,3.46a.5.5,0,0,0,.12.63L3.86,9.06a7.43,7.43,0,0,0-.05.94,7.43,7.43,0,0,0,.05.94L1.77,12.59a.5.5,0,0,0-.12.63l2,3.46a.5.5,0,0,0,.6.22L7.3,15.54a7.22,7.22,0,0,0,1.63.94l.25,2.6a.5.5,0,0,0,.49.42h4.66a.5.5,0,0,0,.49-.42l.25-2.6a7.22,7.22,0,0,0,1.63-.94l3.07,1.36a.5.5,0,0,0,.6-.22l2-3.46a.5.5,0,0,0-.12-.63ZM12,15.5A3.5,3.5,0,1,1,15.5,12,3.5,3.5,0,0,1,12,15.5Z"/>
             </svg>
         </button>
 
-        <!-- Settings modal -->
-        <div id="settingsModal">
+        <div id="settingsModal" class="sw-panel">
             <div id="settingsHeader">
-                <div id="settingsTitle">Settings</div>
-                <button id="settingsClose" aria-label="Close settings">×</button>
+                <div id="settingsTitle" class="sw-title">Settings</div>
+                <button id="settingsClose" class="sw-button sw-icon" aria-label="Close settings">X</button>
             </div>
 
             <div class="settingsRow">
                 <div class="settingsLabel">Controls</div>
                 <div class="settingsValue">
-                    WASD or Arrow Keys — Move<br>
-                    Space — Interact / talk<br>
-                    E — View character stats<br>
-                    Esc — Close windows; open Options if none are open
+                    WASD / Arrows: Move<br>
+                    Space: Interact, talk<br>
+                    E: Character stats<br>
+                    Q: Quest log<br>
+                    Esc: Close windows, or open this menu
                 </div>
             </div>
 
-            <div class="settingsRow">
-                <div class="settingsLabel">Character Stats</div>
-                <div class="settingsValue">
-                    <button id="viewCharacterStatsBtn" style="background: var(--accent); color: var(--bg); border: none; padding: 8px 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: 700; font-size: 13px; font-family: 'Courier New', monospace;">View Stats (E)</button>
-                </div>
-            </div>
-
-            <div class="settingsRow">
-                <div class="settingsLabel">Quest Log</div>
-                <div class="settingsValue">
-                    <button id="viewQuestLogBtn" style="background: var(--accent); color: var(--bg); border: none; padding: 8px 10px; border-radius: 6px; cursor: pointer; width: 100%; font-weight: 700; font-size: 13px; font-family: 'Courier New', monospace;">View Quests (Q)</button>
-                </div>
+            <div class="settingsRow settingsButtons">
+                <button id="viewCharacterStatsBtn" class="sw-button">Stats (E)</button>
+                <button id="viewQuestLogBtn" class="sw-button">Quests (Q)</button>
             </div>
 
             <div class="settingsRow">
                 <div class="settingsLabel">Volume</div>
                 <div class="volumeRow">
-                    <input type="range" id="volumeSlider" min="0" max="100" step="1" value="50" />
+                    <input type="range" id="volumeSlider" class="sw-range" min="0" max="100" step="1" value="50" />
                     <span id="volumeValue">50%</span>
                 </div>
             </div>
 
             <div class="settingsRow">
-                <div class="settingsLabel">Danger zone</div>
-                <div class="settingsValue" style="display:flex; flex-direction: column; gap: 10px;">
-                    <button id="restartGameBtn" title="This will erase your progress and restart the game from the beginning">Re-start game</button>
-                    <small>Warning: This permanently clears your saved progress (characters, positions, and conversations) and restarts the game.</small>
+                <div class="settingsLabel settingsDanger">Danger zone</div>
+                <button id="restartGameBtn" class="sw-button sw-danger sw-block" title="Erases your progress and restarts the game from the beginning">Restart game</button>
+                <small class="sw-small">Permanently clears saved progress (characters, positions and conversations).</small>
+            </div>
+        </div>
+
+        <!-- Themed replacement for window.confirm() (restart game). -->
+        <div id="swConfirm" class="sw-confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="swConfirmTitle">
+            <div class="sw-confirm sw-panel">
+                <div id="swConfirmTitle" class="sw-title">Restart game?</div>
+                <p id="swConfirmText">This will permanently erase your progress and restart the game.</p>
+                <div class="sw-confirm-actions">
+                    <button id="swConfirmNo" class="sw-button">Cancel</button>
+                    <button id="swConfirmYes" class="sw-button sw-danger">Erase and restart</button>
                 </div>
             </div>
         </div>
 
-        <div id="interactionMenu">
+        <div id="interactionMenu" class="sw-panel">
             <div id="interactionMenuContent"></div>
         </div>
 
-        <div id="dialogueBox"></div>
-
-        <div id="switchPrompt">
-            <h3>Switch Character?</h3>
-            <p>You've talked to everyone as <span id="switchFromCharacter"></span>.</p>
-            <p>Would you like to switch to <span id="switchToCharacter"></span>?</p>
-            <button id="switchYes">Yes, Switch!</button>
-            <button id="switchNo">Not Yet</button>
+        <div id="dialogueBox" class="sw-panel">
+            <div id="dialogueName" class="sw-nameplate"></div>
+            <div id="dialogueText"></div>
+            <div id="dialoguePrompt">SPACE</div>
         </div>
 
-        <div id="miniGamePrompt">
-            <h3>Target Practice?</h3>
+        <div id="switchPrompt" class="sw-panel">
+            <h3 class="sw-title">Switch Character?</h3>
+            <p>You've talked to everyone as <span id="switchFromCharacter"></span>.</p>
+            <p>Would you like to switch to <span id="switchToCharacter"></span>?</p>
+            <div class="promptButtons">
+                <button id="switchYes" class="sw-button">Yes, switch!</button>
+                <button id="switchNo" class="sw-button">Not yet</button>
+            </div>
+        </div>
+
+        <div id="miniGamePrompt" class="sw-panel">
+            <h3 class="sw-title">Target Practice?</h3>
             <p>Nicholas wants to test your aim.</p>
             <p>Hit 5 bullseyes out of 5 targets to prove your worth!</p>
-            <button id="miniGameYes">Let's Do This!</button>
-            <button id="miniGameNo">Not Now</button>
+            <div class="promptButtons">
+                <button id="miniGameYes" class="sw-button">Let's do this!</button>
+                <button id="miniGameNo" class="sw-button">Not now</button>
+            </div>
         </div>
 
         <div id="glitchOverlay"></div>
@@ -114,34 +126,34 @@
             SWITCHING TO BACKUP REALITY...
         </div>
 
-        <div id="inventoryUI" style="position: absolute; top: 80px; right: 20px; background: var(--card); border: 2px solid var(--border); border-radius: 8px; padding: 12px; max-width: 200px; z-index: 60; display: none;">
-            <div style="font-weight: bold; margin-bottom: 8px;">Inventory</div>
-            <div id="inventoryItems" style="font-size: 14px; color: var(--muted);">
+        <div id="inventoryUI" class="sw-panel hud-panel">
+            <div class="hud-title">Inventory</div>
+            <div id="inventoryItems" class="hud-body">
                 <div>Empty</div>
             </div>
         </div>
 
-        <div id="questUI" style="position: absolute; bottom: 20px; right: 20px; background: var(--card); border: 2px solid var(--border); border-radius: 8px; padding: 12px; max-width: 300px; z-index: 60; display: none;">
-            <div style="font-weight: bold; margin-bottom: 8px;">Current Quest</div>
-            <div id="questDescription" style="font-size: 14px; color: var(--muted);">
+        <div id="questUI" class="sw-panel hud-panel">
+            <div class="hud-title">Current Quest</div>
+            <div id="questDescription" class="hud-body">
                 <div>No active quest</div>
             </div>
-            <div id="questProgress" style="font-size: 12px; color: var(--muted); margin-top: 8px;">
+            <div id="questProgress" class="hud-foot">
                 <div>Progress: 0/0</div>
             </div>
         </div>
 
-        <div id="abilitiesUI" style="position: absolute; bottom: 20px; right: 340px; background: var(--card); border: 2px solid var(--border); border-radius: 8px; padding: 12px; max-width: 250px; z-index: 60; display: none;">
-            <div style="font-weight: bold; margin-bottom: 8px;">Abilities</div>
-            <div id="abilitiesDescription" style="font-size: 14px; color: var(--muted);">
+        <div id="abilitiesUI" class="sw-panel hud-panel">
+            <div class="hud-title">Abilities</div>
+            <div id="abilitiesDescription" class="hud-body">
                 <div>Click to use ability</div>
             </div>
         </div>
 
-        <div id="characterStatsModal">
+        <div id="characterStatsModal" class="sw-panel">
             <div id="statsModalHeader">
-                <div id="statsModalTitle">Character Stats</div>
-                <button id="statsModalClose" aria-label="Close stats">×</button>
+                <div id="statsModalTitle" class="sw-title">Character Stats</div>
+                <button id="statsModalClose" class="sw-button sw-icon" aria-label="Close stats">X</button>
             </div>
             <div id="statsModalBody">
                 <div id="statsPortraitSection">
@@ -159,10 +171,10 @@
             </div>
         </div>
 
-        <div id="questLogModal">
+        <div id="questLogModal" class="sw-panel">
             <div id="questLogModalHeader">
-                <div id="questLogModalTitle">Quest Log</div>
-                <button id="questLogModalClose" aria-label="Close quest log">×</button>
+                <div id="questLogModalTitle" class="sw-title">Quest Log</div>
+                <button id="questLogModalClose" class="sw-button sw-icon" aria-label="Close quest log">X</button>
             </div>
             <div id="questLogModalBody">
                 <div id="questLogContent">
@@ -172,12 +184,14 @@
         </div>
 
         <div id="combatUI"></div>
-    </div>
+        </div>
+      </div>
     </div>
 
     <audio id="backgroundMusic" loop preload="auto" crossorigin="anonymous"></audio>
 
     <script src="error-overlay.js"></script>
+    <script src="stageFit.js"></script>
     <script type="module" src="map/mapCharacters.js"></script>
     <script src="dialogue/dialogueTalkTo.js"></script>
     <script src="dialogue/dialogueSwitchCharacter.js"></script>
@@ -191,6 +205,7 @@
     <script src="battle/battleTextRenderer.js"></script>
     <script src="battle/battleAnimations.js"></script>
     <script src="map/mapRenderer.js"></script>
+    <script src="map/mapRendererHud.js"></script>
     <script type="module" src="constants.js"></script>
     <script type="module" src="map/mapEnding.js"></script>
     <script type="module" src="battle/battleAI.js"></script>

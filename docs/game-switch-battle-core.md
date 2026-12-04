@@ -14,7 +14,7 @@ Encounter path, from the map to the battle and back:
 6. When one side reaches 0 HP, `executeEnemyTurn()` or the move result calls `BattleController.endCombat(playerWon, resetOnly)`. That hides the UI and either marks the agent defeated (`gameState.defeatAgent` or `defeatTransientAgent`) or, on defeat, shows the failure ending (`EndingManager.triggerFailureEnding`).
 7. `endCombat` forwards to `BattleOrchestrator.endBattle(playerWon, resetOnly)`. That saves the player's Fraymotif charge (capped at 1000) to `gameState.characters[id]`, ends `BattleState` to produce a summary, and emits `battleEnd`. `GameOrchestrator.onCombatEnded` then awards XP, records boss results, updates quests, and returns to the map.
 
-`BattleController._saveCombatSnapshot()` runs after each action when a `pendingCombat` exists. It copies HP and stage changes into `gameState.pendingCombat`, saves the player's HP and Fraymotif charge to `gameState.characters`, and saves the game. `GameOrchestrator.switchToBattleMode` uses `pendingCombat` (matched by the agent's spawn point) to restore an interrupted fight after a reload.
+`BattleController._saveCombatSnapshot()` runs after each action when a `pendingCombat` exists. It copies HP and stage changes into `gameState.pendingCombat`, saves the player's HP and Fraymotif charge to `gameState.characters`, and saves the game. `GameOrchestrator.switchToBattleMode` uses `pendingCombat` (matched by the agent's spawn point) to restore an interrupted fight after a reload. A defeat (`endCombat(false)`, not a reset) clears `pendingCombat` and saves before the failure ending. `GameState.load()` also drops a saved `pendingCombat` when the player is at 0 HP, so a defeated fight never resumes.
 
 ## Classes
 

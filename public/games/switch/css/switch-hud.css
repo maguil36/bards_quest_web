@@ -1,0 +1,20 @@
+/* switch-hud.css: the small HUD panels (inventory, current quest, abilities), positioned inside the stage.
+   They are hidden by default (display:none); game code shows them by setting style.display. */
+
+.hud-panel {
+   position: absolute;
+   display: none;
+   z-index: 60;
+   padding: 8px 10px;
+   max-width: 190px;
+}
+#inventoryUI { top: 44px; right: 8px; }
+#questUI { bottom: 8px; right: 8px; max-width: 220px; }
+#abilitiesUI { bottom: 8px; right: 238px; max-width: 190px; }
+.hud-title { color: var(--sw-gold); font-size: var(--sw-fs-small); text-transform: uppercase; margin-bottom: 6px; }
+.hud-body { font-size: var(--sw-fs-small); color: var(--sw-text); line-height: 1.8; }
+.hud-body .hud-slots { margin-top: 4px; color: var(--sw-muted); }
+.hud-foot { font-size: var(--sw-fs-small); color: var(--sw-muted); margin-top: 6px; line-height: 1.8; }
+
+/* Settings gear is hidden while another screen is open (see gameUI.js syncChrome). */
+body.sw-chrome-hidden #settingsButton { display: none; }

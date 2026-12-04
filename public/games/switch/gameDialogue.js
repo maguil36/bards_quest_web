@@ -1,6 +1,18 @@
 // gameDialogue.js: dialogue methods of SwitchGame. Mixed into SwitchGame.prototype by game.js; `this` is the game.
 import { CHARACTERS } from './map/mapCharacters.js';
 
+// Character colours can be very dark (Tyson, Alexis); lift them so the name plate and border read on the dark panel,
+// and pick black or white ink for the plate text.
+function speakerAccent(hex) {
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex.trim());
+    if (!m) return { fill: '#b8a9d6', ink: '#12101c' };
+    let [r, g, b] = [m[1], m[2], m[3]].map(v => parseInt(v, 16));
+    const lum = () => 0.299 * r + 0.587 * g + 0.114 * b;
+    while (lum() < 90) { r += (255 - r) * 0.2; g += (255 - g) * 0.2; b += (255 - b) * 0.2; }
+    const to = v => Math.round(v).toString(16).padStart(2, '0');
+    return { fill: `#${to(r)}${to(g)}${to(b)}`, ink: lum() > 140 ? '#12101c' : '#f2ecff' };
+}
+
 export const gameDialogueMethods = {
     showDialogueUI() {
         const interactionMenu = document.getElementById('interactionMenu');
@@ -22,15 +34,24 @@ export const gameDialogueMethods = {
             const visibleText = this.dialogueManager.getVisibleText();
 
             if (this.dialogueBox) {
-                this.dialogueBox.textContent = visibleText;
+                const isPlayer = current.speaker === 'player';
+                const speaker = isPlayer ? currentChar : npc;
+                const accent = speakerAccent(speaker.color || '#b8a9d6');
 
-                const playerColor = currentChar.color;
-                const npcColor = npc.color || '#888';
+                const nameEl = this.dialogueBox.querySelector('#dialogueName');
+                const textEl = this.dialogueBox.querySelector('#dialogueText');
+                if (nameEl) {
+                    nameEl.textContent = speaker.name || '';
+                    nameEl.style.setProperty('--sw-plate', accent.fill);
+                    nameEl.style.setProperty('--sw-plate-ink', accent.ink);
+                }
+                if (textEl) textEl.textContent = visibleText;
+                else this.dialogueBox.textContent = visibleText;
+                this.dialogueBox.style.setProperty('--sw-char', accent.fill);
+                this.dialogueBox.style.borderColor = accent.fill;
 
-                this.dialogueBox.style.color = current.speaker === 'player' ? playerColor : npcColor;
-
-                this.dialogueBox.classList.toggle('speaker-player', current.speaker === 'player');
-                this.dialogueBox.classList.toggle('speaker-npc', current.speaker === 'npc');
+                this.dialogueBox.classList.toggle('speaker-player', isPlayer);
+                this.dialogueBox.classList.toggle('speaker-npc', !isPlayer);
                 this.dialogueBox.classList.toggle('encounter-mode', this.isEncounterDialogue || false);
                 this.dialogueBox.style.display = 'block';
             }

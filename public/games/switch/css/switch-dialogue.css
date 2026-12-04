@@ -1,0 +1,119 @@
+/* switch-dialogue.css: dialogue box, speaker name plate, portraits and the NPC interaction menu.
+   The dialogue box is anchored to the bottom of the 640x480 stage. Portraits sit on its left (NPC speaking) or
+   right (player speaking) edge and the text is padded away from them. Markup is filled by gameDialogue.js. */
+
+#dialogueBox {
+   position: absolute;
+   left: 12px;
+   right: 12px;
+   bottom: 12px;
+   min-height: 104px;
+   padding: 22px 18px 18px;
+   display: none;
+   z-index: 100;
+   font-size: var(--sw-fs-body);
+   line-height: 1.9;
+   text-align: left;
+}
+/* The text column always keeps clear of the portrait: padding follows the portrait side (set by the portrait manager). */
+#dialogueBox.portrait-left { padding-left: 190px; }
+#dialogueBox.portrait-right { padding-right: 190px; }
+#dialogueBox.encounter-mode { padding-left: 18px; padding-right: 18px; }
+
+#dialogueName {
+   position: absolute;
+   top: -13px;
+   left: 16px;
+   z-index: 2;
+}
+#dialogueBox.portrait-left #dialogueName { left: 186px; }
+
+#dialogueText {
+   color: var(--sw-text);
+   min-height: 4em;
+   white-space: pre-wrap;
+   overflow-wrap: anywhere;
+}
+#dialoguePrompt {
+   position: absolute;
+   right: 12px;
+   bottom: 6px;
+   font-size: var(--sw-fs-small);
+   color: var(--sw-gold);
+   animation: sw-blink 1.1s steps(2, start) infinite;
+}
+#dialoguePrompt::after { content: ' \25BC'; }
+@keyframes sw-blink { to { visibility: hidden; } }
+
+/* ---- Portraits (created by dialoguePortraitLogic.js, inside #gameStage) ---- */
+.sw-portrait {
+   position: absolute;
+   bottom: 14px;
+   width: 156px;
+   height: 200px;
+   z-index: 101;
+   pointer-events: none;
+   opacity: 0;
+   transition: opacity 0.18s linear, transform 0.22s ease-out;
+   display: flex;
+   align-items: flex-end;
+   justify-content: center;
+}
+.sw-portrait img {
+   max-width: 100%;
+   max-height: 100%;
+   object-fit: contain;
+   object-position: bottom center;
+   image-rendering: pixelated;
+}
+.sw-portrait.is-hidden-img img { visibility: hidden; }
+/* Portraits stand on the box edge on the chosen side; art faces the box, so the left side is mirrored. */
+.sw-portrait.side-left { left: 20px; transform: translateX(-16px); }
+.sw-portrait.side-right { right: 20px; transform: translateX(16px); }
+.sw-portrait.side-left img { transform: scaleX(-1); }
+.sw-portrait.is-shown { opacity: 1; transform: none; }
+
+/* ---- Interaction menu (list of options near the NPC, kept inside the stage) ---- */
+#interactionMenu {
+   position: absolute;
+   display: none;
+   z-index: 99;
+   min-width: 168px;
+   padding: 8px;
+   font-size: var(--sw-fs-body);
+}
+#interactionMenu .menu-option {
+   padding: 6px 8px 6px 22px;
+   margin: 0;
+   cursor: pointer;
+   white-space: nowrap;
+   position: relative;
+   color: var(--sw-muted);
+   border: 2px solid transparent;
+}
+#interactionMenu .menu-option::before { content: ''; position: absolute; left: 7px; top: 50%; margin-top: -4px; width: 0; height: 0;
+   border-left: 6px solid transparent; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+#interactionMenu .menu-option.is-selected {
+   color: var(--sw-panel-deep);
+   background: var(--sw-gold);
+   border-color: var(--sw-gold);
+}
+#interactionMenu .menu-option.is-selected::before { border-left-color: var(--sw-panel-deep); }
+#interactionMenu .menu-option.is-disabled { color: #6c6188; cursor: default; }
+#interactionMenu .menu-option.is-disabled.is-selected { background: transparent; border-color: var(--sw-gold-dim); color: #6c6188; }
+#interactionMenu .menu-option.is-disabled.is-selected::before { border-left-color: #6c6188; }
+#interactionMenu .menu-hint {
+   font-size: var(--sw-fs-small);
+   color: var(--sw-muted);
+   margin-top: 6px;
+   text-align: center;
+   border-top: 2px solid var(--sw-purple);
+   padding-top: 6px;
+}
+
+/* No portrait art for this speaker: use the full box width. */
+#dialogueBox:has(~ .sw-portrait.is-shown.is-hidden-img) { padding-left: 18px; padding-right: 18px; }
+#dialogueBox:has(~ .sw-portrait.is-shown.is-hidden-img) #dialogueName { left: 16px; }
+
+/* Keep the SPACE hint clear of a portrait on the right. */
+#dialogueBox.portrait-right #dialoguePrompt { right: 196px; }

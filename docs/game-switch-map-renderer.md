@@ -27,6 +27,7 @@ Skaia's orb (`drawSkaiaOrb`), the lamps and the carpets are drawn as scenery.
 
 | File | What it does |
 |------|--------------|
+| `map/mapRendererHud.js` | Classic script mixed into `GameRenderer.prototype`: pixel-font name labels (`queueLabel` then `drawLabels`, which nudges overlapping labels upward), `drawInteractionPrompt`, `drawRoomHud` (floor label, grist, plaque text), `drawFloatingTexts`, `drawFloorBanner`. Canvas text uses the self-hosted Press Start 2P and plain ASCII only (`swClean`). |
 | `map/mapRenderer.js` | Classic script. `GameRenderer` with `render()` and one `draw*` method per map object (tiles, stairs, plates, holes, boulders, obstacles, chests, signs, NPCs, pet, guards, player, prompts, floating text, floor banner, transition). Also `inFloor()` and `onScreen()`. |
 | `bitmapFont.js` | Classic script. `BitmapFontRenderer`: pixel font generated to canvas, cached, drawn with `renderText()`. Used by the battle text renderer. |
 | `map/MapOrchestrator.js` | Calls `updateCamera()` and `updateAnimations()` each frame and passes the state to `render()`. |

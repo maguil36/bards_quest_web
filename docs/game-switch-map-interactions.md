@@ -15,7 +15,7 @@ Covers everything the player does on the map: keys and clicks, talking and inter
 | Input | What happens |
 |-------|--------------|
 | Arrow keys or `WASD` | Move. Up and down also move the menu in dialogue. |
-| `Space` | Talk, free or hand over the pet, or interact with an object. NPCs and the pet are checked first (`tryInteract`, within 50 px). If none is in reach, the objects in reach are checked (`handleSpaceKeyInteractions`). In dialogue, Space advances the text. |
+| `Space` | Interact with an object in reach, or talk. Objects come first: chest, pet, obstacle, then gap (`handleSpaceKeyInteractions`). Only when none is in reach does Space talk to the nearest NPC within 50 px (`tryInteract`). In dialogue, Space advances the text. |
 | `E` | Opens the stats modal (`viewCharacterStatsBtn` in the settings), see `game-switch-map-characters.md`. |
 | `Q` | Opens the quest log. |
 | `F` | Party: switch a teammate on or toggle follow and wait (`toggleTeammate`). |
@@ -34,7 +34,7 @@ Party keys are only active when `canUsePartyKeys()` is true (no dialogue or batt
 | `rubble` | Alexis | Smashed. |
 | `growth` | Chloe | The growth blooms and parts. |
 | `seal` | Austine | A mind-lock unravels. |
-| `gate` | nobody directly | Sealed. Opened by a signal (a lever or target). |
+| `gate` | nobody directly | The hint is read from the signals the gate waits for (`gateHint`): a target, a lever, a seal, or a plate. |
 | `lever` | anyone | Latches a signal on (see Signals below). |
 | `reset` | anyone | Resets the stones in its area (see boulders below). |
 
@@ -48,10 +48,10 @@ Other characters' abilities (battle abilities in `ABILITIES`, such as Alexis's A
 
 ## Talking and interacting
 
-`checkForInteractions()` sets the interaction prompt for whatever is in reach. Space then runs `tryInteract()` first:
+`checkForInteractions()` sets the prompt for what Space would do, in the same order as Space: `objectPrompt()` first, then `npcPrompt()`. `gameInput.js` runs `tryInteractWithObjects()` first and calls `tryInteract()` only when it returns false:
 
-1. The nearest NPC within 50 px (the current character and a following pet are skipped). The pet is freed with `freePet()`. Other NPCs open the interaction menu (`showInteractionMenu`), which leads to talk or switch dialogue. Party prompts use `partyPromptLabel`.
-2. Only if no NPC was found, `tryInteractWithObjects()` runs `handleSpaceKeyInteractions()`: the chest in reach (`handleChestInteraction`), then an obstacle (`handleObstacleInteraction`), then a fillable chasm (`handleChasmInteraction`).
+1. The nearest NPC within 50 px that SPACE can talk to (`nearestTalkable`). The current character, a following pet, and party members in `follow` mode are skipped. A following teammate is talked to only after F tells them to wait. The prompt shows only the F hint for a following teammate. Others open the interaction menu (`showInteractionMenu`), which leads to talk or switch dialogue. Party prompts use `partyPromptLabel`.
+2. First, `tryInteractWithObjects()` runs `handleSpaceKeyInteractions()`: the chest in reach (`handleChestInteraction`), the lost pet (`handlePetInteraction`, freed with `freePet()`), an obstacle (`handleObstacleInteraction`), then a fillable gap (`handleChasmInteraction`). It returns true when one of them acted, so no talk happens.
 
 Boulders are not interacted with directly; they move when Opal walks into them (see below).
 

@@ -153,18 +153,22 @@
 }
 
 #combatUI {
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    /* The battle layouts are authored for 700x500. They are scaled to fit the 640x480 stage width and letterboxed
+       with the panel colour (the box-shadow), so the battle covers exactly the canvas area. */
+    position: absolute;
+    left: 0;
+    top: 11px;
     width: 700px;
     height: 500px;
-    background: var(--card);
-    border: 3px solid var(--accent);
+    transform: scale(0.9143);
+    transform-origin: 0 0;
+    box-sizing: border-box;
+    background: var(--sw-panel-solid);
+    border: 2px solid var(--sw-gold);
     border-radius: 0;
     z-index: 110;
     display: none;
-    box-shadow: 0 0 50px rgba(0,0,0,0.8);
+    box-shadow: 0 0 0 40px var(--sw-panel-deep);
     overflow: hidden;
 }
 

@@ -185,6 +185,28 @@ export class MapQuestLogic {
     return autoCompleted;
   }
 
+  // One pass over every quest, in data order, settling any step whose condition is already met.
+  autoCompleteAllQuests() {
+    for (const characterId of Object.keys(CHARACTER_QUESTS)) {
+      this.autoCompleteHistoricalActions(characterId);
+    }
+  }
+
+  // A give_item step is done when its giver talks to the recipient while still holding the item.
+  // Steps come from CHARACTER_QUESTS, so this covers every give step, not one character.
+  recordItemsGiven(characterId, npcId) {
+    for (const questData of Object.values(CHARACTER_QUESTS)) {
+      for (const step of questData.steps) {
+        if (step.checkType !== 'give_item') continue;
+        const { item, recipient } = step.checkData;
+        if (step.characterRequired !== characterId || recipient !== npcId) continue;
+        if (!this.gameState.hasInInventory(characterId, item)) continue;
+        if (!this.gameState.itemsGiven) this.gameState.itemsGiven = {};
+        this.gameState.itemsGiven[`${characterId}_${item}_${recipient}`] = true;
+      }
+    }
+  }
+
   // Credit anything already done. Repeats because one quest can depend on another.
   syncAll() {
     let changed = false;

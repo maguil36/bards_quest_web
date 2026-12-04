@@ -20,6 +20,25 @@ export const gameUIMethods = {
         this.floatingTexts.push(floatingText);
     },
 
+    // True while something else owns the screen (dialogue, battle, puzzle, minigame, modal, prompt, ending). The
+    // settings gear and the floor label / grist HUD are hidden then, and shown again afterwards.
+    chromeHidden() {
+        const open = (id) => { const e = document.getElementById(id); return !!e && e.style.display === 'block'; };
+        return !!(this.showingDialogue || this.inCombat || this.inMiniGame || this.logicPuzzle?.active ||
+            this.miniGame?.active || this.showingSwitchPrompt || this.isGlitching || this.isGameRunning === false ||
+            document.getElementById('endingOverlay') || document.getElementById('endingCard') ||
+            ['settingsModal', 'characterStatsModal', 'questLogModal', 'combatUI'].some(open));
+    },
+
+    syncChrome() {
+        const hidden = this.chromeHidden();
+        if (hidden !== this._chromeHidden) {
+            this._chromeHidden = hidden;
+            document.body.classList.toggle('sw-chrome-hidden', hidden);
+        }
+        return hidden;
+    },
+
     updateSettingsPanel() {
         if (this.characterStatsUI) {
             this.characterStatsUI.updateStatsModal();
@@ -43,7 +62,7 @@ export const gameUIMethods = {
         } else {
             itemsEl.innerHTML = inventory.map(item => `<div>• ${itemName(item)}</div>`).join('');
         }
-        itemsEl.innerHTML += `<div style="margin-top: 4px; font-size: 12px; color: var(--muted);">${inventory.length}/${capacity} slots</div>`;
+        itemsEl.innerHTML += `<div class="hud-slots">${inventory.length}/${capacity} slots</div>`;
     },
 
     updateQuestUI() {
@@ -76,32 +95,32 @@ export const gameUIMethods = {
         let menuHTML = '';
 
         options.forEach((option, idx) => {
-            const isSelected = idx === selectedIdx;
-            const isEnabled = option.enabled;
-            const cursor = isSelected ? '> ' : '  ';
-            const color = !isEnabled ? '#555' : (isSelected ? '#fff' : '#aaa');
-            const weight = isSelected ? 'bold' : 'normal';
-            const cursorStyle = isEnabled ? 'pointer' : 'default';
-
-            menuHTML += `<div
-                data-option-idx="${idx}"
-                data-option-id="${option.id}"
-                data-enabled="${isEnabled}"
-                style="color: ${color}; font-weight: ${weight}; opacity: ${isEnabled ? 1 : 0.5}; cursor: ${cursorStyle};"
-                class="menu-option">${cursor}${option.label}</div>`;
+            const cls = ['menu-option'];
+            if (idx === selectedIdx) cls.push('is-selected');
+            if (!option.enabled) cls.push('is-disabled');
+            menuHTML += `<div data-option-idx="${idx}" data-option-id="${option.id}" data-enabled="${option.enabled}" class="${cls.join(' ')}">${option.label}</div>`;
         });
 
-        menuHTML += '<div class="menu-hint">↑↓ SPACE</div>';
+        menuHTML += '<div class="menu-hint">W/S MOVE &middot; SPACE PICK</div>';
 
-        interactionMenuContent.innerHTML = menuHTML;
+        // Rebuild only when something changed. The loop calls this every frame, and replacing the nodes under the
+        // pointer would swallow real mouse clicks (mousedown and mouseup would land on different elements).
+        const changed = interactionMenuContent.dataset.html !== menuHTML;
+        if (changed) {
+            interactionMenuContent.innerHTML = menuHTML;
+            interactionMenuContent.dataset.html = menuHTML;
+        }
 
+        // Beside the NPC, but always inside the stage.
         const screenX = npc.position.x - this.camera.x;
         const screenY = npc.position.y - this.camera.y;
-
-        const menuX = screenX + 16;
-        const menuY = screenY + 40;
-
-        interactionMenu.style.left = `${menuX}px`;
+        interactionMenu.style.display = 'block';
+        const mw = interactionMenu.offsetWidth || 180;
+        const mh = interactionMenu.offsetHeight || 120;
+        let menuX = screenX + 40;
+        if (menuX + mw > this.canvas.width - 8) menuX = screenX - mw - 8;
+        const menuY = Math.max(8, Math.min(screenY - 8, this.canvas.height - mh - 8));
+        interactionMenu.style.left = `${Math.max(8, menuX)}px`;
         interactionMenu.style.top = `${menuY}px`;
         interactionMenu.style.display = 'block';
 
@@ -109,7 +128,7 @@ export const gameUIMethods = {
             this.dialogueBox.style.display = 'none';
         }
 
-        this.attachMenuEventListeners();
+        if (changed) this.attachMenuEventListeners();
     },
 
     attachMenuEventListeners() {

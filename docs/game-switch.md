@@ -31,7 +31,9 @@ The game has four modes: **map** (walking the Derse towers), **battle** (turn-ba
 - **Classic scripts** (no `type`) define top-level globals that other code uses without importing: `dialogueTalkTo.js` (`DIALOGUES`), `dialogueSwitchCharacter.js` (`SWITCH_DIALOGUES`), `dialogueEncounter.js` (`AGENT_ENCOUNTER_DIALOGUES`), `dialogueSpecial.js` (`SPECIAL_DIALOGUES`), `dialoguePortraitLogic.js` (`DialoguePortraitManager`), `dialogueLogic.js` (`DialogueManager`), `map/mapMiniGames.js` (`NicholasMiniGame`, `LogicPuzzleMiniGame`), `map/mapAudio.js` (`AudioManager`), `map/mapRenderer.js` (`GameRenderer`), `bitmapFont.js` (`BitmapFontRenderer`), `battle/battleTextRenderer.js` (`BattleTextRenderer`), `battle/battleAnimations.js` (`BattleAnimations`), and `error-overlay.js`.
 - **Module scripts** (`type="module"`) and everything `game.js` imports: `constants.js`, `game.js`, `map/mapCharacters.js`, `map/mapEnding.js`, `battle/battleController.js`, `battle/battleUI.js`, `battle/battleAI.js`, `battle/battleCombatData.js`, `battle/battleUIInput.js`.
 
-Shared stylesheets: `../../styles.css` (site theme), `battle/battleEffects.css`, then `css/switch-base.css`, `css/switch-stats.css`, `css/switch-menus.css`, `css/switch-battle-fx.css`.
+Shared stylesheets, in load order: `../../styles.css` (site theme), `css/switch-theme.css`, `battle/battleEffects.css`, `css/switch-base.css`, `css/switch-dialogue.css`, `css/switch-hud.css`, `css/switch-stats.css`, `css/switch-menus.css`, `css/switch-battle-fx.css`, `css/switch-ending.css`.
+
+**Theme and stage.** `css/switch-theme.css` is the one theme: variables (`--sw-bg`, `--sw-panel`, `--sw-purple`, `--sw-gold`, `--sw-text`, `--sw-muted`, per-character `--sw-<id>`, `--sw-char` = current player, `--sw-font`, `--sw-fs-title/body/small` = 14/10/8px) and the shared classes `.sw-panel` (2px gold border, inner dark line, no soft shadows), `.sw-button` (dark fill, gold border and text, hover/focus invert), `.sw-range`, `.sw-confirm` (the in-game confirm used by Restart), `.sw-nameplate`, `.sw-title`. The font is self-hosted in `fonts/` (Press Start 2P, OFL licence in `fonts/OFL.txt`) because the CSP allows only `'self'`. Use the classes, not inline styles. Everything sits in `#gameStage`, a fixed 640x480 space that `stageFit.js` scales (integer scale when close to the fit, otherwise the exact fit) inside `#gameFrame`. The canvas, dialogue, HUD panels, modals and the battle (`#combatUI`, authored at 700x500 and scaled to 0.9143) are all inside it, so they scale together. Mouse code maps clicks with `getBoundingClientRect()`, which already accounts for the scale.
 
 ## Main loop
 
@@ -51,7 +53,7 @@ Shared stylesheets: `../../styles.css` (site theme), `battle/battleEffects.css`,
 `GameOrchestrator` (`orchestration/GameOrchestrator.js`) creates all three and wires their events to mode changes:
 
 - `switchToMapMode`, `switchToBattleMode(agent)`, `switchToDialogueMode(npcId)`, `switchToEncounterDialogueMode(agent)`, `switchToMinigameMode(gameType)`.
-- `onCombatEnded(result)` applies XP (`awardXP`, `levelUp`), records boss results, and returns to the map.
+- `onCombatEnded(result)` applies XP (`awardXP`, `levelUp`), records boss results, and returns to the map. `awardXP` levels up in a loop, so one win can add several levels (XP is cumulative and the overflow carries over).
 - `saveGame`, `loadGame`, `resetGame`, `switchCharacter`, `unlockCharacter`.
 
 Events emitted (listen with `on(name, fn)`):
@@ -95,9 +97,15 @@ Shared constants and helpers that more than one mixin needs go in a `*Shared.js`
 | `error-overlay.js` | Classic script. Shows uncaught errors in `#errorMessage` so a black screen is diagnosable. |
 | `orchestration/BaseOrchestrator.js` | Event base class for the three orchestrators. |
 | `orchestration/GameOrchestrator.js` | Mode switching, event wiring, save, load, reset, XP and level-up, boss tracking. |
-| `css/switch-base.css` | Game page layout, canvas frame, dialogue box, switch prompt, settings and restart buttons. |
-| `css/switch-menus.css` | Quest log modal and the quest chain list. |
-| `css/switch-stats.css` | Full-screen character stats modal. |
+| `css/switch-theme.css` | The theme: variables, font-face, `.sw-panel`, `.sw-button`, `.sw-range`, `.sw-confirm`, `.sw-nameplate`. |
+| `css/switch-base.css` | Page layout, scaled stage and canvas, settings panel, yes/no prompts. |
+| `css/switch-dialogue.css` | Dialogue box, name plate, portraits, interaction menu. |
+| `css/switch-hud.css` | Inventory, current quest and abilities panels. |
+| `css/switch-ending.css` | Ending overlays, themed fallback title card and end card. |
+| `stageFit.js` | Scales `#gameStage` to the window. |
+| `fonts/` | Self-hosted Press Start 2P. |
+| `css/switch-menus.css` | Quest log panel and the quest chain list. |
+| `css/switch-stats.css` | Character stats panel (covers the stage). |
 | `css/switch-battle-fx.css` | Battle feedback effects and stat and status chips. See `docs/game-switch-battle-animations.md`. |
 | `TODO.md` | Developer to-do list for the game. Not loaded by the game. |
 | `images/`, `audio/` | Sprites, portraits, battle art and music. Assets, not code. |

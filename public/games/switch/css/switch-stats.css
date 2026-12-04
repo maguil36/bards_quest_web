@@ -1,364 +1,81 @@
-/* Character Stats Modal - Homestuck/Pokemon Style - Full Screen */
+/* switch-stats.css: character stats screen (E). A themed panel covering the 640x480 stage. */
+
 #characterStatsModal {
-   position: fixed;
-   top: 0;
-   left: 0;
-   width: 100vw;
-   height: 100vh;
-   background: var(--bg);
+   position: absolute;
+   inset: 0;
    z-index: 125;
    display: none;
    overflow: hidden;
+   border-radius: 0;
 }
-
-#statsModalHeader {
-   background: linear-gradient(135deg, var(--accent) 0%, var(--primary) 100%);
-   color: var(--bg);
-   padding: 10px 24px;
+#statsModalHeader, #questLogModalHeader, #settingsHeader.modal-head {
    display: flex;
    align-items: center;
    justify-content: space-between;
-   border-bottom: 3px solid var(--border);
-   position: relative;
-   overflow: hidden;
+   padding: 10px 14px;
+   background: var(--sw-purple-dark);
+   border-bottom: 2px solid var(--sw-gold);
 }
-
-#statsModalHeader::before {
-   content: '';
-   position: absolute;
-   top: 0;
-   left: 0;
-   right: 0;
-   bottom: 0;
-   background: repeating-linear-gradient(
-       45deg,
-       transparent,
-       transparent 10px,
-       rgba(255,255,255,0.05) 10px,
-       rgba(255,255,255,0.05) 20px
-   );
-   pointer-events: none;
-}
-
-#statsModalTitle {
-   font-size: 18px;
-   font-weight: 700;
-   text-transform: uppercase;
-   letter-spacing: 2px;
-   text-shadow: 2px 2px 0 rgba(0,0,0,0.3);
-   z-index: 1;
-}
-
-#statsModalClose {
-   background: rgba(0,0,0,0.3);
-   border: 2px solid rgba(255,255,255,0.3);
-   color: white;
-   cursor: pointer;
-   font-size: 18px;
-   line-height: 1;
-   width: 28px;
-   height: 28px;
-   border-radius: 50%;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   z-index: 1;
-   transition: all 0.2s;
-}
-
-#statsModalClose:hover {
-   background: rgba(0,0,0,0.5);
-   border-color: rgba(255,255,255,0.5);
-   transform: rotate(90deg);
-}
-
-#statsModalBody {
-   display: flex;
-   height: calc(100vh - 52px);
-   overflow: hidden;
-}
+#statsModalTitle { font-size: var(--sw-fs-body); }
+#statsModalBody { display: flex; height: calc(100% - 46px); overflow: hidden; }
 
 #statsPortraitSection {
-   width: 45%;
-   background: linear-gradient(135deg, var(--surface) 0%, var(--bg) 100%);
-   border-right: 3px solid var(--border);
+   width: 36%;
+   background: var(--sw-panel-deep);
+   border-right: 2px solid var(--sw-purple);
    display: flex;
    flex-direction: column;
    align-items: center;
    justify-content: center;
-   position: relative;
-   overflow: hidden;
-   padding: 16px;
+   padding: 12px;
+   box-sizing: border-box;
 }
-
-#statsPortraitSection::before {
-   content: '';
-   position: absolute;
-   top: 0;
-   left: 0;
-   right: 0;
-   bottom: 0;
-   background: repeating-linear-gradient(
-       0deg,
-       transparent,
-       transparent 2px,
-       rgba(0,0,0,0.02) 2px,
-       rgba(0,0,0,0.02) 4px
-   );
-   pointer-events: none;
-}
-
 #statsPortraitContainer {
-   width: 85%;
-   max-width: 280px;
-   aspect-ratio: 1;
-   border: 3px solid var(--border);
-   background: var(--card);
-   position: relative;
-   box-shadow: 0 8px 30px rgba(0,0,0,0.3);
-}
-
-#statsPortraitImage {
    width: 100%;
-   height: 100%;
-   object-fit: cover;
-   image-rendering: pixelated;
+   max-width: 170px;
+   aspect-ratio: 1;
+   border: 2px solid var(--sw-char);
+   background: var(--sw-purple-dark);
+   position: relative;
 }
+#statsPortraitImage { width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; display: block; }
+#statsPortraitImage.is-missing { visibility: hidden; }
+#statsCharacterName { font-size: var(--sw-fs-title); color: var(--sw-char); text-transform: uppercase; margin-top: 12px; text-align: center; }
+#statsCharacterTitle { font-size: var(--sw-fs-small); color: var(--sw-muted); margin-top: 8px; text-align: center; line-height: 1.7; }
 
-#statsCharacterName {
-   font-size: 28px;
-   font-weight: 700;
-   text-transform: uppercase;
-   letter-spacing: 1.5px;
-   margin-top: 12px;
-   text-shadow: 2px 2px 0 rgba(0,0,0,0.2);
-}
-
-#statsCharacterTitle {
-   font-size: 13px;
-   color: var(--muted);
-   margin-top: 4px;
-   font-style: italic;
-}
-
-#statsInfoSection {
-   width: 55%;
-   padding: 16px;
-   overflow-y: auto;
-   background: var(--bg);
-}
+#statsInfoSection { width: 64%; padding: 14px 12px; overflow-y: auto; box-sizing: border-box; }
 
 .stats-section {
-   background: var(--surface);
-   border: 2px solid var(--border);
-   padding: 12px;
-   margin-bottom: 10px;
+   background: var(--sw-panel-deep);
+   border: 2px solid var(--sw-purple);
+   padding: 14px 10px 10px;
+   margin-bottom: 14px;
    position: relative;
 }
-
-.stats-section:last-child {
-   margin-bottom: 0;
-}
-
 .stats-section-title {
    position: absolute;
-   top: -10px;
-   left: 10px;
-   background: var(--card);
-   padding: 2px 8px;
-   font-size: 10px;
-   font-weight: 700;
+   top: -9px;
+   left: 8px;
+   background: var(--sw-panel-solid);
+   padding: 2px 6px;
+   font-size: var(--sw-fs-small);
    text-transform: uppercase;
-   letter-spacing: 1px;
-   color: var(--accent);
-   border: 2px solid var(--border);
+   color: var(--sw-gold);
+   border: 2px solid var(--sw-purple);
+   line-height: 1.2;
 }
-
-.stats-vitality-bar-container {
-   margin-bottom: 10px;
-}
-
-.stats-vitality-bar-container:last-child {
-   margin-bottom: 0;
-}
-
-.stats-vitality-label {
-   display: flex;
-   justify-content: space-between;
-   margin-bottom: 5px;
-   font-size: 12px;
-   font-weight: 600;
-}
-
-.stats-vitality-bar {
-   width: 100%;
-   height: 18px;
-   background: var(--bg);
-   border: 2px solid var(--border);
-   position: relative;
-   overflow: hidden;
-}
-
-.stats-vitality-fill {
-   height: 100%;
-   background: linear-gradient(90deg, #4ade80 0%, #22c55e 100%);
-   transition: width 0.3s ease;
-   position: relative;
-   box-shadow: inset 0 2px 4px rgba(255,255,255,0.3);
-}
-
-.stats-vitality-fill::after {
-   content: '';
-   position: absolute;
-   top: 0;
-   left: 0;
-   right: 0;
-   bottom: 0;
-   background: repeating-linear-gradient(
-       90deg,
-       transparent,
-       transparent 4px,
-       rgba(255,255,255,0.1) 4px,
-       rgba(255,255,255,0.1) 8px
-   );
-}
-
-.stats-level-container {
-   margin-bottom: 0;
-}
-
-.stats-level-label {
-   display: flex;
-   justify-content: space-between;
-   margin-bottom: 6px;
-   font-size: 13px;
-   font-weight: 600;
-}
-
-.stats-xp-bar {
-   width: 100%;
-   height: 14px;
-   background: var(--bg);
-   border: 2px solid var(--border);
-   position: relative;
-   overflow: hidden;
-   margin-bottom: 3px;
-}
-
-.stats-xp-fill {
-   height: 100%;
-   background: linear-gradient(90deg, #60a5fa 0%, #3b82f6 100%);
-   transition: width 0.3s ease;
-   position: relative;
-   box-shadow: inset 0 2px 4px rgba(255,255,255,0.3);
-}
-
-.stats-xp-fill::after {
-   content: '';
-   position: absolute;
-   top: 0;
-   left: 0;
-   right: 0;
-   bottom: 0;
-   background: repeating-linear-gradient(
-       90deg,
-       transparent,
-       transparent 3px,
-       rgba(255,255,255,0.15) 3px,
-       rgba(255,255,255,0.15) 6px
-   );
-}
-
-.stats-xp-text {
-   font-size: 10px;
-   color: var(--muted);
-   margin-top: 2px;
-   text-align: right;
-}
-
-.stats-grid {
-   display: grid;
-   grid-template-columns: repeat(2, 1fr);
-   gap: 6px;
-   margin-top: 6px;
-}
-
-.stat-item {
-   display: flex;
-   justify-content: space-between;
-   align-items: center;
-   padding: 6px 8px;
-   background: var(--bg);
-   border-left: 3px solid var(--accent);
-}
-
-.stat-label {
-   font-size: 9px;
-   text-transform: uppercase;
-   letter-spacing: 0.5px;
-   color: var(--muted);
-}
-
-.stat-value {
-   font-size: 14px;
-   font-weight: 700;
-   color: var(--primary);
-}
-
-.stats-weapon-info {
-   margin-top: 6px;
-}
-
-.stats-weapon-name {
-   font-size: 13px;
-   font-weight: 700;
-   color: var(--accent);
-   margin-bottom: 3px;
-}
-
-.stats-weapon-desc {
-   font-size: 10px;
-   color: var(--muted);
-   line-height: 1.3;
-}
-
-.stats-ability-combat {
-   margin-top: 6px;
-}
-
-.stats-ability-name {
-   font-size: 10px;
-   color: var(--text);
-}
-
-.stats-abilities-list {
-   list-style: none;
-   padding: 0;
-   margin: 6px 0 0 0;
-}
-
-.stats-abilities-list li {
-   padding: 5px 8px;
-   margin-bottom: 4px;
-   background: var(--bg);
-   border-left: 3px solid var(--primary);
-   font-size: 10px;
-   line-height: 1.3;
-}
-
-.stats-abilities-list li:last-child {
-   margin-bottom: 0;
-}
-
-@keyframes statsSlideIn {
-   from {
-       opacity: 0;
-   }
-   to {
-       opacity: 1;
-   }
-}
-
-#characterStatsModal.show {
-   animation: statsSlideIn 0.2s ease-out;
-}
+.stats-vitality-bar-container { margin-bottom: 10px; }
+.stats-vitality-label, .stats-level-label { display: flex; justify-content: space-between; margin-bottom: 6px; font-size: var(--sw-fs-small); }
+.stats-vitality-bar, .stats-xp-bar { width: 100%; height: 12px; background: var(--sw-bg); border: 2px solid var(--sw-gold-dim); position: relative; overflow: hidden; box-sizing: border-box; }
+.stats-vitality-fill { height: 100%; background: var(--sw-ok); transition: width 0.3s ease; }
+.stats-xp-fill { height: 100%; background: var(--sw-purple); transition: width 0.3s ease; }
+.stats-xp-text { font-size: var(--sw-fs-small); color: var(--sw-muted); margin-top: 6px; text-align: right; }
+.stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.stat-item { display: flex; justify-content: space-between; align-items: center; padding: 6px; background: var(--sw-panel-solid); border-left: 3px solid var(--sw-char); }
+.stat-label { font-size: var(--sw-fs-small); text-transform: uppercase; color: var(--sw-muted); }
+.stat-value { font-size: var(--sw-fs-small); color: var(--sw-text); }
+.stats-weapon-name { font-size: var(--sw-fs-body); color: var(--sw-char); margin-bottom: 6px; }
+.stats-weapon-desc, .stats-ability-name { font-size: var(--sw-fs-small); color: var(--sw-muted); line-height: 1.7; }
+.stats-abilities-list { list-style: none; padding: 0; margin: 0; }
+.stats-abilities-list li { padding: 6px; margin-bottom: 6px; background: var(--sw-panel-solid); border-left: 3px solid var(--sw-purple); font-size: var(--sw-fs-small); line-height: 1.7; }
+.stats-abilities-list li:last-child { margin-bottom: 0; }

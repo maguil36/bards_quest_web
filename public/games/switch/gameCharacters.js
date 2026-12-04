@@ -36,17 +36,14 @@ export const gameCharactersMethods = {
             const remaining = (this.gameState && typeof this.gameState.getRemainingInteractionsToFinishGame === 'function')
                 ? this.gameState.getRemainingInteractionsToFinishGame()
                 : 1;
-            const lastTalked = this.gameState && this.gameState.lastNPCTalkedId;
             if (targetChar && targetChar.isFinalCharacter) {
-                if (remaining === 0 && lastTalked === 'victor' && this.gameState.canSwitchToCharacter && this.gameState.canSwitchToCharacter('victor')) {
+                if (remaining === 0 && this.gameState.canSwitchToCharacter && this.gameState.canSwitchToCharacter('victor')) {
                     if (this.audioManager && typeof this.audioManager.playCharacterMusic === 'function') {
                         this.audioManager.playCharacterMusic('victor');
                     }
-                    this.triggerGlitchEnding();
-                    return;
-                } else {
-                    return;
+                    this.startFinalEnding();
                 }
+                return;
             }
 
             // Check if we can actually switch to this character (verify unlock criteria)
@@ -148,6 +145,14 @@ export const gameCharactersMethods = {
         if (!this.gameState.canSwitchToCharacter(characterId)) return false;
         if (!CHARACTERS[characterId]) return false;
 
+        // Victor is the final character. Once every other interaction is done, switching to him is the
+        // ending, not a plain switch. Mid-dialogue the ending waits until the dialogue has closed.
+        if (CHARACTERS[characterId].isFinalCharacter && this.gameState.getRemainingInteractionsToFinishGame() === 0) {
+            if (this.showingDialogue) this.endingPending = true;
+            else this.startFinalEnding();
+            return false;
+        }
+
         const oldCharId = this.gameState.currentCharacter;
 
         // Save current player position before switching
@@ -226,14 +231,7 @@ export const gameCharactersMethods = {
 
             // Check quest progress for all characters after switch completes
             if (this.questLogic) {
-                this.questLogic.autoCompleteHistoricalActions('austine');
-                this.questLogic.autoCompleteHistoricalActions('isabela');
-                this.questLogic.autoCompleteHistoricalActions('alexis');
-                this.questLogic.autoCompleteHistoricalActions('nicholas');
-                this.questLogic.autoCompleteHistoricalActions('tyson');
-                this.questLogic.autoCompleteHistoricalActions('chloe');
-                this.questLogic.autoCompleteHistoricalActions('opal');
-                this.questLogic.autoCompleteHistoricalActions('victor');
+                this.questLogic.autoCompleteAllQuests();
             }
 
             this.gameState.save();
@@ -242,6 +240,16 @@ export const gameCharactersMethods = {
         }
 
         return false;
+    },
+
+    // Starts the ending (complete or incomplete, picked by EndingManager). The map loop stops first, so no
+    // movement or interaction runs during it.
+    startFinalEnding() {
+        this.endingPending = false;
+        this.isGameRunning = false;
+        const interactionMenu = document.getElementById('interactionMenu');
+        if (interactionMenu) interactionMenu.style.display = 'none';
+        this.triggerGlitchEnding();
     },
 
     triggerGlitchEnding() {

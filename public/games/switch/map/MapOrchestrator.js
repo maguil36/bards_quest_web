@@ -96,14 +96,25 @@ export class MapOrchestrator extends BaseOrchestrator {
     }
 
     // Quest messages queued by the quest logic (e.g. Opal's completion) show once, over the player.
+    // The lines read top to bottom in queue order, stacked above the player and kept inside the view.
     showQuestNotices() {
         const gs = this.game.gameState;
         if (!gs.pendingQuestNotices || gs.pendingQuestNotices.length === 0) return;
         const lines = gs.pendingQuestNotices;
         gs.pendingQuestNotices = [];
         const p = this.game.player;
+        const cam = this.game.camera;
+        const LINE = 20;
+        const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+        // The lowest line sits above the player's head; the view's top and bottom edges bound the stack.
+        const lowest = clamp(p.y - 40, cam.y + 24 + (lines.length - 1) * LINE, cam.y + cam.height - 8);
         lines.forEach((line, i) => {
-            this.game.showFloatingText(p.x + p.width / 2, p.y - 40 - i * 20, line, '#FFD700', 360);
+            const half = Math.min(line.length * 4.5, cam.width / 2);
+            const x = clamp(p.x + p.width / 2, cam.x + half, cam.x + cam.width - half);
+            const y = lowest - (lines.length - 1 - i) * LINE;
+            this.game.showFloatingText(x, y, line, '#FFD700', 360);
+            // Long-lived texts drift upward; notices stay where they were placed so they stay in view.
+            this.game.floatingTexts[this.game.floatingTexts.length - 1].rise = 0;
         });
     }
 

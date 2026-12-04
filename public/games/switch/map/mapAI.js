@@ -1,3 +1,10 @@
+// Ticks (60 Hz) a chasing guard may go without getting closer before the encounter starts anyway.
+const CHASE_STUCK_TICKS = 90;
+// Ticks after which one chase ends in an encounter, so the frozen player is never left waiting.
+const CHASE_MAX_TICKS = 600;
+// A chase path is re-planned this often, or sooner when the player moves to another tile.
+const CHASE_REPATH_TICKS = 20;
+
 export class MapAI {
     constructor(config) {
         if (config.game) {
@@ -48,53 +55,16 @@ export class MapAI {
                 if (alertDuration >= 1000) {
                     agent.chasing = true;
                     agent.alerted = false;
+                    this._resetChase(agent);
                     this._persistAgentState(agent);
                 }
             } else if (agent.chasing) {
-                const dx = this.player.x - agent.x;
-                const dy = this.player.y - agent.y;
-                const distance = Math.sqrt(dx * dx + dy * dy);
+                isMoving = this.chaseStep(agent);
+                const distance = Math.hypot(this.player.x - agent.x, this.player.y - agent.y);
 
-                const minStoppingDistance = this.tileSize * 0.8;
-
-                if (distance > minStoppingDistance) {
-                    const chaseSpeed = agent.speed;
-                    const moveX = dx / distance * chaseSpeed;
-                    const moveY = dy / distance * chaseSpeed;
-
-                    if (Math.abs(dx) > Math.abs(dy)) {
-                        agent.direction = dx > 0 ? 'right' : 'left';
-                    } else {
-                        agent.direction = dy > 0 ? 'down' : 'up';
-                    }
-
-                    const newX = agent.x + moveX;
-                    const newY = agent.y + moveY;
-
-                    if (!this.checkCollision(newX, newY, this.tileSize, this.tileSize, agent)) {
-                        agent.x = newX;
-                        agent.y = newY;
-                        isMoving = true;
-                    } else {
-                        const tryX = agent.x + moveX;
-                        const tryY = agent.y;
-                        if (!this.checkCollision(tryX, tryY, this.tileSize, this.tileSize, agent)) {
-                            agent.x = tryX;
-                            agent.y = tryY;
-                            isMoving = true;
-                        } else {
-                            const tryX2 = agent.x;
-                            const tryY2 = agent.y + moveY;
-                            if (!this.checkCollision(tryX2, tryY2, this.tileSize, this.tileSize, agent)) {
-                                agent.x = tryX2;
-                                agent.y = tryY2;
-                                isMoving = true;
-                            }
-                        }
-                    }
-                }
-
-                if (distance < this.tileSize * 1.5 && !agent.encounterStarted) {
+                // The player is frozen while a guard chases, so the fight starts when the guard is close,
+                // or when it cannot get any closer (or the chase has run too long).
+                if (!agent.encounterStarted && (distance < this.tileSize * 1.5 || this._chaseGaveUp(agent, distance))) {
                     agent.encounterStarted = true;
                     this.startEncounterDialogue(agent);
                 }
@@ -114,6 +84,126 @@ export class MapAI {
                 agent.animationFrame = 0;
             }
         }
+    }
+
+    _resetChase(agent) {
+        agent.chasePath = null;
+        agent.chasePathGoal = null;
+        agent.chasePathAge = 0;
+        agent.chaseBest = undefined;
+        agent.chaseIdle = 0;
+        agent.chaseTicks = 0;
+    }
+
+    // Tracks a chase. True when the guard has made no progress for CHASE_STUCK_TICKS, or the chase is too long.
+    _chaseGaveUp(agent, distance) {
+        if (agent.chaseBest === undefined || distance < agent.chaseBest - 1) {
+            agent.chaseBest = distance;
+            agent.chaseIdle = 0;
+        } else {
+            agent.chaseIdle = (agent.chaseIdle || 0) + 1;
+        }
+        agent.chaseTicks = (agent.chaseTicks || 0) + 1;
+        return agent.chaseIdle > CHASE_STUCK_TICKS || agent.chaseTicks > CHASE_MAX_TICKS;
+    }
+
+    // One tick of a chase: walk the guard along a tile path to the player (around walls and corners).
+    // Falls back to walking straight at the player when no path exists. Returns true if the guard moved.
+    chaseStep(agent) {
+        const t = this.tileSize;
+        const distance = Math.hypot(this.player.x - agent.x, this.player.y - agent.y);
+        if (distance <= t * 0.8) return false;
+
+        const start = { col: Math.floor((agent.x + t / 2) / t), row: Math.floor((agent.y + t / 2) / t) };
+        const goal = {
+            col: Math.floor((this.player.x + this.player.width / 2) / t),
+            row: Math.floor((this.player.y + this.player.height / 2) / t),
+        };
+
+        const goalKey = `${goal.col},${goal.row}`;
+        agent.chasePathAge = (agent.chasePathAge || 0) + 1;
+        if (!agent.chasePath || agent.chasePathGoal !== goalKey || agent.chasePathAge > CHASE_REPATH_TICKS) {
+            agent.chasePath = this._findChasePath(agent, start, goal) || [];
+            agent.chasePathGoal = goalKey;
+            agent.chasePathAge = 0;
+        }
+
+        // Keep the guard on the tile grid, one axis at a time: a diagonal step would clip wall corners.
+        const onGrid = (v) => Math.abs(v - Math.round(v / t) * t) < 0.01;
+        if (!onGrid(agent.x) && !onGrid(agent.y)) {
+            const sx = Math.round(agent.x / t) * t;
+            const sy = Math.round(agent.y / t) * t;
+            if (!this.checkCollision(sx, sy, t, t, agent)) {
+                agent.x = sx;
+                agent.y = sy;
+            }
+        }
+
+        // Drop waypoints the guard already stands on; each one reached counts as progress.
+        const path = agent.chasePath;
+        while (path.length && agent.x === path[0].col * t && agent.y === path[0].row * t) {
+            path.shift();
+            agent.chaseIdle = 0;
+        }
+
+        // Walk to the next waypoint: horizontally first, then vertically (the path is 4-connected).
+        const next = path.length ? path[0] : null;
+        const targetX = next ? next.col * t : this.player.x;
+        const targetY = next ? next.row * t : this.player.y;
+        const dx = targetX - agent.x;
+        const dy = targetY - agent.y;
+        const axis = Math.abs(dx) > 1e-6 ? 'x' : 'y';
+        const delta = axis === 'x' ? dx : dy;
+        if (Math.abs(delta) < 1e-6) return false;
+
+        const speed = Math.min(agent.speed, Math.abs(delta));
+        const sx = axis === 'x' ? Math.sign(dx) * speed : 0;
+        const sy = axis === 'y' ? Math.sign(dy) * speed : 0;
+        agent.direction = axis === 'x' ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+
+        if (this.checkCollision(agent.x + sx, agent.y + sy, t, t, agent)) return false;
+        agent.x = axis === 'x' && speed === Math.abs(dx) ? targetX : agent.x + sx;
+        agent.y = axis === 'y' && speed === Math.abs(dy) ? targetY : agent.y + sy;
+        return true;
+    }
+
+    // Breadth-first search over tiles the guard can stand on, from start to the player's tile (goal).
+    // Returns the tiles to walk after start, or null when the player cannot be reached.
+    _findChasePath(agent, start, goal) {
+        const game = this.game;
+        if (!game || !game.mapTiles) return null;
+        const t = this.tileSize;
+        const cols = game.mapCols;
+        const rows = game.mapRows;
+        const keyOf = (c, r) => r * cols + c;
+        const walkable = (c, r) => {
+            if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
+            if (c === goal.col && r === goal.row) return true;
+            return !this.checkCollision(c * t, r * t, t, t, agent);
+        };
+
+        const cameFrom = new Map([[keyOf(start.col, start.row), null]]);
+        const queue = [start];
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        for (let i = 0; i < queue.length; i++) {
+            const cur = queue[i];
+            if (cur.col === goal.col && cur.row === goal.row) {
+                const path = [];
+                for (let k = keyOf(cur.col, cur.row); cameFrom.get(k); k = keyOf(cameFrom.get(k).col, cameFrom.get(k).row)) {
+                    path.unshift({ col: k % cols, row: Math.floor(k / cols) });
+                }
+                return path;
+            }
+            for (const [dc, dr] of dirs) {
+                const c = cur.col + dc;
+                const r = cur.row + dr;
+                const k = keyOf(c, r);
+                if (cameFrom.has(k) || !walkable(c, r)) continue;
+                cameFrom.set(k, cur);
+                queue.push({ col: c, row: r });
+            }
+        }
+        return null;
     }
 
     // Moves a guard along its patrol. Modes: 'pingpong' (default) walks there and back; 'loop' returns
@@ -330,6 +420,10 @@ export class MapAI {
             changed = true;
         }
         if (changed) gs.save();
+        // The freeze comes from a guard spotting the player; with none left alerted or chasing, release it.
+        if (changed && !this.agents.some(a => !a.defeated && (a.alerted || a.chasing))) {
+            this.setPlayerFrozen(false);
+        }
     }
 
     _agentKey(agent) {

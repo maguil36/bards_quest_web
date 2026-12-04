@@ -13,9 +13,31 @@ const SPACE_OBSTACLES = ['rubble', 'growth', 'gate', 'lever', 'seal', 'reset'];
 const RULES = {
     rubble: ['alexis', 'Smashed!', 'Needs raw strength (Alexis)'],
     growth: ['chloe', 'It blooms and parts', 'Needs a Life player (Chloe)'],
-    gate: [null, '', 'Sealed. Look for a target'],
+    gate: [null, '', null],
     seal: ['austine', 'The seal unravels', 'A mind-lock. Austine could read it.'],
 };
+// Reach for talking and for the teammate prompts (same as map/mapParty.js REACH).
+const TALK_REACH = 50;
+
+// What still holds a gate shut, read from the signals it waits for (targets, levers, seals or plates).
+function gateHint(gate) {
+    const names = gate.opens || [];
+    if (names.some(n => /Target$/.test(n))) return 'Sealed. Look for a target';
+    if (names.some(n => /Lever$/.test(n))) return 'Sealed. Find the lever that opens it';
+    if (names.some(n => /Seal$/.test(n))) return 'Sealed. Break the seal that holds it';
+    return 'Sealed. Find what presses the plate';
+}
+
+// SPACE prompt text for the obstacle SPACE would act on for this character.
+function obstacleLabel(obstacle, charId) {
+    switch (obstacle.type) {
+        case 'reset': return 'SPACE: Reset the stones';
+        case 'lever': return 'SPACE: Pull';
+        case 'seal': return charId === 'austine' ? 'SPACE: Read seal' : 'SPACE: Inspect';
+        case 'rubble': return charId === 'alexis' ? 'SPACE: Smash' : 'SPACE: Inspect';
+        default: return 'SPACE: Inspect';
+    }
+}
 
 export class MapInteractions {
     constructor(game) {
@@ -164,13 +186,28 @@ export class MapInteractions {
         this.game.gameState.save();
     }
 
+    // SPACE acts on objects first (chest, pet, shot, obstacle, gap). Talking only happens when none of them is in
+    // reach (gameInput.js). Returns true when an object was acted on. checkForInteractions() uses the same order.
     handleSpaceKeyInteractions() {
         const currentChar = this.game.gameState.getCurrentCharacter();
         const interactionRange = getInteractionRange();
 
-        if (this.handleChestInteraction(currentChar, interactionRange)) return;
-        if (this.handleObstacleInteraction(currentChar, interactionRange)) return;
-        if (this.handleChasmInteraction(currentChar, interactionRange)) return;
+        return this.handleChestInteraction(currentChar, interactionRange) ||
+            this.handlePetInteraction() ||
+            this.handleObstacleInteraction(currentChar, interactionRange) ||
+            this.handleChasmInteraction(currentChar, interactionRange);
+    }
+
+    // Freeing the lost pet is an object action (it is also an NPC, so it would otherwise open Talk).
+    handlePetInteraction() {
+        const { game } = this;
+        const pet = game.npcs.find(n => n.id === 'pet');
+        if (!pet || !pet.position || petIsFollowing(game.gameState)) return false;
+        const cx = game.player.x + game.player.width / 2;
+        const cy = game.player.y + game.player.height / 2;
+        if (Math.hypot(cx - (pet.position.x + 16), cy - (pet.position.y + 16)) >= TALK_REACH) return false;
+        freePet(game);
+        return true;
     }
 
     handleChestInteraction(currentChar, interactionRange) {
@@ -207,14 +244,7 @@ export class MapInteractions {
             this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${itemName(chest.item)}!`, '#FFD700');
 
             if (this.game.questLogic) {
-                this.game.questLogic.autoCompleteHistoricalActions('austine');
-                this.game.questLogic.autoCompleteHistoricalActions('isabela');
-                this.game.questLogic.autoCompleteHistoricalActions('alexis');
-                this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-                this.game.questLogic.autoCompleteHistoricalActions('tyson');
-                this.game.questLogic.autoCompleteHistoricalActions('chloe');
-                this.game.questLogic.autoCompleteHistoricalActions('opal');
-                this.game.questLogic.autoCompleteHistoricalActions('victor');
+                this.game.questLogic.autoCompleteAllQuests();
 
                 if (this.game.updateQuestUI) {
                     this.game.updateQuestUI();
@@ -256,14 +286,7 @@ export class MapInteractions {
         this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${itemName(chest.item)}!`, '#FFD700');
 
         if (this.game.questLogic) {
-            this.game.questLogic.autoCompleteHistoricalActions('austine');
-            this.game.questLogic.autoCompleteHistoricalActions('isabela');
-            this.game.questLogic.autoCompleteHistoricalActions('alexis');
-            this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-            this.game.questLogic.autoCompleteHistoricalActions('tyson');
-            this.game.questLogic.autoCompleteHistoricalActions('chloe');
-            this.game.questLogic.autoCompleteHistoricalActions('opal');
-            this.game.questLogic.autoCompleteHistoricalActions('victor');
+            this.game.questLogic.autoCompleteAllQuests();
 
             if (this.game.updateQuestUI) {
                 this.game.updateQuestUI();
@@ -358,7 +381,8 @@ export class MapInteractions {
                 return true;
             }
 
-            const [who, done, hint] = RULES[obstacle.type];
+            const [who, done, ruleHint] = RULES[obstacle.type];
+            const hint = obstacle.type === 'gate' ? gateHint(obstacle) : ruleHint;
             if (currentChar.id !== who) {
                 say(obstacle, hint, '#ff6666');
                 return true;
@@ -472,21 +496,91 @@ export class MapInteractions {
     }
 
     // The SPACE prompt for a lever, seal or target the current character can act on, or null.
-    signalPrompt(charId) {
+    // The prompt for the obstacle or shot SPACE would act on (same rules as handleObstacleInteraction).
+    obstaclePrompt(charId) {
         const { player, obstacles, tileSize: t } = this.game;
         const range = getInteractionRange();
         const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < range;
         const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
 
-        const stone = obstacles.find(o => o.type === 'reset' && near(o));
-        if (stone) return at(stone, 'SPACE: Reset the stones');
-        const lever = obstacles.find(o => o.type === 'lever' && !o.pulled && near(o));
-        if (lever) return at(lever, 'SPACE: Pull');
-        const seal = obstacles.find(o => o.type === 'seal' && !o.broken && near(o));
-        if (seal && charId === 'austine') return at(seal, 'SPACE: Read seal');
         const target = charId === 'nicholas' ? this.targetInLine() : null;
         if (target) return at(target, 'SPACE: Shoot');
+        const obstacle = obstacles.find(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) &&
+            !(o.type === 'lever' && o.pulled) && near(o));
+        if (obstacle) return at(obstacle, obstacleLabel(obstacle, charId));
         return null;
+    }
+
+    // The prompt for the object SPACE would act on, or null. Same order as handleSpaceKeyInteractions.
+    objectPrompt(charId) {
+        const { player, chests, fillableChasms, npcs, gameState, tileSize: t } = this.game;
+        const range = getInteractionRange();
+        const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
+
+        const chest = chests.find(c => !c.opened && Math.hypot(player.x - c.x, player.y - c.y) < range);
+        if (chest) return at(chest, 'SPACE: Open');
+
+        const pet = npcs.find(n => n.id === 'pet');
+        if (pet && pet.position && !petIsFollowing(gameState)) {
+            const cx = player.x + player.width / 2;
+            const cy = player.y + player.height / 2;
+            if (Math.hypot(cx - (pet.position.x + 16), cy - (pet.position.y + 16)) < TALK_REACH) {
+                return { x: pet.position.x + t / 2, y: pet.position.y + t + 4, label: 'SPACE: Free the pet' };
+            }
+        }
+
+        const obstacle = this.obstaclePrompt(charId);
+        if (obstacle) return obstacle;
+
+        const gap = fillableChasms.find(c => !c.filled && Math.hypot(player.x - c.x, player.y - c.y) < range);
+        if (gap) return at(gap, charId === 'isabela' ? 'SPACE: Fill gap' : 'SPACE: Inspect gap');
+        return null;
+    }
+
+    // The prompt for the NPC SPACE would talk to, with the F hint beside a teammate. A following teammate
+    // gets only the F hint: SPACE does not talk to them while they follow.
+    npcPrompt(cx, cy) {
+        const { npcs, gameState, tileSize: t } = this.game;
+        const talk = this.nearestTalkable(cx, cy);
+        if (talk) {
+            let label = 'SPACE: Talk';
+            const partyLabel = partyPromptLabel(this.game, talk);
+            if (partyLabel) label += `   ${partyLabel}`;
+            return { x: talk.position.x + t / 2, y: talk.position.y + t + 4, label };
+        }
+
+        let teammate = null;
+        let best = TALK_REACH;
+        for (const npc of npcs) {
+            if (!npc.position || npc.id === gameState.currentCharacter) continue;
+            if (gameState.partyMode(npc.id) !== 'follow') continue;
+            const d = Math.hypot(cx - (npc.position.x + 16), cy - (npc.position.y + 16));
+            if (d < best) {
+                best = d;
+                teammate = npc;
+            }
+        }
+        if (!teammate) return null;
+        return { x: teammate.position.x + t / 2, y: teammate.position.y + t + 4, label: partyPromptLabel(this.game, teammate) };
+    }
+
+    // The closest NPC SPACE can talk to. Skips the player's character, a following pet, and party members
+    // who follow (F tells them to wait first, then SPACE talks to them).
+    nearestTalkable(cx, cy) {
+        const { npcs, gameState } = this.game;
+        let closest = null;
+        let closestDistance = TALK_REACH;
+        for (const npc of npcs) {
+            if (!npc.position || npc.id === gameState.currentCharacter) continue;
+            if (npc.id === 'pet' && petIsFollowing(gameState)) continue;
+            if (gameState.partyMode(npc.id) === 'follow') continue;
+            const d = Math.hypot(cx - (npc.position.x + 16), cy - (npc.position.y + 16));
+            if (d < closestDistance) {
+                closest = npc;
+                closestDistance = d;
+            }
+        }
+        return closest;
     }
 
     handleChasmInteraction(currentChar, interactionRange) {
@@ -503,7 +597,7 @@ export class MapInteractions {
                     } else if (this.game.gameState.grist >= 10) {
                         chasm.filled = true;
                         this.game.gameState.grist -= 10;
-                        this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, 'Chasm Filled!', '#4a3a5a');
+                        this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, 'Gap filled!', '#4a3a5a');
                         this.game.saveMapState();
                     } else {
                         this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, 'Need 10 grist', '#ff6666');
@@ -811,61 +905,19 @@ export class MapInteractions {
 
     // Records what SPACE would act on, so the renderer can show a prompt.
     checkForInteractions() {
-        const { player, npcs, chests, gameState, tileSize } = this.game;
+        const { player, gameState } = this.game;
         const centerX = player.x + player.width / 2;
         const centerY = player.y + player.height / 2;
-        let target = null;
-        let closest = 50; // same reach as tryInteract()
-
-        for (const npc of npcs) {
-            if (npc.id === gameState.currentCharacter) continue;
-            if (npc.id === 'pet' && petIsFollowing(gameState)) continue;
-            const distance = Math.hypot(centerX - (npc.position.x + 16), centerY - (npc.position.y + 16));
-            if (distance < closest) {
-                closest = distance;
-                let label = npc.id === 'pet' ? 'SPACE: Free the pet' : 'SPACE: Talk';
-                // F for a teammate beside the player (map/mapParty.js), shown after SPACE.
-                const partyLabel = npc.id === 'pet' ? null : partyPromptLabel(this.game, npc);
-                if (partyLabel) label += `   ${partyLabel}`;
-                target = { x: npc.position.x + tileSize / 2, y: npc.position.y + tileSize + 4, label };
-            }
-        }
-
-        if (!target) {
-            const chest = chests.find(c => !c.opened && Math.hypot(player.x - c.x, player.y - c.y) < getInteractionRange());
-            if (chest) {
-                target = { x: chest.x + tileSize / 2, y: chest.y + tileSize + 4, label: 'SPACE: Open' };
-            }
-        }
-
-        if (!target) {
-            target = this.signalPrompt(gameState.currentCharacter);
-        }
-
-        this.game.interactionTarget = target;
+        // Same order as SPACE: objects first, then the NPC it would talk to.
+        this.game.interactionTarget = this.objectPrompt(gameState.currentCharacter) ||
+            this.npcPrompt(centerX, centerY);
     }
 
     tryInteract() {
         const playerCenterX = this.game.player.x + this.game.player.width / 2;
         const playerCenterY = this.game.player.y + this.game.player.height / 2;
-        const interactionDistance = 50;
 
-        let closestNPC = null;
-        let closestDistance = interactionDistance;
-
-        for (const npc of this.game.npcs) {
-            if (npc.id === this.game.gameState.currentCharacter) continue;
-            if (npc.id === 'pet' && petIsFollowing(this.game.gameState)) continue;
-
-            const dx = playerCenterX - (npc.position.x + 16);
-            const dy = playerCenterY - (npc.position.y + 16);
-            const distance = Math.hypot(dx, dy);
-
-            if (distance < closestDistance) {
-                closestNPC = npc;
-                closestDistance = distance;
-            }
-        }
+        const closestNPC = this.nearestTalkable(playerCenterX, playerCenterY);
 
         if (closestNPC?.id === 'pet') {
             freePet(this.game);

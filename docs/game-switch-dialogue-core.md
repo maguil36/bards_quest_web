@@ -44,7 +44,7 @@ A classic global. It holds the lines and the state. The main methods:
 
 `startSwitchDialogue(targetNpcId)` uses `SWITCH_DIALOGUES[current][target]`, which has up to four branches:
 
-- `firstTime`: the first time the switch is asked (remembered in `switchDialogueShown`).
+- `firstTime`: the first time the switch is asked (remembered in `gameState.switchDialogueShown`, which is saved, so it does not replay after a reload).
 - `preMinigame`: code path for a target that needs a mini-game first (`unlockCriteria === 'beatMiniGame'`). No entry in `SWITCH_DIALOGUES` defines it yet, so the branch is currently never used.
 - `success`: shown when the switch is allowed (`gameState.canSwitchToCharacter`).
 - `failure`: shown when it is not yet allowed.
@@ -86,4 +86,5 @@ Portrait images are under `images/characters/`.
 | `gameDialogue.js` | `SwitchGame` mixin: dialogue UI show and hide, interaction menu, advance and close. |
 | `orchestration/GameOrchestrator.js` | `switchToDialogueMode`, `switchToEncounterDialogueMode`, `onDialogueStarted`, `onDialogueEnded`, `onMinigameRequested`. |
 | `map/mapInteractions.js` | Starts the interaction menu when Space is pressed near an NPC. |
-| `css/switch-base.css` | Dialogue box, speaker styles, the switch prompt and the interaction menu. |
+| `css/switch-dialogue.css` | Dialogue box (bottom of the stage), name plate, portraits (`.sw-portrait`, shown with `.is-shown`, hidden when the image is missing) and the interaction menu (`.menu-option.is-selected`). The markup is `#dialogueName`, `#dialogueText`, `#dialoguePrompt`, filled by `showDialogueUI()` in `gameDialogue.js`. |
+| `css/switch-base.css` | The switch and Nicholas yes/no prompts (shared `.sw-panel`). |
