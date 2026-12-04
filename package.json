@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "preview": "astro preview"
+    "preview": "astro preview",
+    "test:switch": "node tools/switch-test/run.mjs"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.2",

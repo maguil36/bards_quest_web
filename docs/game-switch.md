@@ -23,6 +23,7 @@ The game has four modes: **map** (walking the Derse towers), **battle** (turn-ba
 | Dialogue: content | `docs/game-switch-dialogue-content.md` | Talk-to, switch, encounter and special dialogue data |
 | Map towers design | `docs/game-switch-map-towers.md` | The map format, `buildMap()` contract, progression and item placement |
 | Map plan | `docs/switch-map-plan/` | The rendered floor plan and how to regenerate it |
+| Debug and tests | `docs/game-switch-debug.md` | Debug mode, `window.SwitchDebug`, the panel and the `test:switch` runner |
 
 ## Loading and script types
 
@@ -120,4 +121,5 @@ Progress is stored in `localStorage` under `switchGameState` (see `game-switch-m
 ## Tests and checks
 
 - `node map/checkMap.mjs` (from `public/games/switch`) verifies the towers map. See `docs/game-switch-map-core.md`.
-- Battle, dialogue and map behaviour is checked by playing the game; there is no automated test suite in this folder.
+- `npm run test:switch -- <suite>` runs the auto tests (smoke, fraymotifs, strife, enemy-moves, ai, map, endings) against debug mode (`?debug=1`, `window.SwitchDebug`). See `docs/game-switch-debug.md`.
+- Dialogue content is checked by playing the game.

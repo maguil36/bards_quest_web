@@ -12,6 +12,7 @@ This file is the index for Bards Quest. Read it first, then open the doc for you
 npm run dev       # dev server
 npm run build     # build to dist/
 npm run preview   # preview production build
+npm run test:switch -- <suite>   # Switch auto tests (smoke, fraymotifs, strife, enemy-moves, ai, map, endings, all); see docs/game-switch-debug.md
 ```
 
 > Always edit files in `public/`, never in `dist/`. Astro copies `public/` into `dist/` on build.
@@ -49,8 +50,9 @@ COMIC STRUCTURE (content.js)
                           │             → docs/game-switch-battle-fraymotifs.md
                           │             → docs/game-switch-battle-ui.md
                           │             → docs/game-switch-battle-animations.md
-                          └── Dialogue  → docs/game-switch-dialogue-core.md
-                                        → docs/game-switch-dialogue-content.md
+                          ├── Dialogue  → docs/game-switch-dialogue-core.md
+                          │             → docs/game-switch-dialogue-content.md
+                          └── Debug/tests → docs/game-switch-debug.md
 ```
 
 ## Doc Index
@@ -82,6 +84,7 @@ COMIC STRUCTURE (content.js)
 | Battle: animations, effects CSS | `docs/game-switch-battle-animations.md` |
 | Dialogue: orchestrator, engine, portraits | `docs/game-switch-dialogue-core.md` |
 | Dialogue: talk, switch and encounter lines | `docs/game-switch-dialogue-content.md` |
+| Switch debug mode (`?debug=1`, `window.SwitchDebug`) and the `test:switch` auto tests | `docs/game-switch-debug.md` |
 
 ## Adding a New Game
 

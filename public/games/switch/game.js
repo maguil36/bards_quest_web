@@ -365,7 +365,11 @@ Object.assign(SwitchGame.prototype, gameInputMethods, gameWorldMethods, gameStai
 // Initialize game when page loads
 document.addEventListener('DOMContentLoaded', () => {
     try {
-        new SwitchGame();
+        const game = new SwitchGame();
+        // Debug mode (docs/game-switch-debug.md): loaded only on request, so normal play fetches nothing extra.
+        if (/[?&]debug=1\b/.test(location.search) || localStorage.getItem('switchDebug') === '1') {
+            import('./debug/index.js').then((m) => m.installDebug(game));
+        }
     } catch (error) {
         console.error('❌ Game initialization failed:', error);
         const errorBox = document.getElementById('errorMessage');
