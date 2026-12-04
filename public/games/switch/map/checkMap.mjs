@@ -4,10 +4,11 @@
 import { pathToFileURL } from 'node:url';
 import { buildMap, FLOOR_ORDER, SPAWNS, TILE } from './mapData.js';
 import { WALKER_FLOOR, WALKER_ROUTES } from './mapWalkers.js';
+import { CHARACTER_QUESTS } from './mapQuestData.js';
 
 const CHARACTERS = ['opal', 'austine', 'alexis', 'tyson', 'chloe', 'isabela', 'nicholas', 'victor'];
-const REQUIRED_ITEMS = ['shieldOfValor', 'heroicSword', 'necessary_item', 'healingTool',
-    'zillian_zillium', 'guidebook', 'opalMap', 'austineMap', 'queen_map', 'finalWeapon'];
+// Quest items: each appears in exactly one chest. Every other chest item is grist.
+const REQUIRED_ITEMS = ['necessary_item', 'zillian_zillium', 'guidebook', 'queen_map', 'finalWeapon', 'ability_amulet'];
 const BOSSES = ['hb', 'cd', 'ss', 'dd'];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const TELEPORT_RANGE_SQ = 25; // 5 tiles
@@ -825,9 +826,29 @@ function checkSpawns(m) {
     }
 }
 
+// Every quest step's item has a chest the step's character can take and reach. Reach is checked
+// with the whole party following (party sets are needs-checked separately above).
+function checkQuestItems(m) {
+    const { world } = m;
+    const all = reach(m, new Set(CHARACTERS), true);
+    for (const quest of Object.values(CHARACTER_QUESTS)) {
+        for (const step of quest.steps) {
+            const item = step.checkData?.item;
+            if (!item) continue;
+            const ok = world.chests.some(c => c.item === item &&
+                (!step.characterRequired || !c.restrictedTo || c.restrictedTo.includes(step.characterRequired)) &&
+                isReached(m, all, 'chest', at(m, c)));
+            if (!ok) fail(`quest step ${step.id} needs ${item}, but no chest ${item} is reachable by ${step.characterRequired ?? 'anyone'}`);
+        }
+    }
+}
+
 function checkItems(world) {
     const exactlyOne = (n, what) => { if (n !== 1) fail(`${what} appears ${n} times (expected exactly 1)`); };
     for (const item of REQUIRED_ITEMS) exactlyOne(world.chests.filter(c => c.item === item).length, `item ${item}`);
+    for (const chest of world.chests) {
+        if (chest.item !== 'grist' && !REQUIRED_ITEMS.includes(chest.item)) fail(`chest holds unknown item ${chest.item}`);
+    }
     for (const boss of BOSSES) exactlyOne(world.agents.filter(a => a.type === boss).length, `boss ${boss}`);
 }
 
@@ -854,6 +875,7 @@ export function main() {
     });
     checkCompletable(m);
     checkRequirements(m);
+    checkQuestItems(m);
     checkOpalAlone(m);
     checkPet(m);
     checkPatrols(m);

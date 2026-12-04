@@ -349,6 +349,13 @@ export class GameOrchestrator extends BaseOrchestrator {
             this.game.gameState.save();
         }
 
+        // A reset end (Tyson's abscond, APPARATE) is not a win, so the fight stays pending
+        // unless it's cleared here. Otherwise a reload would restart it.
+        if (resetOnly) {
+            this.game.gameState.pendingCombat = null;
+            this.game.gameState.save();
+        }
+
         this.game.playerFrozen = false;
         this.game.isEncounterDialogue = false;
 

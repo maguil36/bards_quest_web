@@ -27,6 +27,7 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.updateAgents();
         this.checkForInteractions();
         this.checkForItemPickups();
+        this.showQuestNotices();
         this.updateFloatingTexts();
         this.updateUI();
         this.updateUI();
@@ -90,10 +91,22 @@ export class MapOrchestrator extends BaseOrchestrator {
         if (!this.game.floatingTexts) return;
 
         this.game.floatingTexts = this.game.floatingTexts.filter(text => {
-            text.y -= 1;
-            text.alpha -= 0.016;
+            text.y -= text.rise ?? 1;
+            text.alpha -= text.fade ?? 0.016;
             text.lifetime--;
             return text.lifetime > 0 && text.alpha > 0;
+        });
+    }
+
+    // Quest messages queued by the quest logic (e.g. Opal's completion) show once, over the player.
+    showQuestNotices() {
+        const gs = this.game.gameState;
+        if (!gs.pendingQuestNotices || gs.pendingQuestNotices.length === 0) return;
+        const lines = gs.pendingQuestNotices;
+        gs.pendingQuestNotices = [];
+        const p = this.game.player;
+        lines.forEach((line, i) => {
+            this.game.showFloatingText(p.x + p.width / 2, p.y - 40 - i * 20, line, '#FFD700', 360);
         });
     }
 

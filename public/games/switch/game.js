@@ -10,6 +10,7 @@ import { MapSignals } from './map/mapSignals.js';
 import { carryPetThroughStair, deliverPetToChloe } from './map/mapPet.js';
 import { MapAI } from './map/mapAI.js';
 import { MapQuests } from './map/mapQuests.js';
+import { itemName } from './map/mapItems.js';
 import { MapCharacterStatsUI } from './map/mapCharacterStatsUI.js';
 import { MapQuestUI } from './map/mapQuestUI.js';
 import { MapQuestLogUI } from './map/mapQuestLogUI.js';
@@ -526,8 +527,10 @@ class SwitchGame {
             // If dialogue is currently open, close it without marking completion
             if (this.showingDialogue && this.dialogueManager && typeof this.dialogueManager.cancelDialogue === 'function') {
                 e.preventDefault();
-                this.dialogueManager.cancelDialogue();
-                this.closeDialogue();
+                // Same path as finishing with Space: ends the dialogue through the
+                // orchestrator, which emits dialogueEnd and returns mode to 'map'.
+                this.gameOrchestrator.dialogueOrchestrator.endDialogue();
+                this.showDialogueUI();
                 return;
             }
 
@@ -584,14 +587,18 @@ class SwitchGame {
         this.mapInteractions.handleClickAbility(x, y);
     }
 
-    showFloatingText(x, y, text, color) {
+    // Longer lifetimes (messages that must be read) fade slower and drift less.
+    showFloatingText(x, y, text, color, lifetime = 60) {
+        const long = lifetime > 60;
         const floatingText = {
             x: x,
             y: y,
             text: text,
             color: color,
             alpha: 1.0,
-            lifetime: 60
+            lifetime: lifetime,
+            fade: long ? 0.5 / lifetime : 0.016,
+            rise: long ? 0.2 : 1
         };
 
         if (!this.floatingTexts) this.floatingTexts = [];
@@ -746,7 +753,7 @@ class SwitchGame {
         if (inventory.length === 0) {
             itemsEl.innerHTML = '<div>Empty</div>';
         } else {
-            itemsEl.innerHTML = inventory.map(item => `<div>• ${item}</div>`).join('');
+            itemsEl.innerHTML = inventory.map(item => `<div>• ${itemName(item)}</div>`).join('');
         }
         itemsEl.innerHTML += `<div style="margin-top: 4px; font-size: 12px; color: var(--muted);">${inventory.length}/${capacity} slots</div>`;
     }

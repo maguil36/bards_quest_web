@@ -1,4 +1,6 @@
 import { CHARACTER_QUESTS } from './mapQuestData.js';
+import { repairQuestProgress } from './mapQuestLogic.js';
+import { itemName } from './mapItems.js';
 
 let hasLoggedOnce = false;
 
@@ -32,6 +34,8 @@ export class MapQuests {
         if (typeof progress.completed !== 'boolean') {
             progress.completed = false;
         }
+
+        repairQuestProgress(this.gameState, characterId);
 
         return progress;
     }
@@ -133,7 +137,7 @@ export class MapQuests {
         if (!this.gameState.inventory) this.gameState.inventory = {};
         if (!this.gameState.inventory[character]) this.gameState.inventory[character] = [];
         const hasItem = Object.values(this.gameState.inventory).some(items => items.includes(data.item));
-        return { met: hasItem, reason: hasItem ? '' : `Collect ${data.item}` };
+        return { met: hasItem, reason: hasItem ? '' : `Collect ${itemName(data.item)}` };
     }
 
     checkGiveItem(data, character) {

@@ -5,10 +5,10 @@
 2. ~~Fill in map with puzzles, chests, and encounters~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
 3. ~~fill in map with chests~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
 4. ~~fill in map with encounters~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
-5. create a failure ending, it should be the same as victors incomplete ending
+~~5. create a failure ending, it should be the same as victors incomplete ending~~ DONE: a battle defeat now plays the Victor swap ending (battleController.js calls EndingManager.triggerFailureEnding) with a Start again button
 6. Fix up the map quests
 7. Implement map quest logic and checks 
-8. Implement alternative ending check
+~~8. Implement alternative ending check~~ DONE: EndingManager.checkEndingType() returns 'complete' if read/2/1 was visited (progress:visited-series-1, written by reader.js)
 9. ~~Fix bug when switching old character becomes a block~~ FIXED: ghost NPC sprite now uses sprites.characters[id] fallback so the starting character renders correctly instead of as a colored block
 10. ~~Fix quests to be backward compatiable if you have already completed their prerequists but haven't progressed far enough to meet that prequesite.~~ FIXED
 11. Seperate ending with incomplete ending, ending will play an animation .mp4 file, while incomplete ending will display what happens when you swap to victor. The check it will preform to see if you have the ability to do the complete ending is it'll see if you have been on read/2/1 yet. If yes it'll display the complete ending else the static victor swap ending will play. When you arrive to this page you'll be given an option to start the game again.
@@ -16,12 +16,12 @@
 12. Map plan for the towers redesign lives in `docs/switch-map-plan/` (images + index.html). 1F and 2F are agreed; the tower floors (3F-5F) still need a planning pass before building.
 
 ## Section 1b: Quests, items and logic puzzles (decided, not built yet)
-1. Opal's quest ends after her practice: once she has used all 5 strife moves in battle she is done and has to switch to a new character. Drop the later steps ("return to talk to Austine", "switch to another character") from her chain.
+~~1. Opal's quest ends after her practice: once she has used all 5 strife moves in battle she is done and has to switch to a new character. Drop the later steps ("return to talk to Austine", "switch to another character") from her chain.~~ DONE: chain is now talk, defeat 1 enemy, use all 5 fraymotifs (the count is fraymotifs, not strife moves); old saves past step 3 are completed on load; completion shows "Talk to another dreamer to switch to them".
 2. There's no speech dialogue on the map. The opening has its own short dialogue before the game starts.
-3. Rename `queen_map` to the **Compass to the Queen**. Getting it is the final step of Austine's quest.
-4. Replace `austineMap` with the **Ability Amulet**. Austine auto-solves logic puzzles only after he has it. Before that, he solves them by hand like everyone else.
+~~3. Rename `queen_map` to the **Compass to the Queen**. Getting it is the final step of Austine's quest.~~ DONE: id stays `queen_map`, display name is "Compass to the Queen" (map/mapItems.js); it is already Austine's final step (skia chest).
+~~4. Replace `austineMap` with the **Ability Amulet**. Austine auto-solves logic puzzles only after he has it. Before that, he solves them by hand like everyone else.~~ DONE: `ability_amulet` is in the east4 logic-puzzle chest (Austine only); auto-solve button needs it in his inventory.
 5. Keep the logic-puzzle chests, open to every character. Make the puzzles much harder and more interesting, always solvable, with a turn limit that fails the attempt when it runs out.
-6. The remaining placeholder chest items (`puzzlePiece`, `shieldOfValor`, `heroicSword`, `healingTool`, `opalMap`) become grist. Items quests still need: `necessary_item`, the Compass to the Queen, `zillian_zillium`, `finalWeapon`, `guidebook`, the Ability Amulet.
+~~6. The remaining placeholder chest items (`puzzlePiece`, `shieldOfValor`, `heroicSword`, `healingTool`, `opalMap`) become grist. Items quests still need: `necessary_item`, the Compass to the Queen, `zillian_zillium`, `finalWeapon`, `guidebook`, the Ability Amulet.~~ DONE: all five are grist chests (puzzle chest kept for the opalMap one); `checkMap.mjs` now requires exactly one of each quest item and rejects any other non-grist item, and audits that each quest item is reachable.
 7. The lost pet is a character on 2F, not an item. Rescuing it, not picking up `lost_pet`, completes Chloe's step.
 
 ## Section 2: Dialogue Changes

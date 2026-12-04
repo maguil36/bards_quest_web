@@ -10,10 +10,6 @@ export class BattleController {
             this.battleUI = config.game.battleUI;
             this.combatSystem = config.game.combatSystem;
             this.player = config.game.player;
-            this.spawnPosition = {
-                x: config.game.playerStartX,
-                y: config.game.playerStartY
-            };
             this.getInCombat = () => config.game.inCombat;
             this.setInCombat = (value) => { config.game.inCombat = value; };
             this.getCurrentAgent = () => config.game.currentAgentInCombat;
@@ -25,7 +21,6 @@ export class BattleController {
             this.battleUI = config.battleUI;
             this.combatSystem = config.combatSystem;
             this.player = config.player;
-            this.spawnPosition = config.spawnPosition || { x: 0, y: 0 };
             this.getInCombat = config.getInCombat || (() => false);
             this.setInCombat = config.setInCombat || (() => {});
             this.getCurrentAgent = config.getCurrentAgent || (() => null);
@@ -76,17 +71,7 @@ export class BattleController {
                 this.battleUI.commandPrompt = '==> Tyson uses his TIME powers to RESET!';
                 this.battleUI.render();
 
-                setTimeout(() => {
-                    agent.x = agent.spawnX;
-                    agent.y = agent.spawnY;
-                    agent.chasing = false;
-                    agent.encounterStarted = false;
-
-                    this.player.x = this.spawnPosition.x;
-                    this.player.y = this.spawnPosition.y;
-
-                    this.endCombat(false, true);
-                }, 1500);
+                setTimeout(() => this.apparateOut('tyson'), 1500);
             } else {
                 this.battleUI.commandPrompt = '==> Could not escape! You take damage!';
                 this.battleUI.currentPhase = 'animating';
@@ -248,12 +233,14 @@ export class BattleController {
     }
 
     useStrifeAction(action) {
+        const player = this.combatSystem.player;
+        const enemy = this.combatSystem.enemy;
+        // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
+        if (!player || !enemy) return;
+
         this.battleUI.currentPhase = 'animating';
         this.battleUI.commandPrompt = '==> Engaging in STRIFE...';
         this.battleUI.render();
-
-        const player = this.combatSystem.player;
-        const enemy = this.combatSystem.enemy;
 
         setTimeout(() => {
             const playerName = player.name || player.id;
@@ -282,7 +269,7 @@ export class BattleController {
                 this.battleUI.addLogMessage(`${playerName} used APPARATE and vanishes!`, '#0f0');
                 this.battleUI.commandPrompt = `==> ${playerName} vanishes!`;
                 this.battleUI.render();
-                setTimeout(() => this.apparateOut(), 1500);
+                setTimeout(() => this.apparateOut(player.id), 1500);
                 return;
             }
 
@@ -353,9 +340,9 @@ export class BattleController {
         }, 200);
     }
 
-    // Opal's APPARATE ends the fight and puts her back at her 1F spawn (9,10 on base1). The agent
-    // goes back to its post, the same as Tyson's reset. Other characters' APPARATE is unchanged.
-    apparateOut() {
+    // Ends the fight with a reset (Opal's APPARATE, Tyson's abscond). The character goes back to
+    // their own SPAWNS position (base1) and the agent goes back to its post.
+    apparateOut(characterId) {
         const agent = this.getCurrentAgent();
         if (agent) {
             agent.x = agent.spawnX;
@@ -367,15 +354,12 @@ export class BattleController {
 
         // The map player isn't on this controller (it is built after it), so go through the game.
         const game = this.game;
-        const home = SPAWNS.opal;
+        const home = SPAWNS[characterId];
         game.player.x = home.x;
         game.player.y = home.y;
         game.player.isMoving = false;
-        this.gameState.characterPositions.opal = { x: home.x, y: home.y };
+        this.gameState.characterPositions[characterId] = { x: home.x, y: home.y };
         game.setCurrentFloor(game.getFloorAt(home.x + game.tileSize / 2, home.y + game.tileSize / 2));
-        // The fight is over: don't let a reload drop her back into it on 1F.
-        this.gameState.pendingCombat = null;
-        this.gameState.save();
 
         this.endCombat(false, true);
     }
@@ -558,7 +542,8 @@ export class BattleController {
 
             const result = this.combatSystem.executeFraymotif(abilityIndex);
 
-            if (this.game && this.game.gameState && player.id === 'opal') {
+            // Only a fraymotif that actually went off counts toward Opal's quest.
+            if (result.success && this.game && this.game.gameState && player.id === 'opal') {
                 if (!this.game.gameState.fraymotifsUsed) {
                     this.game.gameState.fraymotifsUsed = {};
                 }
@@ -657,8 +642,15 @@ export class BattleController {
             }
             this.updateQuestUI();
         } else if (!resetOnly) {
-            this.showFloatingText(this.player.x, this.player.y - 40, 'You have been defeated!', '#ff0000');
+            // this.player can be undefined (the controller is built before game.player exists), which threw here and skipped the ending.
+            const mapPlayer = this.game?.player || this.player;
+            if (mapPlayer) this.showFloatingText(mapPlayer.x, mapPlayer.y - 40, 'You have been defeated!', '#ff0000');
             setTimeout(() => {
+                // Failure ending: same screen as the incomplete Victor ending (map/mapEnding.js)
+                if (this.game?.endingManager?.triggerFailureEnding) {
+                    this.game.endingManager.triggerFailureEnding();
+                    return;
+                }
                 if (this.gameState && typeof this.gameState.reset === 'function') {
                     this.gameState.reset();
                 }

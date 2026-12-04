@@ -428,7 +428,7 @@ const STRIFE_OPTIONS = {
     { id: 'aggress', name: 'AGGRESS', category: 'status', tooltip: '+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.' },
     { id: 'accost', name: 'ACCOST', category: 'status', tooltip: 'Lower enemy ATK by 1 stage for 4 turns.' },
     { id: 'assail', name: 'ASSAIL', category: 'damage', tooltip: '0.5x power, hits 2-5 times. Lower DEF by 1 stage for 4 turns.' },
-    { id: 'apparate', name: 'APPARATE', category: 'combat', tooltip: 'Priority 3. Leave combat immidately and turn to starting location.' },
+    { id: 'apparate', name: 'APPARATE', category: 'combat', tooltip: 'Priority 3. Leave combat immediately and return to starting location.' },
     { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 1000 charge).' }
   ],
   nicholas: [

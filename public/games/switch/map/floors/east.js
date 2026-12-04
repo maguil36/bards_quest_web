@@ -101,8 +101,11 @@ export const FLOORS = [
       'Cipher Archive. Keep your voice down; the shelves remember who was loud.',
     ],
     chests: [
-      { item: 'opalMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] },
-      { item: 'austineMap', requiresPuzzle: true, restrictedTo: ['opal', 'austine'] },
+      // Logic-puzzle chests. The first is open to everyone and guards grist (rowcol puzzle).
+      { item: 'grist', amount: 25, requiresPuzzle: true, puzzleType: 'rowcol' },
+      // Placement record: Ability Amulet is in this logic-puzzle chest, Austine only. He solves it
+      // by hand (he has no amulet yet, so no auto-solve).
+      { item: 'ability_amulet', requiresPuzzle: true, restrictedTo: ['austine'] },
       { item: 'grist', amount: 30, needs: ['austine'] },
       { item: 'guidebook', restrictedTo: ['nicholas'], needs: ['nicholas'] },
     ],

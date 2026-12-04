@@ -9,6 +9,19 @@ document.addEventListener('DOMContentLoaded', () => {
   const overruleTheme = root.getAttribute('data-overrule-theme') === '1';
   const transitionType = root.getAttribute('data-transition') || 'smooth';
 
+  // Record every page the reader has actually opened (e.g. "2/1"). The Switch
+  // game reads this to pick its ending. Lives under the progress: prefix so
+  // Options export/reset handle it.
+  try {
+    const visitedKey = 'progress:visited-series-1';
+    const visited = JSON.parse(localStorage.getItem(visitedKey) || '[]');
+    const tag = `${chapterId}/${cur}`;
+    if (Array.isArray(visited) && !visited.includes(tag)) {
+      visited.push(tag);
+      localStorage.setItem(visitedKey, JSON.stringify(visited));
+    }
+  } catch {}
+
   const key = 'progress:series-1';
   const cookieName = 'savegame';
 

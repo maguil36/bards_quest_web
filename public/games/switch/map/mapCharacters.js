@@ -262,14 +262,10 @@ class GameState {
       maxHealth: 100
     };
     this.gameItems = {
-      puzzlePiece: { position: { x: 350, y: 180 }, found: false },
       lostAnimal: { position: { x: 550, y: 620 }, found: false },
       nicholasNotebook: { position: { x: 800, y: 300 }, found: false },
       blackKingCoordinates: { found: false },
-      blackQueenLocation: { found: false },
-      healingTool: { found: false },
-      opalMap: { found: false },
-      austineMap: { found: false }
+      blackQueenLocation: { found: false }
     };
     this.playedCharacters = new Set(['opal']);
     this.miniGameScores = {
@@ -323,6 +319,29 @@ class GameState {
     });
 
     this.migrateDefeatedAgents();
+  }
+
+  // Items retired from the game: the old austineMap becomes the Ability Amulet (Austine's, wherever
+  // it ended up); the placeholder items become grist.
+  migrateItemIds() {
+    const RETIRED_TO_GRIST = ['puzzlePiece', 'shieldOfValor', 'heroicSword', 'healingTool', 'opalMap'];
+    let hadAmulet = false;
+    for (const items of Object.values(this.inventory || {})) {
+      if (!Array.isArray(items)) continue;
+      for (let i = items.length - 1; i >= 0; i--) {
+        if (items[i] === 'austineMap') {
+          items.splice(i, 1);
+          hadAmulet = true;
+        } else if (RETIRED_TO_GRIST.includes(items[i])) {
+          items.splice(i, 1);
+          this.grist = Math.min(this.grist + 15, 100);
+        }
+      }
+    }
+    if (hadAmulet) {
+      if (!this.inventory.austine) this.inventory.austine = [];
+      this.inventory.austine.push('ability_amulet');
+    }
   }
 
   migrateDefeatedAgents() {
@@ -459,9 +478,6 @@ class GameState {
     if (!character || !character.quest) return false;
 
     switch (character.quest.completionCriteria) {
-      case 'getBlackKingCoordinates':
-        return this.gameItems.opalMap.found;
-
       case 'reachFinalLevel':
         return this.combatStats.level >= 10;
 
@@ -470,9 +486,6 @@ class GameState {
 
       case 'locateBlackQueen':
         return this.gameItems.blackQueenLocation.found;
-
-      case 'getHealingTool':
-        return this.gameItems.healingTool.found;
 
       case 'collect10Weapons':
         return this.combatStats.weaponsCollected.length >= 10;
@@ -698,6 +711,7 @@ class GameState {
         Object.entries(data.fraymotifsUsed || {}).map(([id, used]) => [id, new Set(used)])
       );
 
+      this.migrateItemIds();
       this.migrateDefeatedAgents();
 
       // A save from an older layout keeps its progress but not its positions on the map.
@@ -748,14 +762,10 @@ class GameState {
       maxHealth: 100
     };
     this.gameItems = {
-      puzzlePiece: { position: { x: 350, y: 180 }, found: false },
       lostAnimal: { position: { x: 550, y: 620 }, found: false },
       nicholasNotebook: { position: { x: 800, y: 300 }, found: false },
       blackKingCoordinates: { found: false },
-      blackQueenLocation: { found: false },
-      healingTool: { found: false },
-      opalMap: { found: false },
-      austineMap: { found: false }
+      blackQueenLocation: { found: false }
     };
     this.playedCharacters = new Set(['opal']);
     this.miniGameScores = {

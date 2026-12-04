@@ -1,3 +1,29 @@
+// Path of the complete-ending video, relative to public/games/switch/.
+// Put the file at public/games/switch/assets/ending/ending.mp4.
+export const ENDING_VIDEO_SRC = 'assets/ending/ending.mp4';
+// Reaching this comic page (read/2/1) unlocks the complete ending.
+export const COMPLETE_ENDING_PAGE = { chapter: 2, page: 1 };
+const ENDING_FALLBACK_TEXT = 'Thanks for playing Bards Quest.';
+const ENDING_VIDEO_TIMEOUT_MS = 15000;
+const READER_VISITED_KEY = 'progress:visited-series-1';
+const READER_PROGRESS_KEY = 'progress:series-1';
+const GAME_SAVE_KEY = 'switchGameState';
+
+// True if the comic reader has opened chapter/page. Reads the visit log the
+// reader writes (public/js/reader.js), with a fallback to the saved reader
+// position for saves made before visits were logged.
+function hasVisitedReaderPage(chapter, page) {
+    try {
+        const visited = JSON.parse(localStorage.getItem(READER_VISITED_KEY) || '[]');
+        if (Array.isArray(visited) && visited.includes(`${chapter}/${page}`)) return true;
+    } catch (_) {}
+    try {
+        const p = JSON.parse(localStorage.getItem(READER_PROGRESS_KEY) || 'null');
+        if (p && (Number(p.chapter) > chapter || (Number(p.chapter) === chapter && Number(p.page) >= page))) return true;
+    } catch (_) {}
+    return false;
+}
+
 export class EndingManager {
     constructor(game) {
         this.game = game;
@@ -37,11 +63,121 @@ export class EndingManager {
             this.game.applyCharacterTheme(victorChar);
 
             setTimeout(() => {
-                this.startGlitchSequence();
+                this.startEndingSequence();
             }, 500);
         } else {
-            this.startGlitchSequence();
+            this.startEndingSequence();
         }
+    }
+
+    // 'complete' if the reader has been on read/2/1, otherwise 'incomplete'.
+    checkEndingType() {
+        const { chapter, page } = COMPLETE_ENDING_PAGE;
+        return hasVisitedReaderPage(chapter, page) ? 'complete' : 'incomplete';
+    }
+
+    startEndingSequence() {
+        if (this.checkEndingType() === 'complete') {
+            this.playCompleteEnding();
+        } else {
+            this.startGlitchSequence();
+            this.showEndCard();
+        }
+    }
+
+    // Called by battleController on defeat. Uses the incomplete (Victor swap) ending screen.
+    triggerFailureEnding() {
+        if (this.game.isGlitching) return;
+        this.startGlitchSequence();
+        this.showEndCard();
+    }
+
+    // Full-screen video with Skip. Falls back to a text card if the video
+    // cannot load, errors, or does not start within the timeout.
+    playCompleteEnding() {
+        this.game.isGameRunning = false;
+        if (this.game.audioManager && typeof this.game.audioManager.stopMusic === 'function') {
+            this.game.audioManager.stopMusic();
+        }
+
+        const overlay = document.createElement('div');
+        overlay.id = 'endingOverlay';
+        overlay.style.cssText = 'position:fixed;inset:0;background:#000;z-index:100000;display:flex;align-items:center;justify-content:center;';
+
+        const video = document.createElement('video');
+        video.src = ENDING_VIDEO_SRC;
+        video.playsInline = true;
+        video.preload = 'auto';
+        video.style.cssText = 'width:100%;height:100%;object-fit:contain;background:#000;';
+        overlay.appendChild(video);
+
+        const skip = document.createElement('button');
+        skip.textContent = 'Skip';
+        skip.style.cssText = 'position:absolute;top:16px;right:16px;padding:6px 14px;background:rgba(0,0,0,0.6);color:#fff;border:1px solid #fff;cursor:pointer;font-size:14px;';
+        overlay.appendChild(skip);
+
+        document.body.appendChild(overlay);
+
+        let finished = false;
+        let started = false;
+        let startTimer = null;
+        const finish = (fallbackText) => {
+            if (finished) return;
+            finished = true;
+            clearTimeout(startTimer);
+            video.pause();
+            video.removeAttribute('src');
+            video.load();
+            overlay.replaceChildren();
+            if (fallbackText) {
+                const p = document.createElement('p');
+                p.textContent = fallbackText;
+                p.style.cssText = 'color:#fff;font-size:20px;text-align:center;font-family:inherit;';
+                overlay.appendChild(p);
+            }
+            this.showEndCard();
+        };
+
+        skip.addEventListener('click', () => finish());
+        video.addEventListener('playing', () => { started = true; });
+        video.addEventListener('ended', () => finish());
+        video.addEventListener('error', () => finish(ENDING_FALLBACK_TEXT));
+        startTimer = setTimeout(() => {
+            if (!started) finish(ENDING_FALLBACK_TEXT);
+        }, ENDING_VIDEO_TIMEOUT_MS);
+
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => {
+                // Autoplay with sound was blocked: retry muted.
+                video.muted = true;
+                video.play().catch(() => finish(ENDING_FALLBACK_TEXT));
+            });
+        }
+    }
+
+    // Bottom-centre "Start again" button shown on every ending screen.
+    showEndCard() {
+        if (document.getElementById('endingCard')) return;
+        const card = document.createElement('div');
+        card.id = 'endingCard';
+        card.style.cssText = 'position:fixed;left:0;right:0;bottom:24px;display:flex;justify-content:center;z-index:100001;';
+
+        const btn = document.createElement('button');
+        btn.textContent = 'Start again';
+        btn.style.cssText = 'padding:10px 20px;background:#111;color:#fff;border:2px solid #fff;cursor:pointer;font-size:16px;';
+        btn.addEventListener('click', () => this.restartGame());
+        card.appendChild(btn);
+
+        document.body.appendChild(card);
+    }
+
+    // Clears only the switch game save. The comic reader's progress is kept.
+    restartGame() {
+        const gs = this.game.gameState;
+        if (gs && typeof gs.reset === 'function') gs.reset();
+        try { localStorage.removeItem(GAME_SAVE_KEY); } catch (_) {}
+        window.location.reload();
     }
 
     startGlitchSequence() {

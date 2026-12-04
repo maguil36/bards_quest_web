@@ -37,6 +37,7 @@ Runs on every comic reader page (`/read/[chapterId]/[page]`). It is loaded insid
 |-----|---------|
 | `mspa:theme` | User's preferred theme (read-only in reader.js) |
 | `progress:series-1` | JSON `{ chapter, page, at }` — save/load progress |
+| `progress:visited-series-1` | JSON array of `"chapter/page"` strings, appended on every reader page load. Read by the Switch ending check (`read/2/1`) |
 | `autosave:series-1` | `'0'`/`'1'` — whether auto-log is on |
 | `mspa:nav:keyboard` | `'0'`/`'1'` — whether keyboard nav is on (read-only) |
 | `mspa:pesterlog:default` | `'0'`/`'1'` — whether to auto-show pesterlog (read-only) |

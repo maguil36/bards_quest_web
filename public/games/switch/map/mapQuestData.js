@@ -313,6 +313,8 @@ export const CHARACTER_QUESTS = {
 
   opal: {
     name: "Opal's Quest",
+    // Shown as a floating message when the quest completes (one entry per line).
+    completionNotice: ["Opal's part is done.", 'Talk to another dreamer to switch to them.'],
     steps: [
       {
         id: 'opal_1',
@@ -335,28 +337,10 @@ export const CHARACTER_QUESTS = {
       {
         id: 'opal_3',
         name: 'Use all 5 fraymotifs',
-        description: 'Opal must use each of the 5 fraymotifs in battle',
+        description: 'Opal must use each of her 5 fraymotifs in battle (ANTHEM opens the fraymotif menu)',
         characterRequired: 'opal',
         checkType: 'fraymotifs',
         checkData: { count: 5 },
-        unlockPlayable: null
-      },
-      {
-        id: 'opal_4',
-        name: 'Talk again to Austine',
-        description: 'Opal must return to talk to Austine',
-        characterRequired: 'opal',
-        checkType: 'interaction_count',
-        checkData: { character: 'austine', count: 2 },
-        unlockPlayable: null
-      },
-      {
-        id: 'opal_5',
-        name: 'Switch to a new character',
-        description: 'Opal must switch to another character',
-        characterRequired: 'opal',
-        checkType: 'character_switch',
-        checkData: {},
         unlockPlayable: null,
         completes: true
       }

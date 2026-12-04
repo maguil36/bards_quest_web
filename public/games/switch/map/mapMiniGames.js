@@ -354,7 +354,8 @@ class LogicPuzzleMiniGame {
   }
 
   setupAutoSolveButton() {
-    if (this.currentCharacterId === 'austine') {
+    // Austine can only auto-solve once he has the Ability Amulet; before that he solves by hand.
+    if (this.currentCharacterId === 'austine' && this.gameState?.hasInInventory?.('austine', 'ability_amulet')) {
       const buttonWidth = 180;
       const buttonHeight = 50;
       const buttonX = this.canvas.width - buttonWidth - 30;

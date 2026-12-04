@@ -2,6 +2,7 @@ import { getInteractionRange } from '../constants.js';
 import { TILE } from './mapData.js';
 import { centreTile } from './mapSignals.js';
 import { petIsFollowing, freePet } from './mapPet.js';
+import { itemName } from './mapItems.js';
 
 const TELEPORT_RANGE = 5; // tiles, between tile centres
 
@@ -40,7 +41,7 @@ export class MapInteractions {
                 break;
 
             case 'austine':
-                if (currentChar.abilities.includes('puzzleSolver')) {
+                if (currentChar.abilities.includes('puzzleSolver') && this.game.gameState.hasInInventory('austine', 'ability_amulet')) {
                     this.game.showFloatingText(worldX, worldY, 'Austine can auto-solve locked cases', '#5db473');
                 }
                 break;
@@ -206,29 +207,18 @@ export class MapInteractions {
 
     handlePuzzleChest(chest, currentChar) {
         if (chest.restrictedTo && !chest.restrictedTo.includes(currentChar.id)) {
-            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Only Opal or Austine can open this', '#ff6666');
+            const names = chest.restrictedTo.map(id => id[0].toUpperCase() + id.slice(1)).join(' or ');
+            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Only ${names} can take this`, '#ff6666');
             return true;
         }
 
         if (chest.puzzleSolved) {
-            if (chest.item === 'opalMap' && currentChar.id !== 'opal') {
-                this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Only Opal can pick up this map!', '#ff6666');
+            if (!this.takeChestItem(chest, currentChar)) {
+                this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Inventory full', '#ff6666');
                 return true;
             }
-            if (chest.item === 'austineMap' && currentChar.id !== 'austine') {
-                this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Only Austine can pick up this map!', '#ff6666');
-                return true;
-            }
-
             chest.opened = true;
-            this.game.gameState.addToInventory(currentChar.id, chest.item);
-            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${chest.item}!`, '#FFD700');
-
-            if (chest.item === 'opalMap' && this.game.gameState.gameItems?.opalMap) {
-                this.game.gameState.gameItems.opalMap.found = true;
-            } else if (chest.item === 'austineMap' && this.game.gameState.gameItems?.austineMap) {
-                this.game.gameState.gameItems.austineMap.found = true;
-            }
+            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${itemName(chest.item)}!`, '#FFD700');
 
             if (this.game.questLogic) {
                 this.game.questLogic.autoCompleteHistoricalActions('austine');
@@ -250,10 +240,19 @@ export class MapInteractions {
             return true;
         }
 
-        this.game.logicPuzzle.puzzleType = chest.item === 'opalMap' ? 'rowcol' : 'neighbor';
+        this.game.logicPuzzle.puzzleType = chest.puzzleType || 'neighbor';
         this.game.currentPuzzleChest = chest;
         this.game.logicPuzzle.start(currentChar.id);
         return true;
+    }
+
+    // Grist is a currency and never takes a slot. Returns false when the inventory is full.
+    takeChestItem(chest, currentChar) {
+        if (chest.item === 'grist') {
+            this.game.gameState.grist = Math.min(this.game.gameState.grist + chest.amount, 100);
+            return true;
+        }
+        return this.game.gameState.addToInventory(currentChar.id, chest.item);
     }
 
     openChest(chest, currentChar) {
@@ -263,19 +262,12 @@ export class MapInteractions {
             above(`Only ${names} can take this`);
             return true;
         }
-        if (chest.item === 'grist') {
-            // Grist is a currency, so it never takes an inventory slot.
-            this.game.gameState.grist = Math.min(this.game.gameState.grist + chest.amount, 100);
-        } else if (!this.game.gameState.addToInventory(currentChar.id, chest.item)) {
+        if (!this.takeChestItem(chest, currentChar)) {
             above('Inventory full');
             return true;
         }
         chest.opened = true;
-        this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${chest.item}!`, '#FFD700');
-
-        if (chest.item === 'puzzlePiece' && this.game.gameState.gameItems?.puzzlePiece) {
-            this.game.gameState.gameItems.puzzlePiece.found = true;
-        }
+        this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${itemName(chest.item)}!`, '#FFD700');
 
         if (this.game.questLogic) {
             this.game.questLogic.autoCompleteHistoricalActions('austine');
@@ -601,7 +593,7 @@ export class MapInteractions {
             if (distance < 40) {
                 this.game.gameState.gameItems[itemId].found = true;
                 this.game.gameState.addToInventory(this.game.gameState.currentCharacter, itemId);
-                this.game.showFloatingText(item.position.x - this.game.camera.x, item.position.y - this.game.camera.y, `Found ${itemId}!`, '#FFD700');
+                this.game.showFloatingText(item.position.x - this.game.camera.x, item.position.y - this.game.camera.y, `Found ${itemName(itemId)}!`, '#FFD700');
                 this.game.updateInventoryUI();
                 this.game.updateQuestUI();
                 this.game.gameState.save();

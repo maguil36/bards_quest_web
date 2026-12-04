@@ -1,5 +1,25 @@
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 
+// Queue a quest's completionNotice (if it has one) for the map to show as floating text.
+export function queueCompletionNotice(gameState, characterId) {
+  const notice = CHARACTER_QUESTS[characterId]?.completionNotice;
+  if (!notice) return;
+  gameState.pendingQuestNotices = [...(gameState.pendingQuestNotices || []), ...notice];
+}
+
+// Saves can hold a quest position past the last step, e.g. Opal at step 4 or 5 from before her
+// quest was shortened. Those quests are finished, so settle them here.
+export function repairQuestProgress(gameState, characterId) {
+  const questData = CHARACTER_QUESTS[characterId];
+  const progress = gameState.questProgress?.[characterId];
+  if (!questData || !progress || progress.completed) return;
+  if (progress.currentStep >= questData.steps.length) {
+    progress.currentStep = questData.steps.length;
+    progress.completed = true;
+    queueCompletionNotice(gameState, characterId);
+  }
+}
+
 export class MapQuestLogic {
   constructor(gameState) {
     this.gameState = gameState;
@@ -27,6 +47,8 @@ export class MapQuestLogic {
       progress.completed = false;
     }
 
+    repairQuestProgress(this.gameState, characterId);
+
     return progress;
   }
 
@@ -51,6 +73,7 @@ export class MapQuestLogic {
 
     if (progress.currentStep >= questData.steps.length || currentStep.completes) {
       progress.completed = true;
+      queueCompletionNotice(this.gameState, characterId);
     }
 
     this.autoCompleteHistoricalActions(characterId);
