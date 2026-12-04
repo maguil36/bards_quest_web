@@ -281,6 +281,8 @@ class GameState {
     };
     this.petFollowing = false;
     this.petGivenToChloe = false;
+    // Party members (map/mapParty.js): character id -> 'follow' | 'wait'. Join order is TAB order.
+    this.party = {};
 
     Object.keys(CHARACTERS).forEach((charId) => {
       this.characterPositions[charId] = { ...CHARACTERS[charId].position };
@@ -593,6 +595,56 @@ class GameState {
     return true;
   }
 
+  // ---- Party (map/mapParty.js). Victor and the current character are never in it. ----
+
+  partyMode(characterId) {
+    return this.party?.[characterId] || null;
+  }
+
+  isInParty(characterId) {
+    return !!this.partyMode(characterId);
+  }
+
+  // Party members in join order (TAB order).
+  partyIds() {
+    return Object.keys(this.party || {});
+  }
+
+  // F beside a teammate: may this character join? Only teammates you could switch to, never Victor.
+  canJoinParty(characterId) {
+    if (!CHARACTERS[characterId] || CHARACTERS[characterId].isFinalCharacter) return false;
+    return this.canSwitchToCharacter(characterId);
+  }
+
+  // Joins at the back of the TAB order (re-joining moves a member to the back).
+  joinParty(characterId, mode = 'follow') {
+    if (!this.party) this.party = {};
+    delete this.party[characterId];
+    this.party[characterId] = mode;
+  }
+
+  leaveParty(characterId) {
+    if (this.party) delete this.party[characterId];
+  }
+
+  // Flips follow <-> wait and returns the new mode.
+  togglePartyMode(characterId) {
+    const mode = this.partyMode(characterId) === 'follow' ? 'wait' : 'follow';
+    this.party[characterId] = mode;
+    return mode;
+  }
+
+  // Drops anything the party must never hold: the current character, Victor, unknown ids, bad modes.
+  sanitizeParty() {
+    const clean = {};
+    for (const [id, mode] of Object.entries(this.party || {})) {
+      if (!CHARACTERS[id] || id === this.currentCharacter || CHARACTERS[id].isFinalCharacter) continue;
+      if (mode !== 'follow' && mode !== 'wait') continue;
+      clean[id] = mode;
+    }
+    this.party = clean;
+  }
+
   // Has this character finished every quest step? (questProgress is kept per character.)
   hasFinishedQuest(characterId) {
     return this.questProgress?.[characterId]?.completed === true;
@@ -624,6 +676,7 @@ class GameState {
       characters: this.characters,
       petFollowing: this.petFollowing,
       petGivenToChloe: this.petGivenToChloe,
+      party: this.party,
       mapVersion: MAP_VERSION,
       fraymotifsUsed: Object.fromEntries(
         Object.entries(this.fraymotifsUsed || {}).map(([id, used]) => [id, Array.from(used)])
@@ -679,6 +732,8 @@ class GameState {
       if (data.characters) this.characters = data.characters;
       this.petFollowing = data.petFollowing || false;
       this.petGivenToChloe = data.petGivenToChloe || false;
+      this.party = data.party && typeof data.party === 'object' ? { ...data.party } : {};
+      this.sanitizeParty();
 
       HISTORY_KEYS.forEach((key) => { if (data[key]) this[key] = data[key]; });
       this.fraymotifsUsed = Object.fromEntries(
@@ -695,6 +750,7 @@ class GameState {
         });
         // The lost pet is back in its cell (its spawn moved), so it stops following.
         this.petFollowing = false;
+        this.party = {};
         this.chestStates = [];
         this.defeatedAgents = [];
         this.alertedAgents = [];
@@ -744,6 +800,7 @@ class GameState {
     };
     this.grist = 50;
     this.defeatedAgents = [];
+    this.party = {};
     const fresh = new GameState();
     HISTORY_KEYS.forEach((key) => { this[key] = fresh[key]; });
     this.fraymotifsUsed = {};

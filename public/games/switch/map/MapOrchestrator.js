@@ -1,5 +1,6 @@
 import { BaseOrchestrator } from '../orchestration/BaseOrchestrator.js';
 import { updatePet } from './mapPet.js';
+import { updateParty } from './mapParty.js';
 import { MapWalkers } from './mapWalkers.js';
 
 export class MapOrchestrator extends BaseOrchestrator {
@@ -38,6 +39,7 @@ export class MapOrchestrator extends BaseOrchestrator {
 
     updatePetFollowing() {
         updatePet(this.game);
+        updateParty(this.game);
     }
 
     updateCamera() {

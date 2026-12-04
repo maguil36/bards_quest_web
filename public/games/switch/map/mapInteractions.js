@@ -2,6 +2,8 @@ import { getInteractionRange } from '../constants.js';
 import { TILE } from './mapData.js';
 import { centreTile } from './mapSignals.js';
 import { petIsFollowing, freePet } from './mapPet.js';
+import { passesThrough } from './mapFollow.js';
+import { partyPromptLabel } from './mapParty.js';
 import { itemName } from './mapItems.js';
 
 const TELEPORT_RANGE = 5; // tiles, between tile centres
@@ -124,7 +126,7 @@ export class MapInteractions {
         if (this.solidAt(newX, newY, this.game.player.width, this.game.player.height, safetyMargin)) return false;
 
         for (const npc of this.game.npcs) {
-            if (npc && npc.position && npc.id !== 'pet') {
+            if (npc && npc.position && !passesThrough(this.game.gameState, npc)) {
                 if (newX < npc.position.x + this.game.tileSize + safetyMargin &&
                     newX + this.game.player.width > npc.position.x - safetyMargin &&
                     newY < npc.position.y + this.game.tileSize + safetyMargin &&
@@ -597,7 +599,7 @@ export class MapInteractions {
         if (this.solidAt(x, y, width, height)) return true;
 
         for (const npc of this.game.npcs) {
-            if (npc && npc.position && npc.id !== 'pet') {
+            if (npc && npc.position && !passesThrough(this.game.gameState, npc)) {
                 if (x < npc.position.x + this.game.tileSize &&
                     x + width > npc.position.x &&
                     y < npc.position.y + this.game.tileSize &&
@@ -708,7 +710,7 @@ export class MapInteractions {
         if (this.solidAt(x, y, player.width, player.height)) return true;
 
         const hits = (ox, oy) => x < ox + tileSize && x + player.width > ox && y < oy + tileSize && y + player.height > oy;
-        return this.game.npcs.some(n => n.position && n.id !== 'pet' && hits(n.position.x, n.position.y)) ||
+        return this.game.npcs.some(n => n.position && !passesThrough(this.game.gameState, n) && hits(n.position.x, n.position.y)) ||
             this.game.agents.some(a => !a.defeated && hits(a.x, a.y));
     }
 
@@ -828,7 +830,10 @@ export class MapInteractions {
             const distance = Math.hypot(centerX - (npc.position.x + 16), centerY - (npc.position.y + 16));
             if (distance < closest) {
                 closest = distance;
-                const label = npc.id === 'pet' ? 'SPACE: Free the pet' : 'SPACE: Talk';
+                let label = npc.id === 'pet' ? 'SPACE: Free the pet' : 'SPACE: Talk';
+                // F for a teammate beside the player (map/mapParty.js), shown after SPACE.
+                const partyLabel = npc.id === 'pet' ? null : partyPromptLabel(this.game, npc);
+                if (partyLabel) label += `   ${partyLabel}`;
                 target = { x: npc.position.x + tileSize / 2, y: npc.position.y + tileSize + 4, label };
             }
         }

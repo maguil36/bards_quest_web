@@ -8,6 +8,7 @@ import { BattleAudio } from './battle/BattleAudio.js';
 import { MapInteractions } from './map/mapInteractions.js';
 import { MapSignals } from './map/mapSignals.js';
 import { carryPetThroughStair, deliverPetToChloe } from './map/mapPet.js';
+import { carryPartyThroughStair, toggleTeammate, tabSwitch, swapControlTo } from './map/mapParty.js';
 import { MapAI } from './map/mapAI.js';
 import { MapQuests } from './map/mapQuests.js';
 import { itemName } from './map/mapItems.js';
@@ -784,7 +785,8 @@ class SwitchGame {
                         this.gameOrchestrator.dialogueOrchestrator.advanceDialogue();
                         this.showDialogueUI();
                     }
-                } else if (now - this.lastInteractionTime > 500) {
+                } else if (!this.inCombat && this.gameOrchestrator.currentMode === 'map' && now - this.lastInteractionTime > 500) {
+                    // Never talk to a nearby NPC (or follower) while a battle is on screen.
                     const npcInteracted = this.tryInteract();
                     if (!npcInteracted) {
                         this.tryInteractWithObjects();
@@ -805,6 +807,15 @@ class SwitchGame {
                 }
                 break;
 
+            case 'KeyF':
+            case 'Tab':
+                // Party keys (map/mapParty.js): F brings along or toggles a teammate, TAB swaps control.
+                if (e.code === 'Tab') e.preventDefault();
+                if (e.repeat || !this.canUsePartyKeys()) break;
+                if (e.code === 'KeyF') toggleTeammate(this);
+                else tabSwitch(this);
+                break;
+
             case 'Escape':
                 // Escape handling is centralized in setupEventListeners global listener
                 // to manage closing/opening UI overlays. No action here to avoid duplication.
@@ -814,6 +825,14 @@ class SwitchGame {
 
     tryInteractWithObjects() {
         this.mapInteractions.handleSpaceKeyInteractions();
+    }
+
+    // F and TAB only work when nothing else has the controls: walking the map, not in a dialogue,
+    // battle, mini-game, puzzle, prompt or stair fade.
+    canUsePartyKeys() {
+        return !this.transition && !this.showingDialogue && !this.showingSwitchPrompt && !this.inCombat &&
+            !this.inMiniGame && !this.playerFrozen && !this.logicPuzzle?.active &&
+            this.gameOrchestrator.currentMode === 'map';
     }
 
     // Called by the dialogue when the player talks to Chloe (see map/mapPet.js).
@@ -1052,9 +1071,10 @@ class SwitchGame {
         this.startFloorTransition(stair);
     }
 
-    // Opal stays on 1F and 2F: every stair above the concourse refuses her.
-    stairRefusedFor(stair) {
-        if (this.gameState.currentCharacter !== 'opal') return false;
+    // Opal stays on 1F and 2F: every stair above the concourse refuses her. `characterId` defaults to
+    // the player; party followers are checked with their own id (see carryPartyThroughStair).
+    stairRefusedFor(stair, characterId = this.gameState.currentCharacter) {
+        if (characterId !== 'opal') return false;
         const spire = (floor) => SPIRE_FLOORS.has(floor);
         return spire(stair.floor) || spire(stair.to);
     }
@@ -1067,7 +1087,9 @@ class SwitchGame {
         const tr = this.transition;
         tr.t += deltaTime;
         if (tr.phase === 'out' && tr.t >= GAME_CONSTANTS.FLOOR_FADE_MS) {
-            this.warpToStair(tr.to, tr.from);
+            // A TAB to a party member on another floor fades the same way (map/mapParty.js).
+            if (tr.party) swapControlTo(this, tr.party);
+            else this.warpToStair(tr.to, tr.from);
             tr.phase = 'in';
             tr.t = 0;
         } else if (tr.phase === 'in' && tr.t >= GAME_CONSTANTS.FLOOR_FADE_MS) {
@@ -1091,7 +1113,10 @@ class SwitchGame {
         // Face away from the stair.
         player.direction = dy > 0 ? 'down' : dy < 0 ? 'up' : dx > 0 ? 'right' : 'left';
 
-        if (from) carryPetThroughStair(this, from, oldPlayer, arrive);
+        if (from) {
+            carryPetThroughStair(this, from, oldPlayer, arrive);
+            carryPartyThroughStair(this, from, oldPlayer, arrive);
+        }
 
         const currentChar = gameState.getCurrentCharacter();
         if (currentChar) gameState.characterPositions[currentChar.id] = { x: player.x, y: player.y };
@@ -1559,6 +1584,10 @@ class SwitchGame {
         // Switch the character in game state
         if (this.gameState.switchCharacter(characterId)) {
             const newChar = this.gameState.getCurrentCharacter();
+
+            // The new player is never also a party member (the others stay in the party).
+            this.gameState.leaveParty(characterId);
+            this.gameState.sanitizeParty();
 
             if (!this.gameState.characterSwitches) {
                 this.gameState.characterSwitches = {};

@@ -54,14 +54,17 @@ Plates, levers, targets and seals each emit a named **signal**. Signal names are
 
 ### The party (multi-character play)
 
-Switching by talking to a character (the story switch) still works as before. On top of that:
+Switching by talking to a character (the story switch) still works as before. On top of that (`map/mapParty.js`, state on GameState as `party: { [id]: 'follow' | 'wait' }`, join order is TAB order):
 
-- **F** beside a teammate you're allowed to switch to (`gameState.canSwitchToCharacter(id)`): they join your party and follow you.
-- **F** beside a party member toggles them between *follow* and *wait here*.
-- **TAB** switches control to the next party member, wherever they are (with the floor fade if they're on another floor). The character you leave joins the party and waits where they stand.
-- Followers trail behind you, pass through each other, warp with you on stairs and teleports, and hold plates down like anyone else.
+- **F** beside a teammate you're allowed to switch to (`gameState.canJoinParty(id)`, never Victor): they join your party and follow you. Floating text "Alexis follows you". The prompt beside them reads "F: Bring Alexis along".
+- **F** beside a party member toggles them between *follow* and *wait here*. Floating text "Alexis follows you" / "Alexis waits here". The prompt reads "F: Tell Alexis to wait" or "F: Tell Alexis to follow".
+- **TAB** switches control to the next party member (join order, rotating), wherever they are. A member on another floor gets the stair fade first. The character you leave joins the party as *wait* and stays where they stand. With nobody in the party, TAB shows "No one is with you yet". TAB does not count as a story switch: no `characterSwitches`, no former-partner mapping, no Victor ending.
+- Followers trail the player tile by tile (`map/mapFollow.js`, shared with the pet). They pass through each other, the player and each other's tiles, and never block anyone. Waiting members stand still (finishing a step they started) and hold plates down like anyone else. Guards only look for the player, so followers are never attacked.
+- On stairs, a *follow* member on the same floor and within 4 tiles of the leader warps with them. Opal never warps up a tower stair, so she stays behind when the leader takes one. Teleports leave followers behind (they walk if a path exists).
+- Only the player triggers encounters; a party member is never a guard target.
+- **Story switch.** Talking to a character who becomes the player (`game.switchToCharacter`) removes that character from the party. The others stay in the party, and the character who was the player becomes an ordinary NPC (not a party member).
 
-Typical plate puzzle: walk Opal onto the plate, TAB to Alexis, and walk Alexis through the open gate.
+Typical plate puzzle: walk Opal onto the plate, TAB to Alexis, and walk Alexis through the open gate. Opal waits on the plate, so the gate stays open.
 
 ### Holes and the reset stone
 
@@ -72,7 +75,7 @@ Typical plate puzzle: walk Opal onto the plate, TAB to Alexis, and walk Alexis t
 ### The lost pet
 
 - The pet is an NPC (`id: 'pet'`) on base2, in a cell behind a gate. SPACE beside it frees it: it follows the player (`gameState.petFollowing`) and never asks anything.
-- A following pet walks tile by tile (map/mapPet.js): a BFS over tiles it can cross, stepping in straight lines. It never crosses gaps, holes, miasma, boulders, closed gates, chests, signs, stairs or undefeated agents, and it waits in place when no path exists (other floors included). Characters don't block it, and it doesn't block them.
+- A following pet walks tile by tile (map/mapFollow.js, the same walker the party uses): a BFS over tiles it can cross, stepping in straight lines. It never crosses gaps, holes, miasma, boulders, closed gates, chests, signs, stairs or undefeated agents, and it waits in place when no path exists (other floors included). Characters don't block it, and it doesn't block them.
 - On stairs it comes along when it is on the same floor as the stair you took and within 4 tiles. Opal's teleport never takes it.
 - Talk to Chloe while it follows you and she takes it (`gameState.petGivenToChloe`, quest chloe_3 "Rescue the lost pet"). From then on it follows Chloe, or you when you play as her.
 
