@@ -28,7 +28,7 @@
 1. Write up dialogue
 2. Draw character assets for images of characters during dialogue with one another
 3. Alexis steal weapon special dialogue for isabela
-4. moving character potraits into the stat page area
+4. ~~moving character potraits into the stat page area~~ DONE: the stats page (E) shows the current character's portrait
 5. 
 
 ## Section 3: Combat Changes
@@ -72,7 +72,7 @@
 15. ~~Additional fixes for combat bugs (ex fraymotifs not increasing stats)~~ FIXED: stat fraymotifs were changing stages correctly but never expired and never showed a message; both fixed (see entries above)
 16. ~~perminate method to see stat changes, status effects~~ FIXED: stat stage and status badges with turns left sit beside both sides (battleUI.js renderBattlerBadges), visible even when the player HP bar is hidden
 17. ~~Fix battle text so that it scrolls like regular text~~ FIXED: same typewriter as item 6; log scrolls to the newest line as it types and battle timers still auto-advance
-18. Godtiers obtain fraymotifs x2 faster
+18. ~~Godtiers obtain fraymotifs x2 faster~~ FIXED: Opal, Victor, Alexis and Tyson (GOD_TIERS in battleCombat.js) gain fraymotif charge at double rate
 19. ~~Fraymotif UI broken?~~ FIXED: fraymotif menu no longer overflows the battle box, and an ability can no longer be clicked with no visible result (see item 12)
 20. ~~Fraymotif UI names much larger, hover over tooltip will convay  everything.~~ FIXED: names drawn at 1.75x (was 0.6x); cost, type, power and description are in the hover tooltip
 21. ~~Fraymotifs broken status effects not working, nor are special abilities from fraymotifs (ex: painsplit, fire vortex, ect)~~ FIXED: defenseDouble/regeneration/residualDamage now processed in handleEndOfTurn; vein_vibrato negativeStats now correctly targets enemy; blinding_bolero accuracyLowerAndFlinch now fires as secondary effect; Isabela endTurnHeal ability key casing fixed

@@ -17,6 +17,9 @@ const ENDTURN_HEAL_DIVISOR = 24;
 
 const BOMB_POWER_PER_TURN = 75;
 const BOMB_CHARGED_POWER = 225;
+// God tiers gain fraymotif charge twice as fast.
+const GOD_TIERS = new Set(['opal', 'victor', 'alexis', 'tyson']);
+const chargeGain = (battler, amount) => (GOD_TIERS.has(battler.id) ? amount * 2 : amount);
 
 function createStageModifier(stat, stages, duration = 3) {
   return {
@@ -740,7 +743,7 @@ class PokemonCombatSystem {
       results.messages.push(`Dealt ${damage} damage!`);
     }
 
-    this.player.fraymotifCharge = Math.min(1000, this.player.fraymotifCharge + results.damage);
+    this.player.fraymotifCharge = Math.min(1000, this.player.fraymotifCharge + chargeGain(this.player, results.damage));
 
     if (weapon.ability === 'lowerSpeed') {
       const statMessages = this.changeStats(this.enemy, { speed: -1 });
@@ -1012,8 +1015,9 @@ class PokemonCombatSystem {
     const statMessages = this.changeStats(this.player, { attack: 1 });
     results.messages.push(...statMessages);
 
-    this.player.fraymotifCharge = Math.min(1000, this.player.fraymotifCharge + this.player.attack);
-    results.messages.push(`Gained ${this.player.attack} fraymotif charge!`);
+    const gained = chargeGain(this.player, this.player.attack);
+    this.player.fraymotifCharge = Math.min(1000, this.player.fraymotifCharge + gained);
+    results.messages.push(`Gained ${gained} fraymotif charge!`);
 
     results.statChanges = { attack: 1 };
     results.statTarget = 'self';
