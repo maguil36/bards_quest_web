@@ -179,7 +179,7 @@ No component exists for these types yet.
 
 By default every page without a `gamePages` entry shows an image from `getImageSrc`. To use a real asset:
 
-1. Place the image file in `public/` (e.g., `public/images/pages/chapter1/page5.png`).
+1. Place the image file in `public/` (for example `images/pages/chapter1/page5.png`).
 2. Update `getImageSrc(page)` in `src/utils/pageUtils.ts` to return the correct path for that page number, or refactor the function to accept `chapter` and return a path based on both.
 
 ---

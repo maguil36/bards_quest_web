@@ -179,7 +179,34 @@ Both use passive scroll listeners and set `data-transition="smooth"` before chan
 
 | Layout | Use when |
 |--------|----------|
-| `MSPALayout` | Any comic reader page (`/read/[id]/[page]`), or any page that needs the MSPA nav bar and sprite sidebars |
-| `BaseLayout` | Non-reader pages (home, map, options, watch, games index) that need the standard site header and footer |
+| `MSPALayout` | Any comic reader page (`/read/[id]/[page]`), or any page that needs the MSPA nav bar and sprite sidebars. Also the home, map, news, legal, privacy and 404 pages. |
+| `BaseLayout` | Pages that need the standard site header and footer: options, resume, watch, games index, and the Switch game page (which turns the header and footer off). |
 
 `MSPALayout` always disables the `BaseLayout` header and footer (`showHeader={false} showFooter={false}`), so they are mutually exclusive in practice.
+
+---
+
+## Other routes and project files
+
+These pages and files are not covered by the sections above. Each is a small static page or a config file.
+
+| File | Route | Layout | What it does |
+|------|-------|--------|--------------|
+| `src/pages/index.astro` | `/` | `MSPALayout` | Home page: short intro and links to `/read/1/1` and `/map`. |
+| `src/pages/404.astro` | `/404` | `MSPALayout` | Not-found page with links home and to the map. |
+| `public/404.html` | static fallback | none | Plain page that redirects to `/` with a meta refresh, for hosts that serve this file instead of the Astro 404 page. |
+| `src/pages/map.astro` | `/map` | `MSPALayout` | "Browse adventures": lists every book and chapter from `src/content.js`, with a thumbnail link to the start, middle and end of each chapter (`/read/{chapter}/{page}`). |
+| `src/pages/news.astro` | `/news` | `MSPALayout` | News index linking to the two updates. |
+| `src/pages/news/update-1.astro` | `/news/update-1` | `MSPALayout` | Launch update text. Its canonical URL still points at `/news/sample-1` (leftover from a template). |
+| `src/pages/news/update-2.astro` | `/news/update-2` | `MSPALayout` | First chapter release update text. |
+| `src/pages/legal.astro` | `/legal` | `MSPALayout` | Legal notice about the source material. |
+| `src/pages/privacy.astro` | `/privacy` | `MSPALayout` | Privacy text. |
+| `src/pages/resume.astro` | `/resume` | `BaseLayout` | Loads `public/js/resume.js`, which sends the reader to their last page. |
+| `src/pages/watch/intro.astro` | `/watch/intro` | `BaseLayout` | Embeds an intro video from YouTube (no-cookie embed). |
+| `src/pages/games/index.astro` | `/games` | `BaseLayout` | Demo page. It embeds `/games/example/index.html`, which does not exist in this repo, so the frame is empty. |
+| `src/pages/games/character-switch.astro` | `/games/character-switch` | `BaseLayout` (header and footer off) | Full-page frame for the Switch game at `/games/switch/index.html?seed=<n>`. Listens for a `gameComplete` message and then opens `/read/1/2`. |
+| `src/env.d.ts` | (types) | none | Pulls in Astro's generated types (`.astro/types.d.ts`). |
+| `astro.config.mjs` | (build) | none | Sets `site` (currently a placeholder, `https://example.com`, to change before deploying), `output: 'static'`, and the sitemap integration. |
+| `package.json` | (build) | none | Scripts `dev`, `build` and `preview` (see `CLAUDE.md`). Depends on `astro` and `@astrojs/sitemap`; dev-depends on `typescript`. |
+| `tsconfig.json` | (types) | none | Type-checking config for `src/**` (`.astro`, `.ts`, `.js`). `checkJs` is off and `noEmit` is on. |
+

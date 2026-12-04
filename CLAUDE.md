@@ -16,6 +16,11 @@ npm run preview   # preview production build
 
 > Always edit files in `public/`, never in `dist/`. Astro copies `public/` into `dist/` on build.
 
+## Conventions
+
+- **File size:** keep source files under about 1000 lines. Past that, split the file into a host class plus mixin modules that each export a method object, mixed in with `Object.assign(Host.prototype, ...)`. `this` and method names stay the same. Pattern and examples in `docs/game-switch.md`.
+- **Map checker:** from `public/games/switch`, `node map/checkMap.mjs` (add `--fast` to skip the soft-lock search). Run it after any edit to the map floors or `mapData.js`. See `docs/game-switch-map-core.md`.
+
 ## Architecture: How Everything Connects
 
 ```
@@ -32,6 +37,8 @@ COMIC STRUCTURE (content.js)
               └── Game (iframe)
                     └── Switch game     → docs/game-switch.md
                           ├── Map       → docs/game-switch-map-core.md
+                          │             → docs/game-switch-map-towers.md (format and design)
+                          │             → docs/switch-map-plan/ (plan page, regenerate with render.mjs)
                           │             → docs/game-switch-map-renderer.md
                           │             → docs/game-switch-map-characters.md
                           │             → docs/game-switch-map-interactions.md
@@ -59,12 +66,14 @@ COMIC STRUCTURE (content.js)
 | Sprites data (src/sprites/*.ts) | `docs/sprites-data.md` |
 | Centerpiece (all content types, GameEmbed) | `docs/centerpiece.md` |
 | Reader JS (reader.js, options.js, progress.js) | `docs/reader-js.md` |
-| Switch game overview + orchestration | `docs/game-switch.md` |
-| Map: core, AI, audio, rooms | `docs/game-switch-map-core.md` |
+| Switch game overview, orchestration, file map for the whole game | `docs/game-switch.md` |
+| Map: towers design and ASCII format (`buildMap()` contract) | `docs/game-switch-map-towers.md` |
+| Map: floors, AI, audio, stairs, map checker (`map/checkMap*.mjs`) | `docs/game-switch-map-core.md` |
+| Map: plan page (`docs/switch-map-plan/`, regenerate with `render.mjs`) | `docs/switch-map-plan/` |
 | Map: canvas renderer, camera, bitmapFont | `docs/game-switch-map-renderer.md` |
 | Map: characters, GameState, save/load | `docs/game-switch-map-characters.md` |
 | Map: interactions, chests, triggers | `docs/game-switch-map-interactions.md` |
-| Map: quest system | `docs/game-switch-map-quests.md` |
+| Map: quest system (steps, checks, quest log) | `docs/game-switch-map-quests.md` |
 | Map: mini-games, ending sequence | `docs/game-switch-map-minigames.md` |
 | Battle: orchestrator, state, AI, audio | `docs/game-switch-battle-core.md` |
 | Battle: combat engine, stats, turns | `docs/game-switch-battle-combat.md` |
@@ -72,7 +81,7 @@ COMIC STRUCTURE (content.js)
 | Battle: UI, input, text renderer | `docs/game-switch-battle-ui.md` |
 | Battle: animations, effects CSS | `docs/game-switch-battle-animations.md` |
 | Dialogue: orchestrator, engine, portraits | `docs/game-switch-dialogue-core.md` |
-| Dialogue: conversation trees, content | `docs/game-switch-dialogue-content.md` |
+| Dialogue: talk, switch and encounter lines | `docs/game-switch-dialogue-content.md` |
 
 ## Adding a New Game
 
