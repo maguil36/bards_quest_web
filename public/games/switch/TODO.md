@@ -6,8 +6,8 @@
 3. ~~fill in map with chests~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
 4. ~~fill in map with encounters~~ DONE: see map/mapData.js (check with `node map/checkMap.mjs`)
 ~~5. create a failure ending, it should be the same as victors incomplete ending~~ DONE: a battle defeat now plays the Victor swap ending (battleController.js calls EndingManager.triggerFailureEnding) with a Start again button
-6. Fix up the map quests
-7. Implement map quest logic and checks 
+6. ~~Fix up the map quests~~ DONE: every quest step is implemented and reachable (checkMap audits quest items and true needs); party plates work via the party system (F/TAB)
+7. ~~Implement map quest logic and checks~~ DONE: all checkTypes implemented; boss-entered, bullseye score and unlock-message gaps fixed
 ~~8. Implement alternative ending check~~ DONE: EndingManager.checkEndingType() returns 'complete' if read/2/1 was visited (progress:visited-series-1, written by reader.js)
 9. ~~Fix bug when switching old character becomes a block~~ FIXED: ghost NPC sprite now uses sprites.characters[id] fallback so the starting character renders correctly instead of as a colored block
 10. ~~Fix quests to be backward compatiable if you have already completed their prerequists but haven't progressed far enough to meet that prequesite.~~ FIXED
@@ -57,22 +57,22 @@
 ~~Fix fraymotif stat effects giving no feedback: a stat fraymotif logged to the internal battle log only, so the player saw no change. Now shows the stat line (ATK +2 etc.) like strife status moves; verified every stat fraymotif changes the stage it names~~ FIXED
 1. ~~Re-balance current combat~~ FIXED: weapon, enemy HP/heal and bomb tuning so every character beats guards (100%), agents (89-100%), archagents (~70-99%) and bosses land ~45-75% (headless sim, scratchpad `combat/sim2.mjs`); also fixed Light Destroyer never doubling damage, Chloe's heal never running, no-charge ANTHEM ending the turn
 2. Add in more animations for combat
-3. Fraymotif bar for within fraymotif UI
+3. ~~Fraymotif bar for within fraymotif UI~~ FIXED: fraymotif menu shows the real charge bar (current/1000) from battleUI.js renderFragmotifMeter
 4. Draw sprites to fight one another
 5. ~~Add in victory sound, and add in victory text~~ FIXED
-6. Fix the text display for battling
+6. ~~Fix the text display for battling~~ FIXED: battle log types out at the map dialogue speed (40 chars/sec), wraps to the log width, SPACE or a click finishes the line (battleTextRenderer.js typeTick/finishTyping)
 7. Draw additional strife option boxes
 8. Alchamy UI for Isabela
 9. ~~Fix bug for shinning effect~~ FIXED: shine was measuring .actions bounding rect while mid-animation (fired at 3200ms, slide-in finishes at 3300ms); now fires at 3400ms, uses #combatUI containerRect.left+20 and hardcoded 227px button width
 10. ~~Fix sequence for multi attack attacks~~ FIXED: each hit now shows "Hit for X damage!" (white), then summary "MOVENAME hit N times for X damage!" (green), matching Pokemon style; HP bar now stays at pre-attack value on initial message then drops incrementally per hit via updateCombatData snapshot before addLogMessage
-11. Add tool tips for each strife option
-12. Clean up Fraymotif UI
+11. ~~Add tool tips for each strife option~~ FIXED: hover and keyboard focus show the option tooltip (battleUI.js showTooltipForButton, battleUIInput.js updateButtonFocus); AVENGE and Opal and Isabela ANTHEM text corrected in battleCombatData.js
+12. ~~Clean up Fraymotif UI~~ FIXED: menu is a left panel that fits the battle box, locked moves are dimmed with a visible not-enough-charge notice, duplicate dead background method removed
 13. ~~AI for enemies~~ FIXED: `battleAI.js` `pickEnemyMoveIndex` picks by weighted random (`aiWeight` per move); damage moves get stronger when the player is under 35% HP, stat moves are skipped once a stat is raised or lowered two stages, heals fire when low (bosses heal earlier), and all enemy turns route through it
 14. ~~Give enemies attacks/balance them~~ FIXED: each enemy type has a 3-4 move set (`ENEMY_MOVES`); tuned with item 1's rebalance (see scratchpad sim results)
 15. ~~Additional fixes for combat bugs (ex fraymotifs not increasing stats)~~ FIXED: stat fraymotifs were changing stages correctly but never expired and never showed a message; both fixed (see entries above)
-16. perminate method to see stat changes, status effects
-17. Fix battle text so that it scrolls like regular text
+16. ~~perminate method to see stat changes, status effects~~ FIXED: stat stage and status badges with turns left sit beside both sides (battleUI.js renderBattlerBadges), visible even when the player HP bar is hidden
+17. ~~Fix battle text so that it scrolls like regular text~~ FIXED: same typewriter as item 6; log scrolls to the newest line as it types and battle timers still auto-advance
 18. Godtiers obtain fraymotifs x2 faster
-19. Fraymotif UI broken?
-20. Fraymotif UI names much larger, hover over tooltip will convay  everything.
+19. ~~Fraymotif UI broken?~~ FIXED: fraymotif menu no longer overflows the battle box, and an ability can no longer be clicked with no visible result (see item 12)
+20. ~~Fraymotif UI names much larger, hover over tooltip will convay  everything.~~ FIXED: names drawn at 1.75x (was 0.6x); cost, type, power and description are in the hover tooltip
 21. ~~Fraymotifs broken status effects not working, nor are special abilities from fraymotifs (ex: painsplit, fire vortex, ect)~~ FIXED: defenseDouble/regeneration/residualDamage now processed in handleEndOfTurn; vein_vibrato negativeStats now correctly targets enemy; blinding_bolero accuracyLowerAndFlinch now fires as secondary effect; Isabela endTurnHeal ability key casing fixed

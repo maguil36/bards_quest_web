@@ -80,6 +80,9 @@ export class BattleUIInput {
         btn.style.boxShadow = 'none';
       }
     });
+
+    // Keyboard focus and hover both show the focused option's tooltip.
+    this.battleUI.showTooltipForButton(buttons[this.battleUI.focusedButtonIndex]);
   }
 
   cleanup() {

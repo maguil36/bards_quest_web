@@ -430,7 +430,7 @@ const STRIFE_OPTIONS = {
     { id: 'alternate', name: 'ALTERNATE', category: 'item', tooltip: 'Swap weapon in strife deck.' },
     { id: 'antagonize', name: 'ANTAGONIZE', category: 'status', tooltip: '+2 ATK for you, +1 ATK for enemy for 4 turns.' },
     { id: 'abuse', name: 'ABUSE', category: 'status', tooltip: 'Decrease enemy DEF by 1 stage for 4 turns.' },
-    { id: 'avenge', name: 'AVENGE', category: 'damage', tooltip: 'x2 damage. Lower your DEF and SP.DEF by 1 stage for 4 turns.' },
+    { id: 'avenge', name: 'AVENGE', category: 'damage', tooltip: 'Hits 2-5 times at 0.5x power each. Lowers enemy Sp. Def by 1 stage for 4 turns.' },
     { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 1000 charge).' }
   ],
   opal: [
@@ -453,7 +453,7 @@ const STRIFE_OPTIONS = {
     { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
     { id: 'aggress', name:'AGGRESS', category: 'status', tooltip: '+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.' },
     { id: 'ameliorate', name: 'AMELIORATE', category: 'combat', tooltip: 'Removes all negative stages' },
-    { id: 'avoid', name: 'AVOID', category: 'status', tooltip: '+1 evasion for 4 turns.' },
+    { id: 'avoid', name: 'AVOID', category: 'status', tooltip: '+1 evasion for 4 turns. Enemy hit chance is multiplied by 0.67 while it lasts.' },
     { id: 'adjudge', name: 'ADJUDGE', category: 'damage', tooltip: 'Removes -1 priority on animal companion weapon.' },
     { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 1000 charge).' }
   ],
@@ -471,7 +471,7 @@ const STRIFE_OPTIONS = {
     { id: 'alchemize', name: 'ALCHEMIZE', category: 'item', tooltip: 'Spend grist for stat boosts or quest weapon.' },
     { id: 'analyze', name: 'ANALYZE', category: 'status', tooltip: '+1 critical hit ratio for 4 turns.' },
     { id: 'assault', name: 'ASSAULT', category: 'damage', tooltip: '1.5x power, -1 speed for 4 turns.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 300 charge).' }
+    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 1000 charge).' }
   ],
   austine: [
     { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
@@ -568,7 +568,7 @@ const STRIFE_CATEGORIES = {
 
 
 const ABILITIES = {
-  opal: { name: 'Teleport', effect: 'evasionBoost', value: 1, description: '10% less likely to be hit' },
+  opal: { name: 'Teleport', effect: 'evasionBoost', value: 1, description: 'Starts each battle at +1 evasion (enemy hit chance x0.67 for the whole battle)' },
   tyson: { name: 'Doomed', effect: 'noCrits', description: 'Prevents critical hits' },
   nicholas: { name: 'Light Destroyer', effect: 'lowAccuracyHighDamage', description: 'Doubles damage when using rifle weapon, but halves accuracy' },
   alexis: { name: 'Adaptation', effect: 'defenseOnHit', description: 'Everytime hit by physical damage increase def by 1 stage, every time hit by special damage increase sp.def by 1 stage' },

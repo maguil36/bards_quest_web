@@ -2,6 +2,23 @@ import { BattleUIInput } from './battleUIInput.js';
 import { ASPECT_COLORS, CHARACTER_ASPECTS, getCharacterAspect, getAspectColor } from '../constants.js';
 import { getFraymotifAbilities, getFraymotifBackground } from './battleFraymotifData.js';
 
+const escapeHtml = (value) => String(value)
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+
+const STAT_BADGE_LABELS = {
+  attack: 'ATK',
+  defense: 'DEF',
+  specialAttack: 'SP.ATK',
+  specialDefense: 'SP.DEF',
+  speed: 'SPD',
+  accuracy: 'ACC',
+  evasion: 'EVA'
+};
+
 class BattleUI {
   constructor(gameState) {
     this.gameState = gameState;
@@ -20,6 +37,8 @@ class BattleUI {
     this.cooldownDuration = 4500;
 
     this.textRenderer = new BattleTextRenderer();
+    this.textRenderer.onTypeUpdate = (index) => this.refreshBattleLog(index);
+    this.fraymotifNotice = '';
     this.animations = new BattleAnimations();
     this.inputHandler = new BattleUIInput(this);
 
@@ -57,6 +76,24 @@ class BattleUI {
       if (e.key === 'Escape' && this.currentPhase === 'menu') {
         this.currentPhase = 'selecting';
         this.render();
+      }
+    });
+
+    // Capture phase: SPACE finishes a line that is still typing before the
+    // wait-for-input and strife keyboard handlers see the same press.
+    document.addEventListener('keydown', (e) => {
+      if (!this.isVisible || e.repeat) return;
+      if ((e.key === ' ' || e.key === 'Spacebar') && this.textRenderer.isTyping()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        this.textRenderer.finishTyping();
+      }
+    }, true);
+
+    // Clicking the battle log finishes the line that is typing.
+    this.container.addEventListener('click', (e) => {
+      if (e.target.closest && e.target.closest('.battle-log') && this.textRenderer.isTyping()) {
+        this.textRenderer.finishTyping();
       }
     });
   }
@@ -112,6 +149,7 @@ class BattleUI {
       <div class="battle-screen" style="position: relative; width: 100%; height: 100%; display: flex; flex-direction: column;">
         ${this.renderActionPanel(player, aspectColor)}
         ${this.currentPhase !== 'fraymotif' ? this.renderBattleField(player, enemy, aspectColor) : this.renderFragmotifBackground(player, aspectColor)}
+        ${this.renderTooltipElement(aspectColor)}
       </div>
     `;
 
@@ -290,10 +328,10 @@ class BattleUI {
               margin-top: 3px;
               text-align: center;
             "></div>
-
-            ${this.renderStatusEffects(enemy)}
           </div>
         </div>
+
+        ${this.renderBattlerBadges(enemy, 'enemy')}
 
         <!-- Player Sprite (Always Visible) -->
         <div class="player-sprite-container" style="
@@ -379,73 +417,154 @@ class BattleUI {
               text-align: center;
               display: none;
             "></div>
+      </div>
 
-            ${this.renderStatusEffects(player)}
+        ${this.renderBattlerBadges(player, 'player')}
       </div>
     `;
   }
 
-  renderFragmotifBackground(player, aspectColor) {
-    const heroAspect = getCharacterAspect(player?.id);
-
+  renderTooltipElement(aspectColor) {
     return `
-      <div style="
-        flex: 1;
-        background-image: url('/games/switch/images/battleUI/fraymotifs/fraymotif_${heroAspect}.png');
-        background-size: contain;
-        background-position: center;
-        background-repeat: no-repeat;
-        background-color: #000;
+      <div id="battleTooltip" style="
+        position: absolute;
+        display: none;
+        z-index: 40;
+        pointer-events: none;
+        width: 260px;
+        box-sizing: border-box;
+        padding: 8px 10px;
+        background: #000;
+        border: 2px solid ${aspectColor};
+        color: #fff;
+        font: 9px/15px 'Press Start 2P', monospace;
+        white-space: pre-line;
       "></div>
     `;
   }
-  
-  renderStatusEffects(battler) {
-    const effects = Object.keys(battler.statusEffects || {});
-    if (effects.length === 0) return '';
-    
+
+  // Stage changes (with turns left) and status effects, shown beside each HP panel.
+  // Lives outside the HP panel so it stays visible when the panel is hidden at full HP.
+  renderBattlerBadges(battler, side) {
+    if (!battler) return '';
+
+    const badges = [];
+    const modifiers = battler.stageModifiers || [];
+
+    Object.entries(battler.stages || {}).forEach(([stat, value]) => {
+      if (!value) return;
+
+      const label = STAT_BADGE_LABELS[stat] || stat.toUpperCase();
+      const timed = modifiers.filter(mod => mod.stat === stat);
+      const turns = timed.length ? Math.max(...timed.map(mod => mod.turnsRemaining)) : null;
+      const shown = Number.isInteger(value) ? value : value.toFixed(1);
+      const sign = value > 0 ? '+' : '';
+      const suffix = turns !== null ? ` ${turns}T` : '';
+
+      badges.push({
+        text: `${label} ${sign}${shown}${suffix}`,
+        color: value > 0 ? '#2e7dd7' : '#9c27b0'
+      });
+    });
+
+    Object.entries(battler.statusEffects || {}).forEach(([key, effect]) => {
+      const turns = effect && Number.isFinite(effect.turnsLeft) ? ` ${effect.turnsLeft}T` : '';
+      badges.push({
+        text: `${key.replace(/([A-Z])/g, ' $1').toUpperCase()}${turns}`,
+        color: '#c2185b'
+      });
+    });
+
+    if (badges.length === 0) return '';
+
+    const anchor = side === 'enemy'
+      ? 'right: 156px; align-items: flex-end;'
+      : 'left: 156px; align-items: flex-start;';
+
     return `
-      <div class="status-effects" style="
-        margin-top: 8px;
+      <div class="battler-badges battler-badges-${side}" style="
+        position: absolute;
+        bottom: 20px;
+        ${anchor}
+        z-index: 9;
         display: flex;
+        flex-direction: column;
         gap: 4px;
-        flex-wrap: wrap;
+        max-width: 200px;
       ">
-        ${effects.map(effect => `
+        ${badges.map(badge => `
           <span style="
-            background: #ff00ff;
-            color: white;
-            padding: 2px 6px;
-            border-radius: 3px;
-            font-size: 10px;
-            text-transform: uppercase;
-          ">
-            ${effect}
-          </span>
+            background: ${badge.color};
+            color: #fff;
+            padding: 3px 6px;
+            font: 8px/12px 'Press Start 2P', monospace;
+            white-space: nowrap;
+            border: 1px solid #000;
+          ">${escapeHtml(badge.text)}</span>
         `).join('')}
       </div>
     `;
   }
-  
+
+  getFraymotifTooltip(ability, charge) {
+    const categoryLabels = { physical: 'Physical', special: 'Special', status: 'Status' };
+    const category = categoryLabels[ability.category] || ability.category || 'Move';
+    const lines = [
+      ability.name.toUpperCase(),
+      `Cost: ${ability.cost} charge`,
+      `Type: ${category}`,
+      `Power: ${this.describeFraymotifPower(ability)}`,
+      ability.description
+    ];
+    if (charge !== undefined) {
+      lines.push(charge >= ability.cost ? 'Ready to use' : `Need ${ability.cost - charge} more charge`);
+    }
+    return lines.join('\n');
+  }
+
+  describeFraymotifPower(ability) {
+    const power = ability.power;
+    if (!power) return 'none';
+
+    switch (power.type) {
+      case 'weapon':
+        return `${power.multiplier}x weapon power`;
+      case 'fixed':
+        return `${power.amount} flat damage`;
+      case 'damageScaling':
+        return `${power.multiplier}x scaled damage`;
+      case 'animalCompanion':
+        return `${power.multiplier}x companion damage`;
+      default:
+        return power.multiplier ? `${power.type} ${power.multiplier}x` : power.type;
+    }
+  }
+
+  // Charge bar for the fraymotif menu (charge is capped at 1000).
   renderFragmotifMeter(player) {
-    const fraymotifCharge = 65;
-    
+    const charge = Math.max(0, Math.min(1000, player?.fraymotifCharge || 0));
+    const percent = (charge / 1000) * 100;
+
     return `
-      <div class="fraymotif-meter" style="
-        margin-top: 8px;
-      ">
-        <div style="font-size: 10px; color: #ffd700; margin-bottom: 2px;">
-          FRAYMOTIF CHARGE
+      <div class="fraymotif-meter" style="width: 100%; box-sizing: border-box;">
+        <div style="
+          display: flex;
+          justify-content: space-between;
+          font: 9px 'Press Start 2P', monospace;
+          color: #ffd700;
+          margin-bottom: 6px;
+        ">
+          <span>CHARGE</span>
+          <span>${charge}/1000</span>
         </div>
         <div style="
           background: #222;
-          border: 1px solid #ffd700;
-          border-radius: 3px;
-          height: 8px;
+          border: 2px solid #ffd700;
+          height: 14px;
           overflow: hidden;
         ">
           <div style="
-            width: ${fraymotifCharge}%;
+            width: ${percent}%;
             height: 100%;
             background: linear-gradient(90deg, #ffd700 0%, #ffed4e 100%);
             transition: width 0.3s ease-out;
@@ -454,7 +573,42 @@ class BattleUI {
       </div>
     `;
   }
-  
+
+  showTooltipForButton(button) {
+    const tip = this.container?.querySelector('#battleTooltip');
+    const frameEl = this.container?.querySelector('.battle-screen');
+    const text = button?.dataset?.tooltip;
+    if (!tip || !frameEl || !text) {
+      this.hideTooltip();
+      return;
+    }
+
+    tip.textContent = text;
+    tip.style.display = 'block';
+
+    const frame = frameEl.getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    const tipWidth = tip.offsetWidth;
+    const tipHeight = tip.offsetHeight;
+
+    // Prefer the right of the button; flip to the left when there is no room.
+    // In the fraymotif menu the tip sits beside the whole panel so it never covers the other names.
+    const anchor = button.closest('.fraymotif-panel')?.getBoundingClientRect() || rect;
+    let left = anchor.right - frame.left + 10;
+    if (left + tipWidth > frame.width - 8) {
+      left = Math.max(8, anchor.left - frame.left - tipWidth - 10);
+    }
+    const top = Math.max(8, Math.min(rect.top - frame.top + (rect.height - tipHeight) / 2, frame.height - tipHeight - 8));
+
+    tip.style.left = `${left}px`;
+    tip.style.top = `${top}px`;
+  }
+
+  hideTooltip() {
+    const tip = this.container?.querySelector('#battleTooltip');
+    if (tip) tip.style.display = 'none';
+  }
+
   renderActionPanel(player, aspectColor) {
     if (this.currentPhase === 'intro' || this.currentPhase === 'selecting') {
       return this.renderMainMenu(aspectColor);
@@ -475,51 +629,40 @@ class BattleUI {
 
   renderFragmotifSelection(player, aspectColor) {
     const fraymotifAbilities = getFraymotifAbilities(player.id);
+    const charge = player.fraymotifCharge || 0;
+    const notice = this.fraymotifNotice || '';
 
+    // Names are drawn to canvas after insertion, like the other menus.
     setTimeout(() => {
       fraymotifAbilities.forEach((ability, index) => {
         const abilityButton = document.querySelector(`[data-fraymotif-index="${index}"]`);
         if (abilityButton) {
           abilityButton.innerHTML = '';
-
-          const container = document.createElement('div');
-          container.style.cssText = 'display: flex; flex-direction: column; gap: 4px; padding: 8px; background: rgba(0,0,0,0.7); border: 2px solid #ffd700; border-radius: 4px; min-width: 300px;';
-
-          const nameCanvas = this.createPixelatedText(ability.name, {
-            color: '#ffd700',
+          const canvas = this.createPixelatedText(ability.name, {
+            color: charge >= ability.cost ? '#ffd700' : '#888',
             bgColor: 'transparent',
             shadowColor: null,
             shadowOffset: 0,
-            scale: 0.6,
+            scale: 1.75,
             dilate: false,
             baseFontSize: 14
           });
-          container.appendChild(nameCanvas);
-
-          const descCanvas = this.createPixelatedText(ability.description, {
-            color: '#ffffff',
-            bgColor: 'transparent',
-            shadowColor: null,
-            shadowOffset: 0,
-            scale: 0.4,
-            dilate: false,
-            baseFontSize: 14
-          });
-          container.appendChild(descCanvas);
-
-          abilityButton.appendChild(container);
+          // Long names shrink to fit the button instead of overflowing it.
+          canvas.style.maxWidth = '100%';
+          canvas.style.height = 'auto';
+          abilityButton.appendChild(canvas);
         }
       });
 
       const backButton = document.querySelector('.fraymotif-back-button');
       if (backButton) {
         backButton.innerHTML = '';
-        const canvas = this.createPixelatedText('BACK TO STRIFE', {
+        const canvas = this.createPixelatedText('< BACK TO STRIFE', {
           color: '#ffffff',
           bgColor: 'transparent',
           shadowColor: null,
           shadowOffset: 0,
-          scale: 0.6,
+          scale: 1.5,
           dilate: false,
           baseFontSize: 14
         });
@@ -530,36 +673,56 @@ class BattleUI {
     }, 0);
 
     return `
-      <div style="
+      <div class="fraymotif-panel" style="
         position: absolute;
-        left: 35%;
-        top: 60%;
-        transform: translate(-50%, -50%);
+        left: 16px;
+        top: 140px;
+        width: 384px;
+        box-sizing: border-box;
+        padding: 10px 12px;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 6px;
+        background: rgba(0,0,0,0.85);
+        border: 3px solid #ffd700;
         z-index: 10;
       ">
-        ${fraymotifAbilities.map((ability, index) => `
-          <button class="fraymotif-ability-button" data-fraymotif-index="${index}" style="
-            background: transparent;
-            border: none;
-            padding: 0;
-            cursor: pointer;
-            transition: all 0.2s;
-            display: block;
-          ">
-          </button>
-        `).join('')}
+        ${this.renderFragmotifMeter(player)}
+
+        ${fraymotifAbilities.map((ability, index) => {
+          const ready = charge >= ability.cost;
+          return `
+            <button class="fraymotif-ability-button" data-fraymotif-index="${index}" data-tooltip="${escapeHtml(this.getFraymotifTooltip(ability, charge))}" style="
+              background: ${ready ? 'rgba(255,215,0,0.08)' : 'rgba(255,255,255,0.03)'};
+              border: 2px solid ${ready ? '#ffd700' : '#555'};
+              padding: 4px 10px;
+              min-height: 36px;
+              box-sizing: border-box;
+              width: 100%;
+              cursor: pointer;
+              text-align: left;
+              display: flex;
+              align-items: center;
+              opacity: ${ready ? 1 : 0.6};
+              transition: all 0.2s;
+            "></button>
+          `;
+        }).join('')}
+
+        <div class="fraymotif-notice" style="
+          min-height: 12px;
+          font: 9px 'Press Start 2P', monospace;
+          color: #ff6b6b;
+        ">${escapeHtml(notice)}</div>
+
         <button class="fraymotif-back-button" style="
           background: transparent;
           border: none;
-          padding: 8px;
+          padding: 4px 0;
           cursor: pointer;
           display: block;
-          margin-top: 10px;
-        ">
-        </button>
+          text-align: left;
+        "></button>
       </div>
     `;
   }
@@ -701,7 +864,7 @@ class BattleUI {
         z-index: 10;
       ">
         ${buttons.map(btn => `
-          <button class="action-button" data-action="${btn.id}" style="
+          <button class="action-button" data-action="${btn.id}" data-tooltip="${escapeHtml(btn.description || '')}" style="
             background: transparent;
             border: none;
             padding: 0;
@@ -909,25 +1072,9 @@ class BattleUI {
   }
   
   renderBattleLog() {
-    const messagesHTML = this.battleMessages.map(msg => {
-      const color = typeof msg === 'string' ? '#0f0' : (msg.color || '#0f0');
-      const text = typeof msg === 'string' ? msg : msg.text;
-
-      const canvas = this.textRenderer.bitmapFont.renderText(
-        text,
-        color,
-        null,
-        null,
-        1,
-        2,
-        false,
-        14
-      );
-
-      const dataURL = canvas.toDataURL();
-
-      return `<div style="margin-bottom: 8px; line-height: 0;"><img src="${dataURL}" style="image-rendering: pixelated; display: block;" /></div>`;
-    }).join('');
+    const messagesHTML = this.battleMessages
+      .map((msg, index) => this.renderLogMessageHTML(msg, index))
+      .join('');
 
     return `
       <div class="battle-log" style="
@@ -945,7 +1092,57 @@ class BattleUI {
       </div>
     `;
   }
-  
+
+  // One log message as wrapped pixel lines. Only the first `typed` characters are drawn.
+  renderLogMessageHTML(msg, index) {
+    const entry = typeof msg === 'string' ? { text: msg, color: '#0f0', typed: msg.length } : msg;
+    const color = entry.color || '#0f0';
+    const maxWidth = Math.max(100, (this.container?.clientWidth || 700) - 40);
+    const lines = this.textRenderer.getLogLines(entry, maxWidth);
+
+    let offset = 0;
+    const linesHTML = lines.map(line => {
+      const shown = Math.max(0, Math.min(line.length, entry.typed - offset));
+      offset += line.length;
+      if (shown === 0) return '';
+
+      const canvas = this.textRenderer.bitmapFont.renderText(
+        line.slice(0, shown),
+        color,
+        null,
+        null,
+        1,
+        2,
+        false,
+        14
+      );
+      return `<img src="${canvas.toDataURL()}" style="image-rendering: pixelated; display: block;" />`;
+    }).join('');
+
+    return `<div class="battle-log-msg" data-log-index="${index}" style="margin-bottom: 8px; line-height: 0;">${linesHTML}</div>`;
+  }
+
+  // Redraws the typing message (index) or, with null, the whole log. Does not re-render the
+  // battle UI, so the button cooldown is not restarted on every typed character.
+  refreshBattleLog(index = null) {
+    const logContent = document.getElementById('combatLogContent');
+    if (!logContent) return;
+
+    if (index === null) {
+      logContent.innerHTML = this.battleMessages
+        .map((msg, i) => this.renderLogMessageHTML(msg, i))
+        .join('');
+    } else {
+      const existing = logContent.querySelector(`[data-log-index="${index}"]`);
+      const msg = this.battleMessages[index];
+      if (!existing || !msg) return;
+      existing.outerHTML = this.renderLogMessageHTML(msg, index);
+    }
+
+    const scroller = logContent.parentElement;
+    if (scroller) scroller.scrollTop = scroller.scrollHeight;
+  }
+
   attachMoveHandlers() {
     if (!this.container) {
       console.warn('attachMoveHandlers: container is null or undefined');
@@ -988,7 +1185,8 @@ class BattleUI {
       });
 
       button.addEventListener('mouseleave', (e) => {
-        // Keep the focus on this button for keyboard nav continuity
+        // Keep the focus on this button for keyboard nav continuity; only the tooltip goes.
+        this.hideTooltip();
       });
     });
 
@@ -996,13 +1194,15 @@ class BattleUI {
     fraymotifButtons.forEach(button => {
       button.addEventListener('click', (e) => {
         const abilityIndex = parseInt(e.currentTarget.dataset.fraymotifIndex);
-        const fraymotifCharge = this.combatData?.player?.fraymotifCharge || 0;
+        const player = this.combatData?.player;
+        const fraymotifCharge = player?.fraymotifCharge || 0;
+        const ability = getFraymotifAbilities(player?.id)[abilityIndex];
 
-        if (!isNaN(abilityIndex)) {
-          if (fraymotifCharge >= 1000) {
+        if (!isNaN(abilityIndex) && ability) {
+          if (fraymotifCharge >= ability.cost) {
             this.handleFragmotifSelection(abilityIndex);
           } else {
-            this.commandPrompt = `==> Not enough charge! (${fraymotifCharge}/1000)`;
+            this.fraymotifNotice = `Not enough charge (${fraymotifCharge}/${ability.cost})`;
             this.render();
           }
         }
@@ -1018,7 +1218,7 @@ class BattleUI {
       });
 
       button.addEventListener('mouseleave', (e) => {
-        // Keep the focus on this button for keyboard nav continuity
+        this.hideTooltip();
       });
     });
 
@@ -1076,6 +1276,7 @@ class BattleUI {
       fraymotifBackButton.addEventListener('click', () => {
         this.currentPhase = 'selecting';
         this.commandPrompt = '==> What will you do?';
+        this.fraymotifNotice = '';
         this.render();
       });
 
@@ -1096,8 +1297,10 @@ class BattleUI {
 
 
   showFraymotifUI() {
+    this.focusedButtonIndex = 0;
     this.currentPhase = 'fraymotif';
     this.commandPrompt = '==> Choose a FRAYMOTIF...';
+    this.fraymotifNotice = '';
     this.render();
   }
 

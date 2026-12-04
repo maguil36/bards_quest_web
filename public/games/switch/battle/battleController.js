@@ -281,6 +281,15 @@ export class BattleController {
                 return;
             }
 
+            // Tyson's ABSCOND resets the fight the same way (it used to say "Fled from battle!" and carry on).
+            if (action === 'abscond' && result.abscond && result.success && this.game) {
+                this.battleUI.addLogMessage(`${playerName} used ABSCOND and flees!`, '#0f0');
+                this.battleUI.commandPrompt = `==> ${playerName} uses his TIME powers to RESET!`;
+                this.battleUI.render();
+                setTimeout(() => this.apparateOut(player.id), 1500);
+                return;
+            }
+
             // An option that could not be used (ANTHEM without charge, ACTIVATE with no bombs, ...) must not
             // cost the turn: say why and give the menu back.
             if (!result.success && !result.openFraymotif) {
