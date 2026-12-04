@@ -182,18 +182,18 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 | west3 | shieldOfValor (boulder onto plate, `boulder: true`) | | |
 | west3 | grist behind growth | chloe | |
 | west4 | heroicSword | alexis | |
-| west5 | necessary_item, restrictedTo tyson | chloe, tyson | |
+| west5 | necessary_item, restrictedTo tyson | alexis, chloe, tyson | |
 | west5 | healingTool | chloe | |
 | east3 | zillian_zillium, restrictedTo isabela | isabela, nicholas | |
-| east4 | guidebook, restrictedTo nicholas | nicholas | |
+| east4 | guidebook, restrictedTo nicholas | isabela, nicholas | |
 | east4 | opalMap, austineMap (requiresPuzzle, restrictedTo opal + austine) | | |
-| east4 | grist behind a seal | austine | |
-| skia | queen_map, restrictedTo austine | austine | yes |
-| skia | finalWeapon, restrictedTo isabela | isabela, alexis | |
+| east4 | grist behind a seal | austine, isabela | |
+| skia | queen_map, restrictedTo austine | austine, alexis, tyson, isabela | yes |
+| skia | finalWeapon, restrictedTo isabela | austine, alexis, tyson, isabela | |
 
 **Pet wing (base2).** The lost pet is a character, not an item, so it has no chest. Its cell `p` (cols 20-21, rows 1-3) sits behind the gate `G` at (19,2), opened by a boulder on the plate `P` at (14,2). The way out runs past the guard `E` at (18,2), through the plate room, the two holes `H` at (10,3) and (11,3) (boulders fill them), the boulder room, and the door gap `o` at (5,5)-(5,6) (Isabela fills it). The reset stone `Z` at (2,5) puts the boulders and holes back. `checkMap.mjs` solves the boulder puzzle with a search (`analyseHoleFloor`) and checks that the pet walks out only with Isabela and only once the holes are filled.
 
-Stairs: base2 → west3 and base2 → east3 need nothing. west3 → west4 needs alexis. west4 → west5 needs alexis and a party. east3 → east4 needs isabela. east4 → skia needs tyson (west4 lever `westMiasmaLever` opens one of the gate's signals) and austine (a seal next to the gate).
+Stairs: base2 → west3 and base2 → east3 need nothing. west3 → west4 needs alexis. west4 → west5 needs alexis and a party. east3 → east4 needs isabela. east4 → skia needs austine, alexis, tyson and isabela (tyson via the west4 lever `westMiasmaLever`, which opens one of the gate's signals; austine via a seal next to the gate).
 
 Bosses: `hb` on west3, `cd` on west5, `ss` on east4, `dd` on skia.
 

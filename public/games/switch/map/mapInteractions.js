@@ -574,66 +574,7 @@ export class MapInteractions {
             return;
         }
 
-        this.checkItemPickup(x, y);
         this.handleClickAbility(x, y);
-    }
-
-    checkItemPickup(x, y) {
-        const worldX = x + this.game.camera.x;
-        const worldY = y + this.game.camera.y;
-
-        for (const itemId in this.game.gameState.gameItems) {
-            const item = this.game.gameState.gameItems[itemId];
-            if (item.found || !item.position) continue;
-
-            const dx = worldX - item.position.x;
-            const dy = worldY - item.position.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-
-            if (distance < 40) {
-                this.game.gameState.gameItems[itemId].found = true;
-                this.game.gameState.addToInventory(this.game.gameState.currentCharacter, itemId);
-                this.game.showFloatingText(item.position.x - this.game.camera.x, item.position.y - this.game.camera.y, `Found ${itemName(itemId)}!`, '#FFD700');
-                this.game.updateInventoryUI();
-                this.game.updateQuestUI();
-                this.game.gameState.save();
-                return;
-            }
-        }
-    }
-
-    checkForItemPickups() {
-        if (!this.game.gameState || !this.game.gameState.gameItems) return;
-
-        const playerCenterX = this.game.player.x + this.game.player.width / 2;
-        const playerCenterY = this.game.player.y + this.game.player.height / 2;
-        const pickupDistance = 40;
-
-        for (const [itemId, itemData] of Object.entries(this.game.gameState.gameItems)) {
-            if (!itemData.collected) {
-                const dx = playerCenterX - (itemData.x + 16);
-                const dy = playerCenterY - (itemData.y + 16);
-                const distance = Math.hypot(dx, dy);
-
-                if (distance < pickupDistance) {
-                    this.game.gameState.pickupItem(itemId);
-                    this.game.updateInventoryUI();
-
-                    if (this.game.questLogic) {
-                        this.game.questLogic.autoCompleteHistoricalActions('austine');
-                        this.game.questLogic.autoCompleteHistoricalActions('isabela');
-                        this.game.questLogic.autoCompleteHistoricalActions('alexis');
-                        this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-                        this.game.questLogic.autoCompleteHistoricalActions('tyson');
-                        this.game.questLogic.autoCompleteHistoricalActions('chloe');
-                        this.game.questLogic.autoCompleteHistoricalActions('opal');
-                        this.game.questLogic.autoCompleteHistoricalActions('victor');
-                    }
-
-                    this.game.updateQuestUI();
-                }
-            }
-        }
     }
 
     checkCollision(x, y, width, height, excludeAgent = null) {

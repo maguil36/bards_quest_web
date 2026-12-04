@@ -182,6 +182,9 @@ export const CHARACTER_QUESTS = {
         description: 'Complete the mini game successfully',
         characterRequired: null,
         checkType: 'minigame',
+        // Stored as bullseyes in the last run (0-5). 5 is the mini game's own pass bar (all five targets
+        // must be bullseyes) and the same bar game.js uses to gate the switch, so the quest can't be
+        // passed by a run the game itself calls a failure.
         checkData: { score: 5 },
         unlockPlayable: 'nicholas'
       },

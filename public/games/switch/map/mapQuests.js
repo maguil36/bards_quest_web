@@ -322,6 +322,23 @@ export class MapQuests {
         return { description: questData.name, progress: progressHTML };
     }
 
+    // Why a character can't be switched to yet, as the line shown in the dialogue box.
+    // Null when the character is already switchable (or has no unlock step).
+    getUnlockRequirementMessage(characterId) {
+        const questData = CHARACTER_QUESTS[characterId];
+        const unlockIndex = questData ? questData.steps.findIndex(step => step.unlockPlayable === characterId) : -1;
+        if (unlockIndex === -1) return null;
+
+        const progress = this.getCurrentQuestStep(characterId);
+        if (progress.currentStep > unlockIndex) return null;
+
+        const blocking = questData.steps[progress.currentStep];
+        if (!blocking) return null;
+
+        const name = characterId.charAt(0).toUpperCase() + characterId.slice(1);
+        return `Finish ${name}'s quest step: ${blocking.name}.`;
+    }
+
     updateQuestUI() {
         if (!hasLoggedOnce) {
             hasLoggedOnce = true;

@@ -261,12 +261,6 @@ class GameState {
       health: 100,
       maxHealth: 100
     };
-    this.gameItems = {
-      lostAnimal: { position: { x: 550, y: 620 }, found: false },
-      nicholasNotebook: { position: { x: 800, y: 300 }, found: false },
-      blackKingCoordinates: { found: false },
-      blackQueenLocation: { found: false }
-    };
     this.playedCharacters = new Set(['opal']);
     this.miniGameScores = {
       nicholas: 0
@@ -454,18 +448,6 @@ class GameState {
     return this.inventory[characterId]?.includes(item) || false;
   }
 
-  pickupItem(itemId) {
-    const item = this.gameItems[itemId];
-    if (!item || item.found) return false;
-
-    const canPickup = this.addToInventory(this.currentCharacter, itemId);
-    if (canPickup) {
-      item.found = true;
-      return true;
-    }
-    return false;
-  }
-
   completeQuest(characterId) {
     if (!this.questProgress[characterId]) return false;
     this.questProgress[characterId].completed = true;
@@ -484,14 +466,8 @@ class GameState {
       case 'upgradeWeapon':
         return this.hasInInventory(characterId, 'finalWeapon');
 
-      case 'locateBlackQueen':
-        return this.gameItems.blackQueenLocation.found;
-
       case 'collect10Weapons':
         return this.combatStats.weaponsCollected.length >= 10;
-
-      case 'findNotebook':
-        return this.hasInInventory(characterId, 'nicholasNotebook');
 
       case 'triggerEnding':
         return true;
@@ -636,7 +612,6 @@ class GameState {
       completedQuests: Array.from(this.completedQuests),
       inventory: this.inventory,
       combatStats: this.combatStats,
-      gameItems: this.gameItems,
       playedCharacters: Array.from(this.playedCharacters),
       miniGameScores: this.miniGameScores,
       buildProgress: this.buildProgress,
@@ -692,7 +667,6 @@ class GameState {
       this.completedQuests = new Set(data.completedQuests || []);
       if (data.inventory) this.inventory = data.inventory;
       if (data.combatStats) this.combatStats = data.combatStats;
-      if (data.gameItems) this.gameItems = data.gameItems;
       this.playedCharacters = new Set(data.playedCharacters || ['opal']);
       if (data.miniGameScores) this.miniGameScores = data.miniGameScores;
       if (data.buildProgress) this.buildProgress = data.buildProgress;
@@ -760,12 +734,6 @@ class GameState {
       level: 1,
       health: 100,
       maxHealth: 100
-    };
-    this.gameItems = {
-      lostAnimal: { position: { x: 550, y: 620 }, found: false },
-      nicholasNotebook: { position: { x: 800, y: 300 }, found: false },
-      blackKingCoordinates: { found: false },
-      blackQueenLocation: { found: false }
     };
     this.playedCharacters = new Set(['opal']);
     this.miniGameScores = {

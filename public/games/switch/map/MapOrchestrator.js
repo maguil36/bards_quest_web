@@ -26,7 +26,6 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.mapWalkers.update(deltaTime);
         this.updateAgents();
         this.checkForInteractions();
-        this.checkForItemPickups();
         this.showQuestNotices();
         this.updateFloatingTexts();
         this.updateUI();
@@ -81,10 +80,6 @@ export class MapOrchestrator extends BaseOrchestrator {
 
     checkForInteractions() {
         this.mapInteractions.checkForInteractions();
-    }
-
-    checkForItemPickups() {
-        this.mapInteractions.checkForItemPickups();
     }
 
     updateFloatingTexts() {

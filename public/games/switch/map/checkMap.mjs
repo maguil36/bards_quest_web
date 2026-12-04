@@ -675,16 +675,33 @@ function checkCompletable(m) {
     }
 }
 
+// A character is truly needed for a chest or stair when everyone else (followers holding plates, as in the
+// party model) can't reach it. The checker derives that set and compares it with the declared `needs`:
+// a declared character that isn't needed fails; a needed one that isn't declared warns.
 function checkRequirements(m) {
+    const without = new Map(CHARACTERS.map(c => [c, reach(m, new Set(CHARACTERS.filter(x => x !== c)), true)]));
+    const everyone = reach(m, new Set(CHARACTERS), true);
+    const bySet = new Map(); // needed set -> reach, shared by the chests that need the same people
+    const reachWith = (chars) => {
+        const key = chars.join(',');
+        if (!bySet.has(key)) bySet.set(key, reach(m, new Set(chars), true));
+        return bySet.get(key);
+    };
     for (const { kind, obj } of allObjects(m.world)) {
         if (kind !== 'chest' && kind !== 'stair') continue;
         const i = at(m, obj);
         const label = describe(m, kind, obj);
         const reachedBy = (seen) => isReached(m, seen, kind, i);
-        for (const who of obj.needs ?? []) {
-            if (reachedBy(reach(m, new Set(CHARACTERS.filter(c => c !== who)), true))) {
-                fail(`${label} is reachable without ${who}`);
-            }
+        if (!reachedBy(everyone)) continue; // unreachable: checkCompletable reports it
+        const declared = obj.needs ?? [];
+        const needed = CHARACTERS.filter(who => !reachedBy(without.get(who)));
+        for (const who of declared) {
+            if (!needed.includes(who)) fail(`${label} is reachable without ${who}`);
+        }
+        const missing = needed.filter(who => !declared.includes(who));
+        if (missing.length) warn(`${label} needs ${missing.join(', ')} but its needs list omits them (truly needed: ${needed.join(', ') || 'nobody'})`);
+        if (!reachedBy(reachWith(needed))) {
+            warn(`${label} can't be reached by the truly needed set [${needed.join(', ')}] alone: it has more than one route`);
         }
         if (obj.party && reachedBy(reach(m, new Set(CHARACTERS), false))) {
             fail(`${label} is reachable without a party`);

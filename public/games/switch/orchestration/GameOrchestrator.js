@@ -4,6 +4,8 @@ import { BattleOrchestrator } from '../battle/BattleOrchestrator.js';
 import { DialogueOrchestrator } from '../dialogue/DialogueOrchestrator.js';
 import { CHARACTER_STATS } from '../battle/battleCombatData.js';
 
+const BOSS_TYPES = ['dd', 'ss', 'hb', 'cd'];
+
 export class GameOrchestrator extends BaseOrchestrator {
     constructor(game) {
         super();
@@ -144,6 +146,14 @@ export class GameOrchestrator extends BaseOrchestrator {
         const enemyName = agent.type || 'derseAgent';
         const pc = this.game.gameState.pendingCombat;
         const isRestore = pc && pc.agentKey === `${agent.spawnX}_${agent.spawnY}`;
+
+        // A boss counts as entered as soon as its battle starts (tyson_5), win or lose.
+        if (BOSS_TYPES.includes(enemyName)) {
+            if (!this.game.gameState.bossesEntered) {
+                this.game.gameState.bossesEntered = {};
+            }
+            this.game.gameState.bossesEntered[enemyName] = true;
+        }
 
         this.battleOrchestrator.startBattle({
             playerName: currentChar.id,
@@ -300,7 +310,7 @@ export class GameOrchestrator extends BaseOrchestrator {
                 }
 
                 if (this.game.questLogic) {
-                    const isBoss = ['dd', 'ss', 'hb', 'cd'].includes(enemyId);
+                    const isBoss = BOSS_TYPES.includes(enemyId);
                     console.log('=== CHECKING IF BOSS ===');
                     console.log('enemyId:', enemyId);
                     console.log('isBoss:', isBoss);
@@ -324,11 +334,6 @@ export class GameOrchestrator extends BaseOrchestrator {
                         console.log('isBoss:', isBoss);
                         this.game.gameState.bossesDefeated[bossKey] = true;
                         console.log('bossesDefeated object:', this.game.gameState.bossesDefeated);
-
-                        if (!this.game.gameState.bossesEntered) {
-                            this.game.gameState.bossesEntered = {};
-                        }
-                        this.game.gameState.bossesEntered[bossKey] = true;
                     }
 
                     this.game.questLogic.autoCompleteHistoricalActions('austine');

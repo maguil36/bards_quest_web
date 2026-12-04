@@ -102,12 +102,12 @@ export const FLOORS = [
     ],
     chests: [
       // Logic-puzzle chests. The first is open to everyone and guards grist (rowcol puzzle).
-      { item: 'grist', amount: 25, requiresPuzzle: true, puzzleType: 'rowcol' },
+      { item: 'grist', amount: 25, requiresPuzzle: true, puzzleType: 'rowcol', needs: ['isabela'] },
       // Placement record: Ability Amulet is in this logic-puzzle chest, Austine only. He solves it
       // by hand (he has no amulet yet, so no auto-solve).
-      { item: 'ability_amulet', requiresPuzzle: true, restrictedTo: ['austine'] },
-      { item: 'grist', amount: 30, needs: ['austine'] },
-      { item: 'guidebook', restrictedTo: ['nicholas'], needs: ['nicholas'] },
+      { item: 'ability_amulet', requiresPuzzle: true, puzzleType: 'mixed', restrictedTo: ['austine'], needs: ['isabela'] },
+      { item: 'grist', amount: 30, needs: ['austine', 'isabela'] },
+      { item: 'guidebook', restrictedTo: ['nicholas'], needs: ['isabela', 'nicholas'] },
     ],
     guards: [
       { type: 'derseArchagent', dir: 'up', range: 3, patrol: [[-4, 0], [4, 0]] },
@@ -115,8 +115,8 @@ export const FLOORS = [
       { type: 'derseArchagent', dir: 'right', range: 3, patrol: [[-3, 0], [3, 0]] },
     ],
     stairs: [
-      { to: 'skia', needs: ['tyson', 'austine'] },
-      { to: 'east3' },
+      { to: 'skia', needs: ['austine', 'alexis', 'tyson', 'isabela'] },
+      { to: 'east3', needs: ['isabela'] },
     ],
     targets: [
       { signal: 'e4Target' },
@@ -172,9 +172,9 @@ export const FLOORS = [
       'Skaia lies beneath the glass. Stand still long enough and its light reaches you.',
     ],
     chests: [
-      { item: 'queen_map', restrictedTo: ['austine'], needs: ['austine'], party: true },
-      { item: 'finalWeapon', restrictedTo: ['isabela'], needs: ['isabela', 'alexis'] },
-      { item: 'grist', amount: 30 },
+      { item: 'queen_map', restrictedTo: ['austine'], needs: ['austine', 'alexis', 'tyson', 'isabela'], party: true },
+      { item: 'finalWeapon', restrictedTo: ['isabela'], needs: ['austine', 'alexis', 'tyson', 'isabela'] },
+      { item: 'grist', amount: 30, needs: ['austine', 'alexis', 'tyson', 'isabela'] },
     ],
     guards: [
       { type: 'dd', dir: 'down', range: 4, patrol: [[-2, 0], [2, 0]] },
@@ -182,7 +182,7 @@ export const FLOORS = [
       { type: 'derseArchagent', dir: 'left', range: 3, patrol: [[-2, 0], [3, 0]] },
     ],
     stairs: [
-      { to: 'east4' },
+      { to: 'east4', needs: ['austine', 'alexis', 'tyson', 'isabela'] },
     ],
     plates: [
       { signal: 'skiaStudyPlate' },

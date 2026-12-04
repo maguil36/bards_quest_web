@@ -55,7 +55,6 @@ class GameRenderer {
     this.drawLamps(ctx, camera, decor);
     this.drawChests(ctx, canvas, camera, onFloor(chests));
     this.drawSigns(ctx, camera, onFloor(gameState.signs));
-    this.drawItems(ctx, canvas, camera, gameState.gameState);
     // NPCs only show on the floor the camera is on (each floor is its own area).
     const npcsHere = floor ? (npcs || []).filter(n => n.position && inFloor(floor, n.position, this.tileSize)) : npcs;
     this.drawNPCs(ctx, canvas, camera, npcsHere, sprites, gameState.gameState);
@@ -662,38 +661,6 @@ class GameRenderer {
       lines.forEach((line, i) => ctx.fillText(line, 30, top + 17 + i * 18));
     }
     ctx.restore();
-  }
-
-  drawItems(ctx, canvas, camera, gameState) {
-    const tile = this.tileSize;
-    
-    if (gameState && gameState.gameItems) {
-      for (const [itemId, itemData] of Object.entries(gameState.gameItems)) {
-        if (!itemData.collected) {
-          const screenX = itemData.x - camera.x;
-          const screenY = itemData.y - camera.y;
-
-          if (screenX > -tile && screenX < canvas.width &&
-              screenY > -tile && screenY < canvas.height) {
-
-            ctx.fillStyle = '#FFD700';
-            ctx.shadowColor = '#FFD700';
-            ctx.shadowBlur = 10;
-
-            ctx.beginPath();
-            ctx.arc(screenX + tile/2, screenY + tile/2, 12, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.shadowBlur = 0;
-
-            ctx.fillStyle = '#fff';
-            ctx.font = 'bold 10px Arial';
-            ctx.textAlign = 'center';
-            ctx.fillText(itemId, screenX + tile/2, screenY - 8);
-          }
-        }
-      }
-    }
   }
 
   drawNPCs(ctx, canvas, camera, npcs, sprites, saveState) {

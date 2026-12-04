@@ -576,10 +576,6 @@ class SwitchGame {
         this.mapInteractions.handleCanvasClick(e);
     }
 
-    checkItemPickup(x, y) {
-        this.mapInteractions.checkItemPickup(x, y);
-    }
-
     checkAbilityUsage(x, y) {
         const currentChar = this.gameState.getCurrentCharacter();
         if (!currentChar || !currentChar.abilities) return;
@@ -622,7 +618,8 @@ class SwitchGame {
                 if (!this.gameState.miniGameScores) {
                     this.gameState.miniGameScores = {};
                 }
-                this.gameState.miniGameScores.nicholas = this.miniGame.score;
+                // Bullseyes (0-5), the same unit as the failed-run write in mapMiniGames.js and the quest threshold.
+                this.gameState.miniGameScores.nicholas = this.miniGame.bullseyeHits;
 
                 if (this.questLogic) {
                     this.questLogic.autoCompleteHistoricalActions('nicholas');
@@ -1160,10 +1157,6 @@ class SwitchGame {
             text.lifetime--;
             return text.lifetime > 0 && text.alpha > 0;
         });
-    }
-
-    checkForItemPickups() {
-        this.mapInteractions.checkForItemPickups();
     }
 
     useCombatMove(moveIndex) {
