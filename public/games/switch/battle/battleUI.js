@@ -10,6 +10,7 @@ import { fraymotifMethods } from './battleUIFraymotif.js';
 import { logMethods } from './battleUILog.js';
 import { animationMethods } from './battleUIAnimations.js';
 import { handlerMethods } from './battleUIHandlers.js';
+import { effectMethods } from './battleUIEffects.js';
 
 class BattleUI {
   constructor(gameState) {
@@ -66,6 +67,8 @@ class BattleUI {
     this.combatData = combatData;
     this.currentPhase = 'intro';
     this.container.style.display = 'block';
+    this.fxClear();
+    this.fxBaseline(combatData);
 
     // Initialize HP tracking for animations
     this.lastPlayerHP = combatData.player.hp;
@@ -82,6 +85,7 @@ class BattleUI {
   hide() {
     this.isVisible = false;
     this.container.style.display = 'none';
+    this.fxClear();
     this.inputHandler.cleanup();
   }
   
@@ -109,6 +113,7 @@ class BattleUI {
     this.renderHealthVitals(player, enemy);
     this.inputHandler.setupKeyboardNavigation();
     this.startButtonCooldown();
+    this.fxAfterRender();
   }
 
   
@@ -118,13 +123,15 @@ class BattleUI {
   
 
   
-  updateCombatData(combatData) {
+  updateCombatData(combatData, opts = {}) {
     if (!combatData) return;
+    this.fxOnHpChange(combatData, opts);
 
     const oldPlayerHP = this.lastPlayerHP !== null ? this.lastPlayerHP : combatData.player.hp;
     const oldEnemyHP = this.lastEnemyHP !== null ? this.lastEnemyHP : combatData.enemy.hp;
 
     this.combatData = combatData;
+    this.fxRefreshBadges();
 
     if (oldPlayerHP !== combatData.player.hp) {
       this.animations.animateHealthBar('player', oldPlayerHP, combatData.player.hp, combatData.player.maxHp, this.container);
@@ -149,7 +156,6 @@ class BattleUI {
     const playerHealthBar = this.container.querySelector('.player-panel .hp-bar > div > div:last-child');
     const enemyDamageBar = this.container.querySelector('.enemy-panel .hp-bar > div > div:first-child');
     const enemyHealthBar = this.container.querySelector('.enemy-panel .hp-bar > div > div:last-child');
-    const enemyHPBar = this.container.querySelector('.enemy-panel .hp-bar');
 
     if (playerDamageBar && playerHealthBar) {
       playerDamageBar.style.width = `${100 - playerHPPercent}%`;
@@ -161,13 +167,10 @@ class BattleUI {
       enemyHealthBar.style.width = `${enemyHPPercent}%`;
     }
 
-    if (enemyHPBar) {
-      enemyHPBar.style.left = `calc(${enemyHPPercent - 100}% + 3px)`;
-    }
   }
 
 }
 
-Object.assign(BattleUI.prototype, panelMethods, badgeMethods, fraymotifMethods, logMethods, animationMethods, handlerMethods);
+Object.assign(BattleUI.prototype, panelMethods, badgeMethods, fraymotifMethods, logMethods, animationMethods, handlerMethods, effectMethods);
 
 export { BattleUI };

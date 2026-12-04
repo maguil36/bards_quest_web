@@ -44,6 +44,7 @@ export const animationMethods = {
 
   playAttackAnimationWithResult(isPlayer = false, moveData = null, didHit = true, callback) {
     console.log('[BATTLEUI WRAPPER] playAttackAnimationWithResult:', { isPlayer, moveData, didHit, callback: typeof callback });
+    if (!didHit) this.fxMiss(isPlayer);
     this.animations.playAttackAnimationWithResult(isPlayer, moveData, didHit, callback);
   },
 

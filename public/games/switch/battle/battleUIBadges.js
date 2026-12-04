@@ -3,6 +3,14 @@
 
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
 
+// Up to four pips for the turns left (the usual timer); longer timers show the number instead.
+const renderTurnPips = (turns) => {
+  if (turns === null || turns === undefined) return '';
+  if (turns > 4) return `<span class="chip-pips chip-pips-num">${turns}T</span>`;
+  const pips = Array.from({ length: 4 }, (_, i) => `<i class="${i < turns ? 'on' : ''}"></i>`).join('');
+  return `<span class="chip-pips">${pips}</span>`;
+};
+
 export const badgeMethods = {
   renderTooltipElement(aspectColor) {
     return `
@@ -23,12 +31,12 @@ export const badgeMethods = {
     `;
   },
 
-  // Stage changes (with turns left) and status effects, shown beside each HP panel.
-  // Lives outside the HP panel so it stays visible when the panel is hidden at full HP.
+  // Stage changes and status effects as pixel chips stacked directly above each side's HP bar.
+  // The row is positioned by css/switch-battle-fx.css (.battler-badges), so it stays put when the player's bar is hidden.
   renderBattlerBadges(battler, side) {
     if (!battler) return '';
 
-    const badges = [];
+    const chips = [];
     const modifiers = battler.stageModifiers || [];
 
     Object.entries(battler.stages || {}).forEach(([stat, value]) => {
@@ -37,53 +45,41 @@ export const badgeMethods = {
       const label = STAT_BADGE_LABELS[stat] || stat.toUpperCase();
       const timed = modifiers.filter(mod => mod.stat === stat);
       const turns = timed.length ? Math.max(...timed.map(mod => mod.turnsRemaining)) : null;
-      const shown = Number.isInteger(value) ? value : value.toFixed(1);
-      const sign = value > 0 ? '+' : '';
-      const suffix = turns !== null ? ` ${turns}T` : '';
+      const up = value > 0;
+      const count = Number.isInteger(value) ? Math.abs(value) : Math.abs(value).toFixed(1);
 
-      badges.push({
-        text: `${label} ${sign}${shown}${suffix}`,
-        color: value > 0 ? '#2e7dd7' : '#9c27b0'
-      });
+      chips.push(`
+        <span class="battler-chip ${up ? 'chip-up' : 'chip-down'}" data-fx-stat="${escapeHtml(stat)}">
+          <span class="chip-label">${escapeHtml(label)}</span>
+          <span class="chip-arrow"></span>
+          <span class="chip-count">${count}</span>
+          ${renderTurnPips(turns)}
+        </span>
+      `);
     });
 
     Object.entries(battler.statusEffects || {}).forEach(([key, effect]) => {
-      const turns = effect && Number.isFinite(effect.turnsLeft) ? ` ${effect.turnsLeft}T` : '';
-      badges.push({
-        text: `${key.replace(/([A-Z])/g, ' $1').toUpperCase()}${turns}`,
-        color: '#c2185b'
-      });
+      const label = key.replace(/([A-Z])/g, ' $1').toUpperCase();
+      // Strife statuses count `turnsLeft`; fraymotif statuses (regeneration, residual damage, defense double) count `turnsRemaining`.
+      const left = effect ? (effect.turnsLeft ?? effect.turnsRemaining) : null;
+      const turns = Number.isFinite(left) ? left : null;
+      chips.push(`
+        <span class="battler-chip chip-status" data-fx-status="${escapeHtml(key)}">
+          <span class="chip-label">${escapeHtml(label)}</span>
+          ${renderTurnPips(turns)}
+        </span>
+      `);
     });
 
-    if (badges.length === 0) return '';
+    if (chips.length === 0) return '';
 
-    const anchor = side === 'enemy'
-      ? 'right: 156px; align-items: flex-end;'
-      : 'left: 156px; align-items: flex-start;';
+    // Three rows of two at most: longer lists show five chips and a "+N" chip for the rest.
+    const MAX_VISIBLE = 6;
+    const shown = chips.length > MAX_VISIBLE ? chips.slice(0, MAX_VISIBLE - 1) : chips;
+    const hidden = chips.length - shown.length;
+    if (hidden > 0) shown.push(`<span class="battler-chip chip-more">+${hidden}</span>`);
 
-    return `
-      <div class="battler-badges battler-badges-${side}" style="
-        position: absolute;
-        bottom: 20px;
-        ${anchor}
-        z-index: 9;
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        max-width: 200px;
-      ">
-        ${badges.map(badge => `
-          <span style="
-            background: ${badge.color};
-            color: #fff;
-            padding: 3px 6px;
-            font: 8px/12px 'Press Start 2P', monospace;
-            white-space: nowrap;
-            border: 1px solid #000;
-          ">${escapeHtml(badge.text)}</span>
-        `).join('')}
-      </div>
-    `;
+    return `<div class="battler-badges battler-badges-${side}">${shown.join('')}</div>`;
   },
 
   getFraymotifTooltip(ability, charge) {

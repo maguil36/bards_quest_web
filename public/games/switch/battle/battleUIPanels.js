@@ -7,27 +7,11 @@ export const panelMethods = {
   renderHealthVitals(player, enemy) {
     const playerHPPercent = (player.hp / player.maxHp) * 100;
 
-    if (playerHPPercent < 100) {
-      const playerPanel = document.querySelector('.player-panel');
-
-      if (playerPanel) {
-        playerPanel.style.display = 'flex';
-        playerPanel.style.opacity = '0';
-        playerPanel.style.transition = 'opacity 0.5s ease-in';
-
-        setTimeout(() => {
-          playerPanel.style.opacity = '1';
-        }, 10);
-
-        setTimeout(() => {
-          playerPanel.style.transition = 'opacity 2s ease-out';
-          playerPanel.style.opacity = '0';
-        }, 500);
-
-        setTimeout(() => {
-          playerPanel.style.display = 'none';
-        }, 2500);
-      }
+    // The player's bar stays on screen for the whole fight (it used to fade out 2.5s after each render).
+    const playerVitalDiv = document.getElementById('player-health-vital');
+    if (playerVitalDiv) {
+      playerVitalDiv.textContent = 'HEALTH VITAL';
+      playerVitalDiv.style.cssText += "; font: 10px 'Press Start 2P', monospace; color: #fff; text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;";
     }
 
     const enemyVitalDiv = document.getElementById('enemy-health-vital');
@@ -114,6 +98,7 @@ export const panelMethods = {
           flex-direction: column;
           align-items: flex-end;
         ">
+          ${this.renderBattlerBadges(enemy, 'enemy')}
           <div class="enemy-info-box" style="
             background: transparent;
             border: none;
@@ -125,13 +110,13 @@ export const panelMethods = {
                 border: 2px solid #666;
                 height: 30px;
                 position: relative;
-                overflow: visible;
+                overflow: hidden;
                 width: 190px;
                 border-radius: 15px;
               ">
                 <div class="hp-bar" style="
                   position: absolute;
-                  left: calc(${enemyHPPercent - 100}% + 3px);
+                  left: 3px;
                   top: 7px;
                   height: 14px;
                   width: 180px;
@@ -176,8 +161,6 @@ export const panelMethods = {
           </div>
         </div>
 
-        ${this.renderBattlerBadges(enemy, 'enemy')}
-
         <!-- Player Sprite (Always Visible) -->
         <div class="player-sprite-container" style="
           position: absolute;
@@ -198,26 +181,27 @@ export const panelMethods = {
         <!-- Player Health Bar (Above Sprite) -->
         <div class="player-panel" style="
           position: absolute;
-          left: 20px;
-          bottom: 170px;
+          left: 170px;
+          bottom: 24px;
           z-index: 9;
-          display: ${playerHPPercent < 100 ? 'flex' : 'none'};
+          display: flex;
           flex-direction: column;
           align-items: flex-start;
         ">
+          ${this.renderBattlerBadges(player, 'player')}
           <div style="position: relative; width: 220px;">
               <div class="hp-bar-container" style="
                 background: #333;
                 border: 2px solid #666;
                 height: 30px;
                 position: relative;
-                overflow: visible;
+                overflow: hidden;
                 width: 190px;
                 border-radius: 15px;
               ">
                 <div class="hp-bar" style="
                   position: absolute;
-                  left: calc(${playerHPPercent - 100}% + 3px);
+                  left: 3px;
                   top: 7px;
                   height: 14px;
                   width: 180px;
@@ -249,7 +233,7 @@ export const panelMethods = {
                       top: 0;
                       width: ${playerHPPercent}%;
                       height: 100%;
-                      background: ${aspectColor};
+                      background: #ff0000;
                       transition: width 0.5s ease-out;
                     "></div>
                   </div>
@@ -260,11 +244,8 @@ export const panelMethods = {
             <div id="player-health-vital" style="
               margin-top: 2px;
               text-align: center;
-              display: none;
             "></div>
       </div>
-
-        ${this.renderBattlerBadges(player, 'player')}
       </div>
     `;
   },

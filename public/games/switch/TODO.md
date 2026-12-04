@@ -56,7 +56,7 @@
 ~~Fix end-of-turn effects never running in live battles: `handleEndOfTurn` (stat-stage expiry, regeneration, residual damage) was only called from unused code paths, so stat changes from strife and fraymotifs never wore off. `executeEnemyTurn` now runs it once per round before the enemy acts~~ FIXED
 ~~Fix fraymotif stat effects giving no feedback: a stat fraymotif logged to the internal battle log only, so the player saw no change. Now shows the stat line (ATK +2 etc.) like strife status moves; verified every stat fraymotif changes the stage it names~~ FIXED
 1. ~~Re-balance current combat~~ FIXED: weapon, enemy HP/heal and bomb tuning so every character beats guards (100%), agents (89-100%), archagents (~70-99%) and bosses land ~45-75% (headless sim, scratchpad `combat/sim2.mjs`); also fixed Light Destroyer never doubling damage, Chloe's heal never running, no-charge ANTHEM ending the turn
-2. Add in more animations for combat
+2. ~~Add in more animations for combat~~ FIXED: new `battleUIEffects.js` + `css/switch-battle-fx.css` add floating damage/heal numbers, CRIT and MISS (dodge), hit recoil and shake scaled by damage, stat arrows on the chips, status flash, enemy faint and player defeat, fraymotif flourish in the aspect colour, and a one-shot ANTHEM pulse; all non-blocking and reduced-motion aware
 3. ~~Fraymotif bar for within fraymotif UI~~ FIXED: fraymotif menu shows the real charge bar (current/1000) from battleUI.js renderFragmotifMeter
 4. Draw sprites to fight one another
 5. ~~Add in victory sound, and add in victory text~~ FIXED

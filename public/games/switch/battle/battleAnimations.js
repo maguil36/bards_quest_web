@@ -774,15 +774,10 @@ class BattleAnimations {
       } else if (type === 'enemy') {
         const enemyDamageBar = container.querySelector('.enemy-panel .hp-bar > div > div:first-child');
         const enemyHealthBar = container.querySelector('.enemy-panel .hp-bar > div > div:last-child');
-        const enemyHPBar = container.querySelector('.enemy-panel .hp-bar');
 
         if (enemyDamageBar && enemyHealthBar) {
           enemyDamageBar.style.width = `${100 - hpPercent}%`;
           enemyHealthBar.style.width = `${hpPercent}%`;
-        }
-
-        if (enemyHPBar) {
-          enemyHPBar.style.left = `calc(${hpPercent - 100}% + 3px)`;
         }
       }
 

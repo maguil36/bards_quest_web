@@ -162,13 +162,14 @@ export class BattleController {
 
             const preAttackEnemyHp = enemy.hp;
             const result = this.combatSystem.executeMove(player, enemy, moveIndex);
+            this.battleUI.noteAttackResult(result);
             this._saveCombatSnapshot();
             const didHit = !(result.messages && result.messages.some(msg => msg.includes('missed')));
 
             this.battleUI.playAttackAnimationWithResult(true, playerMove, didHit, () => {
                 if (result.success) {
                     if (result.multiHitData && result.multiHitData.length > 0) {
-                        this.battleUI.updateCombatData({ player, enemy: { ...enemy, hp: preAttackEnemyHp } });
+                        this.battleUI.updateCombatData({ player, enemy: { ...enemy, hp: preAttackEnemyHp } }, { silent: true });
                         const initialMessage = `${playerName} used ${playerMove.name}!`;
                         this.battleUI.addLogMessage(initialMessage, '#0f0');
 
@@ -267,6 +268,7 @@ export class BattleController {
 
             const preStrifeEnemyHp = enemy.hp;
             const result = this.combatSystem.executeStrifeOption(action);
+            this.battleUI.noteAttackResult(result);
 
             console.log('[STRIFE] Action:', action);
             console.log('[STRIFE] Result:', result);
@@ -396,7 +398,7 @@ export class BattleController {
         if (result.success) {
             if (result.multiHitData && result.multiHitData.length > 0) {
                 const preHp = result.multiHitData[0].defenderHp + result.multiHitData[0].damage;
-                this.battleUI.updateCombatData({ player, enemy: { ...enemy, hp: preHp } });
+                this.battleUI.updateCombatData({ player, enemy: { ...enemy, hp: preHp } }, { silent: true });
                 const initialMessage = `${playerName} used ${actionName}!`;
                 this.battleUI.addLogMessage(initialMessage, '#0f0');
 
@@ -460,6 +462,8 @@ export class BattleController {
 
         const endOfTurnMessages = this.combatSystem.handleEndOfTurn();
         endOfTurnMessages.forEach(msg => this.battleUI.addLogMessage(msg, '#fff'));
+        // Residual damage and regen show as their own ticks, at the moment their log lines appear.
+        this.battleUI.updateCombatData({ player, enemy }, { tick: true });
         if (enemy.hp <= 0) {
             this.combatSystem.inCombat = false;
             this.battleUI.updateCombatData({ player, enemy });
@@ -475,13 +479,14 @@ export class BattleController {
 
         const preAttackPlayerHp = player.hp;
         const enemyResult = this.combatSystem.executeMove(enemy, player, enemyMoveIndex);
+        this.battleUI.noteAttackResult(enemyResult);
         this._saveCombatSnapshot();
         const didHit = !(enemyResult.messages && enemyResult.messages.some(msg => msg.includes('missed')));
 
         this.battleUI.playAttackAnimationWithResult(false, enemyMove, didHit, () => {
             if (enemyResult.success) {
                 if (enemyResult.multiHitData && enemyResult.multiHitData.length > 0) {
-                    this.battleUI.updateCombatData({ player: { ...player, hp: preAttackPlayerHp }, enemy });
+                    this.battleUI.updateCombatData({ player: { ...player, hp: preAttackPlayerHp }, enemy }, { silent: true });
                     const initialMessage = `${enemyName} used ${enemyMove.name}!`;
                     this.battleUI.addLogMessage(initialMessage, '#0f0');
 
@@ -618,6 +623,7 @@ export class BattleController {
                 }
             }
 
+            this.battleUI.playFraymotifFlourish(ability.name, this.battleUI.getAspectColor(player.id));
             this.battleUI.playAttackAnimationWithResult(true, null, true, () => {
                 if (result.success) {
                     let message = '';
