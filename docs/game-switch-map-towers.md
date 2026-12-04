@@ -16,16 +16,16 @@ Eight floors. Each floor is a separate area; stairs warp between them with a sho
    base1  Dreamer's Ground (1F)    - one grand stair up to 2F -
 ```
 
-| id | Label | Size (cols x rows, outer walls included) | Warded | Purpose |
-|----|-------|------|--------|---------|
-| base1 | Dreamer's Ground · 1F | 66 x 22 | no | Safe. All 8 characters wait here. No guards, chests or puzzles. |
-| base2 | Practice Concourse · 2F | 66 x 22 | no | Intro. Teaches every mechanic with small optional rewards. Pet wing (NW). |
-| west3 | West Spire · 3F | 42 x 32 | no | Boulder Gallery. Solvable by Opal alone. HB boss. |
-| west4 | West Spire · 4F | 42 x 32 | no | Collapsed Barracks. Alexis and party puzzles, Tyson lever. |
-| west5 | West Spire · 5F | 42 x 32 | yes | Withered Vault. Chloe and Tyson. CD boss. |
-| east3 | East Spire · 3F | 42 x 32 | no | Broken Span. Isabela and Nicholas. |
-| east4 | East Spire · 4F | 42 x 32 | yes | Cipher Archive. Nicholas, Austine, cross-tower gate. SS boss. |
-| skia | East Spire · 5F | 42 x 32 | yes | Skia Observatory. Austine with a party. DD boss. Victor's bonus. |
+| id | Label | Size (cols x rows, outer walls included) | Purpose |
+|----|-------|------|---------|
+| base1 | Dreamer's Ground · 1F | 66 x 22 | Safe. All 8 characters wait here. No guards, chests or puzzles. |
+| base2 | Practice Concourse · 2F | 66 x 22 | Intro. Teaches every mechanic with small optional rewards. Pet wing (NW). Strength vault (SW): Opal's boulder puzzle for a chest. |
+| west3 | West Spire · 3F | 42 x 32 | Boulder Gallery. Boulder puzzle for a shield. HB boss (Alexis can reach it alone). |
+| west4 | West Spire · 4F | 42 x 32 | Collapsed Barracks. Alexis and party puzzles, Tyson lever. |
+| west5 | West Spire · 5F | 42 x 32 | Withered Vault. Chloe and Tyson. CD boss. |
+| east3 | East Spire · 3F | 42 x 32 | Broken Span. Isabela and Nicholas. |
+| east4 | East Spire · 4F | 42 x 32 | Cipher Archive. Nicholas, Austine, cross-tower gate. SS boss. |
+| skia | East Spire · 5F | 42 x 32 | Skia Observatory. Austine with a party. DD boss. Victor's bonus. |
 
 Floors 3 to 5 have only puzzles and enemies.
 
@@ -33,7 +33,7 @@ Floors 3 to 5 have only puzzles and enemies.
 
 | Who | Verb |
 |-----|------|
-| Opal (Space) | Walks into a boulder to push it. Clicks to teleport: same floor, not on warded floors, at most 5 tiles away, clear line of sight. |
+| Opal (Space) | Walks into a boulder to push it. Clicks to teleport (1F and 2F only): same floor, clear line of sight, and an open 2x2 landing. No distance limit beyond the screen. |
 | Alexis (Rage) | SPACE smashes rubble `R`. |
 | Chloe (Life) | SPACE revives dead growth `V` (it clears). |
 | Nicholas (Light) | SPACE shoots a target `T` when standing in the same row or column with a clear line (void and gaps don't block). Latches its signal. |
@@ -42,7 +42,9 @@ Floors 3 to 5 have only puzzles and enemies.
 | Tyson (Doom) | Walks through doom miasma `X`. Nobody else can. Holds 10 items. |
 | Anyone | SPACE pulls a lever `L` (latches). Standing on a plate `P` holds it down. |
 
-**Teleport line of sight.** Walls, closed gates, rubble, growth, seals, levers, targets, chests, signs, lamps and boulders block it. Void `~`, gaps `o` and miasma `X` do not block sight, but you can't land on them.
+**Teleport.** Opal clicks a tile on screen (the click must be on the 640x480 canvas, so the reach is about 10 tiles across and 7 down from her). She lands with her 32x32 box centred on the click, and that box covers a 2x2 block of tiles (a click on the exact centre of a tile aligns the box to the grid and the 1px safety margin then checks a 3x3 block, so such a click is stricter than an off-centre one; the checker models the 2x2 case, which is the best Opal can do). Every tile of the block must be open: floor with nothing solid on it (no wall, boulder, sign, chest, lever, target, seal, rubble, growth, closed gate, unfilled gap or hole, or miasma). A 1-wide corridor or a nook can't be landed in. Line of sight is one Bresenham line from her tile to the clicked tile, checked the way `clearLine` checks it: walls, closed gates, rubble, growth, seals, levers, targets, chests, signs, lamps and boulders block it. Void `~`, gaps `o`, holes and miasma `X` do not block sight, but you can't land on them.
+
+Opal teleports on 1F and 2F only (base1 and base2). Standing on a plate holds it down: while she stands on one, its gate is open, and she can teleport over that gate from that tile (walking off lets it shut).
 
 ### Signals and gates
 
@@ -69,7 +71,9 @@ Typical plate puzzle: walk Opal onto the plate, TAB to Alexis, and walk Alexis t
 ### Holes and the reset stone
 
 - A **hole** `H` (`holes: [{ x, y, floor, filled }]`) is solid for walking and for guards, can't be a teleport landing, and does not block teleport sight. Opal pushes a boulder into it: the boulder is used up, the hole is filled (`filled: true`, saved) and becomes ordinary floor that boulders can roll over.
-- The **reset stone** `Z` (an obstacle of `type: 'reset'`) is solid and never breaks. SPACE beside it (anyone) puts every boulder on its floor back at its `home` and re-opens its holes. It is refused with "Something is standing in the way" while the player or any NPC (the pet included) stands on a boulder start or a hole on that floor.
+- The **reset stone** `Z` (an obstacle of `type: 'reset'`) is solid and never breaks. SPACE beside it (anyone) puts back the boulders whose `home` is inside its **resets rectangle** and re-opens the holes inside it. The rectangle is a floor-local inclusive `{ x0, y0, x1, y1 }` listed in the floor's `resets` list, one entry per `Z` in reading order (a `Z` with no entry fails `buildMap()`). Boulders and holes outside the rectangle are left alone. It is refused with "Something is standing in the way" while the player or any NPC (the pet included) stands on one of those starts or holes.
+- A floor may have several stones that share one rectangle (the pet wing has two, the strength vault three). They are placed so that no pocket the boulders can seal, and no pocket Opal can teleport into, is without a stone she can still reach.
+- **No soft locks.** `node map/checkMap.mjs` plays every state Opal alone can reach on 1F and 2F (her tile, boulders and holes of each resets area, latched levers and chests, plates held only while she stands on them) and fails if any of them cannot get back to the hall, by walking, teleporting, pushing or pressing a reachable stone. It reports the state, how she got there and why she cannot leave. The soft-lock search is the slow part of the check (about two minutes).
 - Guards can't see across unfilled gaps, unfilled holes or miasma, so they can't spot you across a pit they can't cross.
 
 ### The lost pet
@@ -100,7 +104,7 @@ Each marker type that needs data takes it from a list on the floor, **in reading
 
 ```js
 {
-  id: 'west3', name: 'Boulder Gallery', label: 'West Spire · 3F', warded: false,
+  id: 'west3', name: 'Boulder Gallery', label: 'West Spire · 3F',
   rows: [ '##########...', ... ],
   signs:   ['text', ...],                        // S
   chests:  [{ item, amount?, restrictedTo?, requiresPuzzle?, needs?, party? }],   // C
@@ -124,7 +128,7 @@ Each marker type that needs data takes it from a list on the floor, **in reading
 
 ## `buildMap()` output (the contract)
 
-`map/mapData.js` exports `TILE = { FLOOR: 0, WALL: 1, VOID: 2 }`, `MAP_VERSION = 5`, `FLOOR_ORDER`, `SPAWNS` (pixel coords), `SPAWN_FACING` (`'up'|'down'|'left'|'right'` per character) and `buildMap()`.
+`map/mapData.js` exports `TILE = { FLOOR: 0, WALL: 1, VOID: 2 }`, `MAP_VERSION = 6`, `FLOOR_ORDER`, `SPAWNS` (pixel coords), `SPAWN_FACING` (`'up'|'down'|'left'|'right'` per character) and `buildMap()`.
 
 Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, west5, east3, east4, skia`), each in a slot 100 tiles wide, with origin `(8 + i * 100, 8)`. They are separated by void, so the camera (clamped to the current floor) never shows two floors.
 
@@ -134,7 +138,7 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 {
   cols, rows,                       // world size in tiles
   tiles,                            // rows x cols of TILE; ~ VOID, # * WALL, everything else FLOOR
-  floors: [{ id, name, label, warded, x, y, width, height }],
+  floors: [{ id, name, label, x, y, width, height }],
   rooms,                            // same array as floors (old code reads rooms)
   stairs:    [{ x, y, dir: 'up'|'down', floor, to, link, arrive: {x, y} }],
               // link = index in stairs of the paired stair; arrive = the first FLOOR tile beside
@@ -169,7 +173,7 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 ## Progression (who unlocks when)
 
 1. Start as Opal on base1. Talking to all six others unlocks Isabela.
-2. base2 → west3: Opal and Isabela free the lost pet on base2 (Opal solves the pet wing, Isabela fills its door gap) and take it to Chloe (completing chloe_3 unlocks her); Opal alone can beat HB (unlocks Alexis).
+2. base2 → west3: Opal and Isabela free the lost pet on base2 (Opal solves the pet wing, Isabela fills its door gap) and take it to Chloe (completing chloe_3 unlocks her). Alexis alone can reach HB on west3 (`checkMap.mjs` asserts it; Opal cannot climb the spires).
 3. Nicholas unlocks from his mini-game.
 4. Alexis smashes into the west3 stair, and with a party gets up through west4.
 5. Isabela fills the east3 span and reaches east4. Nicholas gets the guidebook on east4.
@@ -182,6 +186,8 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 | Floor | Chest | needs | party |
 |-------|-------|-------|-------|
 | base2 | a few small grist chests behind rubble, growth, gaps, target and a two-plate gate | one character each; the two-plate one is party | |
+| base2 | grist 30 at the end of the strength vault (SW), reached by Opal pushing boulders | | |
+| base2 | grist 30 in the one-wide party closet at (54,2), opened from (54,3) | | party |
 | west3 | shieldOfValor (boulder onto plate, `boulder: true`) | | |
 | west3 | grist behind growth | chloe | |
 | west4 | heroicSword | alexis | |
@@ -194,7 +200,11 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 | skia | queen_map, restrictedTo austine | austine, alexis, tyson, isabela | yes |
 | skia | finalWeapon, restrictedTo isabela | austine, alexis, tyson, isabela | |
 
-**Pet wing (base2).** The lost pet is a character, not an item, so it has no chest. Its cell `p` (cols 20-21, rows 1-3) sits behind the gate `G` at (19,2), opened by a boulder on the plate `P` at (14,2). The way out runs past the guard `E` at (18,2), through the plate room, the two holes `H` at (10,3) and (11,3) (boulders fill them), the boulder room, and the door gap `o` at (5,5)-(5,6) (Isabela fills it). The reset stone `Z` at (2,5) puts the boulders and holes back. `checkMap.mjs` solves the boulder puzzle with a search (`analyseHoleFloor`) and checks that the pet walks out only with Isabela and only once the holes are filled.
+**Strength vault (base2, SW corner, rows 14-20, cols 0-22).** A boulder room with no holes and no plates. It is entered from the hall through the gap at (3,14). The reset stone `Z` at (4,15) rolls back only the boulders whose home is in the vault (its `resets` rectangle is `{ x0: 0, y0: 14, x1: 22, y1: 20 }`). The chest is at (14,17). A sign at (3,16) explains the stones. Opal alone solves it by pushing; nobody else can move a boulder. `checkMap.mjs` searches it (`analyseBoulderArea`, a port of the scratch solver): the chest must be unreachable with no pushes, and reachable after the search's shortest push sequence (15 pushes). The solved room is added to Opal's flood, so the chest counts as reachable for her.
+
+**Party closet (base2, rows 2-4).** The closet at col 54 is one tile wide (cols 53 and 55 are walls), so no 2x2 landing exists beside the chest at (54,2). Opal can't teleport in, and the chest is opened from (54,3) facing up. The party plate `b2PartyPlate` (54,9) opens the gate (54,6) and the closet is only reachable with a second body.
+
+**Pet wing (base2).** The lost pet is a character, not an item, so it has no chest. Its cell `p` (cols 20-21, rows 1-3) sits behind the gate `G` at (19,2), opened by a boulder on the plate `P` at (14,2). The way out runs past the guard `E` at (18,2), through the plate room, the two holes `H` at (10,3) and (11,3) (boulders fill them), the boulder room, and the door gap `o` at (5,5)-(5,6) (Isabela fills it). The reset stone `Z` at (2,5) puts the boulders and holes back (its `resets` rectangle is `{ x0: 0, y0: 1, x1: 22, y1: 6 }`). `checkMap.mjs` solves the boulder puzzle inside that rectangle with a search (`analyseHoleFloor`) and checks that the pet walks out only with Isabela and only once the holes are filled.
 
 Stairs: base2 → west3 and base2 → east3 need nothing. west3 → west4 needs alexis. west4 → west5 needs alexis and a party. east3 → east4 needs isabela. east4 → skia needs austine, alexis, tyson and isabela (tyson via the west4 lever `westMiasmaLever`, which opens one of the gate's signals; austine via a seal next to the gate).
 
@@ -212,4 +222,4 @@ Derse is a purple, gold-trimmed castle city in permanent night. Floors should fe
 - Void `~` along an outer edge reads as an open balcony onto the night sky. Use it for broken bridges and observatory wells.
 - Carpet `=` runners down main halls. Lamps `*` along walls and beside doors.
 - Every area has a reason to exist: a puzzle, a guard, a reward or a view. No big empty fields.
-- On unwarded floors Opal can teleport up to 5 tiles with clear sight, so a locked reward must be fully enclosed by walls and blockers, and a gap run that guards something must be at least 6 tiles long. The checker models this.
+- On 1F and 2F Opal can teleport across any gap, hole or void run if she can click a tile within about 10 tiles across and 7 down with a clear line and an open 2x2 landing on the far side. A locked reward or a gap run that guards something must have no such landing in reach (a wall or closed gate in the line is what stops her, not the gap's length). The checker models this (`teleportFrom` in `map/checkMap.mjs`).

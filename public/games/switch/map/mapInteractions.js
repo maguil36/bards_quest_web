@@ -6,8 +6,6 @@ import { passesThrough } from './mapFollow.js';
 import { partyPromptLabel } from './mapParty.js';
 import { itemName } from './mapItems.js';
 
-const TELEPORT_RANGE = 5; // tiles, between tile centres
-
 // Obstacles SPACE acts on when the player is near them. Targets are handled by line of sight.
 // Reset stones are handled by resetStones(), not by RULES.
 const SPACE_OBSTACLES = ['rubble', 'growth', 'gate', 'lever', 'seal', 'reset'];
@@ -50,18 +48,8 @@ export class MapInteractions {
         }
     }
 
-    isWarded(x, y) {
-        const col = x / this.game.tileSize;
-        const row = y / this.game.tileSize;
-        return this.game.rooms.some(r => r.warded &&
-            col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height);
-    }
-
+    // No range limit: the click has to be on screen, and the line of sight and landing checks decide the rest.
     handleTeleport(targetX, targetY) {
-        if (this.isWarded(targetX, targetY) || this.isWarded(this.game.player.x, this.game.player.y)) {
-            this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, 'A ward blocks teleporting', '#ff6666');
-            return;
-        }
         if (this.game.playerFrozen) {
             this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, 'Cannot teleport while being watched!', '#ff6666');
             return;
@@ -74,10 +62,6 @@ export class MapInteractions {
         const { player, tileSize: t } = this.game;
         const from = centreTile({ x: player.x, y: player.y, w: player.width, h: player.height }, t);
         const to = { col: Math.floor(targetX / t), row: Math.floor(targetY / t) };
-        if (Math.hypot(to.col - from.col, to.row - from.row) > TELEPORT_RANGE) {
-            this.game.showFloatingText(player.x, player.y - 40, 'Too far to teleport', '#ff6666');
-            return;
-        }
         if (!this.clearLine(from, to)) {
             this.game.showFloatingText(player.x, player.y - 40, "Can't see there", '#ff6666');
             return;
@@ -393,15 +377,24 @@ export class MapInteractions {
         return false;
     }
 
-    // SPACE at the reset stone: every boulder on its floor goes back to its start and every hole there
-    // opens again. Refused while anyone (player or NPC, the pet included) stands on a start or a hole.
+    // SPACE at the reset stone: every boulder whose start is inside the stone's resets rectangle goes back
+    // to its start, and every hole inside it opens again. Refused while anyone (player or NPC, the pet
+    // included) stands on one of those starts or holes.
     resetStones(stone) {
         const { player, npcs, boulders, holes, boulderStarts, tileSize: t } = this.game;
         const floor = stone.floor;
+        const area = stone.area;
+        // The area is in world tiles; positions in game state are pixels (tile * tileSize).
+        const inArea = (q) => {
+            if (!q) return false;
+            const x = q.x / t;
+            const y = q.y / t;
+            return x >= area.x0 && x <= area.x1 && y >= area.y0 && y <= area.y1;
+        };
         const say = (text, color) => this.game.showFloatingText(stone.x + t / 2, stone.y, text, color);
 
-        const starts = boulderStarts.filter(b => b.floor === floor);
-        const floorHoles = holes.filter(h => h.floor === floor);
+        const starts = boulderStarts.filter(b => b.floor === floor && inArea(b.home));
+        const floorHoles = holes.filter(h => h.floor === floor && inArea(h));
         const spots = [...starts.map(b => b.home), ...floorHoles];
         const bodies = [
             { x: player.x, y: player.y, w: player.width, h: player.height },
@@ -415,7 +408,7 @@ export class MapInteractions {
         }
 
         for (let i = boulders.length - 1; i >= 0; i--) {
-            if (boulders[i].floor === floor) boulders.splice(i, 1);
+            if (boulders[i].floor === floor && inArea(boulders[i].home)) boulders.splice(i, 1);
         }
         for (const start of starts) {
             boulders.push({ ...start, home: { ...start.home } });

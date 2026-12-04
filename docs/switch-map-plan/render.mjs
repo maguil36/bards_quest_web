@@ -155,7 +155,7 @@ ${legend}`;
 
 for (const floor of floors) {
     const extra = PROPOSED[floor.id] || {};
-    const title = `${floor.label.includes(floor.name) ? floor.label : floor.label + " · " + floor.name}${floor.warded ? ' (warded)' : ''}`;
+    const title = `${floor.label.includes(floor.name) ? floor.label : floor.label + " · " + floor.name}`;
     html += section(floor.id, title, svgFor(floor, extra), NOTES[floor.id] || '');
 }
 html += '</body></html>';

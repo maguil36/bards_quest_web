@@ -1,7 +1,7 @@
 // East Spire floors 3-5 (east3, east4, skia). Exports FLOORS for mapData.js.
 export const FLOORS = [
   {
-    id: 'east3', name: 'Broken Span', label: 'East Spire · 3F', warded: false,
+    id: 'east3', name: 'Broken Span', label: 'East Spire · 3F',
     rows: [
       '######*############################*######',
       '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
@@ -60,7 +60,7 @@ export const FLOORS = [
     ],
   },
   {
-    id: 'east4', name: 'Cipher Archive', label: 'East Spire · 4F', warded: true,
+    id: 'east4', name: 'Cipher Archive', label: 'East Spire · 4F',
     rows: [
       '##########################################',
       '##########################################',
@@ -131,7 +131,7 @@ export const FLOORS = [
     ],
   },
   {
-    id: 'skia', name: 'Skia Observatory', label: 'East Spire · 5F', warded: true,
+    id: 'skia', name: 'Skia Observatory', label: 'East Spire · 5F',
     rows: [
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
       '~~~~~~~~~~~~~~~~########################~~',

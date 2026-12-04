@@ -3,7 +3,7 @@
 
 export const FLOORS = [
   {
-    id: 'west3', name: 'Boulder Gallery', label: 'West Spire · 3F', warded: false,
+    id: 'west3', name: 'Boulder Gallery', label: 'West Spire · 3F',
     rows: [
       '##########################################',
       '#######...################################',
@@ -52,7 +52,7 @@ export const FLOORS = [
     gates: [{opens: ['w3ShieldPlate']}],
   },
   {
-    id: 'west4', name: 'Collapsed Barracks', label: 'West Spire · 4F', warded: false,
+    id: 'west4', name: 'Collapsed Barracks', label: 'West Spire · 4F',
     rows: [
       '##########################################',
       '###S.L###...................#######^######',
@@ -100,7 +100,7 @@ export const FLOORS = [
     gates: [{opens: ['w4StairLever']}, {opens: ['w4YardPlate']}],
   },
   {
-    id: 'west5', name: 'Withered Vault', label: 'West Spire · 5F', warded: true,
+    id: 'west5', name: 'Withered Vault', label: 'West Spire · 5F',
     rows: [
       '##########################################',
       '##########################################',

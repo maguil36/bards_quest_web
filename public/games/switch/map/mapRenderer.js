@@ -126,20 +126,10 @@ class GameRenderer {
         const rect = (color, dx, dy, w, h) => { ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, w, h); };
 
         if (type === 0) {
-          const warded = rooms.some(r => r.warded && col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height);
           const even = (col + row) % 2 === 0;
           rect(even ? '#6a3d9a' : '#55307f', 0, 0, t + 1, t + 1);
           rect(even ? '#7b4cae' : '#643a92', 0, 0, t, 2);
           rect('#44256a', 0, t - 2, t, 2);
-          if (warded && col % 3 === 0 && row % 3 === 0) {
-            ctx.strokeStyle = 'rgba(244, 200, 90, 0.45)';
-            ctx.lineWidth = 2;
-            ctx.beginPath();
-            ctx.arc(x + t / 2, y + t / 2, 8, 0, Math.PI * 2);
-            ctx.moveTo(x + t / 2, y + 6);
-            ctx.lineTo(x + t / 2, y + t - 6);
-            ctx.stroke();
-          }
         } else if (type === 1) {
           const below = mapTiles[row + 1]?.[col];
           if (below !== 1) {
@@ -638,7 +628,7 @@ class GameRenderer {
     };
     if (floor) {
       const title = floor.label.includes(floor.name) ? floor.label : `${floor.label} — ${floor.name}`;
-      panel(floor.warded ? `${title}  [warded]` : title, 8, 8);
+      panel(title, 8, 8);
     }
     panel(`Grist ${gameState.grist}`, canvas.width - 8, 8, 'right');
 

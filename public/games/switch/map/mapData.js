@@ -8,7 +8,7 @@ import { FLOORS as WEST_FLOORS } from './floors/west.js';
 import { FLOORS as EAST_FLOORS } from './floors/east.js';
 
 export const TILE = { FLOOR: 0, WALL: 1, VOID: 2 };
-export const MAP_VERSION = 5;
+export const MAP_VERSION = 6;
 export const FLOOR_ORDER = ['base1', 'base2', 'west3', 'west4', 'west5', 'east3', 'east4', 'skia'];
 
 const SLOT = 100;   // columns given to each floor
@@ -17,7 +17,7 @@ const PX = 32;     // pixels per tile
 
 const SPAWN_NAMES = { 1: 'opal', 2: 'austine', 3: 'alexis', 4: 'tyson', 5: 'chloe', 6: 'isabela', 7: 'nicholas', 8: 'victor' };
 // The list on a floor that supplies each marker's data, in reading order.
-const LIST_FOR = { S: 'signs', C: 'chests', E: 'guards', '^': 'stairs', v: 'stairs', P: 'plates', L: 'levers', T: 'targets', K: 'seals', G: 'gates' };
+const LIST_FOR = { S: 'signs', C: 'chests', E: 'guards', '^': 'stairs', v: 'stairs', P: 'plates', L: 'levers', T: 'targets', K: 'seals', G: 'gates', Z: 'resets' };
 const KNOWN = new Set('.#~*=oBRVXKTLPGCES^vpHZ12345678');
 const BESIDE = [[0, 1], [0, -1], [1, 0], [-1, 0]]; // down, up, right, left
 
@@ -100,7 +100,7 @@ function placeFloor(world, spec, slot) {
     if (width > SLOT) throw new Error(`Floor ${id} is ${width} columns wide; the limit is ${SLOT}`);
     const ox = MARGIN + slot * SLOT;
     const oy = MARGIN;
-    world.floors.push({ id, name: spec.name, label: spec.label, warded: !!spec.warded, x: ox, y: oy, width, height: rows.length });
+    world.floors.push({ id, name: spec.name, label: spec.label, x: ox, y: oy, width, height: rows.length });
     const next = listReader(spec);
     rows.forEach((line, row) => [...line].forEach((mark, col) => {
         const p = { x: ox + col, y: oy + row, floor: id };
@@ -131,7 +131,7 @@ function placeMark(world, mark, p, where, next) {
         case 'o': return world.chasms.push({ ...p, filled: false });
         case 'B': return world.boulders.push({ ...p, home: { x: p.x, y: p.y } });
         case 'H': return world.holes.push({ ...p, filled: false });
-        case 'Z': return obstacle(world, p, 'reset', {});
+        case 'Z': return obstacle(world, p, 'reset', { area: resetArea(world, p, next('resets'), where) });
         case 'X': return world.miasma.push(p);
         case 'R': return obstacle(world, p, 'rubble', {});
         case 'V': return obstacle(world, p, 'growth', {});
@@ -152,6 +152,17 @@ function placeMark(world, mark, p, where, next) {
         });
         default: return undefined; // floor, wall and void have no object
     }
+}
+
+// A reset stone restores the boulders and holes inside its rectangle. The rectangle is floor-local and
+// inclusive in the spec; it is stored in world tiles and must contain the stone.
+function resetArea(world, p, rect, where) {
+    if (!rect) throw new Error(`Floor ${where}: reset stone has no matching resets entry`);
+    const f = world.floors.find(floor => floor.id === p.floor);
+    const area = { x0: f.x + rect.x0, y0: f.y + rect.y0, x1: f.x + rect.x1, y1: f.y + rect.y1 };
+    if (rect.x0 > rect.x1 || rect.y0 > rect.y1) throw new Error(`Floor ${where}: resets rectangle is empty`);
+    if (p.x < area.x0 || p.x > area.x1 || p.y < area.y0 || p.y > area.y1) throw new Error(`Floor ${where}: reset stone is outside its resets rectangle`);
+    return area;
 }
 
 function obstacle(world, p, type, fields) {
