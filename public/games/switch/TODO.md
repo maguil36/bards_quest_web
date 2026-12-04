@@ -20,7 +20,7 @@
 2. There's no speech dialogue on the map. The opening has its own short dialogue before the game starts.
 ~~3. Rename `queen_map` to the **Compass to the Queen**. Getting it is the final step of Austine's quest.~~ DONE: id stays `queen_map`, display name is "Compass to the Queen" (map/mapItems.js); it is already Austine's final step (skia chest).
 ~~4. Replace `austineMap` with the **Ability Amulet**. Austine auto-solves logic puzzles only after he has it. Before that, he solves them by hand like everyone else.~~ DONE: `ability_amulet` is in the east4 logic-puzzle chest (Austine only); auto-solve button needs it in his inventory.
-5. Keep the logic-puzzle chests, open to every character. Make the puzzles much harder and more interesting, always solvable, with a turn limit that fails the attempt when it runs out.
+~~5. Keep the logic-puzzle chests, open to every character. Make the puzzles much harder and more interesting, always solvable, with a turn limit that fails the attempt when it runs out.~~ DONE: 5x5 Lights-Out-style boards (plus, cross, diagonal, block, and a per-switch 'mixed' Chaos Lock), scrambled from the target by random valid moves and solved with a GF(2) solver; turn limit = optimal + 3 shown as "Moves left", failing closes the puzzle and re-rolls on retry; Austine's amulet auto-solve animates the optimal moves.
 ~~6. The remaining placeholder chest items (`puzzlePiece`, `shieldOfValor`, `heroicSword`, `healingTool`, `opalMap`) become grist. Items quests still need: `necessary_item`, the Compass to the Queen, `zillian_zillium`, `finalWeapon`, `guidebook`, the Ability Amulet.~~ DONE: all five are grist chests (puzzle chest kept for the opalMap one); `checkMap.mjs` now requires exactly one of each quest item and rejects any other non-grist item, and audits that each quest item is reachable.
 7. The lost pet is a character on 2F, not an item. Rescuing it, not picking up `lost_pet`, completes Chloe's step.
 
@@ -49,7 +49,13 @@
 ~~Fix key casing mismatch: `STRIFE_OPTIONS.derseArchAgent` renamed to `derseArchagent` to match `CHARACTER_STATS`/`DEFAULT_WEAPONS`/audio keys (archagents were silently falling back to derseAgent moves)~~ FIXED
 ~~Fix `CHARACTER_BASE_HP` mismatches in `mapCharacters.js`: tyson was 311 (correct: 331), isabela was 282 (correct: 295)~~ FIXED
 ~~Fix `strifeAnnihilate` missing SP.ATK drop: tooltip said `-1 SP.ATK and -1 accuracy` but code only applied `-1 accuracy`~~ FIXED
-1. Re-balance current combat
+~~Fix enemies unable to damage the player: enemy `moves` were player STRIFE_OPTIONS with no power/accuracy, so every enemy attack missed or produced NaN. Added `ENEMY_MOVES` (battleCombatData.js) for derseGuard, derseAgent, derseArchagent, dd, cd, hb, ss; `initBattler` uses them and takes the enemy level from CHARACTER_STATS (was always 50). Damage now guards non-numeric power/stats and never returns NaN~~ FIXED
+~~Fix useFraymotif ending the turn when the fraymotif failed: a fraymotif without enough charge went straight to the enemy turn. Now it shows the message and reopens the fraymotif menu~~ FIXED
+~~Fix enemy attacking twice on a fraymotif turn: `PokemonCombatSystem.executeFraymotif` ran an enemy attack and then the controller ran `executeEnemyTurn`; the first attack was never shown on screen. Now only the controller runs the enemy turn~~ FIXED
+~~Fix `useCombatMove` and `useFraymotif` reading `combatSystem.player` with no guard (threw when no fight had started). Same early return as `useStrifeAction`~~ FIXED
+~~Fix end-of-turn effects never running in live battles: `handleEndOfTurn` (stat-stage expiry, regeneration, residual damage) was only called from unused code paths, so stat changes from strife and fraymotifs never wore off. `executeEnemyTurn` now runs it once per round before the enemy acts~~ FIXED
+~~Fix fraymotif stat effects giving no feedback: a stat fraymotif logged to the internal battle log only, so the player saw no change. Now shows the stat line (ATK +2 etc.) like strife status moves; verified every stat fraymotif changes the stage it names~~ FIXED
+1. ~~Re-balance current combat~~ FIXED: weapon, enemy HP/heal and bomb tuning so every character beats guards (100%), agents (89-100%), archagents (~70-99%) and bosses land ~45-75% (headless sim, scratchpad `combat/sim2.mjs`); also fixed Light Destroyer never doubling damage, Chloe's heal never running, no-charge ANTHEM ending the turn
 2. Add in more animations for combat
 3. Fraymotif bar for within fraymotif UI
 4. Draw sprites to fight one another
@@ -61,9 +67,9 @@
 10. ~~Fix sequence for multi attack attacks~~ FIXED: each hit now shows "Hit for X damage!" (white), then summary "MOVENAME hit N times for X damage!" (green), matching Pokemon style; HP bar now stays at pre-attack value on initial message then drops incrementally per hit via updateCombatData snapshot before addLogMessage
 11. Add tool tips for each strife option
 12. Clean up Fraymotif UI
-13. AI for enemies
-14. Give enemies attacks/balance them
-15. Additional fixes for combat bugs (ex fraymotifs not increasing stats)
+13. ~~AI for enemies~~ FIXED: `battleAI.js` `pickEnemyMoveIndex` picks by weighted random (`aiWeight` per move); damage moves get stronger when the player is under 35% HP, stat moves are skipped once a stat is raised or lowered two stages, heals fire when low (bosses heal earlier), and all enemy turns route through it
+14. ~~Give enemies attacks/balance them~~ FIXED: each enemy type has a 3-4 move set (`ENEMY_MOVES`); tuned with item 1's rebalance (see scratchpad sim results)
+15. ~~Additional fixes for combat bugs (ex fraymotifs not increasing stats)~~ FIXED: stat fraymotifs were changing stages correctly but never expired and never showed a message; both fixed (see entries above)
 16. perminate method to see stat changes, status effects
 17. Fix battle text so that it scrolls like regular text
 18. Godtiers obtain fraymotifs x2 faster

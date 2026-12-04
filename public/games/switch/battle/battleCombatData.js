@@ -80,30 +80,30 @@ const CHARACTER_STATS = {
     level: 100
   },
   derseGuard: {
-    hp: 400,
-    maxHp: 400,
-    attack: 107,
-    defense: 65,
+    hp: 450,
+    maxHp: 450,
+    attack: 280,
+    defense: 200,
     specialAttack: 144,
-    specialDefense: 105,
+    specialDefense: 150,
     speed: 87,
     level: 50,
     xpDrop: 125000
   },
   derseAgent: {
-    hp: 400,
-    maxHp: 400,
-    attack: 219,
+    hp: 600,
+    maxHp: 600,
+    attack: 300,
     defense: 181,
     specialAttack: 125,
-    specialDefense: 139,
+    specialDefense: 170,
     speed: 144,
     level: 70,
     xpDrop: 343000
   },
   derseArchagent: {
-    hp: 750,
-    maxHp: 750,
+    hp: 850,
+    maxHp: 850,
     attack: 235,
     defense: 196,
     specialAttack: 221,
@@ -113,8 +113,8 @@ const CHARACTER_STATS = {
     xpDrop: 512000
   },
     dd: {
-    hp: 900,
-    maxHp: 900,
+    hp: 1100,
+    maxHp: 1100,
     attack: 213,
     defense: 210,
     specialAttack: 275,
@@ -124,8 +124,8 @@ const CHARACTER_STATS = {
     xpDrop: 1093500
   },
     cd: {
-    hp: 1000,
-    maxHp: 1000,
+    hp: 1050,
+    maxHp: 1050,
     attack: 203,
     defense: 273,
     specialAttack: 266,
@@ -135,8 +135,8 @@ const CHARACTER_STATS = {
     xpDrop: 1093500
   },
     hb: {
-    hp: 1250,
-    maxHp: 1250,
+    hp: 1150,
+    maxHp: 1150,
     attack: 319,
     defense: 284,
     specialAttack: 190,
@@ -146,8 +146,8 @@ const CHARACTER_STATS = {
     xpDrop: 1093500
   },
     ss: {
-    hp: 1500,
-    maxHp: 1500,
+    hp: 1100,
+    maxHp: 1100,
     attack: 339,
     defense: 236,
     specialAttack: 276,
@@ -172,7 +172,7 @@ const WEAPON_DATABASE = {
   dualKnife: {
     id: 'dualKnife',
     name: 'Dual Knife',
-    power: 65,
+    power: 46,
     accuracy: 100,
     type: 'physical',
     ability: 'doubleHit',
@@ -190,7 +190,7 @@ const WEAPON_DATABASE = {
   polearm: {
     id: 'polearm',
     name: 'Polearm',
-    power: 100,
+    power: 120,
     accuracy: 100,
     type: 'physical',
     ability: 'priority',
@@ -208,7 +208,7 @@ const WEAPON_DATABASE = {
   rifle: {
     id: 'rifle',
     name: 'Rifle',
-    power: 120,
+    power: 165,
     accuracy: 100,
     type: 'special',
     ability: 'sniper',
@@ -226,7 +226,7 @@ const WEAPON_DATABASE = {
   whip: {
     id: 'whip',
     name: 'Whip',
-    power: 60,
+    power: 78,
     accuracy: 95,
     type: 'physical',
     ability: 'lowerSpeed',
@@ -235,7 +235,7 @@ const WEAPON_DATABASE = {
   animalCompanion: {
     id: 'animalCompanion',
     name: 'Animal Companion',
-    power: 130,
+    power: 200,
     accuracy: 85,
     type: 'physical',
     ability: 'awaitingCommand',
@@ -253,7 +253,7 @@ const WEAPON_DATABASE = {
   hatchet: {
     id: 'hatchet',
     name: 'Hatchet',
-    power: 80,
+    power: 125,
     accuracy: 100,
     type: 'physical',
     ability: 'decreaseDef',
@@ -271,7 +271,7 @@ const WEAPON_DATABASE = {
   crossbow: {
     id: 'crossbow',
     name: 'Crossbow',
-    power: 110,
+    power: 170,
     accuracy: 95,
     type: 'special',
     ability: 'critBoost',
@@ -280,7 +280,7 @@ const WEAPON_DATABASE = {
   crossbowRed: {
     id: 'crossbow',
     name: 'Crossbow',
-    power: 110,
+    power: 170,
     accuracy: 95,
     type: 'special',
     ability: 'critBoost',
@@ -289,7 +289,7 @@ const WEAPON_DATABASE = {
   crossbowBlue: {
     id: 'crossbow',
     name: 'Crossbow',
-    power: 110,
+    power: 170,
     accuracy: 95,
     type: 'physical',
     ability: 'critBoost',
@@ -298,7 +298,7 @@ const WEAPON_DATABASE = {
   crossbowGreen: {
     id: 'crossbow',
     name: 'Crossbow',
-    power: 110,
+    power: 170,
     accuracy: 95,
     type: 'physical',
     ability: 'hitsSpecialDef',
@@ -384,6 +384,15 @@ const WEAPON_DATABASE = {
     ability: 'ignorePositiveModifiers',
     description: 'Ignores positive enemy modifiers'
   },
+  glitchLance: {
+    id: 'glitchLance',
+    name: 'Glitch Lance',
+    power: 110,
+    accuracy: 100,
+    type: 'special',
+    ability: null,
+    description: 'Victor\'s weapon. Special damage'
+  },
   cdBomb: {
     id: 'mace',
     name: 'Mace',
@@ -405,6 +414,7 @@ const DEFAULT_WEAPONS = {
   tyson: 'bomb',
   isabela: 'hatchet',
   austine: 'crossbow',
+  victor: 'glitchLance',
   derseAgent: 'fist',
   derseGuard: 'fist',
   derseArchagent: 'fist',
@@ -451,7 +461,7 @@ const STRIFE_OPTIONS = {
     { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
     { id: 'abstain', name: 'ABSTAIN', category: 'combat', tooltip: 'Skip turn to charge bomb for next ACTIVATE.' },
     { id: 'apologize', name: 'APOLOGIZE', category: 'status', tooltip: '-1 your ATK, -1 enemy ATK and SP.ATK for 4 turns.' },
-    { id: 'activate', name: 'ACTIVATE', category: 'item', tooltip: 'Detonate thrown bomb (100 power per turn).' },
+    { id: 'activate', name: 'ACTIVATE', category: 'item', tooltip: 'Detonate thrown bomb (75 power per turn).' },
     { id: 'abscond', name: 'ABSCOND', category: 'abscond', tooltip: 'Leave combat immidately and turn to starting location.' },
     { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 1000 charge).' }
   ],
@@ -460,7 +470,7 @@ const STRIFE_OPTIONS = {
     { id: 'abjure', name: 'ABJURE', category: 'combat', tooltip: 'Priority 3. Block next attack, take no damage.' },
     { id: 'alchemize', name: 'ALCHEMIZE', category: 'item', tooltip: 'Spend grist for stat boosts or quest weapon.' },
     { id: 'analyze', name: 'ANALYZE', category: 'status', tooltip: '+1 critical hit ratio for 4 turns.' },
-    { id: 'assault', name: 'ASSAULT', category: 'damage', tooltip: '2x power, -1 speed for 4 turns.' },
+    { id: 'assault', name: 'ASSAULT', category: 'damage', tooltip: '1.5x power, -1 speed for 4 turns.' },
     { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 300 charge).' }
   ],
   austine: [
@@ -469,6 +479,12 @@ const STRIFE_OPTIONS = {
     { id: 'alternate', name: 'ALTERNATE', category: 'item', tooltip: 'Switch crossbow bolt type.' },
     { id: 'accuse', name: 'ACCUSE', category: 'status', tooltip: '+1 SP.ATK for 4 turns.' },
     { id: 'analyze', name: 'ANALYZE', category: 'status', tooltip: '+1 critical hit ratio for 4 turns.' },
+    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 1000 charge).' }
+  ],
+  victor: [
+    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    { id: 'accuse', name: 'ACCUSE', category: 'status', tooltip: '+1 SP.ATK for 4 turns.' },
+    { id: 'afflict', name: 'AFFLICT', category: 'status', tooltip: 'Lower enemy SP.DEF by 1 stage for 4 turns.' },
     { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Activate fraymotif (requires 1000 charge).' }
   ],
   derseGuard: [
@@ -494,6 +510,53 @@ const STRIFE_OPTIONS = {
   ],
 };
 
+// Enemy move sets, in the same shape executeMove reads for player weapons: name, type
+// ('physical' | 'special' | 'status'), power, accuracy (null = always hits), and an optional
+// effect. aiWeight is how often the AI picks the move before situational adjustments (battleAI.js).
+const ENEMY_MOVES = {
+  derseGuard: [
+    { name: 'Baton Strike', type: 'physical', power: 100, accuracy: 95, aiWeight: 3 },
+    { name: 'Shove', type: 'physical', power: 50, accuracy: 100, aiWeight: 1.5 },
+    { name: 'Brace', type: 'status', accuracy: null, aiWeight: 0.6, effect: { type: 'statChange', target: 'self', stats: { defense: 1 } } }
+  ],
+  derseAgent: [
+    { name: 'Pistol Whip', type: 'physical', power: 100, accuracy: 95, aiWeight: 3 },
+    { name: 'Suppressing Fire', type: 'special', power: 75, accuracy: 90, aiWeight: 2 },
+    { name: 'Lockdown', type: 'status', accuracy: 90, aiWeight: 1, effect: { type: 'statChange', target: 'enemy', stats: { speed: -1 } } },
+    { name: 'Adrenaline', type: 'status', accuracy: null, aiWeight: 0.5, effect: { type: 'statChange', target: 'self', stats: { attack: 1 } } }
+  ],
+  derseArchagent: [
+    { name: 'Heavy Strike', type: 'physical', power: 140, accuracy: 85, aiWeight: 2.5 },
+    { name: 'Tommy Burst', type: 'special', power: 45, accuracy: 90, aiWeight: 2, effect: { type: 'multihit', min: 2, max: 3 } },
+    { name: 'Suppress', type: 'status', accuracy: null, aiWeight: 0.8, effect: { type: 'statChange', target: 'self', stats: { defense: 1, specialDefense: 1 } } },
+    { name: 'Pressure', type: 'status', accuracy: 90, aiWeight: 0.8, effect: { type: 'statChange', target: 'enemy', stats: { attack: -1 } } }
+  ],
+  dd: [
+    { name: 'Dreamer Slash', type: 'physical', power: 100, accuracy: 95, aiWeight: 3 },
+    { name: 'Void Lance', type: 'special', power: 90, accuracy: 90, aiWeight: 2.5 },
+    { name: 'Hone', type: 'status', accuracy: null, aiWeight: 1, effect: { type: 'statChange', target: 'self', stats: { attack: 1, specialAttack: 1 } } },
+    { name: 'Mend', type: 'status', accuracy: null, aiWeight: 1, effect: { type: 'heal', percent: 15 } }
+  ],
+  cd: [
+    { name: 'Heavy Blow', type: 'physical', power: 100, accuracy: 85, aiWeight: 2.5 },
+    { name: 'Crush', type: 'physical', power: 45, accuracy: 95, aiWeight: 2, effect: { type: 'multihit', min: 2, max: 3 } },
+    { name: 'Fortify', type: 'status', accuracy: null, aiWeight: 1, effect: { type: 'statChange', target: 'self', stats: { defense: 2 } } },
+    { name: 'Recover', type: 'status', accuracy: null, aiWeight: 1, effect: { type: 'heal', percent: 8 } }
+  ],
+  hb: [
+    { name: 'Hammer Swing', type: 'physical', power: 78, accuracy: 85, aiWeight: 2.5 },
+    { name: 'Rebound', type: 'special', power: 60, accuracy: 95, aiWeight: 2 },
+    { name: 'Bellow', type: 'status', accuracy: 90, aiWeight: 1, effect: { type: 'statChange', target: 'enemy', stats: { attack: -1, specialAttack: -1 } } },
+    { name: 'Recover', type: 'status', accuracy: null, aiWeight: 1, effect: { type: 'heal', percent: 8 } }
+  ],
+  ss: [
+    { name: 'Sword Flurry', type: 'physical', power: 22, accuracy: 95, aiWeight: 2, effect: { type: 'multihit', min: 3, max: 5 } },
+    { name: 'Storm Cut', type: 'special', power: 60, accuracy: 90, aiWeight: 2.5 },
+    { name: 'Focus', type: 'status', accuracy: null, aiWeight: 1, effect: { type: 'statChange', target: 'self', stats: { attack: 1, specialAttack: 1 } } },
+    { name: 'Regenerate', type: 'status', accuracy: null, aiWeight: 1, effect: { type: 'heal', percent: 8 } }
+  ]
+};
+
 const STRIFE_CATEGORIES = {
   damage: { color: '#ff0000', name: 'Damage' },
   status: { color: '#ffff00', name: 'Status Change' },
@@ -509,7 +572,7 @@ const ABILITIES = {
   tyson: { name: 'Doomed', effect: 'noCrits', description: 'Prevents critical hits' },
   nicholas: { name: 'Light Destroyer', effect: 'lowAccuracyHighDamage', description: 'Doubles damage when using rifle weapon, but halves accuracy' },
   alexis: { name: 'Adaptation', effect: 'defenseOnHit', description: 'Everytime hit by physical damage increase def by 1 stage, every time hit by special damage increase sp.def by 1 stage' },
-  isabela: { name: 'blood alchemy', effect: 'endTurnHeal', description: 'Heals 1/16 fo damage at end of the battle sequence' },
+  isabela: { name: 'blood alchemy', effect: 'endTurnHeal', description: 'Heals 1/24 of max HP at the end of every turn' },
   chloe: { name: 'Animal Companion', effect: 'pairbond', description: 'Second attack is made by Chloe with animalCompanion weapon.' },
   austine: { name: 'Tactician', effect: 'doubleStatChanges', description: 'Doubles the effect of stat changes.' }
 };
@@ -526,7 +589,7 @@ export function getCombatantData(characterId) {
   const strifeOptions = STRIFE_OPTIONS[characterId] || [];
   const ability = ABILITIES[characterId] || null;
 
-  const moves = weaponData ? [{
+  const moves = ENEMY_MOVES[characterId] ? ENEMY_MOVES[characterId].map(m => ({ ...m })) : weaponData ? [{
     name: weaponData.name,
     type: weaponData.type,
     power: weaponData.power,
@@ -574,6 +637,7 @@ if (typeof window !== 'undefined') {
   window.ABILITY_DESCRIPTIONS = ABILITY_DESCRIPTIONS;
   window.STRIFE_OPTIONS = STRIFE_OPTIONS;
   window.STRIFE_CATEGORIES = STRIFE_CATEGORIES;
+  window.ENEMY_MOVES = ENEMY_MOVES;
   window.ABILITIES = ABILITIES;
 }
 
@@ -584,5 +648,6 @@ export {
   ABILITY_DESCRIPTIONS,
   STRIFE_OPTIONS,
   STRIFE_CATEGORIES,
+  ENEMY_MOVES,
   ABILITIES
 };

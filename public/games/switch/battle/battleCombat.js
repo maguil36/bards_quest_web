@@ -4,10 +4,19 @@ import {
   DEFAULT_WEAPONS,
   STRIFE_OPTIONS,
   STRIFE_CATEGORIES,
+  ENEMY_MOVES,
   ABILITIES
 } from './battleCombatData.js';
 import { createFraymotifExecutor } from './battleCombatFrayMotif.js';
 import { getFraymotifAbilities } from './battleFraymotifData.js';
+import { pickEnemyMoveIndex } from './battleAI.js';
+
+// Tyson's bombs: power grows with each turn a bomb stays out (auto-detonates on its 3rd turn); ABSTAIN-charged bombs hit at the top value
+// Isabela's blood alchemy: heals 1/ENDTURN_HEAL_DIVISOR of max HP each turn
+const ENDTURN_HEAL_DIVISOR = 24;
+
+const BOMB_POWER_PER_TURN = 75;
+const BOMB_CHARGED_POWER = 225;
 
 function createStageModifier(stat, stages, duration = 3) {
   return {
@@ -113,6 +122,7 @@ class PokemonCombatSystem {
         return {
           id: customEnemy.id || 'derseAgent',
           name: customEnemy.name || 'Derse Agent',
+          level: baseStats.level ?? 50,
           hp: customEnemy.health ?? baseStats.hp,
           maxHp: customEnemy.maxHealth ?? baseStats.maxHp,
           attack: customEnemy.attack ?? baseStats.attack,
@@ -125,7 +135,7 @@ class PokemonCombatSystem {
           critStage: 0,
           weapon: DEFAULT_WEAPONS[customEnemy.id] || null,
           ability: { name: 'None', effect: 'none' },
-          moves: STRIFE_OPTIONS[customEnemy.id] || STRIFE_OPTIONS.derseAgent,
+          moves: ENEMY_MOVES[customEnemy.id] || ENEMY_MOVES.derseAgent,
           statusEffects: {},
           isPlayer: false
         };
@@ -141,7 +151,7 @@ class PokemonCombatSystem {
         stageModifiers: [],
         critStage: 0,
         ability: { name: 'None', effect: 'none' },
-        moves: STRIFE_OPTIONS.derseAgent,
+        moves: ENEMY_MOVES.derseAgent,
         statusEffects: {},
         isPlayer: false
       };
@@ -251,7 +261,7 @@ class PokemonCombatSystem {
   }
 
   checkAccuracy(attacker, defender, moveAccuracy) {
-    let effectiveMoveAccuracy = moveAccuracy;
+    let effectiveMoveAccuracy = Number.isFinite(moveAccuracy) ? moveAccuracy : 100;
 
     if (attacker.ability && attacker.ability.effect === 'lowAccuracyHighDamage') {
       effectiveMoveAccuracy = Math.floor(moveAccuracy / 2);
@@ -293,13 +303,17 @@ class PokemonCombatSystem {
   }
 
   calculateDamage(attacker, defender, move, isCritical = false) {
-    if (move.power === 0) return 0;
+    // A move without a numeric power (or a status move) deals no damage. Never return NaN.
+    const power = Number.isFinite(move.power) ? move.power : 0;
+    if (power <= 0) return 0;
 
     const level = attacker.level || 50;
     const isPhysical = move.type === 'physical';
 
     let attack = isPhysical ? attacker.attack : attacker.specialAttack;
     let defense = isPhysical ? defender.defense : defender.specialDefense;
+    if (!Number.isFinite(attack)) attack = 1;
+    if (!Number.isFinite(defense) || defense < 1) defense = 1;
 
     const attackStage = isPhysical ? attacker.stages.attack : attacker.stages.specialAttack;
     const defenseStage = isPhysical ? defender.stages.defense : defender.stages.specialDefense;
@@ -326,7 +340,7 @@ class PokemonCombatSystem {
       defense *= defender.statusEffects.defenseDouble.multiplier;
     }
 
-    let damage = Math.floor(((level * 2 / 5) + 2) * move.power * (attack / defense) / 50);
+    let damage = Math.floor(((level * 2 / 5) + 2) * power * (attack / defense) / 50);
 
     const randomFactor = 0.85 + Math.random() * 0.15;
     damage = Math.floor(damage * randomFactor);
@@ -343,6 +357,7 @@ class PokemonCombatSystem {
       damage = Math.floor(damage / 2);
     }
 
+    if (!Number.isFinite(damage)) return 0;
     return Math.max(1, damage);
   }
 
@@ -407,7 +422,9 @@ class PokemonCombatSystem {
 
     results.messages.push(`${attacker.isPlayer ? attacker.id : attacker.name} used ${move.name}!`);
 
-    if (!this.checkAccuracy(attacker, defender, move.accuracy)) {
+    // accuracy null means the move cannot miss (typical for self-buffs). Missing accuracy means 100.
+    const accuracy = move.accuracy === null ? null : (Number.isFinite(move.accuracy) ? move.accuracy : 100);
+    if (accuracy !== null && !this.checkAccuracy(attacker, defender, accuracy)) {
       results.messages.push(`The attack missed!`);
       return results;
     }
@@ -628,6 +645,11 @@ class PokemonCombatSystem {
 
     damage = Math.floor(damage * damageMultiplier);
 
+    // Light Destroyer (Nicholas): double damage with a special weapon, paid for by halved accuracy (checkAccuracy)
+    if (attacker.ability && attacker.ability.effect === 'lowAccuracyHighDamage' && !isPhysical) {
+      damage = Math.floor(damage * 2);
+    }
+
     if (isCritical) {
       damage = Math.floor(damage * 1.5);
       const weapon = WEAPON_DATABASE[attacker.weapon];
@@ -750,7 +772,7 @@ class PokemonCombatSystem {
     }
 
     const isCritical = this.checkCritical(this.player, this.enemy);
-    const damage = this.calculateWeaponDamage(this.player, this.enemy, weapon.power, 2, isCritical);
+    const damage = this.calculateWeaponDamage(this.player, this.enemy, weapon.power, 1.5, isCritical);
     this.enemy.hp = Math.max(0, this.enemy.hp - damage);
     results.damage = damage;
 
@@ -867,7 +889,8 @@ class PokemonCombatSystem {
     }
 
     const isCritical = this.checkCritical(this.player, this.enemy);
-    const damage = this.calculateWeaponDamage(this.player, this.enemy, 120, 1, isCritical);
+    // Hits with the Animal Companion's power (was a hard-coded 120)
+    const damage = this.calculateWeaponDamage(this.player, this.enemy, WEAPON_DATABASE.animalCompanion.power, 1, isCritical);
     this.enemy.hp = Math.max(0, this.enemy.hp - damage);
     results.damage = damage;
 
@@ -900,7 +923,7 @@ class PokemonCombatSystem {
     }
 
     const isCritical = this.checkCritical(this.player, this.enemy);
-    const damage = this.calculateWeaponDamage(this.player, this.enemy, weapon.power, 3, isCritical);
+    const damage = this.calculateWeaponDamage(this.player, this.enemy, weapon.power, 2, isCritical);
     this.enemy.hp = Math.max(0, this.enemy.hp - damage);
     results.damage = damage;
 
@@ -1134,7 +1157,7 @@ class PokemonCombatSystem {
     const bombs = [...this.player.statusEffects.thrownBombs];
 
     for (const bomb of bombs) {
-      const power = bomb.charged ? 300 : 100 * bomb.turnsActive;
+      const power = bomb.charged ? BOMB_CHARGED_POWER : BOMB_POWER_PER_TURN * bomb.turnsActive;
       const damage = this.calculateWeaponDamage(this.player, this.enemy, power, 1, false);
       this.enemy.hp = Math.max(0, this.enemy.hp - damage);
       totalDamage += damage;
@@ -1236,7 +1259,7 @@ class PokemonCombatSystem {
       for (const bomb of this.player.statusEffects.thrownBombs) {
         bomb.turnsActive++;
         if (bomb.turnsActive >= 3 && !bomb.autoDetonated) {
-          const power = bomb.charged ? 300 : 100 * bomb.turnsActive;
+          const power = bomb.charged ? BOMB_CHARGED_POWER : BOMB_POWER_PER_TURN * bomb.turnsActive;
           const damage = this.calculateWeaponDamage(this.player, this.enemy, power, 1, false);
           this.enemy.hp = Math.max(0, this.enemy.hp - damage);
           messages.push(`Bomb auto-detonated for ${damage} damage!`);
@@ -1287,7 +1310,7 @@ class PokemonCombatSystem {
     }
 
     if (this.player.ability.effect === 'endTurnHeal') {
-      const healAmount = Math.floor(this.player.maxHp / 16);
+      const healAmount = Math.floor(this.player.maxHp / ENDTURN_HEAL_DIVISOR);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
       messages.push(`${this.player.id} restored ${healAmount} HP from Life Player!`);
     }
@@ -1351,7 +1374,7 @@ class PokemonCombatSystem {
 
       const enemyOldPlayerHP = this.player.hp;
       const enemyOldEnemyHP = this.enemy.hp;
-      const enemyResult = this.executeMove(this.enemy, this.player, Math.floor(Math.random() * this.enemy.moves.length));
+      const enemyResult = this.executeMove(this.enemy, this.player, this.chooseEnemyMoveIndex());
       this.queueActionResult('enemy', enemyResult, enemyOldPlayerHP, enemyOldEnemyHP);
 
       if (this.player.hp <= 0) {
@@ -1360,7 +1383,7 @@ class PokemonCombatSystem {
     } else {
       const enemyOldPlayerHP = this.player.hp;
       const enemyOldEnemyHP = this.enemy.hp;
-      const enemyResult = this.executeMove(this.enemy, this.player, Math.floor(Math.random() * this.enemy.moves.length));
+      const enemyResult = this.executeMove(this.enemy, this.player, this.chooseEnemyMoveIndex());
       this.queueActionResult('enemy', enemyResult, enemyOldPlayerHP, enemyOldEnemyHP);
 
       if (this.player.hp <= 0) {
@@ -1450,7 +1473,7 @@ class PokemonCombatSystem {
       const endTurnMessages = this.handleEndOfTurn();
       allMessages.push(...endTurnMessages);
 
-      const enemyResult = this.executeMove(this.enemy, this.player, Math.floor(Math.random() * this.enemy.moves.length));
+      const enemyResult = this.executeMove(this.enemy, this.player, this.chooseEnemyMoveIndex());
       allMessages.push(...enemyResult.messages);
 
       if (this.player.hp <= 0) {
@@ -1458,7 +1481,7 @@ class PokemonCombatSystem {
         return endResult;
       }
     } else {
-      const enemyResult = this.executeMove(this.enemy, this.player, Math.floor(Math.random() * this.enemy.moves.length));
+      const enemyResult = this.executeMove(this.enemy, this.player, this.chooseEnemyMoveIndex());
       allMessages.push(...enemyResult.messages);
 
       if (this.player.hp <= 0) {
@@ -1498,7 +1521,7 @@ class PokemonCombatSystem {
   enemyAttack() {
     if (!this.inCombat) return null;
 
-    const moveIndex = Math.floor(Math.random() * this.enemy.moves.length);
+    const moveIndex = this.chooseEnemyMoveIndex();
     const result = this.executeMove(this.enemy, this.player, moveIndex);
 
     this.playerTurn = true;
@@ -1514,6 +1537,8 @@ class PokemonCombatSystem {
     };
   }
 
+  // Uses the fraymotif. Does NOT run the enemy's turn: the controller does that, so the
+  // enemy's attack is shown on screen like any other turn.
   executeFraymotif(abilityIndex) {
     if (!this.inCombat || !this.player) {
       return { success: false, message: 'Not in combat!' };
@@ -1530,28 +1555,33 @@ class PokemonCombatSystem {
       return { success: false, message: 'Not enough charge!' };
     }
 
+    const logStart = this.battleLog.length;
     const result = this.fraymotifExecutor.executeFraymotif(ability.id, this.player, this.enemy);
 
     if (!result.success) {
       return result;
     }
 
-    this.playerTurn = false;
-
-    const enemyResult = this.executeMove(this.enemy, this.player, Math.floor(Math.random() * this.enemy.moves.length));
-
-    if (this.player.hp <= 0) {
-      return this.endCombat(false, [...(result.result?.messages || []), ...enemyResult.messages]);
+    // Stat effects (statBoost / statLower) show as a stat change line, like strife status moves.
+    const effect = ability.effect || {};
+    const fraymotifStats = {};
+    if (effect.stats) {
+      Object.assign(fraymotifStats, effect.stats);
     }
-
-    this.playerTurn = true;
 
     return {
       success: true,
       ...result.result,
+      messages: this.battleLog.slice(logStart),
+      statChanges: Object.keys(fraymotifStats).length ? fraymotifStats : undefined,
+      statTarget: effect.target === 'enemy' ? 'enemy' : 'self',
       playerHp: this.player.hp,
       enemyHp: this.enemy.hp
     };
+  }
+
+  chooseEnemyMoveIndex() {
+    return pickEnemyMoveIndex(this.enemy, this.player);
   }
 
   endCombat(playerWon, finalMessages = []) {

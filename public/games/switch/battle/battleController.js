@@ -112,7 +112,11 @@ export class BattleController {
             'defense': 'DEF',
             'spAttack': 'SP ATK',
             'spDefense': 'SP DEF',
-            'speed': 'SPD'
+            'speed': 'SPD',
+            'specialAttack': 'SP ATK',
+            'specialDefense': 'SP DEF',
+            'accuracy': 'ACC',
+            'evasion': 'EVA'
         };
         return abbreviations[stat] || stat.toUpperCase();
     }
@@ -139,13 +143,17 @@ export class BattleController {
     }
 
     useCombatMove(moveIndex) {
+        const player = this.combatSystem.player;
+        const enemy = this.combatSystem.enemy;
+        // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
+        if (!player || !enemy) return;
+
+        const playerMove = player.moves[moveIndex];
+        if (!playerMove) return;
+
         this.battleUI.currentPhase = 'animating';
         this.battleUI.clearMessages();
         this.battleUI.render();
-
-        const player = this.combatSystem.player;
-        const enemy = this.combatSystem.enemy;
-        const playerMove = player.moves[moveIndex];
 
         setTimeout(() => {
             const playerName = player.name || player.id;
@@ -270,6 +278,17 @@ export class BattleController {
                 this.battleUI.commandPrompt = `==> ${playerName} vanishes!`;
                 this.battleUI.render();
                 setTimeout(() => this.apparateOut(player.id), 1500);
+                return;
+            }
+
+            // An option that could not be used (ANTHEM without charge, ACTIVATE with no bombs, ...) must not
+            // cost the turn: say why and give the menu back.
+            if (!result.success && !result.openFraymotif) {
+                const reason = (result.messages || []).filter(m => !m.includes(' used ')).pop() || 'That cannot be used right now!';
+                this.battleUI.addLogMessage(reason, '#f80');
+                this.battleUI.currentPhase = 'selecting';
+                this.battleUI.commandPrompt = `==> ${reason}`;
+                this.battleUI.render();
                 return;
             }
 
@@ -429,7 +448,16 @@ export class BattleController {
         this.battleUI.clearMessages();
         const enemy = this.combatSystem.enemy;
         const player = this.combatSystem.player;
-        const enemyMoveIndex = this.battleAI.selectEnemyMove(enemy);
+
+        const endOfTurnMessages = this.combatSystem.handleEndOfTurn();
+        endOfTurnMessages.forEach(msg => this.battleUI.addLogMessage(msg, '#fff'));
+        if (enemy.hp <= 0) {
+            this.combatSystem.inCombat = false;
+            this.battleUI.updateCombatData({ player, enemy });
+            setTimeout(() => this.battleUI.playVictoryAnimation(() => this.endCombat(true)), 1000);
+            return;
+        }
+        const enemyMoveIndex = this.battleAI.selectEnemyMove(enemy, player);
         const enemyMove = enemy.moves[enemyMoveIndex];
         const enemyName = enemy.name;
 
@@ -516,16 +544,31 @@ export class BattleController {
         });
     }
 
+    // A fraymotif that cannot be used (not enough charge) does not end the turn: the menu reopens.
+    _returnToFraymotifMenu(message) {
+        this.battleUI.showFraymotifUI();
+        this.battleUI.commandPrompt = `==> ${message}`;
+        this.battleUI.render();
+    }
+
     useFraymotif(abilityIndex) {
+        const player = this.combatSystem.player;
+        const enemy = this.combatSystem.enemy;
+        // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
+        if (!player || !enemy) return;
+
+        const fraymotifAbilities = window.getFraymotifAbilities(player.id);
+        const chosen = fraymotifAbilities[abilityIndex];
+        if (chosen && player.fraymotifCharge < chosen.cost) {
+            this._returnToFraymotifMenu('Not enough charge for that FRAYMOTIF!');
+            return;
+        }
+
         this.battleUI.currentPhase = 'animating';
         this.battleUI.commandPrompt = '==> Unleashing FRAYMOTIF...';
         this.battleUI.render();
 
-        const player = this.combatSystem.player;
-        const enemy = this.combatSystem.enemy;
-
         setTimeout(() => {
-            const fraymotifAbilities = window.getFraymotifAbilities(player.id);
             const ability = fraymotifAbilities[abilityIndex];
 
             if (!ability) {
@@ -541,6 +584,11 @@ export class BattleController {
             this.battleUI.render();
 
             const result = this.combatSystem.executeFraymotif(abilityIndex);
+
+            if (!result.success) {
+                this._returnToFraymotifMenu(result.message || 'That FRAYMOTIF cannot be used!');
+                return;
+            }
 
             // Only a fraymotif that actually went off counts toward Opal's quest.
             if (result.success && this.game && this.game.gameState && player.id === 'opal') {
@@ -575,11 +623,17 @@ export class BattleController {
                             return `${this.getStatAbbreviation(stat)} ${change > 0 ? '+' : ''}${change}`;
                         }).join(', ');
                         message = `${playerName} used ${ability.name}! ${statDesc}`;
+                        color = result.statTarget === 'enemy' ? 'rgb(255, 255, 0)' : 'rgb(0, 255, 0)';
                     } else {
                         message = `${playerName} used ${ability.name}!`;
                     }
 
                     this.battleUI.addLogMessage(message, color);
+
+                    // Stat stage lines from the fraymotif (e.g. "opal's attack rose by 2!").
+                    (result.messages || [])
+                        .filter(msg => !msg.includes('used ') && !msg.includes('Dealt '))
+                        .forEach(msg => this.battleUI.addLogMessage(msg, '#fff'));
                 }
 
                 this.battleUI.updateCombatData({

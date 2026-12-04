@@ -389,7 +389,8 @@ class DialogueManager {
     showHealingDialogue() {
         const currentChar = this.gameState.getCurrentCharacter();
         const currentHp = this.gameState.characters[currentChar.id]?.currentHp;
-        const maxHp = 100;
+        // Full HP comes from the character's combat stats (this used to be a hard-coded 100, so healing never ran)
+        const maxHp = window.CHARACTER_STATS?.[currentChar.id]?.maxHp ?? 100;
 
         if (currentHp >= maxHp) {
             this.currentDialogue = [
