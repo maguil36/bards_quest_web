@@ -44,6 +44,7 @@ class GameRenderer {
     if (floor && floor.id === 'skia') this.drawSkaiaOrb(ctx, camera, floor);
     this.drawMapTiles(ctx, canvas, camera, mapTiles, mapCols, mapRows, gameState.rooms, floor);
     this.drawCarpets(ctx, camera, decor);
+    this.drawPads(ctx, camera, onFloor(gameState.pads));
     this.drawMiasma(ctx, canvas, camera, onFloor(gameState.miasma));
     this.drawPlates(ctx, canvas, camera, onFloor(gameState.plates));
     this.drawStairs(ctx, canvas, camera, onFloor(gameState.stairs));
@@ -213,6 +214,37 @@ class GameRenderer {
   }
 
   // A violet-flame brazier on the wall tile, with a soft glow.
+  // Prospit transport pad: a gold ring with a slow pulse. Decoration only; you walk over it.
+  drawPads(ctx, camera, pads) {
+    const t = this.tileSize;
+    const pulse = (Math.sin(Date.now() / 700) + 1) / 2; // 0..1
+    for (const p of pads) {
+      const cx = Math.round(p.x - camera.x);
+      const cy = Math.round(p.y - camera.y);
+      const r = t * 0.8;
+      const glowR = r * 1.5 + pulse * 4;
+      const glow = ctx.createRadialGradient(cx, cy, r * 0.3, cx, cy, glowR);
+      glow.addColorStop(0, `rgba(247, 226, 122, ${0.35 + 0.15 * pulse})`);
+      glow.addColorStop(1, 'rgba(247, 226, 122, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = `rgba(247, 226, 122, ${0.6 + 0.4 * pulse})`;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#fffbe0';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.55, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
   drawLamps(ctx, camera, decor) {
     const t = this.tileSize;
     const flicker = Math.sin(Date.now() / 120) * 1.5;

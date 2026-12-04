@@ -488,6 +488,13 @@ class GameState {
     }
   }
 
+  // A transient walker (2F stair guard) is beaten: count it, but don't save anything about it.
+  defeatTransientAgent() {
+    this.combatStats.agentsDefeated++;
+    this.pendingCombat = null;
+    this.save();
+  }
+
   defeatAgent(agentX = null, agentY = null) {
     this.combatStats.agentsDefeated++;
     if (agentX !== null && agentY !== null) {
@@ -595,6 +602,11 @@ class GameState {
     if (!CHARACTERS[characterId]) return false;
     this.currentCharacter = characterId;
     return true;
+  }
+
+  // Has this character finished every quest step? (questProgress is kept per character.)
+  hasFinishedQuest(characterId) {
+    return this.questProgress?.[characterId]?.completed === true;
   }
 
   // Save game state

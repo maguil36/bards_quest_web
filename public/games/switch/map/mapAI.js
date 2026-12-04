@@ -116,6 +116,9 @@ export class MapAI {
         }
     }
 
+    // Moves a guard along its patrol. Modes: 'pingpong' (default) walks there and back; 'loop' returns
+    // to the first point after the last; 'walk' (transient stair walkers) sets agent.walkDone when it
+    // reaches either end, so the walker module can remove it.
     updateAgentPatrol(agent) {
         if (!agent.patrolPath || agent.patrolPath.length === 0) {
             return false;
@@ -140,81 +143,72 @@ export class MapAI {
         const distance = Math.sqrt(dx * dx + dy * dy);
 
         if (distance < agent.speed * 2) {
-            if (agent.patrolReverse) {
-                agent.patrolIndex--;
-                if (agent.patrolIndex < 0) {
-                    agent.patrolIndex = 1;
-                    agent.patrolReverse = false;
-                }
-            } else {
-                agent.patrolIndex++;
-                if (agent.patrolIndex >= agent.patrolPath.length) {
-                    agent.patrolIndex = agent.patrolPath.length - 2;
-                    agent.patrolReverse = true;
-                }
-            }
+            // Snap onto the target so small rounding errors don't build up along a route.
+            agent.x = targetX;
+            agent.y = targetY;
+            this._advancePatrol(agent);
             return false;
+        }
+
+        const moveX = dx / distance * agent.speed;
+        const moveY = dy / distance * agent.speed;
+
+        if (Math.abs(dx) > Math.abs(dy)) {
+            agent.direction = dx > 0 ? 'right' : 'left';
         } else {
-            const moveX = dx / distance * agent.speed;
-            const moveY = dy / distance * agent.speed;
+            agent.direction = dy > 0 ? 'down' : 'up';
+        }
 
-            if (Math.abs(dx) > Math.abs(dy)) {
-                agent.direction = dx > 0 ? 'right' : 'left';
-            } else {
-                agent.direction = dy > 0 ? 'down' : 'up';
-            }
-
-            const newX = agent.x + moveX;
-            const newY = agent.y + moveY;
-
-            const collisionResult = this.checkCollision(newX, newY, this.tileSize, this.tileSize, agent);
-
-            if (!collisionResult) {
-                agent.x = newX;
-                agent.y = newY;
+        // Try the diagonal step, then each axis on its own.
+        const steps = [[moveX, moveY], [moveX, 0], [0, moveY]].filter(([sx, sy]) => sx !== 0 || sy !== 0);
+        for (const [sx, sy] of steps) {
+            const nx = agent.x + sx;
+            const ny = agent.y + sy;
+            if (!this.checkCollision(nx, ny, this.tileSize, this.tileSize, agent)) {
+                agent.x = nx;
+                agent.y = ny;
                 agent.stuckCounter = 0;
                 return true;
-            } else {
-                const tryX = agent.x + moveX;
-                const tryY = agent.y;
-                const tryXCollision = this.checkCollision(tryX, tryY, this.tileSize, this.tileSize, agent);
+            }
+        }
 
-                if (!tryXCollision) {
-                    agent.x = tryX;
-                    agent.y = tryY;
-                    agent.stuckCounter = 0;
-                    return true;
-                } else {
-                    const tryX2 = agent.x;
-                    const tryY2 = agent.y + moveY;
-                    const tryY2Collision = this.checkCollision(tryX2, tryY2, this.tileSize, this.tileSize, agent);
+        // Blocked. Give up on this target after about a second, except walkers, which just wait.
+        agent.stuckCounter = (agent.stuckCounter || 0) + 1;
+        if (agent.stuckCounter > 60) {
+            if (agent.patrolMode !== 'walk') this._advancePatrol(agent);
+            agent.stuckCounter = 0;
+        }
+        return false;
+    }
 
-                    if (!tryY2Collision) {
-                        agent.x = tryX2;
-                        agent.y = tryY2;
-                        agent.stuckCounter = 0;
-                        return true;
-                    } else {
-                        agent.stuckCounter = (agent.stuckCounter || 0) + 1;
-                        if (agent.stuckCounter > 60) {
-                            if (agent.patrolReverse) {
-                                agent.patrolIndex--;
-                                if (agent.patrolIndex < 0) {
-                                    agent.patrolIndex = 1;
-                                    agent.patrolReverse = false;
-                                }
-                            } else {
-                                agent.patrolIndex++;
-                                if (agent.patrolIndex >= agent.patrolPath.length) {
-                                    agent.patrolIndex = agent.patrolPath.length - 2;
-                                    agent.patrolReverse = true;
-                                }
-                            }
-                            agent.stuckCounter = 0;
-                        }
-                        return false;
-                    }
+    // Moves patrolIndex to the next target. Called when a guard reaches one.
+    _advancePatrol(agent) {
+        const len = agent.patrolPath.length;
+        if (agent.patrolMode === 'loop') {
+            agent.patrolIndex = (agent.patrolIndex + 1) % len;
+            return;
+        }
+        if (agent.patrolReverse) {
+            agent.patrolIndex--;
+            if (agent.patrolIndex < 0) {
+                if (agent.patrolMode === 'walk') {
+                    agent.walkDone = true;
+                    agent.patrolIndex = 0;
+                    return;
                 }
+                agent.patrolIndex = 1;
+                agent.patrolReverse = false;
+            }
+        } else {
+            agent.patrolIndex++;
+            if (agent.patrolIndex >= len) {
+                if (agent.patrolMode === 'walk') {
+                    agent.walkDone = true;
+                    agent.patrolIndex = len - 1;
+                    return;
+                }
+                agent.patrolIndex = len - 2;
+                agent.patrolReverse = true;
             }
         }
     }
@@ -239,6 +233,8 @@ export class MapAI {
 
     checkAgentDetection(agent) {
         if (this.game && !this.canSee(agent)) return;
+        // Once Opal's quests are done she can't start fights: guards don't spot her.
+        if (this.game && this.game.gameState.currentCharacter === 'opal' && this.game.gameState.hasFinishedQuest('opal')) return;
         const detectionDistance = agent.detectionRange * this.tileSize;
         let checkX = agent.x;
         let checkY = agent.y;
@@ -317,7 +313,8 @@ export class MapAI {
         const gs = this.game.gameState;
         let changed = false;
         for (const agent of this.agents) {
-            if (agent.floor !== floorId || (!agent.alerted && !agent.chasing)) continue;
+            // Transient walkers are removed when the player leaves their floor, and never saved.
+            if (agent.transient || agent.floor !== floorId || (!agent.alerted && !agent.chasing)) continue;
             const key = this._agentKey(agent);
             agent.alerted = false;
             agent.chasing = false;
@@ -340,6 +337,7 @@ export class MapAI {
     }
 
     _persistAgentState(agent) {
+        if (agent.transient) return;
         if (!this.game || !this.game.gameState) return;
         const gs = this.game.gameState;
         const key = this._agentKey(agent);

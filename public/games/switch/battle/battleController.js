@@ -1,5 +1,6 @@
 import { BattleAI } from './battleAI.js';
 import { STRIFE_OPTIONS } from './battleCombatData.js';
+import { SPAWNS } from '../map/mapData.js';
 
 export class BattleController {
     constructor(config) {
@@ -276,6 +277,15 @@ export class BattleController {
             console.log('[STRIFE] Result:', result);
             console.log('[STRIFE] Player ID:', player.id);
 
+            // Opal's APPARATE takes her out of the fight at once (see apparateOut).
+            if (action === 'apparate' && player.id === 'opal' && result.success && this.game) {
+                this.battleUI.addLogMessage(`${playerName} used APPARATE and vanishes!`, '#0f0');
+                this.battleUI.commandPrompt = `==> ${playerName} vanishes!`;
+                this.battleUI.render();
+                setTimeout(() => this.apparateOut(), 1500);
+                return;
+            }
+
             if (result.openFraymotif) {
                 if (result.messages) {
                     result.messages.forEach(msg => this.battleUI.addLogMessage(msg, '#0f0'));
@@ -341,6 +351,33 @@ export class BattleController {
                 });
             }
         }, 200);
+    }
+
+    // Opal's APPARATE ends the fight and puts her back at her 1F spawn (9,10 on base1). The agent
+    // goes back to its post, the same as Tyson's reset. Other characters' APPARATE is unchanged.
+    apparateOut() {
+        const agent = this.getCurrentAgent();
+        if (agent) {
+            agent.x = agent.spawnX;
+            agent.y = agent.spawnY;
+            agent.chasing = false;
+            agent.alerted = false;
+            agent.encounterStarted = false;
+        }
+
+        // The map player isn't on this controller (it is built after it), so go through the game.
+        const game = this.game;
+        const home = SPAWNS.opal;
+        game.player.x = home.x;
+        game.player.y = home.y;
+        game.player.isMoving = false;
+        this.gameState.characterPositions.opal = { x: home.x, y: home.y };
+        game.setCurrentFloor(game.getFloorAt(home.x + game.tileSize / 2, home.y + game.tileSize / 2));
+        // The fight is over: don't let a reload drop her back into it on 1F.
+        this.gameState.pendingCombat = null;
+        this.gameState.save();
+
+        this.endCombat(false, true);
     }
 
     continueAfterStrifeAction(result, player, enemy, playerName, actionName) {
@@ -614,7 +651,8 @@ export class BattleController {
             if (currentAgent) {
                 currentAgent.defeated = true;
                 currentAgent.encounterStarted = false;
-                this.gameState.defeatAgent(currentAgent.spawnX, currentAgent.spawnY);
+                if (currentAgent.transient) this.gameState.defeatTransientAgent();
+                else this.gameState.defeatAgent(currentAgent.spawnX, currentAgent.spawnY);
                 this.setCurrentAgent(null);
             }
             this.updateQuestUI();

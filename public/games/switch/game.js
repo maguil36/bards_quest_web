@@ -1,4 +1,4 @@
-import { buildMap, SPAWNS } from './map/mapData.js';
+import { buildMap, SPAWNS, SPAWN_FACING } from './map/mapData.js';
 
 import { PokemonCombatSystem } from './battle/battleCombat.js';
 import { EndingManager } from './map/mapEnding.js';
@@ -17,6 +17,9 @@ import { MapQuestLogic } from './map/mapQuestLogic.js';
 import { GAME_CONSTANTS, CHARACTER_ASPECTS } from './constants.js';
 import { CHARACTERS, GameState } from './map/mapCharacters.js';
 import { GameOrchestrator } from './orchestration/GameOrchestrator.js';
+
+// Floors above the 2F concourse. Opal can't take their stairs.
+const SPIRE_FLOORS = new Set(['west3', 'west4', 'west5', 'east3', 'east4', 'skia']);
 
  // Main game logic for the Switch game
 class SwitchGame {
@@ -205,12 +208,14 @@ class SwitchGame {
                 this.player.y = savedPos.y;
             } else {
             }
+            // Direction isn't saved; a fresh load faces the way the character starts.
+            this.player.direction = SPAWN_FACING[currentChar.id] || 'down';
 
             this.npcs = NPCS.filter(npc => npc.id !== currentChar.id).map(npc => ({
                 ...npc,
                 animationFrame: 0,
                 animationTimer: 0,
-                direction: 'down'
+                direction: SPAWN_FACING[npc.id] || 'down'
             }));
             if (this.dialogueManager) {
                 this.dialogueManager.npcs = this.npcs;
@@ -916,6 +921,7 @@ class SwitchGame {
         this.plates = world.plates.map(scale);
         this.miasma = world.miasma.map(scale);
         this.decor = world.decor.map(scale);
+        this.pads = world.pads.map(scale);
 
         // Cleared obstacles, filled gaps, pushed boulders and latched signals stay that way.
         const saved = this.gameState.mapState || {};
@@ -1029,7 +1035,24 @@ class SwitchGame {
         const cx = player.x + player.width / 2;
         const cy = player.y + player.height / 2;
         const stair = this.stairs.find(s => cx >= s.x && cx < s.x + t && cy >= s.y && cy < s.y + t);
-        if (stair) this.startFloorTransition(stair);
+        if (!stair) {
+            this.refusedStair = null;
+            return;
+        }
+        if (stair === this.refusedStair) return; // still standing on the stair she was refused
+        if (this.stairRefusedFor(stair)) {
+            this.refusedStair = stair;
+            this.showFloatingText(cx, player.y - 8, "Opal can't climb the spires.", '#f7e27a');
+            return;
+        }
+        this.startFloorTransition(stair);
+    }
+
+    // Opal stays on 1F and 2F: every stair above the concourse refuses her.
+    stairRefusedFor(stair) {
+        if (this.gameState.currentCharacter !== 'opal') return false;
+        const spire = (floor) => SPIRE_FLOORS.has(floor);
+        return spire(stair.floor) || spire(stair.to);
     }
 
     startFloorTransition(stair) {
@@ -1556,7 +1579,7 @@ class SwitchGame {
                 ...npc,
                 animationFrame: 0,
                 animationTimer: 0,
-                direction: 'down'
+                direction: SPAWN_FACING[npc.id] || 'down'
             }));
 
             // Update NPC positions from saved state
@@ -1730,6 +1753,7 @@ class SwitchGame {
             plates: this.plates,
             miasma: this.miasma,
             decor: this.decor,
+            pads: this.pads,
             transition: this.transition,
             floorBanner: this.floorBanner,
             signs: this.signs,

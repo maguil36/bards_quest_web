@@ -1,5 +1,6 @@
 import { BaseOrchestrator } from '../orchestration/BaseOrchestrator.js';
 import { updatePet } from './mapPet.js';
+import { MapWalkers } from './mapWalkers.js';
 
 export class MapOrchestrator extends BaseOrchestrator {
     constructor(game) {
@@ -8,6 +9,7 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.mapInteractions = game.mapInteractions;
         this.mapAI = game.mapAI;
         this.mapQuests = game.mapQuests;
+        this.mapWalkers = new MapWalkers(game);
     }
 
     initialize() {
@@ -21,6 +23,7 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.updatePetFollowing();
         this.updateCamera();
         this.updateAnimations();
+        this.mapWalkers.update(deltaTime);
         this.updateAgents();
         this.checkForInteractions();
         this.checkForItemPickups();

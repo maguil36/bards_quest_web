@@ -8,7 +8,7 @@ import { FLOORS as WEST_FLOORS } from './floors/west.js';
 import { FLOORS as EAST_FLOORS } from './floors/east.js';
 
 export const TILE = { FLOOR: 0, WALL: 1, VOID: 2 };
-export const MAP_VERSION = 4;
+export const MAP_VERSION = 5;
 export const FLOOR_ORDER = ['base1', 'base2', 'west3', 'west4', 'west5', 'east3', 'east4', 'skia'];
 
 const SLOT = 100;   // columns given to each floor
@@ -43,7 +43,7 @@ export function buildMap(floors = ALL_FLOORS) {
     world.rooms = world.floors;
     linkStairs(world);
     for (const name of [...Object.values(SPAWN_NAMES), 'pet']) {
-        if (!world.spawns[name]) throw new Error(`Missing spawn: ${name} (${name === 'pet' ? "the lost pet 'p' on base2" : 'its digit on base1'})`);
+        if (!world.spawns[name]) throw new Error(`Missing spawn: ${name} (${name === 'pet' ? "the lost pet 'p' on base2" : 'its spawnPoints entry on base1'})`);
     }
     return world;
 }
@@ -55,7 +55,7 @@ function emptyWorld(maxHeight) {
         cols, rows,
         tiles: Array.from({ length: rows }, () => new Array(cols).fill(TILE.VOID)),
         floors: [], rooms: null, stairs: [], chests: [], agents: [], obstacles: [], plates: [],
-        boulders: [], holes: [], chasms: [], miasma: [], signs: [], decor: [], spawns: {},
+        boulders: [], holes: [], chasms: [], miasma: [], signs: [], decor: [], pads: [], spawns: {},
     };
 }
 
@@ -107,6 +107,13 @@ function placeFloor(world, spec, slot) {
         world.tiles[p.y][p.x] = tileFor(mark);
         placeMark(world, mark, p, `${id} (${col},${row})`, next);
     }));
+    for (const [name, { x, y, facing }] of Object.entries(spec.spawnPoints ?? {})) {
+        const p = { x: ox + x, y: oy + y, floor: id };
+        if (x < 0 || y < 0 || x >= width || y >= rows.length) throw new Error(`Floor ${id}: spawn ${name} is off the floor`);
+        if (world.tiles[p.y][p.x] !== TILE.FLOOR) throw new Error(`Floor ${id}: spawn ${name} at (${x},${y}) is not floor`);
+        placeSpawn(world, name, p, `${id} spawnPoints.${name}`, facing);
+    }
+    for (const pad of spec.pads ?? []) world.pads.push({ x: ox + pad.x, y: oy + pad.y, floor: id });
 }
 
 function tileFor(mark) {
@@ -116,7 +123,7 @@ function tileFor(mark) {
 }
 
 function placeMark(world, mark, p, where, next) {
-    if (/^[1-8]$/.test(mark)) return placeSpawn(world, SPAWN_NAMES[mark], p, where);
+    if (/^[1-8]$/.test(mark)) return placeSpawn(world, SPAWN_NAMES[mark], p, where, 'down');
     switch (mark) {
         case '*': return world.decor.push({ ...p, type: 'lamp' });
         case '=': return world.decor.push({ ...p, type: 'carpet' });
@@ -155,15 +162,20 @@ function agentAt(p, guard) {
     const patrolPath = [[p.x, p.y], ...(guard.patrol ?? []).map(([dx, dy]) => [p.x + dx, p.y + dy])];
     return {
         ...p, type: guard.type, direction: guard.dir, detectionRange: guard.range, patrolPath,
-        patrolIndex: 0, patrolReverse: false, speed: 1, animationFrame: 0, animationTimer: 0,
+        patrolIndex: 0, patrolReverse: false, patrolMode: guard.mode ?? 'pingpong',
+        speed: 1, animationFrame: 0, animationTimer: 0,
     };
 }
 
-function placeSpawn(world, name, p, where) {
+const FACINGS = ['up', 'down', 'left', 'right'];
+
+// A spawn is a tile plus the way its character faces when a new game starts (NPCs idle that way).
+function placeSpawn(world, name, p, where, facing = 'down') {
     const home = name === 'pet' ? 'base2' : 'base1';
     if (p.floor !== home) throw new Error(`Floor ${where}: spawn ${name} must be on ${home}`);
     if (world.spawns[name]) throw new Error(`Floor ${where}: spawn ${name} is placed twice`);
-    world.spawns[name] = { x: p.x, y: p.y };
+    if (!FACINGS.includes(facing)) throw new Error(`Floor ${where}: spawn ${name} has facing '${facing}' (expected ${FACINGS.join(', ')})`);
+    world.spawns[name] = { x: p.x, y: p.y, facing };
 }
 
 function solidKeys(world) {
@@ -203,7 +215,11 @@ function landingFor(world, s, solid) {
 }
 
 // Where each character (and the lost pet) starts, in pixels, from the real floors.
+// SPAWN_FACING is the direction each one starts facing (the pet has none, so it uses 'down').
 const real = buildMap();
 export const SPAWNS = Object.fromEntries(
     Object.entries(real.spawns).map(([name, { x, y }]) => [name, { x: x * PX, y: y * PX }]),
+);
+export const SPAWN_FACING = Object.fromEntries(
+    Object.entries(real.spawns).map(([name, { facing }]) => [name, facing]),
 );

@@ -111,15 +111,17 @@ Each marker type that needs data takes it from a list on the floor, **in reading
 }
 ```
 
-- `guards[].type`: `derseGuard`, `derseAgent`, `derseArchagent`, or a boss `hb`, `ss`, `dd`, `cd`. `dir`: `up|down|left|right`. `range`: sight in tiles. `patrol`: waypoints as `[dx, dy]` offsets from the `E` tile, visited in order then back again; each leg must be a straight line over open floor.
+- `guards[].type`: `derseGuard`, `derseAgent`, `derseArchagent`, or a boss `hb`, `ss`, `dd`, `cd`. `dir`: `up|down|left|right`. `range`: sight in tiles. `patrol`: waypoints as `[dx, dy]` offsets from the `E` tile, each leg a straight line over open floor. `mode`: `'pingpong'` (default) visits them in order then back again; `'loop'` goes from the last point back to the first. `checkMap.mjs` checks every leg, including the closing one of a loop.
 - `needs` / `party` on chests and stairs are **design assertions** checked by `node map/checkMap.mjs`: every listed character must be truly required, and `party: true` means it must be impossible without a second body.
+- `spawnPoints` (base1 only) gives where each dreamer starts: `{ austine: { x, y, facing }, ... }`. Use it instead of digits when the tile is carpet, since a digit there would hide the carpet. `facing` is `up|down|left|right`; idle NPCs and Opal start facing that way.
+- `pads` (base1) lists Prospit transport pads as `{ x, y }` tile centres, e.g. `{ x: 60.5, y: 10.5 }` covers tiles (60-61, 10-11). They are decoration only: walkable, no interaction, drawn as a pulsing gold ring.
 - `plates[].boulder: true` means a boulder on that floor is meant to be pushed onto it; the checker proves a push solution exists.
 - A floor has at most one stair to any other floor, and stairs come in pairs (base1 `^` to base2 has a matching base2 `v` to base1).
 - Floor data lives in `map/floors/base.js`, `map/floors/west.js`, `map/floors/east.js`, each exporting `export const FLOORS = [...]`.
 
 ## `buildMap()` output (the contract)
 
-`map/mapData.js` exports `TILE = { FLOOR: 0, WALL: 1, VOID: 2 }`, `MAP_VERSION = 4`, `FLOOR_ORDER`, `SPAWNS` (pixel coords) and `buildMap()`.
+`map/mapData.js` exports `TILE = { FLOOR: 0, WALL: 1, VOID: 2 }`, `MAP_VERSION = 5`, `FLOOR_ORDER`, `SPAWNS` (pixel coords), `SPAWN_FACING` (`'up'|'down'|'left'|'right'` per character) and `buildMap()`.
 
 Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, west5, east3, east4, skia`), each in a slot 100 tiles wide, with origin `(8 + i * 100, 8)`. They are separated by void, so the camera (clamped to the current floor) never shows two floors.
 
@@ -137,7 +139,8 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
               // land when you come in through this stair.
   chests:    [{ x, y, floor, opened: false, item, ... }],
   agents:    [{ x, y, floor, type, direction, detectionRange, patrolPath: [[x, y], ...],
-                patrolIndex: 0, patrolReverse: false, speed: 1, animationFrame: 0, animationTimer: 0 }],
+                patrolIndex: 0, patrolReverse: false, patrolMode: 'pingpong' | 'loop' | 'walk',
+                speed: 1, animationFrame: 0, animationTimer: 0 }],
   obstacles: [{ x, y, floor, type: 'rubble'|'growth'|'gate'|'target'|'lever'|'seal'|'reset',
                 broken: false, signal?, opens? }],
   plates:    [{ x, y, floor, signal, boulder }],
@@ -147,11 +150,18 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
   miasma:    [{ x, y, floor }],
   signs:     [{ x, y, floor, text }],
   decor:     [{ x, y, floor, type: 'carpet'|'lamp' }],
-  spawns:    { opal: {x, y}, ..., victor: {x, y}, pet: {x, y} }     // tiles
+  pads:      [{ x, y, floor }],                                    // Prospit pads, tile units (centre)
+  spawns:    { opal: {x, y, facing}, ..., victor: {x, y, facing}, pet: {x, y, facing} }     // tiles
 }
 ```
 
 `buildMap()` throws a clear error (floor id, row, marker) when a row has the wrong length, a marker list is too short or too long, or a stair has no partner.
+
+## Opal's limits
+
+- The stairs above the 2F concourse (any stair to or from west3, west4, west5, east3, east4, skia) refuse Opal. She stays on the stair tile and a floating text says "Opal can't climb the spires." (`stairRefusedFor` in `game.js`). base1 and base2 stairs work for her.
+- Once her quest is complete (`gameState.hasFinishedQuest('opal')`) guards don't spot her while she's the current character (`checkAgentDetection` in `map/mapAI.js`).
+- Opal's APPARATE (battle) ends the fight at once. She reappears on 1F at her spawn (9,10) and the guard goes back to its post (`apparateOut` in `battle/battleController.js`). Other characters' APPARATE only evades the next attack, as before.
 
 ## Progression (who unlocks when)
 
@@ -186,6 +196,10 @@ Floors are placed left to right in `FLOOR_ORDER` (`base1, base2, west3, west4, w
 Stairs: base2 → west3 and base2 → east3 need nothing. west3 → west4 needs alexis. west4 → west5 needs alexis and a party. east3 → east4 needs isabela. east4 → skia needs tyson (west4 lever `westMiasmaLever` opens one of the gate's signals) and austine (a seal next to the gate).
 
 Bosses: `hb` on west3, `cd` on west5, `ss` on east4, `dd` on skia.
+
+### Stair walkers (2F)
+
+While Opal's quest is open (`questProgress.opal.completed` is not true), a Derse guard comes down each tower stair on base2 (`map/mapWalkers.js`). The west walker goes (0,10) to (1,10) to (1,9), east along row 9 to (64,9), then to the east stair (65,10). The east walker does the same in reverse along row 11. A closed gate (column 43, rows 9-11, opened by `b2EastLever`) turns a walker back toward its own stair, where it leaves. Walkers are `transient`: they are never saved as defeated, and their positions are not saved. They exist only while the player is on 2F. Beaten or gone walkers start a 15 s cooldown for their stair (counted while active). Walkers use `patrolMode: 'walk'`, which sets `walkDone` at either end. `MapWalkers` is updated from `MapOrchestrator.update`.
 
 ## Look and feel
 

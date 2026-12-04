@@ -279,8 +279,10 @@ export class GameOrchestrator extends BaseOrchestrator {
 
         if (won && !resetOnly) {
             if (this.game.currentAgentInCombat) {
-                const agentKey = `${this.game.currentAgentInCombat.x}_${this.game.currentAgentInCombat.y}`;
-                if (!this.game.gameState.defeatedAgents.includes(agentKey)) {
+                // Keyed by spawn point, as game.js and gameState.defeatAgent expect. Transient walkers aren't saved.
+                const agent = this.game.currentAgentInCombat;
+                const agentKey = `${agent.spawnX}_${agent.spawnY}`;
+                if (!agent.transient && !this.game.gameState.defeatedAgents.includes(agentKey)) {
                     this.game.gameState.defeatedAgents.push(agentKey);
                 }
                 this.game.currentAgentInCombat.defeated = true;

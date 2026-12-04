@@ -3,6 +3,7 @@
 // Floors with holes are solved by a boulder search (analyseHoleFloor), also used by the design scratch tools.
 import { pathToFileURL } from 'node:url';
 import { buildMap, FLOOR_ORDER, SPAWNS, TILE } from './mapData.js';
+import { WALKER_FLOOR, WALKER_ROUTES } from './mapWalkers.js';
 
 const CHARACTERS = ['opal', 'austine', 'alexis', 'tyson', 'chloe', 'isabela', 'nicholas', 'victor'];
 const REQUIRED_ITEMS = ['shieldOfValor', 'heroicSword', 'necessary_item', 'healingTool',
@@ -735,13 +736,19 @@ function legTiles(ax, ay, bx, by) {
     }
 }
 
+// Each leg of a patrol: consecutive points, plus the way back to the first point for loops.
+function patrolLegs(path, mode) {
+    const legs = [];
+    for (let k = 0; k + 1 < path.length; k++) legs.push([path[k], path[k + 1]]);
+    if (mode === 'loop' && path.length > 2) legs.push([path[path.length - 1], path[0]]);
+    return legs;
+}
+
 function checkPatrols(m) {
     for (const a of m.world.agents) {
         const fi = m.floorOf[at(m, a)];
         const place = placeOf(m, at(m, a));
-        for (let k = 0; k + 1 < a.patrolPath.length; k++) {
-            const [ax, ay] = a.patrolPath[k];
-            const [bx, by] = a.patrolPath[k + 1];
+        for (const [[ax, ay], [bx, by]] of patrolLegs(a.patrolPath, a.patrolMode)) {
             if (ax !== bx && ay !== by) {
                 fail(`patrol of ${a.type} on ${place} is not a straight line`);
                 continue;
@@ -754,6 +761,32 @@ function checkPatrols(m) {
             if (bad) fail(`patrol of ${a.type} on ${place} leaves open floor at ${placeOf(m, idx(m, ...bad))}`);
         }
     }
+}
+
+// Stair walkers (map/mapWalkers.js): straight legs over open floor. They may cross gates, which
+// close on them at runtime, and they start and end on stairs.
+const WALKER_KINDS = new Set([undefined, 'plate', 'gate', 'stair']);
+function checkWalkerRoutes(m) {
+    const floor = m.world.floors.find(f => f.id === WALKER_FLOOR);
+    if (!floor) return fail(`walkers: floor ${WALKER_FLOOR} is missing`);
+    WALKER_ROUTES.forEach(({ route }, n) => {
+        const pts = route.map(([x, y]) => [floor.x + x, floor.y + y]);
+        const [first, last] = [pts[0], pts[pts.length - 1]];
+        for (const [end, label] of [[first, 'start'], [last, 'end']]) {
+            if (kindAt(m, idx(m, ...end)) !== 'stair') fail(`walker ${n} ${label} is not a stair`);
+        }
+        for (const [[ax, ay], [bx, by]] of patrolLegs(pts, 'pingpong')) {
+            if (ax !== bx && ay !== by) {
+                fail(`walker ${n} route is not straight between (${ax - floor.x},${ay - floor.y}) and (${bx - floor.x},${by - floor.y})`);
+                continue;
+            }
+            const bad = legTiles(ax, ay, bx, by).find(([x, y]) => {
+                const i = idx(m, x, y);
+                return m.tile[i] !== TILE.FLOOR || m.floorOf[i] !== m.world.floors.indexOf(floor) || !WALKER_KINDS.has(kindAt(m, i));
+            });
+            if (bad) fail(`walker ${n} route leaves open floor at ${placeOf(m, idx(m, ...bad))}`);
+        }
+    });
 }
 
 function checkSignals(m) {
@@ -824,6 +857,7 @@ export function main() {
     checkOpalAlone(m);
     checkPet(m);
     checkPatrols(m);
+    checkWalkerRoutes(m);
     checkSignals(m);
     checkSpawns(m);
     checkItems(world);
