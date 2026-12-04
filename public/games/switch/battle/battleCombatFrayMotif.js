@@ -48,6 +48,7 @@ export class FraymotifExecutor {
     const { power, effect, category } = fraymotif;
     let totalDamage = 0;
     let hits = 1;
+    const hitResults = [];
 
     const basePower = this.calculatePower(power, attacker, defender);
     
@@ -83,10 +84,15 @@ export class FraymotifExecutor {
         accuracy = this.combat.checkAccuracy(attacker, defender, 100) ? 100 : 0;
       }
 
-      if (accuracy > 0 || effect.alwaysHits) {
+      let hitDamage = 0;
+      let hitCrit = false;
+      const landed = accuracy > 0 || effect.alwaysHits;
+      if (landed) {
         const isCrit = effect.guaranteedCrit || this.combat.checkCritical(attacker, defender);
         const damage = this.calculateDamageWithModifiers(attacker, defender, moveForHit, isCrit, effect);
         
+        hitDamage = damage;
+        hitCrit = !!isCrit;
         totalDamage += damage;
         defender.hp = Math.max(0, defender.hp - damage);
 
@@ -96,6 +102,8 @@ export class FraymotifExecutor {
           this.combat.addLog(`${attacker.id} recovered ${healAmount} HP!`);
         }
       }
+      // One entry per strike, so the battle animation can land (or whiff) each hit on its own.
+      hitResults.push({ hit: landed, damage: hitDamage, crit: hitCrit });
     }
 
     if (totalDamage > 0) {
@@ -104,7 +112,7 @@ export class FraymotifExecutor {
 
     this.applySecondaryEffects(effect, attacker, defender);
 
-    return { damage: totalDamage, hits };
+    return { damage: totalDamage, hits, hitResults };
   }
 
   executeStatusMove(fraymotif, attacker, defender) {
@@ -324,6 +332,15 @@ export class FraymotifExecutor {
         currentTurn: 0
       };
       attacker.crescendoTurn = 0;
+    }
+
+    // Damage moves can leave a residual (Opal's Vortex Valse): the end-of-turn tick reads this status.
+    if (effect.type === 'residualDamage') {
+      defender.statusEffects.residualDamage = {
+        damagePerTurn: effect.damagePerTurn,
+        turnsRemaining: effect.duration
+      };
+      this.combat.addLog(`${defender.id} will take residual damage each turn!`);
     }
 
     if (effect.disableWeaponAbilities) {

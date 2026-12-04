@@ -5,6 +5,7 @@
 // Stat arrows and status flashes fire from render(), so they land when the badge chip itself changes.
 
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
+import { playFraymotifAnimation, stopFraymotifFx, syncFraymotifAuras } from './fraymotifAnims/index.js';
 
 const FX_READY_CHARGE = 1000;
 
@@ -61,6 +62,7 @@ export const effectMethods = {
 
   // Removes every running effect (called from show() and hide()).
   fxClear() {
+    stopFraymotifFx(this);
     document.getElementById('battleFxLayer')?.replaceChildren();
     this.container?.classList.remove('fx-shake');
     this._fxCrit = false;
@@ -253,6 +255,7 @@ export const effectMethods = {
     const justReady = charge >= FX_READY_CHARGE && this._fx.charge < FX_READY_CHARGE;
     this._fx.charge = charge;
     this.fxApplyPersistent(cd, justReady);
+    syncFraymotifAuras(this);
   },
 
   fxMiss(attackerIsPlayer) {
@@ -263,6 +266,11 @@ export const effectMethods = {
         side === 'enemy' ? 'fx-dodge-right' : 'fx-dodge-left', 380);
       this.fxFloat(side, 'MISS', 'fx-miss');
     }, 250);
+  },
+
+  // The Fraymotif's own animation (battle/fraymotifAnims). Resolves { cancelled } when it ends or the battle hides.
+  playFraymotifAnimation(args) {
+    return playFraymotifAnimation(this, args);
   },
 
   // Full-screen fraymotif flourish with the move name, in the character's aspect colour. Never blocks.

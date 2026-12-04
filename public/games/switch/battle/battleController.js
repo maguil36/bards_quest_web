@@ -525,6 +525,11 @@ export class BattleController {
             this.battleUI.commandPrompt = `==> ${playerName} used ${ability.name.toUpperCase()}!`;
             this.battleUI.render();
 
+            // Snapshot for the animation: it lands each hit and stat change as its own impact, so it needs the "before".
+            const before = {
+                playerHp: player.hp, enemyHp: enemy.hp,
+                playerStages: { ...player.stages }, enemyStages: { ...enemy.stages }
+            };
             const result = this.combatSystem.executeFraymotif(abilityIndex);
 
             if (!result.success) {
@@ -552,7 +557,9 @@ export class BattleController {
             }
 
             this.battleUI.playFraymotifFlourish(ability.name, this.battleUI.getAspectColor(player.id));
-            this.battleUI.playAttackAnimationWithResult(true, null, true, () => {
+            // The animation (battle/fraymotifAnims) plays after the name banner and lands the real numbers, MISS and
+            // stat arrows itself; the turn continues here once it is done. A cancelled one means the battle was hidden.
+            const resolveTurn = () => {
                 if (result.success) {
                     let message = '';
                     let color = '#ffd700';
@@ -597,6 +604,13 @@ export class BattleController {
                 this.battleUI.waitForInput(() => {
                     this.executeEnemyTurn();
                 });
+            };
+
+            this.battleUI.playFraymotifAnimation({
+                characterId: player.id, fraymotifId: ability.id, name: ability.name, result, player, enemy, before
+            }).then((done) => {
+                if (done.cancelled || !this.battleUI.isVisible) return;
+                resolveTurn();
             });
         }, 300);
     }
