@@ -156,7 +156,7 @@ All keys used by the theme system and related preferences:
 
 When the player switches characters in the Switch game, the game sends a `postMessage` to the parent page to update the site theme.
 
-**Sent from:** `public/games/switch/game.js`, `applyCharacterTheme()` (line 1515)
+**Sent from:** `public/games/switch/gameCharacters.js`, `applyCharacterTheme()` (mixed into `SwitchGame` by `game.js`)
 
 **Message shape:**
 ```js
