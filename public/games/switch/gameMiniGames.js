@@ -98,24 +98,5 @@ export const gameMiniGamesMethods = {
         this.mapInteractions.onLogicPuzzleComplete(success);
     },
 
-    showMiniGamePrompt() {
-        this.showingSwitchPrompt = true;
-        if (this.miniGamePrompt) {
-            this.miniGamePrompt.style.display = 'block';
-        }
-    },
 
-    handleMiniGamePrompt(accepted) {
-        if (this.miniGamePrompt) {
-            this.miniGamePrompt.style.display = 'none';
-        }
-        this.showingSwitchPrompt = false;
-
-        if (accepted) {
-            this.inMiniGame = true;
-            this.miniGame.start();
-        } else {
-            this.nextCharacterToSwitch = null;
-        }
-    }
 };

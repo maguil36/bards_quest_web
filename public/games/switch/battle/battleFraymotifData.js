@@ -1,3 +1,4 @@
+// battleFraymotifData.js: Fraymotif ability definitions and the per-character Fraymotif backgrounds.
 const FRAYMOTIF_BACKGROUNDS = {
   opal: 'fraymotifs/fraymotif_space.png',
   isabela: 'fraymotifs/fraymotif_blood.png',

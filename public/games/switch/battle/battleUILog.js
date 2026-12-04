@@ -1,4 +1,4 @@
-// battleUILog.js: battle log rendering, log message queue and pixelated text helpers.
+// battleUILog.js: battle log rendering (wrapped pixel lines, typed characters only) and the log redraw.
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
 export const logMethods = {
@@ -8,17 +8,7 @@ export const logMethods = {
       .join('');
 
     return `
-      <div class="battle-log" style="
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        background: transparent;
-        border-bottom: 3px solid #0f0;
-        padding: 20px;
-        max-height: 150px;
-        overflow-y: auto;
-      ">
+      <div class="battle-log">
         <div id="combatLogContent">${messagesHTML}</div>
       </div>
     `;
@@ -47,10 +37,10 @@ export const logMethods = {
         false,
         14
       );
-      return `<img src="${canvas.toDataURL()}" style="image-rendering: pixelated; display: block;" />`;
+      return `<img src="${canvas.toDataURL()}" class="battle-log-line" />`;
     }).join('');
 
-    return `<div class="battle-log-msg" data-log-index="${index}" style="margin-bottom: 8px; line-height: 0;">${linesHTML}</div>`;
+    return `<div class="battle-log-msg" data-log-index="${index}">${linesHTML}</div>`;
   },
 
   // Redraws the typing message (index) or, with null, the whole log. Does not re-render the
@@ -78,11 +68,7 @@ export const logMethods = {
     return this.textRenderer.createPixelatedText(text, presetOrConfig);
   },
 
-  renderPixelatedText(text, color = '#fff', bgColor = '#000', shadowColor = null, shadowOffset = 1, scale = 8, dilate = false, customFontSize = null) {
-    return this.textRenderer.renderPixelatedText(text, color, bgColor, shadowColor, shadowOffset, scale, dilate, customFontSize);
-  },
-
   addLogMessage(message, color = '#0f0') {
-    this.textRenderer.addLogMessage(message, color, () => this.render(), this.container);
+    this.textRenderer.addLogMessage(message, color, () => this.render());
   }
 };

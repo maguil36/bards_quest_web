@@ -1,4 +1,4 @@
-// battleUI.js: BattleUI core (constructor, state, show/hide, render dispatch, data updates).
+// battleUI.js: BattleUI core (constructor, state, show/hide, render dispatch, data updates and the dynamic styles).
 // Rendering, tooltips, Fraymotif menu, log, animations and input wiring live in battleUI*.js helper modules and are
 // mixed into the prototype below, so every method keeps its original name and `this` binding.
 
@@ -6,7 +6,7 @@ import { BattleUIInput } from './battleUIInput.js';
 import { getCharacterAspect, getAspectColor } from '../constants.js';
 import { panelMethods } from './battleUIPanels.js';
 import { badgeMethods } from './battleUIBadges.js';
-import { fraymotifMethods } from './battleUIFraymotif.js';
+import { fraymotifMethods, FRAYMOTIF_CHARGE_MAX } from './battleUIFraymotif.js';
 import { logMethods } from './battleUILog.js';
 import { animationMethods } from './battleUIAnimations.js';
 import { handlerMethods } from './battleUIHandlers.js';
@@ -18,20 +18,17 @@ class BattleUI {
     this.container = null;
     this.isVisible = false;
     this.currentPhase = 'selecting';
-    this.animating = false;
+    this.combatData = null;
     this.commandPrompt = '';
     this.focusedButtonIndex = 0;
-    this.keyboardNavigationEnabled = true;
     this.lastPlayerHP = null;
     this.lastEnemyHP = null;
-    this.messageDisplayTimeout = null;
-    this.waitingForSpace = false;
     this.buttonCooldownActive = false;
     this.cooldownDuration = 4500;
+    this.fraymotifNotice = '';
 
     this.textRenderer = new BattleTextRenderer();
     this.textRenderer.onTypeUpdate = (index) => this.refreshBattleLog(index);
-    this.fraymotifNotice = '';
     this.animations = new BattleAnimations();
     this.inputHandler = new BattleUIInput(this);
 
@@ -50,6 +47,8 @@ class BattleUI {
     this.textRenderer.clearMessages();
   }
 
+  // ---- Lifecycle ----
+
   init() {
     this.container = document.getElementById('combatUI');
     if (!this.container) {
@@ -60,8 +59,7 @@ class BattleUI {
     this.animations.setContainer(this.container);
     this.setupEventListeners();
   }
-  
-  
+
   show(combatData) {
     this.isVisible = true;
     this.combatData = combatData;
@@ -81,20 +79,23 @@ class BattleUI {
       this.render();
     });
   }
-  
+
   hide() {
     this.isVisible = false;
     this.container.style.display = 'none';
     this.fxClear();
     this.inputHandler.cleanup();
   }
-  
-  
+
   getAspectColor(characterId) {
     const aspect = getCharacterAspect(characterId);
     return getAspectColor(aspect);
   }
-  
+
+  // ---- Render ----
+
+  // Rebuilds the screen for the current phase. Values that depend on data (HP widths, the Fraymotif meter and
+  // background) are set with CSSOM right after the markup is inserted, before anything reads layout.
   render() {
     if (!this.combatData) return;
 
@@ -102,27 +103,41 @@ class BattleUI {
     const aspectColor = this.getAspectColor(player.id);
 
     this.container.innerHTML = `
-      <div class="battle-screen" style="position: relative; width: 100%; height: 100%; display: flex; flex-direction: column;">
+      <div class="battle-screen">
         ${this.renderActionPanel(player, aspectColor)}
-        ${this.currentPhase !== 'fraymotif' ? this.renderBattleField(player, enemy, aspectColor) : this.renderFragmotifBackground(player, aspectColor)}
-        ${this.renderTooltipElement(aspectColor)}
+        ${this.currentPhase !== 'fraymotif' ? this.renderBattleField(player, enemy) : this.renderFragmotifBackground()}
+        ${this.renderTooltipElement()}
       </div>
     `;
 
-    this.attachMoveHandlers();
-    this.renderHealthVitals(player, enemy);
+    this.applyDynamicStyles();
+    this.attachButtonHandlers();
     this.inputHandler.setupKeyboardNavigation();
     this.startButtonCooldown();
     this.fxAfterRender();
   }
 
-  
-  
+  // Sets the inline values that change with the battle state. Static styling is in css/switch-battle.css.
+  applyDynamicStyles() {
+    const { player } = this.combatData;
 
-  
-  
+    this.updateHealthBars();
 
-  
+    const meterFill = this.container.querySelector('.fraymotif-meter-fill');
+    if (meterFill) {
+      const charge = Math.max(0, Math.min(FRAYMOTIF_CHARGE_MAX, player.fraymotifCharge || 0));
+      meterFill.style.width = `${(charge / FRAYMOTIF_CHARGE_MAX) * 100}%`;
+    }
+
+    const background = this.container.querySelector('.fraymotif-background');
+    if (background) {
+      background.style.backgroundImage = this.fraymotifBackgroundUrl(player.id);
+    }
+  }
+
+  // ---- Data updates ----
+
+  // Animates HP changes (the bars and the floating numbers), then keeps the new HP as the baseline.
   updateCombatData(combatData, opts = {}) {
     if (!combatData) return;
     this.fxOnHpChange(combatData, opts);
@@ -145,6 +160,7 @@ class BattleUI {
     this.lastEnemyHP = combatData.enemy.hp;
   }
 
+  // Sets the widths of both HP bars: the grey (lost) part and the red (current) part of each side.
   updateHealthBars() {
     if (!this.combatData) return;
 
@@ -166,9 +182,7 @@ class BattleUI {
       enemyDamageBar.style.width = `${100 - enemyHPPercent}%`;
       enemyHealthBar.style.width = `${enemyHPPercent}%`;
     }
-
   }
-
 }
 
 Object.assign(BattleUI.prototype, panelMethods, badgeMethods, fraymotifMethods, logMethods, animationMethods, handlerMethods, effectMethods);

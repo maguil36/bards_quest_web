@@ -1,3 +1,4 @@
+// mapQuestLogic.js: quest step checks, completion notices, repair of saved quest progress.
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 
 // Queue a quest's completionNotice (if it has one) for the map to show as floating text.

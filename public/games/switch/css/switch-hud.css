@@ -16,5 +16,13 @@
 .hud-body .hud-slots { margin-top: 4px; color: var(--sw-muted); }
 .hud-foot { font-size: var(--sw-fs-small); color: var(--sw-muted); margin-top: 6px; line-height: 1.8; }
 
+/* Current-quest text (map/mapQuests.js getQuestProgressText). */
+.hud-quest-complete { color: var(--accent); }
+.hud-quest-step { margin-bottom: 4px; }
+.hud-quest-met { color: var(--success); }
+.hud-quest-unmet { color: var(--error); }
+.hud-quest-desc { font-size: 0.9em; color: #aaa; margin-bottom: 6px; }
+.hud-quest-reason { font-size: 0.85em; color: var(--warning); font-style: italic; }
+
 /* Settings gear is hidden while another screen is open (see gameUI.js syncChrome). */
 body.sw-chrome-hidden #settingsButton { display: none; }

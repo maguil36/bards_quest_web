@@ -1,3 +1,4 @@
+// dialogueSpecial.js: SPECIAL_DIALOGUES, one-off scripted lines (classic script).
 const SPECIAL_DIALOGUES = {
     healing: {
         chloe: [

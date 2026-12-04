@@ -1,3 +1,5 @@
+// battleTextRenderer.js: classic script. BattleTextRenderer: the battle log message list, the typewriter, log line
+// wrapping, the "Press SPACE" input wait and the multi-hit text. Text is drawn with BitmapFontRenderer.
 class BattleTextRenderer {
   constructor() {
     this.config = {
@@ -203,22 +205,17 @@ class BattleTextRenderer {
     return msg._wrap.lines;
   }
 
+  // Shows the "Press SPACE" prompt in `container` and calls `callback` on Space (once the line has finished
+  // typing) or after `timeout` ms, which also finishes the typing.
   waitForInput(callback, container, timeout = null) {
     const waitTime = timeout || this.waitTimeout;
     let resolved = false;
 
     const continuePrompt = document.createElement('div');
     continuePrompt.id = 'continuePrompt';
-    continuePrompt.style.cssText = `
-      position: absolute;
-      bottom: 10px;
-      right: 10px;
-      color: #00ff00;
-      font-size: 12px;
-      animation: pulse 1s ease-in-out infinite;
-    `;
+    continuePrompt.className = 'continue-prompt';
     continuePrompt.textContent = 'Press SPACE to continue...';
-    
+
     if (container) {
       container.appendChild(continuePrompt);
     }
@@ -256,10 +253,10 @@ class BattleTextRenderer {
     }, waitTime);
   }
 
+  // Prints each hit of a multi-hit move with a wait between hits, then a summary line, then calls finalCallback.
+  // context: { onRender, container, onUpdateHpSnapshot(hp) }.
   showMultiHitMessages(attackerName, moveName, hitData, finalCallback, context) {
-    console.log('showMultiHitMessages called with:', attackerName, moveName, hitData);
     if (!hitData || hitData.length === 0) {
-      console.log('No hitData, calling finalCallback immediately');
       if (finalCallback) finalCallback();
       return;
     }
@@ -271,7 +268,7 @@ class BattleTextRenderer {
       if (currentHitIndex >= hitData.length) {
         const times = hitData.length;
         const summaryMessage = `${moveName} hit ${times} time${times > 1 ? 's' : ''} for ${totalDamage} damage!`;
-        this.addLogMessage(summaryMessage, '#0f0', context.onRender, context.container);
+        this.addLogMessage(summaryMessage, '#0f0', context.onRender);
 
         this.waitForInput(() => {
           if (finalCallback) finalCallback();
@@ -283,7 +280,7 @@ class BattleTextRenderer {
       totalDamage += hit.damage;
 
       const hitMessage = `Hit for ${hit.damage} damage!`;
-      this.addLogMessage(hitMessage, '#fff', context.onRender, context.container);
+      this.addLogMessage(hitMessage, '#fff', context.onRender);
 
       if (context.onUpdateHpSnapshot) {
         context.onUpdateHpSnapshot(hit.defenderHp);
@@ -309,17 +306,5 @@ class BattleTextRenderer {
 
   setMessages(messages) {
     this.battleMessages = messages;
-  }
-
-  getConfig() {
-    return this.config;
-  }
-
-  getPreset(presetName) {
-    return this.config.presets[presetName];
-  }
-
-  setWaitTimeout(timeout) {
-    this.waitTimeout = timeout;
   }
 }

@@ -159,12 +159,6 @@ class DialogueManager {
         this.isTextComplete = false;
         const currentLine = this.getCurrentLine();
         this.fullText = currentLine ? currentLine.text : '';
-        // console.log('[DialogueManager] Starting text crawl:', {
-        //     fullText: this.fullText,
-        //     length: this.fullText.length,
-        //     charactersPerSecond: this.charactersPerSecond,
-        //     textCrawlEnabled: this.textCrawlEnabled
-        // });
     }
 
     // Update text crawl progress based on delta time
@@ -174,19 +168,12 @@ class DialogueManager {
         }
 
         const cappedDeltaTime = Math.min(deltaTime, 100);
-        // console.log('[DialogueManager] updateTextCrawl called:', {
-        //     deltaTime,
-        //     cappedDeltaTime,
-        //     currentProgress: this.currentTextProgress,
-        //     charactersPerSecond: this.charactersPerSecond
-        // });
 
         this.currentTextProgress += this.charactersPerSecond * (cappedDeltaTime / 1000);
 
         if (this.currentTextProgress >= this.fullText.length) {
             this.currentTextProgress = this.fullText.length;
             this.isTextComplete = true;
-            // console.log('[DialogueManager] Text crawl complete');
         }
     }
 
@@ -196,11 +183,6 @@ class DialogueManager {
             return this.fullText;
         }
         const visibleLength = Math.floor(this.currentTextProgress);
-        // console.log('[DialogueManager] Visible text:', {
-        //     progress: this.currentTextProgress,
-        //     visibleLength: visibleLength,
-        //     fullLength: this.fullText.length
-        // });
         return this.fullText.substring(0, visibleLength);
     }
 

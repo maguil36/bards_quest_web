@@ -99,26 +99,6 @@ export const gameDialogueMethods = {
         const interactionMenu = document.getElementById('interactionMenu');
         if (interactionMenu) interactionMenu.style.display = 'none';
 
-        // If there is a last-talked NPC recorded, unlock them as a playable character
-        // (but do not unlock if they are marked as the final character).
-        const lastId = this.gameState.lastNPCTalkedId;
-        if (lastId && CHARACTERS[lastId] && !CHARACTERS[lastId].isFinalCharacter) {
-            if (typeof this.gameState.unlockCharacter === 'function') {
-                this.gameState.unlockCharacter(lastId);
-            }
-            if (typeof this.gameState.save === 'function') {
-                this.gameState.save();
-            }
-        }
-
-        // Trigger Nicholas mini-game prompt after talking to him
-        if (lastId === 'nicholas' && !this.inMiniGame && this.gameState.miniGameScores.nicholas < 5) {
-            setTimeout(() => {
-                this.showMiniGamePrompt();
-            }, 500);
-            return;
-        }
-
         // Check if all interactions are complete (remaining === 0)
         // If so, and we're not Victor, fade out the music
         const remaining = (this.gameState && typeof this.gameState.getRemainingInteractionsToFinishGame === 'function')

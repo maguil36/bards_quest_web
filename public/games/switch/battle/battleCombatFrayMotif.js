@@ -1,3 +1,4 @@
+// battleCombatFrayMotif.js: Fraymotif execution: damage, status and stat effects for each Fraymotif.
 import { WEAPON_DATABASE } from './battleCombatData.js';
 import { getFraymotifAbilities } from './battleFraymotifData.js';
 

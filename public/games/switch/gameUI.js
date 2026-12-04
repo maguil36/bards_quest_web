@@ -25,7 +25,7 @@ export const gameUIMethods = {
     chromeHidden() {
         const open = (id) => { const e = document.getElementById(id); return !!e && e.style.display === 'block'; };
         return !!(this.showingDialogue || this.inCombat || this.inMiniGame || this.logicPuzzle?.active ||
-            this.miniGame?.active || this.showingSwitchPrompt || this.isGlitching || this.isGameRunning === false ||
+            this.miniGame?.active || this.isGlitching || this.isGameRunning === false ||
             document.getElementById('endingOverlay') || document.getElementById('endingCard') ||
             ['settingsModal', 'characterStatsModal', 'questLogModal', 'combatUI'].some(open));
     },
@@ -42,10 +42,6 @@ export const gameUIMethods = {
     updateSettingsPanel() {
         if (this.characterStatsUI) {
             this.characterStatsUI.updateStatsModal();
-        }
-
-        if (this.questUI) {
-            this.questUI.updateQuestDisplay();
         }
     },
 

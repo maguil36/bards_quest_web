@@ -1,3 +1,4 @@
+// BattleAudio.js: battle music (enemy tracks with loop points), the victory jingle, and mute and volume handling.
 export class BattleAudio {
     constructor() {
         this.audio = new Audio();
@@ -24,14 +25,11 @@ export class BattleAudio {
     }
     
     playEnemyMusic(enemyId) {
-        console.log('[BattleAudio] playEnemyMusic called with enemyId:', enemyId);
         if (this.isMuted) {
-            console.log('[BattleAudio] Audio is muted, not playing');
             return;
         }
 
         const musicConfig = this.getEnemyMusicConfig(enemyId);
-        console.log('[BattleAudio] Music config:', musicConfig);
         if (!musicConfig) {
             console.warn('[BattleAudio] No music config found for enemy:', enemyId);
             return;
@@ -40,7 +38,6 @@ export class BattleAudio {
         const { track, loopStart, loopEnd, loopBackTo } = musicConfig;
         const nextTrack = `audio/${track}`;
 
-        console.log('[BattleAudio] Playing track:', nextTrack, 'start:', loopStart, 'loop:', loopEnd, 'back to:', loopBackTo || loopStart);
 
         if (this.currentTrack !== nextTrack) {
             this.currentTrack = nextTrack;

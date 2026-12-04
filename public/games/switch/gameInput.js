@@ -30,34 +30,6 @@ export const gameInputMethods = {
             this.keys[e.code] = false;
         });
 
-        // Switch prompt buttons
-        const switchYes = document.getElementById('switchYes');
-        const switchNo = document.getElementById('switchNo');
-        if (switchYes) {
-            switchYes.addEventListener('click', () => {
-                this.handleCharacterSwitch(true);
-            });
-        }
-        if (switchNo) {
-            switchNo.addEventListener('click', () => {
-                this.handleCharacterSwitch(false);
-            });
-        }
-
-        // Mini-game prompt buttons
-        const miniGameYes = document.getElementById('miniGameYes');
-        const miniGameNo = document.getElementById('miniGameNo');
-        if (miniGameYes) {
-            miniGameYes.addEventListener('click', () => {
-                this.handleMiniGamePrompt(true);
-            });
-        }
-        if (miniGameNo) {
-            miniGameNo.addEventListener('click', () => {
-                this.handleMiniGamePrompt(false);
-            });
-        }
-
         // Settings UI
         const settingsBtn = document.getElementById('settingsButton');
         const settingsModal = document.getElementById('settingsModal');
@@ -275,14 +247,6 @@ export const gameInputMethods = {
                 return;
             }
 
-            // If switch prompt is open, close it
-            if (this.showingSwitchPrompt) {
-                e.preventDefault();
-                this.showingSwitchPrompt = false;
-                if (this.switchPrompt) this.switchPrompt.style.display = 'none';
-                return;
-            }
-
             // Otherwise, open settings/options
             e.preventDefault();
             if (typeof this.updateSettingsPanel === 'function') {
@@ -396,7 +360,7 @@ export const gameInputMethods = {
     // F and TAB only work when nothing else has the controls: walking the map, not in a dialogue,
     // battle, mini-game, puzzle, prompt or stair fade.
     canUsePartyKeys() {
-        return !this.transition && !this.showingDialogue && !this.showingSwitchPrompt && !this.inCombat &&
+        return !this.transition && !this.showingDialogue && !this.inCombat &&
             !this.inMiniGame && !this.playerFrozen && !this.logicPuzzle?.active &&
             this.gameOrchestrator.currentMode === 'map';
     },

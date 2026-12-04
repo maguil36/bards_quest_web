@@ -185,5 +185,5 @@ button.sw-button {
 }
 
 /* Panels that sit over the map text need a solid fill so sprites and labels do not show through. */
-#dialogueBox, #interactionMenu, #settingsModal, #switchPrompt, #miniGamePrompt,
+#dialogueBox, #interactionMenu, #settingsModal,
 #characterStatsModal, #questLogModal, .hud-panel { background: var(--sw-panel-solid); }

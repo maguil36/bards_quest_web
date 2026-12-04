@@ -15,12 +15,12 @@ Fields, grouped:
 
 | Group | Fields |
 |-------|--------|
-| Who and where | `currentCharacter`, `unlockedCharacters`, `characterPositions`, `lastNPCTalkedId`, `lastNonFinalNPCTalkedId`, `formerSwapPartnerByCharacter` |
+| Who and where | `currentCharacter`, `unlockedCharacters`, `characterPositions`, `formerSwapPartnerByCharacter` |
 | Dialogue | `completedDialogues` (Set of `character:npc` keys), `dialogues`, `interactions` |
 | Quests | `questProgress`, `completedQuests`, `buildProgress` |
 | Items | `inventory`, `inventoryCapacity`, `grist`, `stolenWeapons`, `itemsGiven` |
 | Map state | `chestStates`, `defeatedAgents`, `alertedAgents`, `chasingAgents`, `pendingCombat`, `petFollowing`, `petGivenToChloe`, `party`, `switchDialogueShown` |
-| Battle | `characters` (per-character stats, fraymotif charge), `levels`, `xp`, `usedFraymotifs`, `fraymotifsUsed`, `combatStats`, `miniGameScores`, `bossesDefeated`, `bossesEntered` |
+| Battle | `characters` (per-character stats, fraymotif charge), `levels`, `xp`, `fraymotifsUsed`, `combatStats`, `miniGameScores`, `bossesDefeated`, `bossesEntered` |
 
 Key methods:
 
@@ -39,6 +39,7 @@ Key methods:
 - The save key is `localStorage['switchGameState']`. `save()` writes the fields above, plus `mapVersion: MAP_VERSION` and `fraymotifsUsed` (Sets turned into arrays). Each key in `HISTORY_KEYS` is also saved.
 - `MAP_VERSION` is `6` in `map/mapData.js`. It must be bumped when the map layout changes (floors, spawn points, chest or guard positions).
 - `load()` restores everything. When a save has a different `mapVersion`, it keeps the story progress (quests, dialogue, items, levels) but resets the layout-dependent state: positions go back to `SPAWNS`, the pet stops following, the party is cleared, and chest, defeated-agent, alerted, chasing and pending-combat state is reset.
+- Saves from before the cleanup can still contain `lastNPCTalkedId`, `lastNonFinalNPCTalkedId` and `usedFraymotifs`. `load()` ignores them, and `save()` no longer writes them.
 - The "Re-start game" button (`gameInput.js`) removes `switchGameState` and `switchAudioSettings`. The ending also clears the save (`EndingManager.restartGame`).
 - `switchDialogueShown` (first-time switch lines already shown, keys `from->to`) is saved and loaded. Older saves without it load as `{}`.
 - `load()` drops a saved `pendingCombat` when the player is at 0 HP (the snapshot or the character's saved HP), so a defeated fight never resumes. `reset()` clears `pendingCombat` too, so "Start again" is a fresh game.
@@ -48,11 +49,10 @@ Key methods:
 
 `CHARACTERS` has the eight playable characters: Alexis, Austine, Chloe, Isabela, Nicholas, Opal, Tyson and Victor. Opal starts. Victor is the final character (`isFinalCharacter`); switching to him is the glitch ending (see `game-switch-map-minigames.md`).
 
-Switching happens in `gameCharacters.js`:
+Switching happens in `gameCharacters.js`. Talk-to dialogue starts a switch through `performSwitch` (see `game-switch-dialogue-core.md`):
 
-1. `handleCharacterSwitch(confirmed)` checks the switch prompt and the target's rules.
-2. `switchToCharacter(id)` sets `currentCharacter`, moves the player to the saved position, and calls `applyCharacterTheme()` (site theme colours, see `docs/theme-system.md`) and `updateCharacterUI()`.
-3. Switching to Victor (the final character) with every other interaction done is not a switch: `switchToCharacter` calls `startFinalEnding()` (or defers it to `endingPending` while a dialogue is open). See `game-switch-map-minigames.md`.
+1. `switchToCharacter(id)` sets `currentCharacter`, moves the player to the saved position, and calls `applyCharacterTheme()` (site theme colours, see `docs/theme-system.md`) and `updateCharacterUI()`.
+2. Switching to Victor (the final character) with every other interaction done is not a switch: `switchToCharacter` calls `startFinalEnding()` (or defers it to `endingPending` while a dialogue is open). See `game-switch-map-minigames.md`.
 
 Dialogue-driven switches go through `DialogueManager.startSwitchDialogue` (see `game-switch-dialogue-core.md`).
 

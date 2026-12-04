@@ -1,3 +1,4 @@
+// mapCharacterStatsUI.js: the character stats screen (E). Builds the stats markup; colours and bar widths are set with CSSOM.
 import { CHARACTER_STATS, DEFAULT_WEAPONS, WEAPON_DATABASE, ABILITIES } from '../battle/battleCombatData.js';
 import { CHARACTERS, CHARACTER_BASE_HP } from './mapCharacters.js';
 
@@ -15,6 +16,14 @@ const ABILITY_DESCRIPTIONS = {
   largeInventory: 'Can hold more items than other characters',
   gameBreaker: 'Breaks the game at the end'
 };
+
+// Bars carry their width as data-fill (a percentage). Set with CSSOM after the markup is inserted, so the
+// stylesheet stays CSP-safe (no inline style attributes in innerHTML).
+function applyFillWidths(root) {
+  root.querySelectorAll('[data-fill]').forEach((el) => {
+    el.style.width = `${el.dataset.fill}%`;
+  });
+}
 
 export class MapCharacterStatsUI {
   constructor(gameState) {
@@ -36,7 +45,7 @@ export class MapCharacterStatsUI {
     if (!stats || !character) {
       const container = document.getElementById('statsModalContent');
       if (container) {
-        container.innerHTML = '<div style="color: var(--muted);">No character data available</div>';
+        container.innerHTML = '<div class="stats-empty">No character data available</div>';
       }
       return;
     }
@@ -55,7 +64,10 @@ export class MapCharacterStatsUI {
 
     const statsModalTitle = document.getElementById('statsModalTitle');
     if (statsModalTitle) {
-      statsModalTitle.innerHTML = `<span style="color: ${character.color};">${character.name}:</span> <span style="color: ${character.color};">Character Stats</span>`;
+      statsModalTitle.innerHTML = `<span class="stats-title-char">${character.name}:</span> <span class="stats-title-char">Character Stats</span>`;
+      statsModalTitle.querySelectorAll('.stats-title-char').forEach((el) => {
+        el.style.color = character.color;
+      });
     }
 
     if (characterNameEl) {
@@ -100,7 +112,7 @@ export class MapCharacterStatsUI {
     html += `<span>${currentHp} / ${maxHp}</span>`;
     html += '</div>';
     html += '<div class="stats-vitality-bar">';
-    html += `<div class="stats-vitality-fill" style="width: ${hpPercent}%;"></div>`;
+    html += `<div class="stats-vitality-fill" data-fill="${hpPercent}"></div>`;
     html += '</div>';
     html += '</div>';
 
@@ -111,12 +123,12 @@ export class MapCharacterStatsUI {
     html += '</div>';
     if (currentLevel < 100) {
       html += '<div class="stats-xp-bar">';
-      html += `<div class="stats-xp-fill" style="width: ${xpPercent}%;"></div>`;
+      html += `<div class="stats-xp-fill" data-fill="${xpPercent}"></div>`;
       html += '</div>';
       html += `<div class="stats-xp-text">${xpProgress} / ${xpNeeded} XP to next level</div>`;
     } else {
       html += '<div class="stats-xp-bar">';
-      html += `<div class="stats-xp-fill" style="width: 100%;"></div>`;
+      html += `<div class="stats-xp-fill" data-fill="100"></div>`;
       html += '</div>';
       html += `<div class="stats-xp-text">1 / 1 XP to next level</div>`;
     }
@@ -127,11 +139,11 @@ export class MapCharacterStatsUI {
     html += '<div class="stats-section">';
     html += '<div class="stats-section-title">Battle Stats</div>';
     html += '<div class="stats-grid">';
-    html += `<div class="stat-item"><span class="stat-label">Attack</span><span class="stat-value">${stats.attack}${statGrowth.attack > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.attack}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Defense</span><span class="stat-value">${stats.defense}${statGrowth.defense > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.defense}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Sp. Atk</span><span class="stat-value">${stats.specialAttack}${statGrowth.specialAttack > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.specialAttack}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Sp. Def</span><span class="stat-value">${stats.specialDefense}${statGrowth.specialDefense > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.specialDefense}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Speed</span><span class="stat-value">${stats.speed}${statGrowth.speed > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.speed}</span>` : ''}</span></div>`;
+    html += `<div class="stat-item"><span class="stat-label">Attack</span><span class="stat-value">${stats.attack}${statGrowth.attack > 0 ? `<span class="stat-growth">+${statGrowth.attack}</span>` : ''}</span></div>`;
+    html += `<div class="stat-item"><span class="stat-label">Defense</span><span class="stat-value">${stats.defense}${statGrowth.defense > 0 ? `<span class="stat-growth">+${statGrowth.defense}</span>` : ''}</span></div>`;
+    html += `<div class="stat-item"><span class="stat-label">Sp. Atk</span><span class="stat-value">${stats.specialAttack}${statGrowth.specialAttack > 0 ? `<span class="stat-growth">+${statGrowth.specialAttack}</span>` : ''}</span></div>`;
+    html += `<div class="stat-item"><span class="stat-label">Sp. Def</span><span class="stat-value">${stats.specialDefense}${statGrowth.specialDefense > 0 ? `<span class="stat-growth">+${statGrowth.specialDefense}</span>` : ''}</span></div>`;
+    html += `<div class="stat-item"><span class="stat-label">Speed</span><span class="stat-value">${stats.speed}${statGrowth.speed > 0 ? `<span class="stat-growth">+${statGrowth.speed}</span>` : ''}</span></div>`;
     html += '</div>';
     html += '</div>';
 
@@ -172,6 +184,7 @@ export class MapCharacterStatsUI {
     const container = document.getElementById('statsModalContent');
     if (container) {
       container.innerHTML = html;
+      applyFillWidths(container);
     }
   }
 }

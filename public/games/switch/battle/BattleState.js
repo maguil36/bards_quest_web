@@ -1,3 +1,4 @@
+// BattleState.js: battle session state (in combat, combatants, turn and damage counts) and the battle summary.
 export class BattleState {
     constructor(config = {}) {
         this.inCombat = false;
@@ -49,18 +50,6 @@ export class BattleState {
         this.battleStartTime = null;
         
         return battleSummary;
-    }
-    
-    incrementTurn() {
-        this.turnCount++;
-    }
-    
-    recordDamageDealt(amount) {
-        this.damageDealt += amount;
-    }
-    
-    recordDamageTaken(amount) {
-        this.damageTaken += amount;
     }
     
     getBattleSnapshot() {

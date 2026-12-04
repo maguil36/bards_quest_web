@@ -1,3 +1,4 @@
+// mapQuestData.js: quest chains per character (steps, checks and rewards).
 export const CHARACTER_QUESTS = {
   austine: {
     name: "Austine's Quest",

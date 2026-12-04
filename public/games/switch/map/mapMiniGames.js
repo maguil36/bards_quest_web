@@ -1,3 +1,4 @@
+// mapMiniGames.js: classic script with Nicholas's click game (NicholasMiniGame) and the logic puzzle (LogicPuzzleMiniGame).
 class NicholasMiniGame {
   constructor(canvas, ctx, gameState, onComplete) {
     this.canvas = canvas;

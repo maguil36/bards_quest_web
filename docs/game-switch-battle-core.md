@@ -9,7 +9,7 @@ Encounter path, from the map to the battle and back:
 1. `MapAI` (`map/mapAI.js`) sees the player and calls `game.startAgentCombat(agent)`, which is defined in `gameAgents.js`. That stops the encounter music and calls `GameOrchestrator.onCombatTriggered(agent)`.
 2. `GameOrchestrator.switchToBattleMode(agent)` pauses the map and dialogue orchestrators, stops the map music, marks bosses as entered, and calls `BattleOrchestrator.startBattle({ playerName, playerLevel, enemy..., agent })`.
 3. `BattleOrchestrator.startBattle` builds the player and enemy data (`getCombatantData` from `battleCombatData.js`, or the enemy object passed in), starts `BattleState`, plays the enemy's music (`BattleAudio.playEnemyMusic`), and calls `BattleController.startAgentCombat(agent, playerData, enemyData)`.
-4. `BattleController.startAgentCombat` calls `PokemonCombatSystem.startCombat(enemy, player)`, applies saved stage changes from `gameState.pendingCombat`, and shows the UI (`battleUI.show`). It sets `battleUI.onMoveSelected` and the other handlers.
+4. `BattleController.startAgentCombat` calls `PokemonCombatSystem.startCombat(enemy, player)`, applies saved stage changes from `gameState.pendingCombat`, and shows the UI (`battleUI.show`). It sets `battleUI.onStrifeAction` and `battleUI.onFragmotifSelected`.
 5. The player acts. Each choice goes to `BattleController.useCombatMove(index)`, `useStrifeAction(action)` or `useFraymotif(index)`. These run the combat engine, play the animations, and then call `executeEnemyTurn()` when the player's part is done.
 6. When one side reaches 0 HP, `executeEnemyTurn()` or the move result calls `BattleController.endCombat(playerWon, resetOnly)`. That hides the UI and either marks the agent defeated (`gameState.defeatAgent` or `defeatTransientAgent`) or, on defeat, shows the failure ending (`EndingManager.triggerFailureEnding`).
 7. `endCombat` forwards to `BattleOrchestrator.endBattle(playerWon, resetOnly)`. That saves the player's Fraymotif charge (capped at 1000) to `gameState.characters[id]`, ends `BattleState` to produce a summary, and emits `battleEnd`. `GameOrchestrator.onCombatEnded` then awards XP, records boss results, updates quests, and returns to the map.
@@ -21,7 +21,7 @@ Encounter path, from the map to the battle and back:
 | Class | Role |
 |-------|------|
 | `BattleOrchestrator` (`BattleOrchestrator.js`) | Battle-mode driver. Extends `BaseOrchestrator`. Builds the combatants, starts and ends the battle, and forwards input. Emits `battleEnd`. |
-| `BattleState` (`BattleState.js`) | Battle bookkeeping: turn count, damage dealt and taken, current agent, and a snapshot for the UI. `startBattle`, `endBattle` (returns the summary), `incrementTurn`, `recordDamageDealt`, `recordDamageTaken`, `getBattleSnapshot`. |
+| `BattleState` (`BattleState.js`) | Battle bookkeeping: turn count, damage dealt and taken, current agent, and a snapshot for the UI. `startBattle`, `endBattle` (returns the summary), `getBattleSnapshot`. |
 | `BattleController` (`battleController.js`) | Turns the player's and enemy's choices into combat calls and UI updates. Owns `startAgentCombat`, `useCombatMove`, `useStrifeAction`, `apparateOut`, `executeEnemyTurn`, `useFraymotif`, `endCombat`. Uses `BattleAI` for enemy moves. |
 | `PokemonCombatSystem` | The rules engine. See `docs/game-switch-battle-combat.md`. |
 | `BattleUI` | The screen. See `docs/game-switch-battle-ui.md`. |

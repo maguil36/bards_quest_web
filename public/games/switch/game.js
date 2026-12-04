@@ -12,7 +12,6 @@ import { MapSignals } from './map/mapSignals.js';
 import { MapAI } from './map/mapAI.js';
 import { MapQuests } from './map/mapQuests.js';
 import { MapCharacterStatsUI } from './map/mapCharacterStatsUI.js';
-import { MapQuestUI } from './map/mapQuestUI.js';
 import { MapQuestLogUI } from './map/mapQuestLogUI.js';
 import { MapQuestLogic } from './map/mapQuestLogic.js';
 import { GAME_CONSTANTS } from './constants.js';
@@ -80,7 +79,6 @@ class SwitchGame {
             this.gameState.battleController = this.battleController;
 
             this.characterStatsUI = new MapCharacterStatsUI(this.gameState);
-            this.questUI = new MapQuestUI(this.gameState);
             this.questLogUI = new MapQuestLogUI(this.gameState);
             this.questLogic = new MapQuestLogic(this.gameState);
 
@@ -116,8 +114,6 @@ class SwitchGame {
             this.spritesLoaded = false;
 
             this.dialogueBox = document.getElementById('dialogueBox');
-            this.switchPrompt = document.getElementById('switchPrompt');
-            this.miniGamePrompt = document.getElementById('miniGamePrompt');
             this.glitchOverlay = document.getElementById('glitchOverlay');
             this.errorMessage = document.getElementById('errorMessage');
             this.characterName = document.getElementById('characterName');
@@ -128,28 +124,16 @@ class SwitchGame {
 
             if (this.glitchOverlay) {
                 this.glitchOverlay.style.display = 'none';
-            } else {
-            }
-            if (this.switchPrompt) {
-                this.switchPrompt.style.display = 'none';
-            } else {
-            }
-            if (this.miniGamePrompt) {
-                this.miniGamePrompt.style.display = 'none';
-            } else {
             }
             if (this.dialogueBox) {
                 this.dialogueBox.style.display = 'none';
-            } else {
             }
             if (this.combatUI) {
                 this.combatUI.style.display = 'none';
-            } else {
             }
 
             this.isGameRunning = true;
             this.showingDialogue = false;
-            this.showingSwitchPrompt = false;
             this.inMiniGame = false;
             this.miniGameForSwitch = false;
             this.inCombat = false;
@@ -202,7 +186,6 @@ class SwitchGame {
 
             if (typeof refreshCharacterColors === 'function') {
                 refreshCharacterColors();
-            } else {
             }
 
             this.restoreChestStates();
@@ -212,7 +195,6 @@ class SwitchGame {
             if (savedPos) {
                 this.player.x = savedPos.x;
                 this.player.y = savedPos.y;
-            } else {
             }
             // Direction isn't saved; a fresh load faces the way the character starts.
             this.player.direction = SPAWN_FACING[currentChar.id] || 'down';
@@ -243,14 +225,11 @@ class SwitchGame {
             this.setupEventListeners();
 
             if (this.glitchOverlay) this.glitchOverlay.style.display = 'none';
-            if (this.switchPrompt) this.switchPrompt.style.display = 'none';
-            if (this.miniGamePrompt) this.miniGamePrompt.style.display = 'none';
             if (this.dialogueBox) this.dialogueBox.style.display = 'none';
             if (this.combatUI) this.combatUI.style.display = 'none';
 
             this.isGameRunning = true;
             this.showingDialogue = false;
-            this.showingSwitchPrompt = false;
             this.inMiniGame = false;
             this.miniGameForSwitch = false;
             this.inCombat = false;
@@ -260,7 +239,6 @@ class SwitchGame {
 
             if (this.audioManager && typeof this.audioManager.playCharacterMusic === 'function') {
                 this.audioManager.playCharacterMusic(currentChar.id);
-            } else {
             }
 
             this.applyCharacterTheme(currentChar);
@@ -289,7 +267,7 @@ class SwitchGame {
     }
 
     update(deltaTime) {
-        if (!this.isGameRunning || this.showingSwitchPrompt) return;
+        if (!this.isGameRunning) return;
         this.updateFloorBanner(deltaTime);
         if (this.transition) {
             this.updateFloorTransition(deltaTime);

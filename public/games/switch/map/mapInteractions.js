@@ -1,3 +1,4 @@
+// mapInteractions.js: player map interactions: talk, chests, boulders, holes, signals and gates.
 import { getInteractionRange } from '../constants.js';
 import { TILE } from './mapData.js';
 import { centreTile } from './mapSignals.js';

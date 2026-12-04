@@ -1,25 +1,4 @@
-@keyframes slideInLeft {
-    from {
-        opacity: 0;
-        transform: translateX(-50px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-@keyframes slideInRight {
-    from {
-        opacity: 0;
-        transform: translateX(50px);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
+/* battleEffects.css: battle keyframes, sprite motion, the #combatUI window, and the stat-wave and status effects. */
 @keyframes float {
     0%, 100% {
         transform: translateY(0);
@@ -54,25 +33,6 @@
     animation: damage-shake 0.5s;
 }
 
-.battle-flash {
-    animation: battle-flash 0.6s;
-}
-
-@keyframes battle-flash {
-    0% {
-        opacity: 0;
-        transform: translate(-50%, -50%) scale(0.9);
-    }
-    50% {
-        opacity: 1;
-        background: white;
-    }
-    100% {
-        opacity: 1;
-        transform: translate(-50%, -50%) scale(1);
-    }
-}
-
 .victory-flash {
     animation: victory-flash 1.5s;
 }
@@ -86,60 +46,6 @@
     }
     50% {
         filter: brightness(2);
-    }
-}
-
-.metallic-flash {
-    animation: metallic-flash 0.6s ease-out;
-}
-
-@keyframes metallic-flash {
-    0% {
-        filter: brightness(1) contrast(1);
-    }
-    25% {
-        filter: brightness(1.8) contrast(1.3);
-    }
-    50% {
-        filter: brightness(2.2) contrast(1.5) saturate(0.5);
-    }
-    75% {
-        filter: brightness(1.5) contrast(1.2);
-    }
-    100% {
-        filter: brightness(1) contrast(1);
-    }
-}
-
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-    }
-    to {
-        opacity: 1;
-    }
-}
-
-@keyframes fadeOut {
-    from {
-        opacity: 1;
-    }
-    to {
-        opacity: 0;
-    }
-}
-
-@keyframes strifeZoom {
-    0% {
-        transform: scale(0.5);
-        opacity: 0;
-    }
-    50% {
-        transform: scale(1.2);
-    }
-    100% {
-        transform: scale(1);
-        opacity: 1;
     }
 }
 
@@ -170,16 +76,6 @@
     display: none;
     box-shadow: 0 0 0 40px var(--sw-panel-deep);
     overflow: hidden;
-}
-
-.stat-wave-container {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    overflow: visible;
 }
 
 .stat-wave {
@@ -245,22 +141,6 @@
 
 .stat-wave-3 {
     animation-delay: 0.4s;
-}
-
-.stat-increase {
-    color: rgba(76, 175, 80, 0.5);
-}
-
-.stat-decrease {
-    color: rgba(255, 0, 0, 0.5);
-}
-
-.stat-buff {
-    color: rgba(33, 150, 243, 0.5);
-}
-
-.stat-debuff {
-    color: rgba(156, 39, 176, 0.5);
 }
 
 /* Strife buttons ignore input during the cooldown, so show it. */

@@ -19,7 +19,7 @@ Talk path:
 
 Encounter path: when a guard spots the player, `GameOrchestrator.switchToEncounterDialogueMode(agent)` calls `DialogueOrchestrator.startEncounterDialogue(agent)`, which plays `AGENT_ENCOUNTER_DIALOGUES.spotted` (`dialogueEncounter.js`), then the battle starts.
 
-Mini-game path: a line with `action: 'minigame'` or the Nicholas prompt (`showMiniGamePrompt`) starts the game. `handleMiniGameComplete(success, targetNpcId)` picks the result line (`showMinigameResultDialogue`), and then the dialogue continues or ends.
+Mini-game path: a line with `action: 'minigame'` starts the game. `handleMiniGameComplete(success, targetNpcId)` picks the result line (`showMinigameResultDialogue`), and then the dialogue continues or ends.
 
 ## DialogueManager (`dialogueLogic.js`)
 
@@ -49,7 +49,7 @@ A classic global. It holds the lines and the state. The main methods:
 - `success`: shown when the switch is allowed (`gameState.canSwitchToCharacter`).
 - `failure`: shown when it is not yet allowed.
 
-If the switch is allowed, the Yes/Not Yet prompt (`#switchPrompt`) appears and `performSwitch` calls `switchToCharacter` (`gameCharacters.js`). The switch quest step is completed in `completeDialogue`.
+If the switch is allowed, `performSwitch` calls `switchToCharacter` (`gameCharacters.js`) directly. There is no yes/no prompt. The switch quest step is completed in `completeDialogue`.
 
 ## DialogueOrchestrator (`dialogue/DialogueOrchestrator.js`)
 
@@ -87,4 +87,3 @@ Portrait images are under `images/characters/`.
 | `orchestration/GameOrchestrator.js` | `switchToDialogueMode`, `switchToEncounterDialogueMode`, `onDialogueStarted`, `onDialogueEnded`, `onMinigameRequested`. |
 | `map/mapInteractions.js` | Starts the interaction menu when Space is pressed near an NPC. |
 | `css/switch-dialogue.css` | Dialogue box (bottom of the stage), name plate, portraits (`.sw-portrait`, shown with `.is-shown`, hidden when the image is missing) and the interaction menu (`.menu-option.is-selected`). The markup is `#dialogueName`, `#dialogueText`, `#dialoguePrompt`, filled by `showDialogueUI()` in `gameDialogue.js`. |
-| `css/switch-base.css` | The switch and Nicholas yes/no prompts (shared `.sw-panel`). |

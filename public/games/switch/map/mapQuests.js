@@ -1,8 +1,7 @@
+// mapQuests.js: quest progress and the current-quest HUD (#questUI). Quest data and step checks live in mapQuestData.js and mapQuestLogic.js.
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 import { repairQuestProgress } from './mapQuestLogic.js';
 import { itemName } from './mapItems.js';
-
-let hasLoggedOnce = false;
 
 export class MapQuests {
     constructor(config) {
@@ -260,7 +259,7 @@ export class MapQuests {
         if (progress.completed) {
             return {
                 description: questData.name,
-                progress: '<div style="color: var(--accent);">✓ Quest Complete!</div>'
+                progress: '<div class="hud-quest-complete">✓ Quest Complete!</div>'
             };
         }
 
@@ -277,9 +276,10 @@ export class MapQuests {
         const characterTag = currentStep.characterRequired ? ` [${currentStep.characterRequired}]` : ' [any]';
         const unlockTag = currentStep.unlockPlayable ? ' (unlocks)' : '';
 
-        const progressHTML = `<div style="margin-bottom: 4px;"><strong>Step ${progress.currentStep + 1}/${questData.steps.length}:</strong> ${currentStep.name}${characterTag}${unlockTag} <span style="color: ${check.met ? 'var(--success)' : 'var(--error)'};">${statusIcon}</span></div>
-                              <div style="font-size: 0.9em; color: #aaa; margin-bottom: 6px;">${currentStep.description}</div>
-                              ${!check.met && check.reason ? `<div style="font-size: 0.85em; color: var(--warning); font-style: italic;">${check.reason}</div>` : ''}`;
+        const statusClass = check.met ? 'hud-quest-met' : 'hud-quest-unmet';
+        const progressHTML = `<div class="hud-quest-step"><strong>Step ${progress.currentStep + 1}/${questData.steps.length}:</strong> ${currentStep.name}${characterTag}${unlockTag} <span class="${statusClass}">${statusIcon}</span></div>
+                              <div class="hud-quest-desc">${currentStep.description}</div>
+                              ${!check.met && check.reason ? `<div class="hud-quest-reason">${check.reason}</div>` : ''}`;
 
         return { description: questData.name, progress: progressHTML };
     }
@@ -302,26 +302,21 @@ export class MapQuests {
     }
 
     updateQuestUI() {
-        if (!hasLoggedOnce) {
-            hasLoggedOnce = true;
-            console.log('=== QUEST UI DEBUG (ONE TIME ONLY) ===');
-            console.log('currentCharacter:', this.gameState.currentCharacter);
-            console.log('questProgress:', this.gameState.questProgress);
-            console.log('CHARACTER_QUESTS keys:', Object.keys(CHARACTER_QUESTS));
-            const questInfo = this.getQuestProgressText(this.gameState.currentCharacter);
-            console.log('questInfo result:', questInfo);
-            console.log('=== END DEBUG ===');
-        }
-
         const questDesc = document.getElementById('questDescription');
         const questProg = document.getElementById('questProgress');
 
         if (!questDesc || !questProg) return;
 
-        const currentChar = this.gameState.currentCharacter;
-        const questInfo = this.getQuestProgressText(currentChar);
+        const questInfo = this.getQuestProgressText(this.gameState.currentCharacter);
+        const descHTML = `<div>${questInfo.description}</div>`;
+        const progHTML = questInfo.progress;
 
-        questDesc.innerHTML = `<div>${questInfo.description}</div>`;
-        questProg.innerHTML = questInfo.progress;
+        // This runs every frame; only touch the DOM when the quest text actually changed.
+        const last = this.lastQuestHudHTML;
+        if (last && last.desc === descHTML && last.prog === progHTML) return;
+        this.lastQuestHudHTML = { desc: descHTML, prog: progHTML };
+
+        questDesc.innerHTML = descHTML;
+        questProg.innerHTML = progHTML;
     }
 }

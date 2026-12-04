@@ -1,39 +1,25 @@
-// battleUIFraymotif.js: Fraymotif selection menu, Fraymotif charge meter and background.
+// battleUIFraymotif.js: Fraymotif selection menu, its charge meter and the Fraymotif background.
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
 import { getFraymotifAbilities, getFraymotifBackground } from './battleFraymotifData.js';
 import { escapeHtml } from './battleUIShared.js';
 
+// Charge is capped at 1000 (the full bar).
+export const FRAYMOTIF_CHARGE_MAX = 1000;
+
 export const fraymotifMethods = {
-  // Charge bar for the fraymotif menu (charge is capped at 1000).
+  // Charge bar for the fraymotif menu. Its fill width is set by applyDynamicStyles (battleUI.js).
   renderFragmotifMeter(player) {
-    const charge = Math.max(0, Math.min(1000, player?.fraymotifCharge || 0));
-    const percent = (charge / 1000) * 100;
+    const charge = Math.max(0, Math.min(FRAYMOTIF_CHARGE_MAX, player?.fraymotifCharge || 0));
 
     return `
-      <div class="fraymotif-meter" style="width: 100%; box-sizing: border-box;">
-        <div style="
-          display: flex;
-          justify-content: space-between;
-          font: 9px 'Press Start 2P', monospace;
-          color: #ffd700;
-          margin-bottom: 6px;
-        ">
+      <div class="fraymotif-meter">
+        <div class="fraymotif-meter-labels">
           <span>CHARGE</span>
-          <span>${charge}/1000</span>
+          <span>${charge}/${FRAYMOTIF_CHARGE_MAX}</span>
         </div>
-        <div style="
-          background: #222;
-          border: 2px solid #ffd700;
-          height: 14px;
-          overflow: hidden;
-        ">
-          <div style="
-            width: ${percent}%;
-            height: 100%;
-            background: linear-gradient(90deg, #ffd700 0%, #ffed4e 100%);
-            transition: width 0.3s ease-out;
-          "></div>
+        <div class="fraymotif-meter-track">
+          <div class="fraymotif-meter-fill"></div>
         </div>
       </div>
     `;
@@ -85,76 +71,25 @@ export const fraymotifMethods = {
     }, 0);
 
     return `
-      <div class="fraymotif-panel" style="
-        position: absolute;
-        left: 16px;
-        top: 140px;
-        width: 384px;
-        box-sizing: border-box;
-        padding: 10px 12px;
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        background: rgba(0,0,0,0.85);
-        border: 3px solid #ffd700;
-        z-index: 10;
-      ">
+      <div class="fraymotif-panel">
         ${this.renderFragmotifMeter(player)}
 
         ${fraymotifAbilities.map((ability, index) => {
           const ready = charge >= ability.cost;
           return `
-            <button class="fraymotif-ability-button" data-fraymotif-index="${index}" data-tooltip="${escapeHtml(this.getFraymotifTooltip(ability, charge))}" style="
-              background: ${ready ? 'rgba(255,215,0,0.08)' : 'rgba(255,255,255,0.03)'};
-              border: 2px solid ${ready ? '#ffd700' : '#555'};
-              padding: 4px 10px;
-              min-height: 36px;
-              box-sizing: border-box;
-              width: 100%;
-              cursor: pointer;
-              text-align: left;
-              display: flex;
-              align-items: center;
-              opacity: ${ready ? 1 : 0.6};
-              transition: all 0.2s;
-            "></button>
+            <button class="fraymotif-ability-button${ready ? ' is-ready' : ''}" data-fraymotif-index="${index}" data-tooltip="${escapeHtml(this.getFraymotifTooltip(ability, charge))}"></button>
           `;
         }).join('')}
 
-        <div class="fraymotif-notice" style="
-          min-height: 12px;
-          font: 9px 'Press Start 2P', monospace;
-          color: #ff6b6b;
-        ">${escapeHtml(notice)}</div>
+        <div class="fraymotif-notice">${escapeHtml(notice)}</div>
 
-        <button class="fraymotif-back-button" style="
-          background: transparent;
-          border: none;
-          padding: 4px 0;
-          cursor: pointer;
-          display: block;
-          text-align: left;
-        "></button>
+        <button class="fraymotif-back-button"></button>
       </div>
     `;
   },
 
-  renderFragmotifBackground(player, aspectColor) {
-    const backgroundImage = getFraymotifBackground(player.id);
-
-    return `
-      <div class="fraymotif-background" style="
-        flex: 1;
-        display: flex;
-        justify-content: center;
-        align-items: center;
-        background-image: url('/games/switch/images/battleUI/${backgroundImage}');
-        background-size: cover;
-        background-position: center;
-        background-repeat: no-repeat;
-      ">
-      </div>
-    `;
+  renderFragmotifBackground() {
+    return '<div class="fraymotif-background"></div>';
   },
 
   showFraymotifUI() {
@@ -173,5 +108,10 @@ export const fraymotifMethods = {
     if (this.onFragmotifSelected) {
       this.onFragmotifSelected(abilityIndex);
     }
+  },
+
+  // Sets the Fraymotif background image for the player (used after the background element is rendered).
+  fraymotifBackgroundUrl(playerId) {
+    return `url('/games/switch/images/battleUI/${getFraymotifBackground(playerId)}')`;
   }
 };

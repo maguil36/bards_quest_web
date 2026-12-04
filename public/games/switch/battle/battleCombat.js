@@ -254,35 +254,6 @@ class PokemonCombatSystem {
     this.battleLog.push(message);
   }
 
-  getMoves(characterId) {
-    const moves = STRIFE_OPTIONS[characterId] || STRIFE_OPTIONS.opal;
-    return moves.map(m => ({
-      name: m.name,
-      power: m.power,
-      type: m.type
-    }));
-  }
-
-  getStrifeOptions(characterId) {
-    return STRIFE_OPTIONS[characterId] || STRIFE_OPTIONS.opal;
-  }
-
-  get playerHP() {
-    return this.player ? this.player.hp : 0;
-  }
-
-  get playerMaxHP() {
-    return this.player ? this.player.maxHp : 100;
-  }
-
-  get enemyHP() {
-    return this.enemy ? this.enemy.hp : 0;
-  }
-
-  get enemyMaxHP() {
-    return this.enemy ? this.enemy.maxHp : 100;
-  }
-
   healCharacter(characterId) {
     if (this.gameState.characters[characterId]) {
       const maxHp = CHARACTER_STATS[characterId]?.maxHp || 100;
@@ -300,9 +271,6 @@ class PokemonCombatSystem {
     return this.pendingActions.shift();
   }
 
-  hasMoreActions() {
-    return this.pendingActions.length > 0;
-  }
 }
 
 Object.assign(PokemonCombatSystem.prototype, damageMethods, movesMethods, strifeMethods, strifeStatusMethods, endTurnMethods, turnMethods);

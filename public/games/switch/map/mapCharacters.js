@@ -1,4 +1,4 @@
-console.log('mapCharacters.js: File loading started');
+// mapCharacters.js: character and NPC definitions, colours from the stylesheet, and GameState (save and load).
 
 import { SPAWNS, MAP_VERSION } from './mapData.js';
 
@@ -13,7 +13,6 @@ function getCSSVar(name) {
 
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 
-console.log('mapCharacters.js: getCSSVar function defined');
 
  const CHAR_COLORS = {
    alexis: getCSSVar('--alexis'),
@@ -157,7 +156,6 @@ function refreshCharacterColors() {
   }
 }
 
-console.log('mapCharacters.js: CHARACTERS and refreshCharacterColors defined');
 
 // NPCs that need to be talked to (now the same as the playable characters)
 const NPCS = [
@@ -217,7 +215,6 @@ const NPCS = [
   },
 ];
 
-console.log('mapCharacters.js: NPCS array defined');
 
 // Progress history that quests are checked against. All of it has to survive a reload.
 const HISTORY_KEYS = [
@@ -233,8 +230,6 @@ class GameState {
     this.completedDialogues = new Set();
     this.unlockedCharacters = new Set(['opal']);
     this.characterPositions = {};
-    this.lastNPCTalkedId = null;
-    this.lastNonFinalNPCTalkedId = null;
     this.formerSwapPartnerByCharacter = {};
     // Switch pairs whose first-time dialogue has played, as "from->to" keys (see DialogueManager).
     this.switchDialogueShown = {};
@@ -276,7 +271,6 @@ class GameState {
     this.alertedAgents = [];
     this.chasingAgents = [];
     this.pendingCombat = null;
-    this.usedFraymotifs = {};
     this.stolenWeapons = {
         stolen: [],
         available: ['austine', 'chloe', 'nicholas', 'opal', 'tyson', 'isabela']
@@ -293,7 +287,6 @@ class GameState {
         completed: false,
         progress: {}
       };
-      this.usedFraymotifs[charId] = new Set();
     });
 
     this.characters = {};
@@ -371,20 +364,7 @@ class GameState {
     this.completedDialogues.add(`${characterId}:${npcId}`);
   }
 
-  // Track last talked NPC (and last non-final NPC for switching)
-  setLastTalkedNPC(npcId) {
-    this.lastNPCTalkedId = npcId;
-    if (!(CHARACTERS[npcId] && CHARACTERS[npcId].isFinalCharacter)) {
-      this.lastNonFinalNPCTalkedId = npcId;
-    }
-  }
 
-  getLastSwitchTarget(currentCharacterId) {
-    // Prefer the last non-final NPC, and never the current character
-    const candidate = this.lastNonFinalNPCTalkedId;
-    if (candidate && candidate !== currentCharacterId) return candidate;
-    return null;
-  }
   // Check if all required NPCs have been talked to as a specific character
   hasCompletedAllDialogues(characterId) {
     // Must talk to every NPC except yourself and your former swap partner (Victor included)
@@ -659,8 +639,6 @@ class GameState {
       completedDialogues: Array.from(this.completedDialogues),
       unlockedCharacters: Array.from(this.unlockedCharacters),
       characterPositions: this.characterPositions,
-      lastNPCTalkedId: this.lastNPCTalkedId,
-      lastNonFinalNPCTalkedId: this.lastNonFinalNPCTalkedId,
       formerSwapPartnerByCharacter: this.formerSwapPartnerByCharacter,
       switchDialogueShown: this.switchDialogueShown,
       questProgress: this.questProgress,
@@ -715,8 +693,6 @@ class GameState {
           }
         });
       }
-      this.lastNPCTalkedId = data.lastNPCTalkedId || null;
-      this.lastNonFinalNPCTalkedId = data.lastNonFinalNPCTalkedId || null;
       this.formerSwapPartnerByCharacter = data.formerSwapPartnerByCharacter || {};
       // Older saves have no switchDialogueShown; they start with none shown.
       this.switchDialogueShown = data.switchDialogueShown && typeof data.switchDialogueShown === 'object'
@@ -786,8 +762,6 @@ class GameState {
     this.currentCharacter = 'opal';
     this.completedDialogues.clear();
     this.unlockedCharacters = new Set(['opal']);
-    this.lastNPCTalkedId = null;
-    this.lastNonFinalNPCTalkedId = null;
     this.formerSwapPartnerByCharacter = {};
     this.questProgress = {};
     this.completedQuests = new Set();
@@ -849,8 +823,6 @@ class GameState {
   }
 }
 
-console.log('mapCharacters.js: GameState class defined');
-console.log('mapCharacters.js: About to export');
 
 export { CHARACTERS, NPCS, GameState, CHAR_COLORS, CHARACTER_BASE_HP, refreshCharacterColors };
 
@@ -860,5 +832,3 @@ window.GameState = GameState;
 window.CHAR_COLORS = CHAR_COLORS;
 window.CHARACTER_BASE_HP = CHARACTER_BASE_HP;
 window.refreshCharacterColors = refreshCharacterColors;
-
-console.log('mapCharacters.js: Exports made available globally');

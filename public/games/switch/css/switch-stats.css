@@ -79,3 +79,5 @@
 .stats-abilities-list { list-style: none; padding: 0; margin: 0; }
 .stats-abilities-list li { padding: 6px; margin-bottom: 6px; background: var(--sw-panel-solid); border-left: 3px solid var(--sw-purple); font-size: var(--sw-fs-small); line-height: 1.7; }
 .stats-abilities-list li:last-child { margin-bottom: 0; }
+.stats-empty { color: var(--muted); }
+.stat-growth { color: #4ade80; margin-left: 4px; }

@@ -1,3 +1,4 @@
+// bitmapFont.js: BitmapFontRenderer, the pixel text renderer for the canvas (classic script).
 class BitmapFontRenderer {
   constructor(config = {}) {
     this.config = {

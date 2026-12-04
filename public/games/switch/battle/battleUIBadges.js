@@ -12,23 +12,9 @@ const renderTurnPips = (turns) => {
 };
 
 export const badgeMethods = {
-  renderTooltipElement(aspectColor) {
-    return `
-      <div id="battleTooltip" style="
-        position: absolute;
-        display: none;
-        z-index: 40;
-        pointer-events: none;
-        width: 260px;
-        box-sizing: border-box;
-        padding: 8px 10px;
-        background: #000;
-        border: 2px solid ${aspectColor};
-        color: #fff;
-        font: 9px/15px 'Press Start 2P', monospace;
-        white-space: pre-line;
-      "></div>
-    `;
+  // The tooltip frame: its border is forced to the theme gold by css/switch-battle-fx.css.
+  renderTooltipElement() {
+    return '<div id="battleTooltip" class="battle-tooltip"></div>';
   },
 
   // Stage changes and status effects as pixel chips stacked directly above each side's HP bar.

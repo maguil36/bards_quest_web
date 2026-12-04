@@ -1,3 +1,4 @@
+// battleController.js: BattleController: starts and ends a battle, runs the strife, move, Fraymotif and enemy turns.
 import { BattleAI } from './battleAI.js';
 import { STRIFE_OPTIONS } from './battleCombatData.js';
 import { SPAWNS } from '../map/mapData.js';
@@ -56,49 +57,8 @@ export class BattleController {
         this.battleUI.combatData = combatData;
         this.battleUI.show(combatData);
 
-        this.battleUI.onMoveSelected = (moveIndex) => {
-            this.useCombatMove(moveIndex);
-        };
-
         this.battleUI.onStrifeAction = (action) => {
             this.useStrifeAction(action);
-        };
-
-        this.battleUI.onAbscond = () => {
-            const currentChar = this.gameState.getCurrentCharacter();
-
-            if (currentChar.id === 'tyson') {
-                this.battleUI.commandPrompt = '==> Tyson uses his TIME powers to RESET!';
-                this.battleUI.render();
-
-                setTimeout(() => this.apparateOut('tyson'), 1500);
-            } else {
-                this.battleUI.commandPrompt = '==> Could not escape! You take damage!';
-                this.battleUI.currentPhase = 'animating';
-                this.battleUI.render();
-
-                setTimeout(() => {
-                    const result = this.combatSystem.enemyAttack();
-                    if (result && result.messages) {
-                        result.messages.forEach(msg => this.battleUI.addLogMessage(msg));
-                    }
-
-                    this.battleUI.playDamageAnimation(true);
-
-                    this.battleUI.updateCombatData({
-                        player: this.combatSystem.player,
-                        enemy: this.combatSystem.enemy
-                    });
-
-                    if (!this.combatSystem.inCombat && result && result.type === 'combatEnd') {
-                        setTimeout(() => this.endCombat(result.won), 1500);
-                    } else {
-                        this.battleUI.currentPhase = 'selecting';
-                        this.battleUI.commandPrompt = '==> What will you do?';
-                        this.battleUI.render();
-                    }
-                }, 1500);
-            }
         };
 
         this.battleUI.onFragmotifSelected = (abilityIndex) => {
@@ -119,27 +79,6 @@ export class BattleController {
             'evasion': 'EVA'
         };
         return abbreviations[stat] || stat.toUpperCase();
-    }
-
-    getMoveEffectLabel(move) {
-        if (!move.effect) return null;
-
-        if (move.effect.type === 'defenseBoost') {
-            return 'DEF Boost';
-        } else if (move.effect.type === 'heal') {
-            return `Heal ${move.effect.percent}%`;
-        } else if (move.effect.type === 'delayed') {
-            return 'Delayed ATK';
-        } else if (move.effect.type === 'selfKO') {
-            return 'Self KO';
-        } else if (move.effect.type === 'statChange' && move.effect.stats) {
-            const statDesc = Object.entries(move.effect.stats).map(([stat, change]) => {
-                return `${this.getStatAbbreviation(stat)} ${change > 0 ? '+' : ''}${change}`;
-            }).join(', ');
-            return statDesc;
-        }
-
-        return null;
     }
 
     useCombatMove(moveIndex) {
@@ -270,9 +209,6 @@ export class BattleController {
             const result = this.combatSystem.executeStrifeOption(action);
             this.battleUI.noteAttackResult(result);
 
-            console.log('[STRIFE] Action:', action);
-            console.log('[STRIFE] Result:', result);
-            console.log('[STRIFE] Player ID:', player.id);
 
             // Opal's APPARATE takes her out of the fight at once (see apparateOut).
             if (action === 'apparate' && player.id === 'opal' && result.success && this.game) {
@@ -321,20 +257,15 @@ export class BattleController {
             const abilityData = playerAbilities.find(a => a.id === action);
             const isStatusOnly = abilityData && abilityData.category === 'status' && !result.damage;
 
-            console.log('[STRIFE] Ability data:', abilityData);
-            console.log('[STRIFE] isStatusOnly:', isStatusOnly);
 
             const didHit = !(result.messages && result.messages.some(msg => msg.includes('missed')));
 
             if (isStatusOnly) {
-                console.log('[STRIFE] Taking status-only path');
                 if (result.statChanges) {
-                    console.log('[STRIFE] Has stat changes, playing wave effect');
                     const target = result.statTarget === 'self' ? player : enemy;
                     const isPlayer = result.statTarget === 'self';
                     this.battleUI.animations.playStatWaveEffect(target, result.statChanges, isPlayer, () => {
                         if (result.enemyStatChanges) {
-                            console.log('[STRIFE] Has enemy stat changes, playing second wave effect');
                             this.battleUI.animations.playStatWaveEffect(enemy, result.enemyStatChanges, false, () => {
                                 this.continueAfterStrifeAction(result, player, enemy, playerName, actionName);
                             });
@@ -343,18 +274,15 @@ export class BattleController {
                         }
                     });
                 } else {
-                    console.log('[STRIFE] No stat changes, continuing directly');
                     this.continueAfterStrifeAction(result, player, enemy, playerName, actionName);
                 }
             } else {
-                console.log('[STRIFE] Taking attack animation path');
                 this.battleUI.playAttackAnimationWithResult(true, null, didHit, () => {
                     if (result.statChanges) {
                         const target = result.statTarget === 'self' ? player : enemy;
                         const isPlayer = result.statTarget === 'self';
                         this.battleUI.animations.playStatWaveEffect(target, result.statChanges, isPlayer, () => {
                             if (result.enemyStatChanges) {
-                                console.log('[STRIFE] Has enemy stat changes, playing second wave effect');
                                 this.battleUI.animations.playStatWaveEffect(enemy, result.enemyStatChanges, false, () => {
                                     this.continueAfterStrifeAction(result, player, enemy, playerName, actionName);
                                 });
@@ -690,7 +618,6 @@ export class BattleController {
     }
 
     endCombat(playerWon, resetOnly = false) {
-        console.log('[BattleController] endCombat called:', { playerWon, resetOnly });
         this.setInCombat(false);
 
         this.battleUI.hide();
@@ -732,17 +659,10 @@ export class BattleController {
             }, 2000);
         }
 
-        console.log('[BattleController] Checking for orchestrator:', {
-            hasGame: !!this.game,
-            hasGameOrchestrator: !!this.game?.gameOrchestrator,
-            hasBattleOrchestrator: !!this.game?.gameOrchestrator?.battleOrchestrator
-        });
 
         if (this.game?.gameOrchestrator?.battleOrchestrator) {
-            console.log('[BattleController] Calling battleOrchestrator.endBattle');
             this.game.gameOrchestrator.battleOrchestrator.endBattle(playerWon, resetOnly);
         } else if (this.onBattleEnd) {
-            console.log('[BattleController] Calling onBattleEnd callback');
             this.onBattleEnd(playerWon, resetOnly);
         } else {
             console.error('[BattleController] NO WAY TO END BATTLE!');

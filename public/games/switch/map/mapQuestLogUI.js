@@ -1,3 +1,4 @@
+// mapQuestLogUI.js: the quest log screen (Q): chains, progress dots and history.
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 import { CHARACTERS } from './mapCharacters.js';
 

@@ -55,8 +55,6 @@ body {
    image-rendering: crisp-edges;
 }
 
-#instructions { display: none; }
-
 #ui { position: absolute; top: 10px; left: 10px; z-index: 50; }
 #currentCharacter { display: none; }
 
@@ -111,25 +109,6 @@ body {
 .volumeRow #volumeValue { min-width: 40px; text-align: right; font-size: var(--sw-fs-small); color: var(--sw-text); }
 #volumeSlider { flex: 1; }
 #restartGameBtn { margin-bottom: 8px; font-size: var(--sw-fs-small); }
-
-/* ---- Yes/No prompts (switch character, target practice) ---- */
-#switchPrompt,
-#miniGamePrompt {
-   position: absolute;
-   top: 50%;
-   left: 50%;
-   transform: translate(-50%, -50%);
-   width: 400px;
-   padding: 16px 18px;
-   text-align: left;
-   display: none;
-   z-index: 101;
-}
-#switchPrompt h3,
-#miniGamePrompt h3 { margin: 0 0 12px; }
-#switchPrompt p,
-#miniGamePrompt p { margin: 0 0 10px; }
-.promptButtons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
 
 /* ---- Glitch and error overlays (covered the viewport before; now the stage) ---- */
 #glitchOverlay {

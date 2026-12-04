@@ -1,3 +1,4 @@
+// mapAudio.js: AudioManager, per-character music and volume settings (classic script).
  // Audio management system for the Switch game
 class AudioManager {
     constructor() {

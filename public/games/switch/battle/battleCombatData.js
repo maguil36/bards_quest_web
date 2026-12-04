@@ -1,3 +1,4 @@
+// battleCombatData.js: character stats, strife options (STRIFE_OPTIONS), weapons and enemy data for the battle.
 const CHARACTER_STATS = {
   opal: {
     hp: 345,

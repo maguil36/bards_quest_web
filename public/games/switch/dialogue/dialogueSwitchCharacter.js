@@ -1,3 +1,4 @@
+// dialogueSwitchCharacter.js: SWITCH_DIALOGUES, lines played when switching characters (classic script).
 const SWITCH_DIALOGUES = {
     opal: {
         alexis: {

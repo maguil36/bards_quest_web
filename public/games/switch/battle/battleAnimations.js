@@ -1,3 +1,4 @@
+// battleAnimations.js: DOM animations for the battle: intro, attack lunges, damage, stat waves, victory and HP bars.
 class BattleAnimations {
   constructor() {
     this.container = null;
@@ -17,13 +18,11 @@ class BattleAnimations {
   playIntroAnimation(callback, commandPromptCallback, playerName) {
     if (!this.container) return;
 
-    console.log('[INTRO] Starting intro animation');
 
     const backgroundImage = new Image();
     backgroundImage.src = '/games/switch/images/battleUI/derse.png';
 
     backgroundImage.onload = () => {
-      console.log('[INTRO] Background image preloaded');
       this.startIntroSequence(callback, commandPromptCallback, playerName);
     };
 
@@ -34,7 +33,6 @@ class BattleAnimations {
   }
 
   startIntroSequence(callback, commandPromptCallback, playerName) {
-    console.log('[INTRO] Starting intro sequence');
 
     const fadeToBlack = document.createElement('div');
     fadeToBlack.id = 'fadeToBlack';
@@ -52,11 +50,9 @@ class BattleAnimations {
       transition: opacity ${fadeInDuration}s ease-in;
     `;
     document.body.appendChild(fadeToBlack);
-    console.log('[INTRO] Fade to black element created at z-index 198');
 
     requestAnimationFrame(() => {
       fadeToBlack.style.opacity = '1';
-      console.log('[INTRO] Fade to black started - opacity set to 1');
     });
 
     let blackBackground;
@@ -77,11 +73,9 @@ class BattleAnimations {
         transition: opacity ${fadeOutDuration}s ease-out;
       `;
       document.body.appendChild(blackBackground);
-      console.log('[INTRO] Black background created after fade complete');
 
       if (document.body.contains(fadeToBlack)) {
         document.body.removeChild(fadeToBlack);
-        console.log('[INTRO] Fade to black element removed (covered by black background)');
       }
     }, 300);
 
@@ -112,7 +106,6 @@ class BattleAnimations {
     strifeContainer.appendChild(strifeImage);
     document.body.appendChild(strifeContainer);
 
-    console.log('[INTRO] STRIFE container created (hidden)');
 
     this.container.style.background = 'transparent';
     this.container.style.opacity = '0';
@@ -120,7 +113,6 @@ class BattleAnimations {
     setTimeout(() => {
       strifeImage.style.opacity = '1';
       this.container.style.opacity = '1';
-      console.log('[INTRO] STRIFE and background revealed after fade complete');
     }, 300);
 
     const playerSprite = this.container.querySelector('.player-sprite-container');
@@ -128,7 +120,6 @@ class BattleAnimations {
     const enemyPanel = this.container.querySelector('.enemy-panel');
     const actionsContainer = this.container.querySelector('.actions');
 
-    console.log('[INTRO] actionsContainer found:', actionsContainer);
 
     if (playerSprite) {
       playerSprite.style.transition = 'none';
@@ -150,27 +141,21 @@ class BattleAnimations {
       actionsContainer.style.transition = 'none';
       actionsContainer.style.transform = 'translateX(-400px)';
       actionsContainer.style.opacity = '0';
-      console.log('[INTRO] actionsContainer positioned off-screen:', actionsContainer.style.transform);
     } else {
       console.warn('[INTRO] actionsContainer NOT FOUND!');
     }
 
-    console.log('[INTRO] Elements positioned off-screen');
 
     setTimeout(() => {
-      console.log('[INTRO] 1000ms: Starting STRIFE slide to top');
       const strifeSlideDuration = 1.2;
       strifeImage.style.transition = `top ${strifeSlideDuration}s ease-in-out, transform ${strifeSlideDuration}s ease-in-out`;
       strifeImage.style.top = '10%';
       strifeImage.style.transform = 'translate(-50%, 0)';
 
       setTimeout(() => {
-        console.log('[INTRO] 1300ms: Fading out black background');
         blackBackground.style.opacity = '0';
-        console.log('[INTRO] Set black background opacity to 0');
       }, 300);
 
-      console.log('[INTRO] 1000ms: Starting character slide in');
       const characterSlideDuration = 0.7;
       if (playerSprite) {
         playerSprite.style.transition = `transform ${characterSlideDuration}s ease-out`;
@@ -187,23 +172,18 @@ class BattleAnimations {
     }, 1000);
 
     setTimeout(() => {
-      console.log('[INTRO] 2500ms: Fading out STRIFE image after 0.5s pause');
       const strifeFadeOutDuration = 0.3;
       strifeImage.style.transition = `opacity ${strifeFadeOutDuration}s ease-out`;
       strifeImage.style.opacity = '0';
     }, 2500);
 
     setTimeout(() => {
-      console.log('[INTRO] 2800ms: Starting action buttons slide-in animation');
       const actionsContainer = this.container.querySelector('.actions');
-      console.log('[INTRO] actionsContainer at slide-in:', actionsContainer);
       if (actionsContainer) {
-        console.log('[INTRO] Before slide-in - transform:', actionsContainer.style.transform, 'opacity:', actionsContainer.style.opacity);
         const actionsSlideDuration = 0.5;
         actionsContainer.style.transition = `transform ${actionsSlideDuration}s ease-out, opacity ${actionsSlideDuration}s ease-out`;
         actionsContainer.style.transform = 'translateX(0)';
         actionsContainer.style.opacity = '1';
-        console.log('[INTRO] After slide-in - transform:', actionsContainer.style.transform, 'opacity:', actionsContainer.style.opacity);
       } else {
         console.warn('[INTRO] actionsContainer NOT FOUND at slide-in time!');
       }
@@ -266,7 +246,6 @@ class BattleAnimations {
         setTimeout(() => {
           if (document.body.contains(clipWrapper)) {
             document.body.removeChild(clipWrapper);
-            console.log('[INTRO] Shine element removed');
           }
         }, 1300);
       } else {
@@ -274,12 +253,10 @@ class BattleAnimations {
       }
 
       if (commandPromptCallback) {
-        console.log('[INTRO] Command prompt callback triggered');
         commandPromptCallback(`==> ${playerName}: Engage in STRIFE!`);
       }
 
       setTimeout(() => {
-        console.log('[INTRO] 4500ms: Removing layers and calling completion callback');
         document.body.removeChild(blackBackground);
         document.body.removeChild(strifeContainer);
         this.container.style.background = '';
@@ -288,56 +265,7 @@ class BattleAnimations {
     }, 3400);
   }
 
-  playAttackAnimation(isPlayer = false, moveData = null, callback) {
-    if (typeof moveData === 'function') {
-      callback = moveData;
-      moveData = null;
-    }
-
-    console.log('[ANIMATION] playAttackAnimation called with:', { isPlayer, moveData, hasCallback: !!callback });
-
-    if (!this.container) {
-      if (callback) callback();
-      return;
-    }
-
-    const attackerSprite = isPlayer ? '.player-sprite' : '.enemy-sprite';
-    const defenderSprite = isPlayer ? '.enemy-sprite' : '.player-sprite';
-    const defenderPanel = isPlayer ? '.enemy-panel' : '.player-panel';
-
-    const attacker = this.container.querySelector(attackerSprite);
-    const defender = this.container.querySelector(defenderSprite);
-    const defenderPanelEl = this.container.querySelector(defenderPanel);
-
-    if (!attacker) {
-      console.log('[ANIMATION] Attacker sprite not found');
-      if (callback) callback();
-      return;
-    }
-
-    if (moveData && moveData.effect && moveData.effect.type === 'statChange') {
-      console.log('[ANIMATION] Playing stat change animation, target:', moveData.effect.target);
-      if (moveData.effect.target === 'self') {
-        this.playBuffAnimation(attacker, isPlayer, callback);
-      } else if (moveData.effect.target === 'enemy') {
-        this.playDebuffAnimation(defender, isPlayer, callback);
-      } else {
-        if (callback) callback();
-      }
-    } else if (moveData && moveData.type === 'special' && moveData.power > 0) {
-      console.log('[ANIMATION] Playing special ranged attack animation');
-      this.playRangedAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, callback);
-    } else if (moveData && moveData.type === 'physical' && moveData.power > 0) {
-      console.log('[ANIMATION] Playing physical attack animation');
-      this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, true, callback);
-    } else {
-      console.log('[ANIMATION] Playing default physical attack animation');
-      this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, true, callback);
-    }
-  }
-
   playAttackAnimationWithResult(isPlayer = false, moveData = null, didHit = true, callback) {
-    console.log('[ANIMATION] playAttackAnimationWithResult called with:', { isPlayer, moveData, didHit, hasCallback: !!callback });
 
     if (!this.container) {
       if (callback) callback();
@@ -353,13 +281,11 @@ class BattleAnimations {
     const defenderPanelEl = this.container.querySelector(defenderPanel);
 
     if (!attacker) {
-      console.log('[ANIMATION] Attacker sprite not found');
       if (callback) callback();
       return;
     }
 
     if (moveData && moveData.effect && moveData.effect.type === 'statChange') {
-      console.log('[ANIMATION] Playing stat change animation, target:', moveData.effect.target);
       if (moveData.effect.target === 'self') {
         this.playBuffAnimation(attacker, isPlayer, callback);
       } else if (moveData.effect.target === 'enemy') {
@@ -368,22 +294,15 @@ class BattleAnimations {
         if (callback) callback();
       }
     } else if (moveData && moveData.type === 'special' && moveData.power > 0) {
-      console.log('[ANIMATION] Playing special ranged attack animation with hit:', didHit);
       this.playRangedAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, callback);
     } else if (moveData && moveData.type === 'physical' && moveData.power > 0) {
-      console.log('[ANIMATION] Playing physical attack animation with hit:', didHit);
       this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, didHit, callback);
     } else {
-      console.log('[ANIMATION] Playing default physical attack animation with hit:', didHit);
       this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, didHit, callback);
     }
   }
 
   playPhysicalAttackAnimation(attacker, defender, defenderPanel, isPlayer, didHit = true, callback) {
-    console.log('[ANIMATION] Physical attack animation starting, didHit:', didHit);
-    console.log('[ANIMATION] Attacker element:', attacker);
-    console.log('[ANIMATION] Defender element:', defender);
-    console.log('[ANIMATION] DefenderPanel element:', defenderPanel);
 
     if (!attacker) {
       console.error('[ANIMATION] Attacker element not found!');
@@ -398,7 +317,6 @@ class BattleAnimations {
     attacker.style.animation = 'none';
     attacker.style.transition = 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), filter 0.25s';
 
-    console.log('[ANIMATION] Dashing forward');
     requestAnimationFrame(() => {
       attacker.style.transform = `translateX(${distance}px) scale(1.1)`;
       attacker.style.filter = 'brightness(1.3)';
@@ -406,7 +324,6 @@ class BattleAnimations {
 
     setTimeout(() => {
       if (didHit) {
-        console.log('[ANIMATION] Impact!');
 
         if (defender) {
           defender.classList.add('damage-shake');
@@ -462,12 +379,9 @@ class BattleAnimations {
             document.body.removeChild(flash);
           }
         }, 150);
-      } else {
-        console.log('[ANIMATION] Miss! No impact effects');
       }
 
       setTimeout(() => {
-        console.log('[ANIMATION] Returning to position');
         attacker.style.transition = 'transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), filter 0.25s';
         attacker.style.transform = originalTransform || '';
         attacker.style.filter = '';
@@ -483,7 +397,6 @@ class BattleAnimations {
         }
         attacker.style.transition = '';
         attacker.style.animation = originalAnimation;
-        console.log('[ANIMATION] Physical attack complete');
         if (callback) callback();
       }, 650);
     }, 250);
@@ -712,42 +625,6 @@ class BattleAnimations {
     }, 1500);
   }
 
-  showStrifeTitle(callback) {
-    const strifeOverlay = document.createElement('div');
-    strifeOverlay.id = 'strifeOverlay';
-    strifeOverlay.style.cssText = `
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.9);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 120;
-      animation: fadeIn 0.3s ease-out;
-    `;
-
-    const strifeImage = document.createElement('img');
-    strifeImage.src = '/games/switch/images/battleUI/strife.png';
-    strifeImage.style.cssText = `
-      image-rendering: pixelated;
-      image-rendering: -moz-crisp-edges;
-      image-rendering: crisp-edges;
-    `;
-    strifeOverlay.appendChild(strifeImage);
-    document.body.appendChild(strifeOverlay);
-
-    setTimeout(() => {
-      strifeOverlay.style.animation = 'fadeOut 0.5s ease-out';
-      setTimeout(() => {
-        document.body.removeChild(strifeOverlay);
-        if (callback) callback();
-      }, 500);
-    }, 1500);
-  }
-
   animateHealthBar(type, oldHP, newHP, maxHP, container) {
     if (!container) return;
 
@@ -790,10 +667,8 @@ class BattleAnimations {
   }
 
   playStatWaveEffect(target, statChange, isPlayer, callback) {
-    console.log('[STAT WAVE] Called with:', { target, statChange, isPlayer });
 
     if (!this.container) {
-      console.log('[STAT WAVE] No container found, exiting early');
       if (callback) callback();
       return;
     }
@@ -802,23 +677,19 @@ class BattleAnimations {
       this.container.querySelector('.player-sprite-container .player-sprite') :
       this.container.querySelector('.enemy-sprite-container .enemy-sprite');
 
-    console.log('[STAT WAVE] Sprite element:', spriteElement);
 
     if (!spriteElement) {
-      console.log('[STAT WAVE] No sprite element found, exiting early');
       if (callback) callback();
       return;
     }
 
     const spriteImg = spriteElement.querySelector('img');
     if (!spriteImg) {
-      console.log('[STAT WAVE] No img element found in sprite, exiting early');
       if (callback) callback();
       return;
     }
 
     const spriteSrc = spriteImg.src;
-    console.log('[STAT WAVE] Sprite image src:', spriteSrc);
 
     const statColorMap = {
       'attack': '#ff0000',
@@ -837,7 +708,6 @@ class BattleAnimations {
       const color = statColorMap[stat] || '#ffffff';
       const colorEncoded = encodeURIComponent(color);
 
-      console.log('[STAT WAVE] Creating waves:', { stat, change, waveCount, direction, color });
 
       const waveContainer = document.createElement('div');
       waveContainer.style.cssText = `
@@ -869,11 +739,9 @@ class BattleAnimations {
         const svgDataUrl = `url("data:image/svg+xml,%3Csvg width='100' height='40' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M 0 20 Q 12.5 8 25 20 T 50 20 T 75 20 T 100 20' stroke='${colorEncoded}' stroke-width='12' fill='none' stroke-linecap='round'/%3E%3C/svg%3E")`;
         wave.style.backgroundImage = svgDataUrl;
 
-        console.log('[STAT WAVE] Creating wave element:', { className: wave.className, color, svgDataUrl });
         waveContainer.appendChild(wave);
       }
 
-      console.log('[STAT WAVE] Appending wave container to sprite element');
       spriteElement.appendChild(waveContainer);
 
       setTimeout(() => {

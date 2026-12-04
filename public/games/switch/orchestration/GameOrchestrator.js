@@ -1,8 +1,10 @@
+// GameOrchestrator.js: switches between map, battle, dialogue and minigame modes, wires their events, handles XP, save, load and reset.
 import { BaseOrchestrator } from './BaseOrchestrator.js';
 import { MapOrchestrator } from '../map/MapOrchestrator.js';
 import { BattleOrchestrator } from '../battle/BattleOrchestrator.js';
 import { DialogueOrchestrator } from '../dialogue/DialogueOrchestrator.js';
 import { CHARACTER_STATS } from '../battle/battleCombatData.js';
+import { debugLog } from '../constants.js';
 
 const BOSS_TYPES = ['dd', 'ss', 'hb', 'cd'];
 
@@ -10,6 +12,7 @@ export class GameOrchestrator extends BaseOrchestrator {
     constructor(game) {
         super();
         this.game = game;
+        this.on('modeChanged', (mode) => debugLog('mode', mode));
         this.currentMode = 'map';
         
         this.mapOrchestrator = new MapOrchestrator(game);
@@ -95,7 +98,6 @@ export class GameOrchestrator extends BaseOrchestrator {
         } else if (this.currentMode === 'battle' && this.game.inCombat) {
             this.battleOrchestrator.update(deltaTime);
         } else if (this.currentMode === 'dialogue' && this.game.showingDialogue) {
-            // console.log('[GameOrchestrator] In dialogue mode, calling dialogueOrchestrator.update with deltaTime:', deltaTime);
             this.dialogueOrchestrator.update(deltaTime);
             this.mapOrchestrator.updateNPCAnimations();
         }
@@ -106,13 +108,11 @@ export class GameOrchestrator extends BaseOrchestrator {
     }
 
     switchToMapMode() {
-        // console.log('[GameOrchestrator] switchToMapMode called');
         this.currentMode = 'map';
         this.game.inCombat = false;
         this.game.showingDialogue = false;
         this.game.inMiniGame = false;
 
-        // console.log('[GameOrchestrator] Pausing battle and dialogue, resuming map');
         this.battleOrchestrator.pause();
         this.dialogueOrchestrator.pause();
         this.mapOrchestrator.resume();
@@ -126,7 +126,6 @@ export class GameOrchestrator extends BaseOrchestrator {
             this.game.audioManager.playCharacterMusic(currentChar.id);
         }
 
-        // console.log('[GameOrchestrator] Map resumed. isActive:', this.mapOrchestrator.isActive);
         this.emit('modeChanged', 'map');
     }
 
@@ -136,7 +135,6 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.mapOrchestrator.pause();
         this.dialogueOrchestrator.pause();
 
-        // console.log('[GameOrchestrator] Stopping map audio');
         if (this.game.audioManager) {
             this.game.audioManager.stopMusic();
             this.game.audioManager.stopEncounterMusic();
@@ -183,7 +181,6 @@ export class GameOrchestrator extends BaseOrchestrator {
     }
 
     switchToDialogueMode(npcId) {
-        // console.log('[GameOrchestrator] switchToDialogueMode called for npcId:', npcId);
         this.currentMode = 'dialogue';
         this.game.showingDialogue = true;
 
@@ -191,11 +188,9 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.dialogueOrchestrator.startDialogue(npcId);
 
         this.emit('modeChanged', 'dialogue');
-        // console.log('[GameOrchestrator] Switched to dialogue mode. currentMode:', this.currentMode);
     }
 
     showInteractionMenu(npcId) {
-        // console.log('[GameOrchestrator] showInteractionMenu called for npcId:', npcId);
         this.currentMode = 'dialogue';
         this.game.showingDialogue = true;
 
@@ -203,11 +198,9 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.dialogueOrchestrator.showInteractionMenuMode(npcId);
 
         this.emit('modeChanged', 'dialogue');
-        // console.log('[GameOrchestrator] Showing interaction menu. currentMode:', this.currentMode);
     }
 
     switchToEncounterDialogueMode(agent) {
-        // console.log('[GameOrchestrator] switchToEncounterDialogueMode called for agent:', agent.type);
         this.currentMode = 'dialogue';
         this.game.showingDialogue = true;
 
@@ -215,7 +208,6 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.dialogueOrchestrator.startEncounterDialogue(agent);
 
         this.emit('modeChanged', 'dialogue');
-        // console.log('[GameOrchestrator] Switched to encounter dialogue mode. currentMode:', this.currentMode);
     }
 
     switchToMinigameMode(gameType) {
@@ -273,7 +265,7 @@ export class GameOrchestrator extends BaseOrchestrator {
     }
 
     isSystemBusy() {
-        return this.game.inCombat || this.game.showingDialogue || this.game.inMiniGame || this.game.showingSwitchPrompt;
+        return this.game.inCombat || this.game.showingDialogue || this.game.inMiniGame;
     }
 
     onCombatTriggered(agent) {
@@ -284,7 +276,6 @@ export class GameOrchestrator extends BaseOrchestrator {
     }
 
     onCombatEnded(result) {
-        // console.log('[GameOrchestrator] onCombatEnded called:', result);
         const { won, resetOnly, summary } = result;
 
         if (won && !resetOnly) {
@@ -311,9 +302,6 @@ export class GameOrchestrator extends BaseOrchestrator {
 
                 if (this.game.questLogic) {
                     const isBoss = BOSS_TYPES.includes(enemyId);
-                    console.log('=== CHECKING IF BOSS ===');
-                    console.log('enemyId:', enemyId);
-                    console.log('isBoss:', isBoss);
 
                     if (!this.game.gameState.enemiesDefeatedBy) {
                         this.game.gameState.enemiesDefeatedBy = {};
@@ -328,12 +316,7 @@ export class GameOrchestrator extends BaseOrchestrator {
                             this.game.gameState.bossesDefeated = {};
                         }
                         const bossKey = enemyId.toLowerCase();
-                        console.log('=== BOSS DEFEATED ===');
-                        console.log('enemyId:', enemyId);
-                        console.log('bossKey (lowercase):', bossKey);
-                        console.log('isBoss:', isBoss);
                         this.game.gameState.bossesDefeated[bossKey] = true;
-                        console.log('bossesDefeated object:', this.game.gameState.bossesDefeated);
                     }
 
                     this.game.questLogic.autoCompleteAllQuests();
@@ -357,7 +340,6 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.game.playerFrozen = false;
         this.game.isEncounterDialogue = false;
 
-        // console.log('[GameOrchestrator] Calling switchToMapMode');
         this.switchToMapMode();
 
         if (won && !resetOnly) {
@@ -401,7 +383,6 @@ export class GameOrchestrator extends BaseOrchestrator {
             }
         }
 
-        // console.log(`[GameOrchestrator] ${characterId} gained ${xpAmount} XP! Total: ${newXP}`);
     }
 
     calculateXpForLevel(level) {
@@ -446,7 +427,6 @@ export class GameOrchestrator extends BaseOrchestrator {
             this.game.gameState.characters[characterId].statGrowth.speed += statGrowth.speed;
         }
 
-        // console.log(`[GameOrchestrator] ${characterId} leveled up to level ${newLevel}!`);
     }
 
     onDialogueStarted(npcId) {
@@ -485,44 +465,9 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.emit('minigameRequested', targetChar);
     }
 
-    handleKeyDown(keyCode) {
-        if (this.game.showingSwitchPrompt || !this.isActive) return;
 
-        if (this.currentMode === 'map') {
-            this.handleMapKeyDown(keyCode);
-        } else if (this.currentMode === 'dialogue') {
-            this.handleDialogueKeyDown(keyCode);
-        } else if (this.currentMode === 'battle') {
-            this.handleBattleKeyDown(keyCode);
-        }
-    }
 
-    handleMapKeyDown(keyCode) {
-        if (keyCode === 'Space') {
-            this.mapOrchestrator.handlePlayerInteraction();
-        }
-    }
 
-    handleDialogueKeyDown(keyCode) {
-        if (keyCode === 'Space') {
-            if (this.dialogueOrchestrator.isShowingMenu()) {
-                this.dialogueOrchestrator.confirmMenuSelection();
-            } else {
-                this.dialogueOrchestrator.advanceDialogue();
-            }
-        } else if (keyCode === 'ArrowUp' || keyCode === 'KeyW') {
-            if (this.dialogueOrchestrator.isShowingMenu()) {
-                this.dialogueOrchestrator.navigateMenu('up');
-            }
-        } else if (keyCode === 'ArrowDown' || keyCode === 'KeyS') {
-            if (this.dialogueOrchestrator.isShowingMenu()) {
-                this.dialogueOrchestrator.navigateMenu('down');
-            }
-        }
-    }
-
-    handleBattleKeyDown(keyCode) {
-    }
 
     destroy() {
         super.destroy();

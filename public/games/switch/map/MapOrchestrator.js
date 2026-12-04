@@ -1,3 +1,4 @@
+// MapOrchestrator.js: map mode: player movement, camera, NPC and guard updates, party following. Extends BaseOrchestrator.
 import { BaseOrchestrator } from '../orchestration/BaseOrchestrator.js';
 import { updatePet } from './mapPet.js';
 import { updateParty } from './mapParty.js';
@@ -127,25 +128,8 @@ export class MapOrchestrator extends BaseOrchestrator {
         }
     }
 
-    handlePlayerInteraction() {
-        const npcInteracted = this.tryInteract();
-        if (!npcInteracted) {
-            this.tryInteractWithObjects();
-        }
-        return npcInteracted;
-    }
 
-    tryInteract() {
-        const result = this.mapInteractions.tryInteract();
-        if (result) {
-            this.emit('dialogueRequested', result);
-        }
-        return result;
-    }
 
-    tryInteractWithObjects() {
-        this.mapInteractions.tryInteractWithObjects();
-    }
 
     movePlayer(direction) {
         const player = this.game.player;

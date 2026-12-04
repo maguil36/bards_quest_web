@@ -68,7 +68,7 @@ The ending clears the game save only through `restartGame()`, so a player can st
 |------|--------------|
 | `map/mapMiniGames.js` | Classic script. `NicholasMiniGame` (click game). `LogicPuzzleEngine` (patterns, board generation, GF(2) solver). `LogicPuzzleMiniGame` (puzzle UI, input, move limit, auto-solve). |
 | `map/mapEnding.js` | `EndingManager`: glitch ending for Victor, complete and incomplete endings, failure ending, restart. Exports `ENDING_VIDEO_SRC` and `COMPLETE_ENDING_PAGE`. |
-| `gameMiniGames.js` | `SwitchGame` mixin: start the Nicholas game, handle its result (unlock or challenge), start and finish logic puzzles, the minigame prompt. |
+| `gameMiniGames.js` | `SwitchGame` mixin: start the Nicholas game, handle its result (unlock or challenge), start and finish logic puzzles. |
 | `dialogue/dialogueSpecial.js` | Result lines for the Nicholas game (`nicholasMinigame`). |
 | `map/mapInteractions.js` | `handlePuzzleChest` and `onLogicPuzzleComplete`: opens puzzles from chests and records the result. |
-| `css/switch-base.css` | Styling for the minigame prompt and the glitch overlay (`#miniGamePrompt`, `#glitchOverlay` in `index.html`). |
+| `css/switch-base.css` | Styling for the glitch overlay (`#glitchOverlay` in `index.html`). |

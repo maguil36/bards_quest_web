@@ -1,3 +1,4 @@
+// dialoguePortraitLogic.js: DialoguePortraitManager, shows and hides the player and NPC portraits for each line (classic script).
 class DialoguePortraitManager {
     constructor(game) {
         this.game = game;
@@ -82,13 +83,6 @@ class DialoguePortraitManager {
     showPlayerPortrait(characterId, imageName, image2Name = null, duration = 250) {
         if (this.isEncounterDialogue) return;
 
-        console.log('[PortraitManager] showPlayerPortrait:', {
-            characterId,
-            imageName,
-            image2Name,
-            duration,
-            containerStyleBefore: ''
-        });
 
         this.currentPlayerCharacter = characterId;
 
@@ -118,23 +112,11 @@ class DialoguePortraitManager {
         this.placePortrait(this.playerPortraitContainer, 'right');
         this.isPlayerVisible = true;
 
-        console.log('[PortraitManager] Player portrait updated:', {
-            imageSrc: this.playerImage.src,
-            containerStyleAfter: '',
-            isVisible: this.isPlayerVisible
-        });
     }
 
     showNPCPortrait(characterId, imageName, image2Name = null, duration = 250) {
         if (this.isEncounterDialogue) return;
 
-        console.log('[PortraitManager] showNPCPortrait:', {
-            characterId,
-            imageName,
-            image2Name,
-            duration,
-            containerStyleBefore: ''
-        });
 
         this.currentNPCCharacter = characterId;
 
@@ -164,11 +146,6 @@ class DialoguePortraitManager {
         this.placePortrait(this.npcPortraitContainer, 'left');
         this.isNPCVisible = true;
 
-        console.log('[PortraitManager] NPC portrait updated:', {
-            imageSrc: this.npcImage.src,
-            containerStyleAfter: '',
-            isVisible: this.isNPCVisible
-        });
     }
 
     hidePlayerPortrait() {
@@ -193,21 +170,13 @@ class DialoguePortraitManager {
     }
 
     updatePortraitsForLine(line, currentPlayerCharacterId, currentNPCCharacterId) {
-        console.log('[PortraitManager] updatePortraitsForLine called:', {
-            line,
-            currentPlayerCharacterId,
-            currentNPCCharacterId,
-            isEncounterDialogue: this.isEncounterDialogue
-        });
 
         if (this.isEncounterDialogue) {
-            console.log('[PortraitManager] Encounter dialogue - hiding all portraits');
             this.hideAllPortraits();
             return;
         }
 
         if (!line) {
-            console.log('[PortraitManager] No line provided - hiding all portraits');
             this.hideAllPortraits();
             return;
         }
@@ -217,12 +186,6 @@ class DialoguePortraitManager {
             const image2 = line.image2 || null;
             const duration = line.duration || 250;
 
-            console.log('[PortraitManager] Showing player portrait:', {
-                characterId: currentPlayerCharacterId,
-                image1,
-                image2,
-                duration
-            });
 
             this.showPlayerPortrait(currentPlayerCharacterId, image1, image2, duration);
             this.hideNPCPortrait();
@@ -231,12 +194,6 @@ class DialoguePortraitManager {
             const image2 = line.image2 || null;
             const duration = line.duration || 250;
 
-            console.log('[PortraitManager] Showing NPC portrait:', {
-                characterId: currentNPCCharacterId,
-                image1,
-                image2,
-                duration
-            });
 
             this.showNPCPortrait(currentNPCCharacterId, image1, image2, duration);
             this.hidePlayerPortrait();

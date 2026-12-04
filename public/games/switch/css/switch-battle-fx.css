@@ -328,5 +328,4 @@
 }
 /* Tooltip border is always theme gold (it used the aspect colour). */
 #battleTooltip { border-color: var(--sw-gold) !important; box-shadow: inset 0 0 0 2px var(--sw-panel-deep); }
-.abscond-message { font-family: 'Press Start 2P', monospace !important; font-size: 12px !important; line-height: 1.8; }
-.abscond-message > div:last-child { font-size: 8px !important; }
+

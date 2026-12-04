@@ -1,3 +1,10 @@
+// constants.js: shared game constants (timings, sizes, aspect colours, character aspects) and the DEBUG flag.
+// Optional debug trace. Off for release; turn on locally to log mode changes (see debugLog).
+export const DEBUG = false;
+export const debugLog = (...args) => {
+  if (DEBUG) console.log('[switch]', ...args);
+};
+
 export const GAME_CONSTANTS = {
   TILE_SIZE: 32,
 

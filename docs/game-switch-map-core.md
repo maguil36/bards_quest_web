@@ -54,7 +54,7 @@ This overwrites `docs/switch-map-plan/index.html` only. The map format and the t
 
 ## Map orchestrator (`map/MapOrchestrator.js`)
 
-`MapOrchestrator` extends `BaseOrchestrator`. Its `update()` moves the player, updates the camera and animations, handles interactions (`checkForInteractions`, `tryInteract`, `tryInteractWithObjects`), updates followers (`updatePetFollowing`), party and walkers, and refreshes the UI. It emits `combatTriggered`, `dialogueRequested` and `questCompleted` to `GameOrchestrator`. `pause()` and `resume()` are used when a battle or dialogue takes over.
+`MapOrchestrator` extends `BaseOrchestrator`. Its `update()` moves the player, updates the camera and animations, handles interactions (`checkForInteractions`), updates followers (`updatePetFollowing`), party and walkers, and refreshes the UI. It emits `combatTriggered`, `dialogueRequested` and `questCompleted` to `GameOrchestrator`. `pause()` and `resume()` are used when a battle or dialogue takes over.
 
 ## Guard AI (`map/mapAI.js`)
 
