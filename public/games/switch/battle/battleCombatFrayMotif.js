@@ -1,6 +1,7 @@
 // battleCombatFrayMotif.js: Fraymotif execution: damage, status and stat effects for each Fraymotif.
 import { WEAPON_DATABASE } from './battleCombatData.js';
 import { getFraymotifAbilities } from './battleFraymotifData.js';
+import { statLabel } from './battleCombatShared.js';
 
 export class FraymotifExecutor {
   constructor(combatSystem) {
@@ -356,7 +357,7 @@ export class FraymotifExecutor {
 
       const direction = change > 0 ? 'rose' : 'fell';
       const amount = Math.abs(change);
-      this.combat.addLog(`${target.id}'s ${stat} ${direction} by ${amount}!`);
+      this.combat.addLog(`${target.id}'s ${statLabel(stat)} ${direction} by ${amount}!`);
     }
   }
 }

@@ -366,8 +366,10 @@ export class MapInteractions {
             return true;
         }
 
-        const obstacle = obstacles.find(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) &&
-            !(o.type === 'lever' && o.pulled) && near(o));
+        // The nearest one wins, so a lever next to a gate is pulled instead of the gate's hint showing.
+        const obstacle = obstacles
+            .filter(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) && !(o.type === 'lever' && o.pulled) && near(o))
+            .sort((a, b) => Math.hypot(player.x - a.x, player.y - a.y) - Math.hypot(player.x - b.x, player.y - b.y))[0];
         if (obstacle) {
             if (obstacle.type === 'lever') {
                 obstacle.pulled = true;
@@ -506,8 +508,10 @@ export class MapInteractions {
 
         const target = charId === 'nicholas' ? this.targetInLine() : null;
         if (target) return at(target, 'SPACE: Shoot');
-        const obstacle = obstacles.find(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) &&
-            !(o.type === 'lever' && o.pulled) && near(o));
+        // The nearest one wins, so a lever next to a gate is pulled instead of the gate's hint showing.
+        const obstacle = obstacles
+            .filter(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) && !(o.type === 'lever' && o.pulled) && near(o))
+            .sort((a, b) => Math.hypot(player.x - a.x, player.y - a.y) - Math.hypot(player.x - b.x, player.y - b.y))[0];
         if (obstacle) return at(obstacle, obstacleLabel(obstacle, charId));
         return null;
     }

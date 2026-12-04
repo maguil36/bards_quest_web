@@ -11,7 +11,7 @@ export const animationMethods = {
         this.commandPrompt = prompt;
         this.render();
       },
-      this.combatData.player.name
+      this.combatData.player.name || this.combatData.player.id
     );
   },
 

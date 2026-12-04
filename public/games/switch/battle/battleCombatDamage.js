@@ -2,7 +2,7 @@
 // Methods are mixed into PokemonCombatSystem.prototype by battleCombat.js; `this` is the combat system.
 
 import { WEAPON_DATABASE } from './battleCombatData.js';
-import { createStageModifier } from './battleCombatShared.js';
+import { createStageModifier, statLabel } from './battleCombatShared.js';
 
 export const damageMethods = {
   getStatStageMultiplier(stage) {
@@ -142,7 +142,8 @@ export const damageMethods = {
         target.stageModifiers.push(createStageModifier(stat, netChange, 4));
 
         const targetName = target.isPlayer ? this.player.id : this.enemy.name;
-        const statName = stat.charAt(0).toUpperCase() + stat.slice(1);
+        const label = statLabel(stat);
+        const statName = label.charAt(0).toUpperCase() + label.slice(1);
         const changeDesc = netChange > 0 ? 'rose' : 'fell';
         const amount = Math.abs(netChange) === 1 ? '' : ` sharply`;
         messages.push(`${targetName}'s ${statName}${amount} ${changeDesc}!`);

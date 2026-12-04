@@ -314,9 +314,9 @@
 }
 
 /* ---- Theme consistency for the inline-styled battle pieces ---- */
-/* "Press SPACE to continue..." sits in the top-right corner of the battle box, clear of sprites, bars and labels. */
+/* "Press SPACE to continue..." sits at the top-right under the log band (the log is at most 190px tall), clear of the log text, sprites, bars and labels. */
 #continuePrompt {
-  top: 14px !important;
+  top: 198px !important;
   right: 14px !important;
   bottom: auto !important;
   padding: 6px 8px;

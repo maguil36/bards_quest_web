@@ -20,13 +20,18 @@ export function createStageModifier(stat, stages, duration = 3) {
   };
 }
 
+// "specialAttack" -> "special attack", for log lines.
+export function statLabel(stat) {
+  return String(stat).replace(/([A-Z])/g, ' $1').toLowerCase();
+}
+
 export function decrementStageModifiers(battler, messages) {
   battler.stageModifiers = battler.stageModifiers.filter(mod => {
     mod.turnsRemaining--;
     if (mod.turnsRemaining <= 0) {
       battler.stages[mod.stat] = Math.max(-6, Math.min(6, battler.stages[mod.stat] - mod.stages));
       const name = battler.name || battler.id;
-      messages.push(`${name}'s ${mod.stat} returned to normal!`);
+      messages.push(`${name}'s ${statLabel(mod.stat)} returned to normal!`);
       return false;
     }
     return true;

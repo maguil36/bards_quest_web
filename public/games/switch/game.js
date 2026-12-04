@@ -268,6 +268,8 @@ class SwitchGame {
 
     update(deltaTime) {
         if (!this.isGameRunning) return;
+        // After a defeat the map holds still until the failure ending starts, so no guard can start another fight.
+        if (this.awaitingEnding) return;
         this.updateFloorBanner(deltaTime);
         if (this.transition) {
             this.updateFloorTransition(deltaTime);

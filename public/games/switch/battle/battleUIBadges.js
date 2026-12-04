@@ -122,11 +122,15 @@ export const badgeMethods = {
     // Prefer the right of the button; flip to the left when there is no room.
     // In the fraymotif menu the tip sits beside the whole panel so it never covers the other names.
     const anchor = button.closest('.fraymotif-panel')?.getBoundingClientRect() || rect;
-    let left = anchor.right - frame.left + 10;
-    if (left + tipWidth > frame.width - 8) {
-      left = Math.max(8, anchor.left - frame.left - tipWidth - 10);
+    // The stage is scaled, so rects are in screen pixels while left/top are in the battle box's own pixels.
+    const k = frame.width / (frameEl.offsetWidth || frame.width) || 1;
+    const frameW = frameEl.offsetWidth || frame.width;
+    const frameH = frameEl.offsetHeight || frame.height;
+    let left = (anchor.right - frame.left) / k + 10;
+    if (left + tipWidth > frameW - 8) {
+      left = Math.max(8, (anchor.left - frame.left) / k - tipWidth - 10);
     }
-    const top = Math.max(8, Math.min(rect.top - frame.top + (rect.height - tipHeight) / 2, frame.height - tipHeight - 8));
+    const top = Math.max(8, Math.min((rect.top - frame.top) / k + (rect.height / k - tipHeight) / 2, frameH - tipHeight - 8));
 
     tip.style.left = `${left}px`;
     tip.style.top = `${top}px`;

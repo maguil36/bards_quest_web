@@ -278,7 +278,7 @@ export const gameInputMethods = {
     },
 
     handleCanvasClick(e) {
-        if (!this.isGameRunning) return;
+        if (!this.isGameRunning || this.awaitingEnding) return;
         this.mapInteractions.handleCanvasClick(e);
     },
 
@@ -292,7 +292,7 @@ export const gameInputMethods = {
     handleKeyPress(e) {
         const now = Date.now();
         // The map loop has stopped for an ending or a defeat: no map input either.
-        if (!this.isGameRunning) return;
+        if (!this.isGameRunning || this.awaitingEnding) return;
 
         // If settings modal is open, ignore gameplay keys (ESC is handled by a separate listener)
         const settingsModal = document.getElementById('settingsModal');
