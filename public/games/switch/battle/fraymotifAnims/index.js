@@ -2,6 +2,12 @@
 
 import { PAL, NAME_LEAD_MS, buildInfo, runAnimation, syncAuras, stopFraymotifFx, prog, ease, rng } from './shared.js';
 import { OPAL_ANIMS, OPAL_AURAS } from './opal.js';
+import { ALEXIS_ANIMS, ALEXIS_AURAS } from './alexis.js';
+import { TYSON_ANIMS, TYSON_AURAS } from './tyson.js';
+import { NICHOLAS_ANIMS, NICHOLAS_AURAS } from './nicholas.js';
+import { AUSTINE_ANIMS, AUSTINE_AURAS } from './austine.js';
+import { CHLOE_ANIMS, CHLOE_AURAS } from './chloe.js';
+import { ISABELA_ANIMS, ISABELA_AURAS } from './isabela.js';
 
 // Generic fallback for a Fraymotif without its own animation: aspect-coloured rings and rays on the target, one
 // strike per real hit (with its own number or MISS), then any self change or stat arrows.
@@ -43,9 +49,9 @@ const generic = {
 };
 
 // One entry per Fraymotif id (35). Characters not yet built use the generic fallback.
-export const FRAYMOTIF_ANIMATIONS = { ...OPAL_ANIMS };
+export const FRAYMOTIF_ANIMATIONS = { ...OPAL_ANIMS, ...ALEXIS_ANIMS, ...TYSON_ANIMS, ...NICHOLAS_ANIMS, ...AUSTINE_ANIMS, ...CHLOE_ANIMS, ...ISABELA_ANIMS };
 // Persistent auras for multi-turn effects: { id, side, active(battler), draw(g, t, box, view) }.
-export const FRAYMOTIF_AURAS = [...OPAL_AURAS];
+export const FRAYMOTIF_AURAS = [...OPAL_AURAS, ...ALEXIS_AURAS, ...TYSON_AURAS, ...NICHOLAS_AURAS, ...AUSTINE_AURAS, ...CHLOE_AURAS, ...ISABELA_AURAS];
 
 export function hasCustomAnimation(fraymotifId) {
   return !!FRAYMOTIF_ANIMATIONS[fraymotifId];

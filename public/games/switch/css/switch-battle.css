@@ -211,7 +211,6 @@
   left: 0;
   right: 0;
   background: transparent;
-  border-bottom: 3px solid #0f0;
   padding: 20px;
   max-height: 150px;
   overflow-y: auto;

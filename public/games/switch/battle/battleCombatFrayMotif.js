@@ -110,9 +110,11 @@ export class FraymotifExecutor {
       this.combat.addLog(`Dealt ${totalDamage} damage!`);
     }
 
+    // crescendoStage: which stage of the lock-in this cast was (read before applySecondaryEffects resets it); the animation plays that stage.
+    const stage = effect.type === 'crescendo' ? Math.min(2, attacker.crescendoTurn || 0) : undefined;
     this.applySecondaryEffects(effect, attacker, defender);
 
-    return { damage: totalDamage, hits, hitResults };
+    return { damage: totalDamage, hits, hitResults, crescendoStage: stage };
   }
 
   executeStatusMove(fraymotif, attacker, defender) {
@@ -332,6 +334,16 @@ export class FraymotifExecutor {
         currentTurn: 0
       };
       attacker.crescendoTurn = 0;
+    }
+
+    // Nicholas's damaging Fraymotifs carry a rider that only the status path used to apply (Blinding Bolero, Lucid Lament).
+    if (effect.type === 'accuracyLowerAndFlinch') {
+      this.applyStatChanges(defender, { accuracy: effect.accuracy }, effect.duration);
+      defender.flinched = true;
+      this.combat.addLog(`${defender.id} flinched!`);
+    }
+    if (effect.type === 'temporaryAccuracyCrit') {
+      this.applyStatChanges(attacker, { accuracy: effect.accuracyBoost }, 4);
     }
 
     // Damage moves can leave a residual (Opal's Vortex Valse): the end-of-turn tick reads this status.
