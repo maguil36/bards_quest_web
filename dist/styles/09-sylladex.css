@@ -1,0 +1,120 @@
+/* The doom aspect's sylladex (src/components/SylladexSprite.astro), in the Switch game's sylladex look: the game's card
+   art (public/games/switch/images/sylladex/cards/) and its modus colours, set per deck as --syl-frame, --syl-shade,
+   --syl-ink, --syl-band and --syl-deck. The corner holds the two fetchable cards; hovering pops the sylladex bar up
+   along the bottom of the window (fixed, over the page, nothing moves) with every card in the inventory.
+   Hard pixel edges, stepped motion. The font is Press Start 2P (declared in 02-base-layout.css). */
+.syl-sprite { position: relative; width: 72px; height: 72px; font-family: 'Press Start 2P', monospace; }
+.sprite.left:has(.syl-sprite.is-open) { opacity: 1; z-index: 200; }
+
+/* ---- The corner: two framed cards, the back one up-left of the front one. ---- */
+.syl-mini { all: unset; position: relative; display: block; width: 72px; height: 72px; cursor: pointer; }
+.syl-mini:focus-visible { outline: 2px solid #33ffe0; outline-offset: 2px; }
+.syl-mini > .syl-card { position: absolute; }
+.syl-mini > .is-back { left: 0; top: 0; }
+.syl-mini > .is-front { left: 16px; top: 9px; }
+.syl-mini > .is-front:only-child { left: 11px; top: 4px; }
+.syl-sprite.is-open .syl-mini > .is-front { translate: -2px -2px; }
+
+/* A framed card (the game kit's captchalogue card): the card art fills the box; the face is the art's white face. */
+.syl-card { position: relative; box-sizing: border-box; flex: none; image-rendering: pixelated; }
+.syl-card.is-framed { width: 50px; height: 63px; }
+.syl-card-img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; pointer-events: none; }
+.syl-card-band { position: absolute; left: 0; top: 87%; width: 95%; height: 9%; background: var(--syl-band); }
+.syl-card-face {
+  position: absolute; left: 8.9%; top: 9.7%; width: 68.6%; height: 76.2%; box-sizing: border-box; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding-top: 6%;
+}
+.syl-card-init { font-size: 10px; line-height: 1; color: var(--syl-shade); white-space: nowrap; }
+.syl-card.is-framed .syl-card-name {
+  max-width: 100%; padding: 0 1px; box-sizing: border-box; font-size: 4px; line-height: 1.2; color: #222;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.syl-card-x {
+  position: absolute; left: 12%; top: 87.5%; height: 8%; display: flex; align-items: center;
+  font-size: 4px; line-height: 1; color: var(--syl-ink);
+}
+.syl-card.is-empty .syl-card-img { opacity: 0.45; }
+.syl-card.is-empty .syl-card-x { display: none; }
+
+/* ---- The bar: the reference deck bar, along the bottom of the window. ---- */
+.syl-bar {
+  display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
+  flex-direction: column; max-height: 45vh; box-shadow: 0 -3px 0 rgba(0, 0, 0, 0.45);
+}
+.syl-sprite.is-open .syl-bar { display: flex; animation: syl-bar-up 0.15s steps(3, end); }
+@keyframes syl-bar-up { from { translate: 0 100%; } to { translate: 0 0; } }
+.syl-strip {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  height: 22px; padding: 0 10px; background: var(--syl-shade); color: #33ffe0; font-size: 9px; white-space: nowrap;
+}
+.syl-deck {
+  flex: 1 1 auto; min-height: 0; overflow: auto; box-sizing: border-box; padding: 10px 12px 12px;
+  display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; gap: 8px;
+  background: var(--syl-deck);
+}
+.syl-deck-empty { padding: 6px 2px; font-size: 8px; color: var(--syl-ink); }
+.syl-deck-gap {
+  flex: 0 0 100%; margin-top: 2px; font-size: 7px; line-height: 12px; color: var(--syl-ink);
+  border-top: 2px solid var(--syl-shade); padding-top: 4px;
+}
+
+/* A white deck-bar card (the reference's bare cards): the game's stepped white face, initials and the name. */
+.syl-card.is-bare {
+  width: 60px; height: 84px; padding: 15px 3px 4px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  background: url('/games/switch/images/sylladex/cards/card-face.png') 0 0 / 100% 100% no-repeat;
+  filter: drop-shadow(2px 2px 0 rgba(0, 0, 0, 0.45));
+}
+.syl-card.is-bare .syl-card-init { font-size: 14px; }
+.syl-card.is-bare .syl-card-name {
+  width: 100%; font-size: 5px; line-height: 1.4; text-align: center; color: #222; overflow-wrap: break-word;
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+}
+.syl-card-tag { position: absolute; left: 3px; bottom: 4px; font-size: 4px; padding: 1px 2px; color: #fff; background: #b3223a; }
+.syl-card-count { position: absolute; right: 3px; bottom: 4px; font-size: 6px; color: #fff; background: var(--syl-shade); padding: 1px 2px; }
+.syl-card.is-bare:hover { translate: 0 -3px; }
+
+/* ---- The binary deck (the game's gate modi): the modus card and its rule, the slots (3 a row, 4 for 12), the hand. ---- */
+.syl-binary { flex: 0 0 100%; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.syl-binary-head { display: flex; align-items: center; gap: 10px; min-height: 64px; }
+.syl-modus-card { flex: none; width: 50px; height: 64px; image-rendering: pixelated; }
+.syl-rule { font-size: 8px; line-height: 12px; color: var(--syl-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.syl-slots { display: grid; grid-template-columns: repeat(var(--syl-cols, 3), 60px); gap: 8px; }
+/* A slot is a captchalogue card: the gate's framed card art, with the face (the art's own face area) carrying the bit. */
+.syl-slot { position: relative; box-sizing: border-box; width: 60px; height: 76px; overflow: hidden; image-rendering: pixelated; }
+.syl-slot-face {
+  position: absolute; left: 8.9%; top: 9.7%; width: 68.6%; height: 76.2%; box-sizing: border-box; overflow: hidden;
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 2px 2px 3px;
+}
+.syl-slot.is-bit-1 .syl-slot-face { background: #f4f4f4; }
+.syl-slot.is-bit-1 .syl-slot-bit { color: #111; }
+.syl-slot.is-bit-1 .syl-slot-name { color: var(--syl-shade); }
+.syl-slot.is-bit-0 .syl-slot-face { background: #141414; }
+.syl-slot.is-bit-0 .syl-slot-bit { color: #f4f4f4; }
+.syl-slot.is-bit-0 .syl-slot-name { color: #bdbdbd; }
+.syl-slot-no { align-self: flex-start; font-size: 5px; line-height: 1; color: #888; }
+.syl-slot-bit { font-size: 24px; line-height: 1; }
+.syl-slot-name {
+  display: block; width: 100%; font-size: 4px; line-height: 1.3; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.syl-slot.is-lit { outline: 2px solid var(--syl-frame); outline-offset: 2px; }
+.syl-slot.is-locked { opacity: 0.45; }
+.syl-slot.is-empty .syl-card-img { opacity: 0.35; }
+.syl-slot.is-empty .syl-slot-face { background: transparent; }
+.syl-slot.is-empty .syl-slot-bit { color: var(--syl-shade); }
+.syl-slot.is-empty .syl-slot-no { color: var(--syl-shade); }
+.syl-hand-label {
+  font-size: 7px; line-height: 12px; color: var(--syl-ink); border-top: 2px solid var(--syl-frame); padding-top: 4px;
+}
+.syl-hand { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; min-height: 0; }
+.syl-hand-card {
+  box-sizing: border-box; width: 112px; min-height: 40px; padding: 5px 6px; display: flex; flex-direction: column; gap: 4px;
+  background: #d4d4d4; color: #111; box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+}
+.syl-hand-init { font-size: 10px; line-height: 1; }
+.syl-hand-name { font-size: 5px; line-height: 1.4; overflow-wrap: break-word; }
+
+@media (prefers-reduced-motion: reduce) {
+  .syl-sprite.is-open .syl-bar { animation: none; }
+  .syl-sprite.is-open .syl-mini > .is-front, .syl-card.is-bare:hover { translate: none; }
+}

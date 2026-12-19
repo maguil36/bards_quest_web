@@ -36,7 +36,7 @@ export const gameDialogueMethods = {
             if (this.dialogueBox) {
                 const isPlayer = current.speaker === 'player';
                 const speaker = isPlayer ? currentChar : npc;
-                const accent = speakerAccent(speaker.color || '#b8a9d6');
+                const accent = speakerAccent(window.CHAR_COLORS?.[speaker.id] || speaker.color || '#b8a9d6');
 
                 const nameEl = this.dialogueBox.querySelector('#dialogueName');
                 const textEl = this.dialogueBox.querySelector('#dialogueText');

@@ -1,208 +1,4 @@
-// mapMiniGames.js: classic script with Nicholas's click game (NicholasMiniGame) and the logic puzzle (LogicPuzzleMiniGame).
-class NicholasMiniGame {
-  constructor(canvas, ctx, gameState, onComplete) {
-    this.canvas = canvas;
-    this.ctx = ctx;
-    this.gameState = gameState;
-    this.onComplete = onComplete;
-
-    this.active = false;
-    this.targets = [];
-    this.score = 0;
-    this.baseTargetSpeed = 3;
-    this.targetSpeed = 3;
-    this.targetLifetime = 3000;
-    this.lastSpawnTime = 0;
-    this.spawnInterval = 1500;
-    this.maxTargets = 3;
-    this.requiredHits = 5;
-    this.bullseyeHits = 0;
-    this.totalTargetsSpawned = 0;
-    this.maxTotalTargets = 5;
-    this.closeButton = {
-      x: this.canvas.width - 80,
-      y: 10,
-      size: 30
-    };
-    this.currentCharacterId = null;
-    this.allowFullTargetHit = false;
-  }
-
-  start() {
-    this.active = true;
-    this.score = 0;
-    this.bullseyeHits = 0;
-    this.targets = [];
-    this.totalTargetsSpawned = 0;
-    this.lastSpawnTime = Date.now();
-
-    this.currentCharacterId = this.gameState.getCurrentCharacter()?.id || 'opal';
-
-    const speedMultipliers = {
-      opal: 1.0,
-      austine: 1.0,
-      isabela: 1.0,
-      chloe: 1.25,
-      tyson: 1.25,
-      alexis: 0.75,
-      nicholas: 0.5
-    };
-
-    const multiplier = speedMultipliers[this.currentCharacterId] || 1.0;
-    this.targetSpeed = this.baseTargetSpeed * multiplier;
-
-    this.allowFullTargetHit = (this.currentCharacterId === 'nicholas');
-  }
-
-  stop() {
-    this.active = false;
-    this.targets = [];
-  }
-
-  update() {
-    if (!this.active) return;
-
-    const now = Date.now();
-
-    if (now - this.lastSpawnTime > this.spawnInterval &&
-        this.targets.length < this.maxTargets &&
-        this.totalTargetsSpawned < this.maxTotalTargets) {
-      this.spawnTarget();
-      this.lastSpawnTime = now;
-    }
-
-    this.targets = this.targets.filter(target => {
-      target.y += this.targetSpeed;
-      target.age = now - target.spawnTime;
-
-      if (target.age > this.targetLifetime || target.y > this.canvas.height) {
-        return false;
-      }
-      return true;
-    });
-
-    if (this.totalTargetsSpawned >= this.maxTotalTargets && this.targets.length === 0) {
-      this.gameState.miniGameScores.nicholas = this.bullseyeHits;
-      const success = this.bullseyeHits >= this.requiredHits;
-      this.stop();
-      if (this.onComplete) {
-        this.onComplete(success);
-      }
-    }
-  }
-
-  spawnTarget() {
-    const target = {
-      x: Math.random() * (this.canvas.width - 80) + 40,
-      y: -60,
-      radius: 30,
-      spawnTime: Date.now(),
-      age: 0,
-      hit: false
-    };
-    this.targets.push(target);
-    this.totalTargetsSpawned++;
-  }
-
-  handleClick(mouseX, mouseY) {
-    if (!this.active) return false;
-
-    if (mouseX >= this.closeButton.x && mouseX <= this.closeButton.x + this.closeButton.size &&
-        mouseY >= this.closeButton.y && mouseY <= this.closeButton.y + this.closeButton.size) {
-      this.stop();
-      if (this.onComplete) {
-        this.onComplete(false);
-      }
-      return true;
-    }
-
-    for (let i = this.targets.length - 1; i >= 0; i--) {
-      const target = this.targets[i];
-      if (target.hit) continue;
-
-      const dx = mouseX - target.x;
-      const dy = mouseY - target.y;
-      const distance = Math.sqrt(dx * dx + dy * dy);
-
-      if (distance < 10) {
-        target.hit = true;
-        this.bullseyeHits++;
-        this.score += 100;
-        return true;
-      } else if (distance < target.radius) {
-        target.hit = true;
-        this.score += 50;
-        return true;
-      }
-    }
-    return false;
-  }
-
-  render() {
-    if (!this.active) return;
-
-    this.ctx.save();
-
-    // Dim the map (and its floor label) behind the game, then a themed score plate.
-    this.ctx.fillStyle = 'rgba(11, 9, 20, 0.88)';
-    this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
-    const plateW = 280;
-    const plateX = (this.canvas.width - plateW) / 2;
-    this.ctx.fillStyle = 'rgba(18, 16, 28, 0.95)';
-    this.ctx.fillRect(plateX, 10, plateW, 34);
-    this.ctx.strokeStyle = '#e8b64c';
-    this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(plateX + 1, 11, plateW - 2, 32);
-    this.ctx.fillStyle = '#f2ecff';
-    this.ctx.font = '10px "Press Start 2P", monospace';
-    this.ctx.textAlign = 'center';
-    this.ctx.textBaseline = 'middle';
-    this.ctx.fillText(`BULLSEYES ${this.bullseyeHits}/${this.requiredHits}`, this.canvas.width / 2, 28);
-    this.ctx.textBaseline = 'alphabetic';
-
-    for (const target of this.targets) {
-      if (target.hit) continue;
-
-      this.ctx.beginPath();
-      this.ctx.arc(target.x, target.y, target.radius, 0, Math.PI * 2);
-      this.ctx.fillStyle = '#ff0000';
-      this.ctx.fill();
-      this.ctx.strokeStyle = '#000';
-      this.ctx.lineWidth = 2;
-      this.ctx.stroke();
-
-      this.ctx.beginPath();
-      this.ctx.arc(target.x, target.y, target.radius * 0.6, 0, Math.PI * 2);
-      this.ctx.fillStyle = '#fff';
-      this.ctx.fill();
-      this.ctx.stroke();
-
-      this.ctx.beginPath();
-      this.ctx.arc(target.x, target.y, 10, 0, Math.PI * 2);
-      this.ctx.fillStyle = '#ff0000';
-      this.ctx.fill();
-    }
-
-    const close = this.closeButton;
-    this.ctx.fillStyle = 'rgba(18, 16, 28, 0.95)';
-    this.ctx.fillRect(close.x, close.y, close.size, close.size);
-    this.ctx.strokeStyle = '#e8b64c';
-    this.ctx.lineWidth = 2;
-    this.ctx.strokeRect(close.x + 1, close.y + 1, close.size - 2, close.size - 2);
-
-    this.ctx.strokeStyle = '#e8b64c';
-    this.ctx.lineWidth = 3;
-    this.ctx.beginPath();
-    this.ctx.moveTo(close.x + 8, close.y + 8);
-    this.ctx.lineTo(close.x + close.size - 8, close.y + close.size - 8);
-    this.ctx.moveTo(close.x + close.size - 8, close.y + 8);
-    this.ctx.lineTo(close.x + 8, close.y + close.size - 8);
-    this.ctx.stroke();
-
-    this.ctx.restore();
-  }
-}
-
+// mapMiniGames.js: classic script with the logic puzzle (Lights-Out style toggle boards). Nicholas's target game is in mapTargetGame.js.
 // ---------------------------------------------------------------------------
 // Logic puzzles: toggle boards (Lights-Out family).
 // Every cell is a "move" that flips a pattern of cells. Moves commute and undo themselves, so a
@@ -385,6 +181,7 @@ class LogicPuzzleMiniGame {
     this.autoSolveButton = null;
     this.autoQueue = null;   // remaining auto-solve moves while animating
     this.autoNextAt = 0;
+    this.autoUsed = false;   // this game was auto-solved (a seal with an `auto` signal latches it; map/mapSeals.js)
     this.result = null;      // { success, message, until } while the outcome banner shows
     this.hover = null;
 
@@ -402,6 +199,7 @@ class LogicPuzzleMiniGame {
     this.moves = 0;
     this.result = null;
     this.autoQueue = null;
+    this.autoUsed = false;
     this.hover = null;
     this.currentCharacterId = characterId;
     this.initializePuzzle();
@@ -416,7 +214,7 @@ class LogicPuzzleMiniGame {
 
   setupAutoSolveButton() {
     // Austine can only auto-solve once he has the Ability Amulet; before that he solves by hand.
-    if (this.currentCharacterId === 'austine' && this.gameState?.hasInInventory?.('austine', 'ability_amulet')) {
+    if (this.currentCharacterId === 'austine' && this.gameState?.canUseItem?.('austine', 'ability_amulet')) {
       const buttonWidth = 180;
       const buttonHeight = 50;
       this.autoSolveButton = {
@@ -434,6 +232,7 @@ class LogicPuzzleMiniGame {
   autoSolve() {
     if (this.autoQueue || this.result) return;
     const sol = LogicPuzzleEngine.solve(this.grid, this.targetGrid, this.patterns, this.gridSize) || [];
+    this.autoUsed = true;
     this.autoQueue = sol;
     this.autoNextAt = 0;
     if (sol.length === 0) this.finish(true, 'Unlocked!');

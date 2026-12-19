@@ -1,0 +1,38 @@
+---
+/**
+ * GameGristBridge.astro
+ *
+ * Listens for SWITCH_GRIST messages from the Switch game iframe and keeps the latest grist totals in
+ * window.__switchGameGrist. While they are set, the blood sprite shows them instead of the page's
+ * authored totals (MSPALayout passes the lookup to renderGristSprite).
+ * Included on pages that embed the game (read/[id]/[page].astro).
+ */
+---
+
+<script is:inline>
+  (function () {
+    if (window.__switchGristBridge) return;
+    window.__switchGristBridge = true;
+
+    window.addEventListener('message', function (event) {
+      if (event.origin !== window.location.origin) return;
+
+      var data = event.data;
+      if (!data || data.type !== 'SWITCH_GRIST' || !data.grist || typeof data.grist !== 'object') return;
+
+      // Keep the numeric amounts only: { Build: 50, Ruby: 1600, ... }
+      var totals = {};
+      Object.keys(data.grist).forEach(function (name) {
+        var amount = Number(data.grist[name]);
+        if (isFinite(amount)) totals[name] = Math.max(0, Math.floor(amount));
+      });
+      window.__switchGameGrist = totals;
+
+      // Redraw the sprite if the blood aspect is on screen
+      var theme = document.documentElement.getAttribute('data-theme');
+      if (theme === 'blood' && typeof window.updateLeftSprite === 'function') {
+        window.updateLeftSprite();
+      }
+    });
+  })();
+</script>

@@ -2,6 +2,7 @@
 import { createCore } from './debugCore.js';
 import { createBattle } from './debugBattle.js';
 import { createAI } from './debugAI.js';
+import { createSeen } from './debugSeen.js';
 import { createPanel } from './debugPanel.js';
 
 function collectPageErrors() {
@@ -26,6 +27,7 @@ export function installDebug(game) {
     const core = createCore(game);
     const battle = createBattle(game, core);
     const ai = createAI(game, core);
+    const seen = createSeen(game);
 
     // Noclip for fights: guards stop spotting the player, and an encounter that was about to start is dropped.
     const detect = game.mapAI.checkAgentDetection.bind(game.mapAI);
@@ -39,9 +41,13 @@ export function installDebug(game) {
     const startCombat = game.combatSystem.startCombat.bind(game.combatSystem);
     game.combatSystem.startCombat = (...args) => { const r = startCombat(...args); core.armGod(); return r; };
 
-    const api = { ...core, ...battle, ...ai, ready: core.whenReady() };
+    const api = { ...core, ...battle, ...ai, ...seen, ready: core.whenReady() };
     delete api.whenReady;
+    // ?debug=1&preset=all: everyone playable (Victor too), God and No fights on. For looking around, e.g. every sylladex.
+    const presetAll = /[?&]preset=all\b/.test(location.search);
+    if (presetAll) { core.flags.god = true; core.flags.noEncounters = true; }
     api.panel = createPanel(api);
     window.SwitchDebug = api;
+    if (presetAll) api.ready.then(() => { api.unlockAll({ victor: true }); api.god(true); api.noEncounters(true); });
     return api;
 }

@@ -45,8 +45,8 @@ Key format: `"{chapterId}-{pageNumber}"` (e.g., `'1-12'` = chapter 1, page 12).
 export interface GameConfig {
   gameType: string;   // required — must match a key in GameEmbed's gameFiles map
   seed?: number;      // optional random seed passed as URL param
-  width?: number;     // optional iframe width (default: 650)
-  height?: number;    // optional iframe height (default: 450)
+  width?: number;     // optional max iframe width (default: 650)
+  height?: number;    // optional iframe height; with width, sets the aspect ratio (default: 450)
 }
 ```
 
@@ -98,10 +98,11 @@ This cycles through `/placeholder/page-1.svg`, `/placeholder/page-2.svg`, `/plac
 |------|------|---------|-------------|
 | `gameType` | `string` | required | Must match a key in the internal `gameFiles` map |
 | `seed` | `number` | `Math.floor(Math.random() * 1000000)` | Passed as `?seed=` URL param |
-| `width` | `number` | `650` | iframe width in pixels |
-| `height` | `number` | `450` | iframe height in pixels |
+| `width` | `number` | `650` | Largest iframe width in pixels |
+| `height` | `number` | `450` | iframe height at full width; `width / height` is the aspect ratio kept at any width |
 | `chapter` | `any` | `undefined` | Passed as `?chapter=` (uses `chapter.id`) |
 | `page` | `number` | `undefined` | Passed as `?page=` |
+| `grist` | `Record<string, number>` | `{}` | Starting grist, keyed by the comic's grist names (`{ Ruby: 15, Quartz: 12 }`). Passed as `?grist=`; omitted when empty or when no amount is above 0 |
 
 **`gameFiles` map (internal):**
 
@@ -118,10 +119,20 @@ Throws `Error: Unknown game type: {gameType}` if the key is not present.
 The URL comes from the `gameFiles` map in `GameEmbed.astro` — it is not derived mechanically from `gameType`. The pattern `/games/{gameType}/index.html` happens to be correct for the `switch` entry, but custom entries in the map can use any path.
 
 ```
-{gameFiles[gameType]}?seed={seed}[&chapter={chapter.id}][&page={page}]
+{gameFiles[gameType]}?seed={seed}[&chapter={chapter.id}][&page={page}][&grist={name}:{n},{name}:{n}]
 ```
 
-Example: `/games/switch/index.html?seed=42&chapter=1&page=12`
+Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Ruby:15,Rust:9,Shale:6,Sulfur:11`
+
+**`grist` parameter:** the names are the comic's grist names (`src/sprites/blood.ts`), written as is (no escaping). The amounts are the POV character's totals for the page, which `src/pages/read/[id]/[page].astro` computes from the page configs (`blood.deltas` of every page up to the current one, for `blood.character || pov`, positive totals only, in `gristOrder`). The game uses them only for a new game. The game reads this in `map/mapGrist.js` (`comicGrist`).
+
+**Live grist from the game:** the game posts `{ type: 'SWITCH_GRIST', grist: { Build: n, Amber: n, ... } }` to the parent on load and on every save (targetOrigin = the page origin). `src/components/GameGristBridge.astro` (included by the page only when a game is shown) keeps the latest totals in `window.__switchGameGrist`, and the blood sprite then shows them instead of the authored totals (see `docs/sprites-system.md`).
+
+**Live strife portfolio:** the game posts `{ type: 'SWITCH_STRIFE', ... }` with the playing character's strife cards whenever they change. `src/components/GameStrifeBridge.astro` (placed after `GameEmbed`, only when a game is shown) keeps them in `window.__switchGameStrife`, so the rage sprite shows the game's portfolio. Its `window.__switchStrifeSet(weaponId)` posts `SWITCH_STRIFE_SET` to the iframe when the reader drops a weapon on PRIMARY; the game refuses during a strife and the folio shows why. Messages are described in `docs/game-switch-map-characters.md`.
+
+**Live sylladex:** the same bridge (`map/mapStrifeBridge.js` in the game) also posts `{ type: 'SWITCH_SYLLADEX', character, modus, capacity, items, potions }`, the playing character's captchalogue deck, whenever it changes. `GameStrifeBridge.astro` keeps it in `window.__switchGameSylladex`, so the doom sprite (`SylladexSprite.astro`) shows the game's deck in that character's modus colours (the modus is kept when it is a short lowercase word, else `stack`; the capacity is capped at 200).
+
+**Live health:** the same bridge also posts `{ type: 'SWITCH_HEALTH', character, name, color, hp, maxHp }`, the playing character's HP, on change and on request. `GameStrifeBridge.astro` keeps it in `window.__switchGameHealth` and in localStorage `mspa:switch-health`, and the life sprite (`docs/sprites-data.md`) draws it as the HEALTH VIAL.
 
 **Rendered HTML:**
 
@@ -134,14 +145,22 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12`
     class="game-iframe"
     title="{gameType} game"
     loading="lazy"
-    style="border: none;"
+    style="max-width: {width}px; aspect-ratio: {width} / {height};"
   ></iframe>
 </div>
 ```
 
+**Sizing:** the iframe is `width: 100%` of the reader column, capped at `width` px, with its height set by the aspect ratio. The reader column is narrower than 800px (680px on desktop), and the container has `overflow: hidden`, so a fixed-size iframe would be cut off. Games must scale themselves to fit their iframe window. Switch does this in `public/games/switch/stageFit.js`.
+
 **Game completion handler:**
 
-An inline script listens for `message` events via `window.addEventListener('message', ...)` with `event.data === 'gameComplete'` and navigates to `/read/{currentChapter}/{nextPage}`.
+An inline script listens for `message` events via `window.addEventListener('message', ...)` with `event.data === 'gameComplete'` and navigates to `/read/{currentChapter}/{nextPage}`. The game does not post this message yet (see `game-switch.md`, "Touch / phones").
+
+**Tap to play (touch devices):**
+
+On a device with a coarse pointer, the inline script hides the iframe (too small for the game's controls) and shows a "Tap to play" button (`.game-touch-play`, rendered with `hidden` and shown by the script). Tapping it navigates this tab to the game's URL with `&touch=1&return=<this comic URL>&next=/read/{chapter}/{page+1}`, so the game runs on its own page with its on-screen controls and a "Back to comic" pill. `?touch=1` on the comic page forces the button for desktop testing; `?touch=0` turns it off. Desktop without `touch=1` is unchanged: the iframe shows, with no button.
+
+**Keyboard focus (desktop):** the inline script focuses the iframe when it loads (and again on each load), so arrows and Space reach the game, not the comic page. It skips this while the reader is typing in a field on the page, and on touch devices. The game swallows the scroll keys (arrows, Space, Page Up/Down) while no text field has focus (`gameInput.js`, `SCROLL_KEYS`), so the iframe never chains a scroll to the page. The game's `.game-iframe:focus` has no outline.
 
 ---
 

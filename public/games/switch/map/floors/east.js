@@ -2,6 +2,9 @@
 export const FLOORS = [
   {
     id: 'east3', name: 'Broken Span', label: 'East Spire · 3F',
+    items: [
+      { x: 27, y: 14, item: 'yoyo' },
+    ],
     rows: [
       '######*############################*######',
       '#~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~#',
@@ -22,14 +25,14 @@ export const FLOORS = [
       '#~~.C.....E..==============.~~~~~~~~~~~~~#',
       '#~~.........................~~~~~~~~~~~~~#',
       '#~~.....~~~~..*..........*..~~~~~~~~~~~~~#',
-      '#~~....*~~~~~~~~~~~.=.~~~~~~~~~~~T~~~~~~~#',
+      '#~~....*~~~~~~~~~~~.=.~~~~~~~~~~~~~~~~~~~#',
       '#~~~~~~~~~~~~~~~~~~.=.~~~~~~~~~~~~~~~~~~~#',
       '#~~~~~~~~~~~~~~~~~~.=.~~~~~~~~~~~~~~~~~~~#',
       '#~~~~~~~~~~~~~~~~~~.=.~~~~~~~~~~~~########',
       '#~~~~~~~~~~~~~~~~~~.=.~~~~~~~~~~~~#*....##',
       '#~~~~~~~~~~~~~~~~~~.=.~~~~~~~~~~~~#.===.##',
       '#~~~~~~~~~~~~~~~~~~.=.~~~~~~~~~~~~#.==C.##',
-      '#~~~~~~~~~~~~~~*....=......oooooo.G.===.##',
+      '#~~~~~~~~~~~~~~*....=......oooooo...===.##',
       '#~~~~~~~~~~~~~~.....=......~~~~~~~#....*##',
       '#~~~~~~~~~~~~~~..S..=....S.~~~~~~~########',
       '#~~~~~~~~~~~~~~.....=......~~~~~~~~~~~~~~#',
@@ -38,29 +41,26 @@ export const FLOORS = [
     ],
     signs: [
       'The span has fallen. Isabela can rebuild it with grist (click to make more).',
-      'A light-bearer\'s arrow could wake that old mechanism.',
+      'The vault past the broken span keeps what the spire forgot. Build your way across.',
     ],
     chests: [
-      { item: 'grist', amount: 20 },
-      { item: 'zillian_zillium', restrictedTo: ['isabela'], needs: ['isabela', 'nicholas'] },
+      { item: 'grist', gristType: 'build', amount: 1000 },
+      { item: 'grist', gristType: 'zillium', amount: 1000000000, restrictedTo: ['isabela'], needs: ['isabela'] },
     ],
     guards: [
-      { type: 'derseGuard', dir: 'up', range: 3, patrol: [[0, -3], [0, 3]] },
-      { type: 'derseAgent', dir: 'right', range: 3, patrol: [[-2, 0], [2, 0]] },
+      { type: 'derseGuard', dir: 'up', range: 3, patrol: [[0, -3], [0, 3]], squad: ['derseGuard'] },
+      { type: 'derseAgent', dir: 'right', range: 3, patrol: [[-2, 0], [2, 0]], squad: ['derseGuard'] },
     ],
     stairs: [
       { to: 'east4', needs: ['isabela'] },
       { to: 'base2' },
     ],
-    targets: [
-      { signal: 'e3Target' },
-    ],
-    gates: [
-      { opens: ['e3Target'] },
-    ],
   },
   {
     id: 'east4', name: 'Cipher Archive', label: 'East Spire · 4F',
+    items: [
+      { x: 20, y: 16, item: 'zilliumSantaStatue', restrictedTo: ['isabela'] },
+    ],
     rows: [
       '##########################################',
       '##########################################',
@@ -87,7 +87,7 @@ export const FLOORS = [
       '###....E.....#######....########...#######',
       '###..~~~~~...#######....########KG########',
       '###..~~~~~...#C##*........*######.....*###',
-      '###..~~~~~T..G.##....=.....######...^..###',
+      '###..~~~~~.....##....=.....######...^..###',
       '###..~~~~~...####....=.....######.====.###',
       '###..~~~~~...####....=.....######.====.###',
       '###*.........####.S..=.....######.====.###',
@@ -96,42 +96,41 @@ export const FLOORS = [
       '##########################################',
     ],
     signs: [
-      'Sealed cases. Space or Mind can read the locks; Austine reads them fastest.',
-      'Two locks. One turns from the far spire; one only a reader of minds can open.',
+      'Sealed cases. Anyone can work out the locks; Austine with the Ability Amulet reads them at once.',
+      'Two locks. One turns from the far spire; the other is a mind seal anyone can solve, though Austine with the amulet reads it at once.',
       'Cipher Archive. Keep your voice down; the shelves remember who was loud.',
     ],
     chests: [
       // Logic-puzzle chests. The first is open to everyone and guards grist (rowcol puzzle).
-      { item: 'grist', amount: 25, requiresPuzzle: true, puzzleType: 'rowcol', needs: ['isabela'] },
-      // Placement record: Ability Amulet is in this logic-puzzle chest, Austine only. He solves it
-      // by hand (he has no amulet yet, so no auto-solve).
-      { item: 'ability_amulet', requiresPuzzle: true, puzzleType: 'mixed', restrictedTo: ['austine'], needs: ['isabela'] },
-      { item: 'grist', amount: 30, needs: ['austine', 'isabela'] },
+      { item: 'grist', gristType: 'build', amount: 800, requiresPuzzle: true, puzzleType: 'rowcol', needs: ['isabela'] },
+      // The mixed logic-puzzle chest is grist now (the Ability Amulet comes from Courtyard Droll on West 5F, via Tyson).
+      { item: 'grist', gristType: 'build', amount: 1200, requiresPuzzle: true, puzzleType: 'mixed', needs: ['isabela'] },
+      { item: 'grist', gristType: 'build', amount: 1500, needs: ['isabela'] },
       { item: 'guidebook', restrictedTo: ['nicholas'], needs: ['isabela', 'nicholas'] },
     ],
     guards: [
-      { type: 'derseArchagent', dir: 'up', range: 3, patrol: [[-4, 0], [4, 0]] },
-      { type: 'ss', dir: 'left', range: 4, patrol: [[-14, 0], [14, 0]] },
-      { type: 'derseArchagent', dir: 'right', range: 3, patrol: [[-3, 0], [3, 0]] },
+      { type: 'derseArchagent', dir: 'up', range: 3, patrol: [[-4, 0], [4, 0]], squad: ['derseGuard'], squadHp: 0.7 },
+      { type: 'ss', dir: 'left', range: 4, patrol: [[-14, 0], [14, 0]], solo: true },
+      { type: 'derseArchagent', dir: 'right', range: 3, patrol: [[-3, 0], [3, 0]], squad: ['derseGuard', 'derseGuard'], squadHp: 0.7 },
     ],
     stairs: [
-      { to: 'skia', needs: ['austine', 'alexis', 'tyson', 'isabela'] },
+      { to: 'skia', needs: ['alexis', 'isabela'] },
       { to: 'east3', needs: ['isabela'] },
-    ],
-    targets: [
-      { signal: 'e4Target' },
     ],
     seals: [
       { signal: 'e4StudySeal' },
       { signal: 'e4StairSeal' },
     ],
     gates: [
-      { opens: ['westMiasmaLever', 'e4StairSeal'] },
-      { opens: ['e4Target'] },
+      { opens: ['w4FarLever', 'e4StairSeal'] },
     ],
   },
   {
     id: 'skia', name: 'Skia Observatory', label: 'East Spire · 5F',
+    items: [
+      { x: 5, y: 12, item: 'lostMitten' },
+      { x: 19, y: 2, item: 'aceOfZillyhoo', restrictedTo: ['isabela'] },
+    ],
     rows: [
       '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~',
       '~~~~~~~~~~~~~~~~########################~~',
@@ -172,17 +171,17 @@ export const FLOORS = [
       'Skaia lies beneath the glass. Stand still long enough and its light reaches you.',
     ],
     chests: [
-      { item: 'queen_map', restrictedTo: ['austine'], needs: ['austine', 'alexis', 'tyson', 'isabela'], party: true },
-      { item: 'finalWeapon', restrictedTo: ['isabela'], needs: ['austine', 'alexis', 'tyson', 'isabela'] },
-      { item: 'grist', amount: 30, needs: ['austine', 'alexis', 'tyson', 'isabela'] },
+      { item: 'queen_map', restrictedTo: ['austine'], needs: ['alexis', 'isabela', 'austine'], party: true },
+      { item: 'grist', gristType: 'build', amount: 1500, restrictedTo: ['isabela'], needs: ['alexis', 'isabela'] },
+      { item: 'grist', gristType: 'build', amount: 1000, needs: ['alexis', 'isabela', 'opal'] },
     ],
     guards: [
-      { type: 'dd', dir: 'down', range: 4, patrol: [[-2, 0], [2, 0]] },
-      { type: 'derseArchagent', dir: 'right', range: 3, patrol: [[-2, 0], [2, 0]] },
-      { type: 'derseArchagent', dir: 'left', range: 3, patrol: [[-2, 0], [3, 0]] },
+      { type: 'dd', dir: 'down', range: 4, patrol: [[-2, 0], [2, 0]], squad: ['derseGuard', 'derseAgent', 'derseGuard'], leaderHp: 5.5 },
+      { type: 'derseArchagent', dir: 'right', range: 3, patrol: [[-2, 0], [2, 0]], squad: ['derseAgent'] },
+      { type: 'derseArchagent', dir: 'left', range: 3, patrol: [[-2, 0], [3, 0]], squad: ['derseGuard', 'derseGuard'] },
     ],
     stairs: [
-      { to: 'east4', needs: ['austine', 'alexis', 'tyson', 'isabela'] },
+      { to: 'east4', needs: ['alexis', 'isabela'] },
     ],
     plates: [
       { signal: 'skiaStudyPlate' },

@@ -9,6 +9,10 @@ import DialogueBox from '../../../components/DialogueBox.astro';
 import NavigationCommand from '../../../components/NavigationCommand.astro';
 import UtilityLinks from '../../../components/UtilityLinks.astro';
 import GameEmbed from '../../../components/GameEmbed.astro';
+import GameGristBridge from '../../../components/GameGristBridge.astro';
+import GameStrifeBridge from '../../../components/GameStrifeBridge.astro';
+import { pageConfigs } from '../../../components/SpriteConfig.astro';
+import { gristOrder } from '../../../sprites/blood';
 import { getDefaultTheme } from '../../../components/ThemeConfig.astro';
 
 export function getStaticPaths() {
@@ -37,6 +41,28 @@ const nextPage = getNextPage(chapter, currentPage);
 const showGame = shouldShowGame(chapter, currentPage);
 const gameConfig = showGame ? getGameConfig(chapter, currentPage) : null;
 
+// Grist the comic gives the POV character up to this page (blood aspect deltas), for the game's starting grist
+function startingGrist(pageNumber: number): Record<string, number> {
+  const configs = pageConfigs as Record<string, any>;
+  const owner = (cfg: any) => String(cfg?.blood?.character || cfg?.pov || 'alexis').toLowerCase();
+  const pov = owner(configs[pageNumber]);
+  const totals: Record<string, number> = {};
+  for (const [num, cfg] of Object.entries(configs)) {
+    if (Number(num) > pageNumber || owner(cfg) !== pov) continue;
+    if (cfg?.blood?.type !== 'grist') continue;
+    for (const [type, amount] of Object.entries(cfg.blood.deltas || {})) {
+      totals[type] = (totals[type] || 0) + Number(amount);
+    }
+  }
+  // Keep the positive totals, in the comic's grist order
+  const result: Record<string, number> = {};
+  for (const type of gristOrder) {
+    if (totals[type] > 0) result[type] = totals[type];
+  }
+  return result;
+}
+const gameGrist = showGame ? startingGrist(currentPage) : {};
+
 // Preload next image for better performance (only if not showing a game)
 const nextImgSrc = !showGame && nextPage ? getImageSrc(nextPage) : null;
 
@@ -57,14 +83,19 @@ const transitionType = themeConfig?.transition || 'smooth';
     <PageTitle chapter={chapter} page={currentPage} />
 
     {showGame && gameConfig ? (
-      <GameEmbed
-        gameType={gameConfig.gameType}
-        seed={gameConfig.seed}
-        width={gameConfig.width}
-        height={gameConfig.height}
-        chapter={chapter}
-        page={currentPage}
-      />
+      <>
+        <GameGristBridge />
+        <GameEmbed
+          gameType={gameConfig.gameType}
+          seed={gameConfig.seed}
+          width={gameConfig.width}
+          height={gameConfig.height}
+          chapter={chapter}
+          page={currentPage}
+          grist={gameGrist}
+        />
+        <GameStrifeBridge />
+      </>
     ) : (
       <PageImage page={currentPage} title={pageTitle} />
     )}
@@ -78,5 +109,6 @@ const transitionType = themeConfig?.transition || 'smooth';
     <UtilityLinks />
   </article>
 
+  <script src="/js/cleanLanguage.js" defer></script>
   <script src="/js/reader.js" defer></script>
 </MSPALayout>

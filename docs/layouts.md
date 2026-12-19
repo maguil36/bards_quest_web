@@ -107,29 +107,31 @@ The MSPA-style reader shell. Wraps `BaseLayout` with `showHeader={false} showFoo
 
 ### Nav items
 
-Rendered as `<nav class="mspa-nav">` at the top of `<main class="wrap">`:
+Rendered as `<nav class="mspa-nav">` at the top of `<main class="wrap">`. The links are grouped in five colour tones (`navGroups` in the frontmatter, each `{ tone, items }`). Each group is a `<span class="mspa-nav-group tone-N">`; links inside a group are separated by `<span class="sep">|</span>`, and groups are separated by a small inline SVG pencil (`<span class="mspa-nav-pencil">`, drawn in the layout). Styles are in `public/styles/10-mspa-nav-map.css`.
 
-| Label | `href` | External? |
-|-------|--------|-----------|
-| `BARDS QUEST` | `/` | no |
-| `XTWITTER` | `https://x.com` | yes |
-| `NEWS` | `/news` | no |
-| `GITHUB` | `https://github.com/maguil36/bards_quest_web` | yes |
-| `MAP` | `/map` | no |
-| `PATREON` | `https://patreon.com` | yes |
-| `MUSIC` | `#` | no |
-| `OPTIONS` | `/options` | no |
-| `WIKI` | `#` | yes |
-| `CREDITS` | `#` | no |
+| Tone | Colour | Items (`href`, external?) |
+|------|--------|---------------------------|
+| 1 | red `#ff5a4f` | `BARDS QUEST` (`/`, no) |
+| 2 | orange `#ff9f2e` | `NEWS` (`/news`, no), `WIKI` (`#`, yes), `OPTIONS` (`/options`, no) |
+| 3 | yellow `#ffe14a` | `MAP` (`/map`, no), `LOG` (`/log`, no), `SEARCH` (`/search`, no) |
+| 4 | green `#5be37a` | `MUSIC` (`#`, no), `GITHUB` (`https://github.com/maguil36/bards_quest_web`, yes) |
+| 5 | purple `#c58bff` | `FORUM ▾` (dropdown, see below), `PATREON` (`https://patreon.com`, yes), `CREDITS` (`#`, no) |
 
-External items get `target="_blank" rel="noopener noreferrer"`. Items are separated by `<span class="dot">•</span>` (skipped before the first item).
+The five colours go round the colour wheel and skip blue. Hover and focus states, and the dropdown border, use the group's colour. The nav is one line from about 800px viewport width up, at 12px text. Below that the groups wrap as whole units. On phones (640px and under) the groups always wrap.
 
-To add a nav link, append an entry to the `navItems` array in the frontmatter:
+External items get `target="_blank" rel="noopener noreferrer"`.
+
+**Dropdown (`FORUM ▾`).** An item with `dropdown: 'forum'` and a `menu` array renders as `<span class="mspa-nav-drop">`, holding a `<button class="mspa-nav-drop-btn" aria-haspopup="true" aria-expanded>` and a `<ul class="mspa-nav-drop-menu" role="menu">`. The menu items are `DISCORD` (`#`, external), `XTWITTER` (`https://x.com`, external) and `FORUM` (`#`, external). The menu is absolutely positioned under the button, so it never moves the page. It opens on hover (pointer devices only), on keyboard focus, and on click. An inline script in the layout handles the click toggle, Escape, outside clicks and touch, and keeps `aria-expanded` in step. The CSS classes are `.is-open` (opened by click) and `.is-closed` (closed on purpose, so hover and focus do not reopen it).
+
+To add a nav link, append an entry to the `items` array of a group in the frontmatter:
 ```js
-const navItems = [
+const navGroups = [
   ...
-  { label: 'NEW ITEM', href: '/new-route' },          // internal
-  { label: 'EXTERNAL', href: 'https://...', external: true }, // opens new tab
+  { tone: 3, items: [
+    ...
+    { label: 'NEW ITEM', href: '/new-route' },          // internal
+    { label: 'EXTERNAL', href: 'https://...', external: true }, // opens new tab
+  ] },
 ];
 ```
 

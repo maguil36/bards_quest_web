@@ -1,3 +1,5 @@
+// BattleAudio.js: battle music (enemy tracks with loop points), the victory jingle (played while the victory panel is
+// open, faded out by stopVictory), and mute and volume handling.
 export class BattleAudio {
     constructor() {
         this.audio = new Audio();
@@ -10,6 +12,7 @@ export class BattleAudio {
         this.loopBackTo = 0;
         this.isLooping = false;
         this.hasStarted = false;
+        this.victoryJingle = null;
 
         this.audio.volume = this.volume;
         this.audio.preload = 'auto';
@@ -24,14 +27,11 @@ export class BattleAudio {
     }
     
     playEnemyMusic(enemyId) {
-        console.log('[BattleAudio] playEnemyMusic called with enemyId:', enemyId);
         if (this.isMuted) {
-            console.log('[BattleAudio] Audio is muted, not playing');
             return;
         }
 
         const musicConfig = this.getEnemyMusicConfig(enemyId);
-        console.log('[BattleAudio] Music config:', musicConfig);
         if (!musicConfig) {
             console.warn('[BattleAudio] No music config found for enemy:', enemyId);
             return;
@@ -40,7 +40,6 @@ export class BattleAudio {
         const { track, loopStart, loopEnd, loopBackTo } = musicConfig;
         const nextTrack = `audio/${track}`;
 
-        console.log('[BattleAudio] Playing track:', nextTrack, 'start:', loopStart, 'loop:', loopEnd, 'back to:', loopBackTo || loopStart);
 
         if (this.currentTrack !== nextTrack) {
             this.currentTrack = nextTrack;
@@ -115,6 +114,45 @@ export class BattleAudio {
         };
     }
     
+    // The jingle plays on its own element while the victory panel is open. It is kept in `victoryJingle` so
+    // stopVictory() can fade it out when the panel closes. Returns the element, or null when muted or silent.
+    playVictory(volume = this.volume) {
+        this.stopVictory(0);
+        if (this.isMuted || !(volume > 0)) return null;
+        const jingle = new Audio('audio/vs_derse_victory.mp3');
+        jingle.volume = Math.min(1, volume);
+        this.victoryJingle = jingle;
+        const playPromise = jingle.play();
+        if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch((err) => console.warn('[BattleAudio] Victory play failed:', err));
+        }
+        return jingle;
+    }
+
+    // Fades the victory jingle out over fadeMs (default 250) and pauses it. Safe to call when nothing is playing.
+    stopVictory(fadeMs = 250) {
+        const jingle = this.victoryJingle;
+        if (!jingle) return;
+        this.victoryJingle = null;
+        const startVolume = jingle.volume;
+        if (!(fadeMs > 0) || startVolume <= 0) {
+            jingle.pause();
+            return;
+        }
+        const startedAt = Date.now();
+        const step = () => {
+            const left = 1 - (Date.now() - startedAt) / fadeMs;
+            if (left <= 0) {
+                jingle.volume = 0;
+                jingle.pause();
+                return;
+            }
+            jingle.volume = startVolume * left;
+            setTimeout(step, 25);
+        };
+        step();
+    }
+
     stopMusic() {
         this.audio.pause();
         this.audio.currentTime = 0;

@@ -1,24 +1,44 @@
 /* switch-dialogue.css: dialogue box, speaker name plate, portraits and the NPC interaction menu.
-   The dialogue box is anchored to the bottom of the 640x480 stage. Portraits sit on its left (NPC speaking) or
-   right (player speaking) edge and the text is padded away from them. Markup is filled by gameDialogue.js. */
+   The original layout (intentional): the dialogue covers the whole window, not just the scaled game stage. A large
+   box sits in the middle and character portraits (the window's full height) slide in from the window's sides,
+   the speaking player on the right and the NPC on the left. The text is padded away from the speaker's side.
+   Encounter lines use a short box at the bottom with no portraits. The box and portraits are children of <body>
+   (outside #gameStage). Markup is filled by gameDialogue.js. */
 
 #dialogueBox {
-   position: absolute;
-   left: 12px;
-   right: 12px;
-   bottom: 12px;
-   min-height: 104px;
-   padding: 22px 18px 18px;
+   /* How far the speaker's portrait reaches into the box: the portrait's width (full height at 239x449) minus the
+      gap between the window edge and the box, plus a margin. The text, name plate and prompt keep clear of it. */
+   --sw-portrait-w: calc(100vh * 239 / 449);
+   --sw-box-left: calc((100vw - min(75vw, 1000px)) / 2);
+   --sw-clear: max(24px, calc(var(--sw-portrait-w) - var(--sw-box-left) + 16px));
+   position: fixed;
+   top: 50%;
+   left: 50%;
+   transform: translate(-50%, -50%);
+   width: 75%;
+   max-width: 1000px;
+   min-height: 280px;
+   box-sizing: border-box;
+   padding: 24px;
    display: none;
    z-index: 100;
-   font-size: var(--sw-fs-body);
-   line-height: 1.9;
+   font-size: var(--sw-fs-title);
+   line-height: 1.8;
    text-align: left;
 }
-/* The text column always keeps clear of the portrait: padding follows the portrait side (set by the portrait manager). */
-#dialogueBox.portrait-left { padding-left: 190px; }
-#dialogueBox.portrait-right { padding-right: 190px; }
-#dialogueBox.encounter-mode { padding-left: 18px; padding-right: 18px; }
+/* The text column keeps clear of the speaker's portrait. */
+#dialogueBox.speaker-player { padding-left: 24px; padding-right: var(--sw-clear); }
+#dialogueBox.speaker-npc { padding-left: var(--sw-clear); padding-right: 24px; }
+#dialogueBox.encounter-mode {
+   top: auto;
+   bottom: 20px;
+   transform: translateX(-50%);
+   width: 90%;
+   min-height: 100px;
+   max-height: 25vh;
+   padding-left: 24px;
+   padding-right: 24px;
+}
 
 #dialogueName {
    position: absolute;
@@ -26,7 +46,9 @@
    left: 16px;
    z-index: 2;
 }
-#dialogueBox.portrait-left #dialogueName { left: 186px; }
+/* The plate sits on the speaker's side, next to their portrait: left for the NPC, right for the player. */
+#dialogueBox.speaker-npc:not(.encounter-mode) #dialogueName { left: var(--sw-clear); }
+#dialogueBox.speaker-player:not(.encounter-mode) #dialogueName { left: auto; right: var(--sw-clear); }
 
 #dialogueText {
    color: var(--sw-text);
@@ -42,36 +64,35 @@
    color: var(--sw-gold);
    animation: sw-blink 1.1s steps(2, start) infinite;
 }
+#dialogueBox.speaker-player:not(.encounter-mode) #dialoguePrompt { right: var(--sw-clear); }
 #dialoguePrompt::after { content: ' \25BC'; }
 @keyframes sw-blink { to { visibility: hidden; } }
 
-/* ---- Portraits (created by dialoguePortraitLogic.js, inside #gameStage) ---- */
+/* ---- Portraits (created by dialoguePortraitLogic.js as children of <body>, drawn over the box) ---- */
+/* Full height, top to bottom of the game's window, at the art's 239x449 proportions. */
 .sw-portrait {
-   position: absolute;
-   bottom: 14px;
-   width: 156px;
-   height: 200px;
+   position: fixed;
+   top: 0;
+   height: 100vh;
+   width: auto;
+   aspect-ratio: 239 / 449;
    z-index: 101;
    pointer-events: none;
-   opacity: 0;
-   transition: opacity 0.18s linear, transform 0.22s ease-out;
-   display: flex;
-   align-items: flex-end;
-   justify-content: center;
+   transition: left 0.4s ease-in-out, right 0.4s ease-in-out;
 }
 .sw-portrait img {
-   max-width: 100%;
-   max-height: 100%;
-   object-fit: contain;
-   object-position: bottom center;
+   width: 100%;
+   height: 100%;
+   object-fit: cover;
    image-rendering: pixelated;
 }
 .sw-portrait.is-hidden-img img { visibility: hidden; }
-/* Portraits stand on the box edge on the chosen side; art faces the box, so the left side is mirrored. */
-.sw-portrait.side-left { left: 20px; transform: translateX(-16px); }
-.sw-portrait.side-right { right: 20px; transform: translateX(16px); }
+/* Hidden portraits wait off the window's edge and slide in when shown. The NPC art is mirrored to face the player. */
+.sw-portrait.side-left { left: -100vh; }
+.sw-portrait.side-right { right: -100vh; }
+.sw-portrait.side-left.is-shown { left: 0; }
+.sw-portrait.side-right.is-shown { right: 0; }
 .sw-portrait.side-left img { transform: scaleX(-1); }
-.sw-portrait.is-shown { opacity: 1; transform: none; }
 
 /* ---- Interaction menu (list of options near the NPC, kept inside the stage) ---- */
 #interactionMenu {
@@ -112,8 +133,16 @@
 }
 
 /* No portrait art for this speaker: use the full box width. */
-#dialogueBox:has(~ .sw-portrait.is-shown.is-hidden-img) { padding-left: 18px; padding-right: 18px; }
-#dialogueBox:has(~ .sw-portrait.is-shown.is-hidden-img) #dialogueName { left: 16px; }
+#dialogueBox:has(~ .sw-portrait.is-shown.is-hidden-img) { padding-left: 24px; padding-right: 24px; }
+#dialogueBox:has(~ .sw-portrait.is-shown.is-hidden-img) #dialogueName { left: 16px; right: auto; }
+#dialogueBox:has(~ .sw-portrait.is-shown.is-hidden-img) #dialoguePrompt { right: 12px; }
 
-/* Keep the SPACE hint clear of a portrait on the right. */
-#dialogueBox.portrait-right #dialoguePrompt { right: 196px; }
+/* The site stylesheet (../../styles.css) gives every element a 2s colour transition for page theme changes. In the
+   dialogue box that made the name plate and border fade from the last speaker's colour to the new one; the speaker's
+   colour must show at once. An id selector outranks the site's html[data-transition] * rules. */
+#dialogueBox,
+#dialogueBox *,
+#interactionMenu,
+#interactionMenu * {
+   transition: none;
+}

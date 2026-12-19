@@ -1,4 +1,66 @@
+// mapInteractions.js: player map interactions: talk, chests, boulders, holes, signals and gates.
 import { getInteractionRange } from '../constants.js';
+import { TILE } from './mapData.js';
+import { sealLabel, useSeal, finishSealPuzzle } from './mapSeals.js';
+import { centreTile } from './mapSignals.js';
+import { petIsFollowing, freePet } from './mapPet.js';
+import { flapPetAction, flapInFront } from './mapPetFlaps.js';
+import { passesThrough } from './mapFollow.js';
+import { hasAbilityOf, lentBy } from './mapParty.js';
+import { clearTrail } from './mapLine.js';
+import { sentryAndWalker } from './mapSentries.js';
+import { playerCollisionMethods } from './mapOverlap.js';
+import { gridMoveMethods } from './mapGridMove.js';
+import { itemName } from './mapItems.js';
+import { gristType, formatGristAmount, formatGristShort } from './mapGrist.js';
+import { floorItemInteraction, floorItemPrompt } from './mapFloorItems.js';
+import { pullLever } from './mapLevers.js';
+import { gapCost } from './mapGaps.js';
+import { obstacleIsSolid, obstacleBlocksSight } from './mapObstacleRules.js';
+
+// Obstacles SPACE acts on when the player is near them. Targets are handled by line of sight.
+const SPACE_OBSTACLES = ['rubble', 'rock', 'gate', 'lever', 'seal'];
+// Seals are handled by map/mapSeals.js.
+// [who may act, floating text on success, hint for anyone else]. Gates have no one: a signal opens them.
+const RULES = {
+    rubble: ['alexis', 'Smashed!', 'Needs raw strength (Alexis)'],
+    rock: ['alexis', 'Smashed!', 'Needs raw strength (Alexis)'],
+    gate: [null, '', null],
+};
+// Floating text for a taken chest: grist names its type ('Found 1,600 Ruby grist!', 'Found a zillion Zillium grist!').
+function foundText(chest, amount = chest.amount) {
+    if (chest.item !== 'grist') return `Found ${itemName(chest.item)}!`;
+    const name = gristType(chest.gristType || 'build')?.name || 'Build';
+    return `Found ${formatGristAmount(amount)} ${name} grist!`;
+}
+
+// Reach for talking and for the teammate prompts (same as map/mapParty.js REACH).
+const TALK_REACH = 50;
+// How close (centre to centre, in px) the player must be to a spire sentry to fight it with SPACE.
+const SENTRY_REACH = 52;
+const FACING = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+// Opal's teleport works on these floors only (docs/game-switch-map-towers.md, "Map verbs").
+const TELEPORT_FLOORS = new Set(['base1', 'base2']);
+
+// What still holds a gate shut, read from the signals it waits for (targets, levers, seals or plates).
+function gateHint(gate) {
+    const names = gate.opens || [];
+    if (names.some(n => /Target$/.test(n))) return 'Sealed. Look for a target';
+    if (names.some(n => /Lever$/.test(n))) return 'Sealed. Find the lever that opens it';
+    if (names.some(n => /Seal$/.test(n))) return 'Sealed. Break the seal that holds it';
+    return 'Sealed. Find what presses the plate';
+}
+
+// SPACE prompt text for the obstacle SPACE would act on (party-lent abilities count, see hasAbilityOf).
+function obstacleLabel(obstacle, game) {
+    switch (obstacle.type) {
+        case 'lever': return game.latchedSignals.has(obstacle.signal) ? (obstacle.oneWay ? 'SPACE: Inspect' : 'SPACE: Push back') : 'SPACE: Pull';
+        case 'seal': return sealLabel(game, obstacle);
+        case 'rubble':
+        case 'rock': return hasAbilityOf(game, 'alexis') ? 'SPACE: Smash' : 'SPACE: Inspect';
+        default: return 'SPACE: Inspect';
+    }
+}
 
 export class MapInteractions {
     constructor(game) {
@@ -24,23 +86,41 @@ export class MapInteractions {
                 break;
 
             case 'austine':
-                if (currentChar.abilities.includes('puzzleSolver')) {
-                    this.game.showFloatingText(worldX - this.game.camera.x, worldY - this.game.camera.y, 'Puzzle Auto-Solved!', '#5db473');
+                if (currentChar.abilities.includes('puzzleSolver') && this.game.gameState.canUseItem('austine', 'ability_amulet')) {
+                    this.game.showFloatingText(worldX, worldY, 'Austine can auto-solve locked cases and seals', '#5db473');
                 }
                 break;
         }
     }
 
+    // No range limit: the click has to be on screen, and the line of sight and landing checks decide the rest.
     handleTeleport(targetX, targetY) {
         if (this.game.playerFrozen) {
             this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, 'Cannot teleport while being watched!', '#ff6666');
             return;
         }
+        // 1F and 2F only (the map checker models it so): once the spires open to her, she climbs them on foot.
+        if (!TELEPORT_FLOORS.has(this.game.currentFloor?.id)) {
+            this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, "Can't teleport up here", '#ff6666');
+            return;
+        }
+        if (this.game.getFloorAt(targetX, targetY) !== this.game.currentFloor) {
+            this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, 'Too far', '#ff6666');
+            return;
+        }
 
-        const centerOffsetX = this.game.player.width / 2;
-        const centerOffsetY = this.game.player.height / 2;
-        const targetPlayerX = targetX - centerOffsetX;
-        const targetPlayerY = targetY - centerOffsetY;
+        const { player, tileSize: t } = this.game;
+        const from = centreTile({ x: player.x, y: player.y, w: player.width, h: player.height }, t);
+        const to = { col: Math.floor(targetX / t), row: Math.floor(targetY / t) };
+        // She sees through a closed gate's bars, so she can teleport past one (and out of a gated room).
+        if (!this.clearLine(from, to, { throughBars: true })) {
+            this.game.showFloatingText(player.x, player.y - 40, "Can't see there", '#ff6666');
+            return;
+        }
+
+        // Land on the tile under the click (the player stands on the grid).
+        const targetPlayerX = Math.floor(targetX / t) * t;
+        const targetPlayerY = Math.floor(targetY / t) * t;
 
         const clampedX = Math.max(0, Math.min(this.game.mapWidth - this.game.player.width, targetPlayerX));
         const clampedY = Math.max(0, Math.min(this.game.mapHeight - this.game.player.height, targetPlayerY));
@@ -48,6 +128,7 @@ export class MapInteractions {
         if (this.isValidTeleportLocation(clampedX, clampedY)) {
             this.game.player.x = clampedX;
             this.game.player.y = clampedY;
+            clearTrail(this.game);
             this.game.gameState.save();
         } else {
             this.game.showFloatingText(this.game.player.x, this.game.player.y - 40, 'Cannot teleport there!', '#ff6666');
@@ -77,17 +158,10 @@ export class MapInteractions {
             }
         }
 
-        for (const boulder of this.game.boulders) {
-            if (newX < boulder.x + this.game.tileSize + safetyMargin &&
-                newX + this.game.player.width > boulder.x - safetyMargin &&
-                newY < boulder.y + this.game.tileSize + safetyMargin &&
-                newY + this.game.player.height > boulder.y - safetyMargin) {
-                return false;
-            }
-        }
+        if (this.solidAt(newX, newY, this.game.player.width, this.game.player.height, safetyMargin)) return false;
 
         for (const npc of this.game.npcs) {
-            if (npc && npc.position) {
+            if (npc && npc.position && !passesThrough(this.game.gameState, npc)) {
                 if (newX < npc.position.x + this.game.tileSize + safetyMargin &&
                     newX + this.game.player.width > npc.position.x - safetyMargin &&
                     newY < npc.position.y + this.game.tileSize + safetyMargin &&
@@ -108,48 +182,89 @@ export class MapInteractions {
             }
         }
 
-        for (const chasm of this.game.fillableChasms) {
-            if (!chasm.filled) {
-                if (newX < chasm.x + this.game.tileSize + safetyMargin &&
-                    newX + this.game.player.width > chasm.x - safetyMargin &&
-                    newY < chasm.y + this.game.tileSize + safetyMargin &&
-                    newY + this.game.player.height > chasm.y - safetyMargin) {
-                    return false;
-                }
-            }
-        }
-
-        for (const obstacle of this.game.obstacles) {
-            if (!obstacle.broken) {
-                if (newX < obstacle.x + this.game.tileSize + safetyMargin &&
-                    newX + this.game.player.width > obstacle.x - safetyMargin &&
-                    newY < obstacle.y + this.game.tileSize + safetyMargin &&
-                    newY + this.game.player.height > obstacle.y - safetyMargin) {
-                    return false;
-                }
-            }
-        }
-
         return true;
     }
 
-    handleGristCreation(worldX, worldY) {
-        this.game.gameState.buildProgress.grist = Math.min(
-            (this.game.gameState.buildProgress.grist || 0) + 10,
-            100
-        );
-        this.game.showFloatingText(worldX - this.game.camera.x, worldY - this.game.camera.y, '+10 Grist', '#d85221');
-
-        this.game.updateQuestUI();
+    // A gate is solid until it opens (a shutter never opens for walking). Rubble, rocks, bars, levers, targets and
+    // seals are solid until broken or hit. The rules are in map/mapObstacleRules.js.
+    isSolidObstacle(o) {
+        return obstacleIsSolid(o);
     }
 
+    // Isabela's ability: her Build cache gets 100 (the cache may be full).
+    handleGristCreation(worldX, worldY) {
+        const gs = this.game.gameState;
+        if (gs.gristRoom('isabela', 'build') <= 0) {
+            this.game.showFloatingText(worldX, worldY, "Isabela's Build cache is full", '#ff6666');
+            return;
+        }
+        const total = gs.addGrist('build', 100, 'isabela');
+        this.game.showFloatingText(worldX, worldY, `Build grist: ${formatGristShort(total)}`, '#d85221');
+        gs.save();
+    }
+
+    // SPACE acts on objects first (chest, pet, shot, obstacle, gap). Talking only happens when none of them is in
+    // reach (gameInput.js). Returns true when an object was acted on. checkForInteractions() uses the same order.
     handleSpaceKeyInteractions() {
         const currentChar = this.game.gameState.getCurrentCharacter();
         const interactionRange = getInteractionRange();
 
-        if (this.handleChestInteraction(currentChar, interactionRange)) return;
-        if (this.handleObstacleInteraction(currentChar, interactionRange)) return;
-        if (this.handleChasmInteraction(currentChar, interactionRange)) return;
+        return floorItemInteraction(this.game) ||
+            this.handleSentryInteraction() ||
+            this.handleChestInteraction(currentChar, interactionRange) ||
+            this.handlePetInteraction() ||
+            this.handleFlapInteraction() ||
+            this.handleObstacleInteraction(currentChar, interactionRange) ||
+            this.handleChasmInteraction(currentChar, interactionRange);
+    }
+
+    // The spire sentry SPACE would fight: close, in front of the player (a diagonal one counts when the player
+    // faces toward it) and standing on its stair (not still walking in). See map/mapSentries.js.
+    sentryInReach() {
+        const { player, agents, currentFloor, tileSize: t } = this.game;
+        const face = FACING[player.direction];
+        if (!face || !currentFloor) return null;
+        const cx = player.x + player.width / 2;
+        const cy = player.y + player.height / 2;
+        return agents.find(a => {
+            if (!a.sentry || a.defeated || a.arriving || a.floor !== currentFloor.id) return false;
+            const dx = a.x + t / 2 - cx;
+            const dy = a.y + t / 2 - cy;
+            return Math.hypot(dx, dy) < SENTRY_REACH && dx * face[0] + dy * face[1] > 0;
+        }) || null;
+    }
+
+    // SPACE on a sentry starts the same encounter a spotting guard does: the encounter lines, then the fight
+    // (party followers join as usual). Nothing else ever starts it.
+    handleSentryInteraction() {
+        const { game } = this;
+        if (game.inCombat || game.showingDialogue || game.playerFrozen || game.transition) return false;
+        const sentry = this.sentryInReach();
+        if (!sentry) return false;
+        sentry.encounterStarted = true;
+        game.audioManager?.playEncounterMusic?.(sentry.type);
+        game.startEncounterDialogue(sentry);
+        return true;
+    }
+
+    // A pet flap in front of the player: send the pet through, or call it back (map/mapPetFlaps.js).
+    handleFlapInteraction() {
+        const action = flapPetAction(this.game);
+        if (!action) return false;
+        action.run();
+        return true;
+    }
+
+    // Freeing the lost pet is an object action (it is also an NPC, so it would otherwise open Talk).
+    handlePetInteraction() {
+        const { game } = this;
+        const pet = game.npcs.find(n => n.id === 'pet');
+        if (!pet || !pet.position || petIsFollowing(game.gameState)) return false;
+        const cx = game.player.x + game.player.width / 2;
+        const cy = game.player.y + game.player.height / 2;
+        if (Math.hypot(cx - (pet.position.x + 16), cy - (pet.position.y + 16)) >= TALK_REACH) return false;
+        freePet(game);
+        return true;
     }
 
     handleChestInteraction(currentChar, interactionRange) {
@@ -172,39 +287,25 @@ export class MapInteractions {
 
     handlePuzzleChest(chest, currentChar) {
         if (chest.restrictedTo && !chest.restrictedTo.includes(currentChar.id)) {
-            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Only Opal or Austine can open this', '#ff6666');
+            const names = chest.restrictedTo.map(id => id[0].toUpperCase() + id.slice(1)).join(' or ');
+            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Only ${names} can take this`, '#ff6666');
             return true;
         }
 
         if (chest.puzzleSolved) {
-            if (chest.item === 'opalMap' && currentChar.id !== 'opal') {
-                this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Only Opal can pick up this map!', '#ff6666');
+            if (chest.item === 'grist') {
+                this.takeGristChest(chest, currentChar);
                 return true;
             }
-            if (chest.item === 'austineMap' && currentChar.id !== 'austine') {
-                this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Only Austine can pick up this map!', '#ff6666');
+            if (!this.takeChestItem(chest, currentChar)) {
+                this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, 'Inventory full', '#ff6666');
                 return true;
             }
-
             chest.opened = true;
-            this.game.gameState.addToInventory(currentChar.id, chest.item);
-            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${chest.item}!`, '#FFD700');
-
-            if (chest.item === 'opalMap' && this.game.gameState.gameItems?.opalMap) {
-                this.game.gameState.gameItems.opalMap.found = true;
-            } else if (chest.item === 'austineMap' && this.game.gameState.gameItems?.austineMap) {
-                this.game.gameState.gameItems.austineMap.found = true;
-            }
+            this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, foundText(chest), '#FFD700');
 
             if (this.game.questLogic) {
-                this.game.questLogic.autoCompleteHistoricalActions('austine');
-                this.game.questLogic.autoCompleteHistoricalActions('isabela');
-                this.game.questLogic.autoCompleteHistoricalActions('alexis');
-                this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-                this.game.questLogic.autoCompleteHistoricalActions('tyson');
-                this.game.questLogic.autoCompleteHistoricalActions('chloe');
-                this.game.questLogic.autoCompleteHistoricalActions('opal');
-                this.game.questLogic.autoCompleteHistoricalActions('victor');
+                this.game.questLogic.autoCompleteAllQuests();
 
                 if (this.game.updateQuestUI) {
                     this.game.updateQuestUI();
@@ -216,30 +317,74 @@ export class MapInteractions {
             return true;
         }
 
-        this.game.logicPuzzle.puzzleType = chest.item === 'opalMap' ? 'rowcol' : 'neighbor';
+        this.game.logicPuzzle.puzzleType = chest.puzzleType || 'neighbor';
         this.game.currentPuzzleChest = chest;
         this.game.logicPuzzle.start(currentChar.id);
         return true;
     }
 
-    openChest(chest, currentChar) {
-        chest.opened = true;
-        this.game.gameState.addToInventory(currentChar.id, chest.item);
-        this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, `Found ${chest.item}!`, '#FFD700');
+    // Items only (grist goes through takeGristChest). Returns false when the inventory is full.
+    takeChestItem(chest, currentChar) {
+        return this.game.gameState.addToInventory(currentChar.id, chest.item);
+    }
 
-        if (chest.item === 'puzzlePiece' && this.game.gameState.gameItems?.puzzlePiece) {
-            this.game.gameState.gameItems.puzzlePiece.found = true;
+    // Grist fills the current character's cache. What does not fit stays in the chest: the chest keeps the rest, stays
+    // unopened and its amount is saved (saveChestStates), so the rest cannot be taken in full after a reload. When the
+    // cache has no room the chest is left alone. Quest checks run either way.
+    takeGristChest(chest, currentChar) {
+        const gs = this.game.gameState;
+        const x = chest.x + this.game.tileSize/2;
+        const type = chest.gristType || 'build';
+        const name = gristType(type)?.name || 'Build';
+        const room = gs.gristRoom(currentChar.id, type);
+        if (room <= 0) {
+            const owner = currentChar.id[0].toUpperCase() + currentChar.id.slice(1);
+            this.game.showFloatingText(x, chest.y, `${owner}'s ${name} cache is full`, '#ff6666');
+            return;
+        }
+        const found = chest.amount;
+        const take = Math.min(room, found);
+        gs.addGrist(type, take, currentChar.id);
+        chest.amount = found - take;
+        if (chest.amount > 0) {
+            this.game.showFloatingText(x, chest.y, `+${formatGristAmount(take)} ${name} (cache full, ${formatGristAmount(chest.amount)} left)`, '#FFD700');
+        } else {
+            chest.opened = true;
+            this.game.showFloatingText(x, chest.y, foundText(chest, found), '#FFD700');
         }
 
         if (this.game.questLogic) {
-            this.game.questLogic.autoCompleteHistoricalActions('austine');
-            this.game.questLogic.autoCompleteHistoricalActions('isabela');
-            this.game.questLogic.autoCompleteHistoricalActions('alexis');
-            this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-            this.game.questLogic.autoCompleteHistoricalActions('tyson');
-            this.game.questLogic.autoCompleteHistoricalActions('chloe');
-            this.game.questLogic.autoCompleteHistoricalActions('opal');
-            this.game.questLogic.autoCompleteHistoricalActions('victor');
+            this.game.questLogic.autoCompleteAllQuests();
+
+            if (this.game.updateQuestUI) {
+                this.game.updateQuestUI();
+            }
+        }
+
+        this.saveChestStates();
+        gs.save();
+    }
+
+    openChest(chest, currentChar) {
+        const above = (text) => this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, text, '#ff6666');
+        if (chest.restrictedTo && !chest.restrictedTo.includes(currentChar.id)) {
+            const names = chest.restrictedTo.map(id => id[0].toUpperCase() + id.slice(1)).join(' or ');
+            above(`Only ${names} can take this`);
+            return true;
+        }
+        if (chest.item === 'grist') {
+            this.takeGristChest(chest, currentChar);
+            return true;
+        }
+        if (!this.takeChestItem(chest, currentChar)) {
+            above('Inventory full');
+            return true;
+        }
+        chest.opened = true;
+        this.game.showFloatingText(chest.x + this.game.tileSize/2, chest.y, foundText(chest), '#FFD700');
+
+        if (this.game.questLogic) {
+            this.game.questLogic.autoCompleteAllQuests();
 
             if (this.game.updateQuestUI) {
                 this.game.updateQuestUI();
@@ -251,78 +396,214 @@ export class MapInteractions {
         return true;
     }
 
-    handleBoulderInteraction(currentChar, interactionRange) {
-        if (currentChar.id !== 'opal') return false;
+    // Alexis smashes rubble, anyone solves a mind seal (Austine with the amulet reads it at once), anyone pulls levers,
+    // Nicholas shoots targets in line with him. Alexis, Nicholas and Austine's abilities can be lent by a party
+    // member on this floor (hasAbilityOf, map/mapParty.js).
+    handleObstacleInteraction(currentChar, interactionRange) {
+        const { player, obstacles, tileSize } = this.game;
+        const say = (o, text, color) => this.game.showFloatingText(o.x + tileSize / 2, o.y, text, color);
+        const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < interactionRange;
 
-        for (const boulder of this.game.boulders) {
-            const dx = this.game.player.x - boulder.x;
-            const dy = this.game.player.y - boulder.y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
+        const target = this.targetInLine();
+        if (target && hasAbilityOf(this.game, 'nicholas')) {
+            target.hit = true;
+            this.game.latchSignal(target.signal);
+            say(target, lentBy(this.game, 'nicholas') ? 'Nicholas: Bullseye!' : 'Bullseye!', '#f2a400');
+            this.game.saveMapState();
+            return true;
+        }
 
-            if (dist < interactionRange) {
-                let pushX = 0;
-                let pushY = 0;
+        // The nearest one wins, so a lever next to a gate is pulled instead of the gate's hint showing.
+        const obstacle = obstacles
+            .filter(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) && near(o))
+            .sort((a, b) => Math.hypot(player.x - a.x, player.y - a.y) - Math.hypot(player.x - b.x, player.y - b.y))[0];
+        if (obstacle) {
+            if (obstacle.type === 'lever') return pullLever(this.game, obstacle);
 
-                if (this.game.player.direction === 'up') pushY = -this.game.tileSize;
-                else if (this.game.player.direction === 'down') pushY = this.game.tileSize;
-                else if (this.game.player.direction === 'left') pushX = -this.game.tileSize;
-                else if (this.game.player.direction === 'right') pushX = this.game.tileSize;
+            if (obstacle.type === 'seal') return useSeal(this.game, obstacle, currentChar);
 
-                const newBoulderX = boulder.x + pushX;
-                const newBoulderY = boulder.y + pushY;
-
-                const boulderTileX = Math.floor(newBoulderX / this.game.tileSize);
-                const boulderTileY = Math.floor(newBoulderY / this.game.tileSize);
-
-                if (boulderTileY >= 0 && boulderTileY < this.game.mapRows &&
-                    boulderTileX >= 0 && boulderTileX < this.game.mapCols) {
-                    const tileType = this.game.mapTiles[boulderTileY][boulderTileX];
-
-                    let boulderBlocked = false;
-                    for (const otherBoulder of this.game.boulders) {
-                        if (otherBoulder !== boulder) {
-                            if (otherBoulder.x === newBoulderX && otherBoulder.y === newBoulderY) {
-                                boulderBlocked = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (tileType === 0 && !boulderBlocked) {
-                        boulder.x = newBoulderX;
-                        boulder.y = newBoulderY;
-                        this.game.showFloatingText(boulder.x + this.game.tileSize/2, boulder.y, 'Pushed!', '#6a5a7a');
-                    } else {
-                        this.game.showFloatingText(boulder.x + this.game.tileSize/2, boulder.y, 'Cannot push here', '#ff6666');
-                    }
-                }
+            const [who, done, ruleHint] = RULES[obstacle.type];
+            const hint = obstacle.type === 'gate' ? gateHint(obstacle) : ruleHint;
+            if (who === null || !hasAbilityOf(this.game, who)) {
+                say(obstacle, hint, '#ff6666');
                 return true;
             }
+            obstacle.broken = true;
+            // A rock's signal is on while it is whole (isOn), so smashing it only needs the gates looked at again.
+            if (obstacle.type === 'rock') this.game.refreshGates();
+            else this.game.latchSignal(obstacle.signal);
+            say(obstacle, lentBy(this.game, who) ? 'Alexis smashes it!' : done, '#a0e080');
+            this.game.saveMapState();
+            return true;
+        }
+
+        if (target) {
+            say(target, 'A target. Nicholas could hit that.', '#ff6666');
+            return true;
         }
         return false;
     }
 
-    handleObstacleInteraction(currentChar, interactionRange) {
-        if (currentChar.id !== 'alexis') return false;
+    // Is a tile a wall, a blocking obstacle, boulder, unopened chest or sign? Those stop a shot or a teleport line.
+    // Void, gaps, plates and bars do not. With throughBars (Opal's teleport) a default gate does not either
+    // (map/mapObstacleRules.js obstacleBlocksSight).
+    blocksSight(col, row, { throughBars = false } = {}) {
+        const { mapTiles, mapRows, mapCols, tileSize: t, boulders, chests, signs, obstacles } = this.game;
+        if (row < 0 || row >= mapRows || col < 0 || col >= mapCols) return true;
+        if (mapTiles[row][col] === TILE.WALL) return true;
+        const at = (o) => Math.round(o.x / t) === col && Math.round(o.y / t) === row;
+        return boulders.some(at) ||
+            obstacles.some(o => obstacleBlocksSight(o, throughBars) && at(o)) ||
+            chests.some(c => !c.opened && at(c)) ||
+            signs.some(at);
+    }
 
-        for (const obstacle of this.game.obstacles) {
-            if (!obstacle.broken) {
-                const dx = this.game.player.x - obstacle.x;
-                const dy = this.game.player.y - obstacle.y;
-                const dist = Math.sqrt(dx * dx + dy * dy);
+    // Bresenham line between two tiles: true when no tile strictly between them blocks sight.
+    clearLine(from, to, opts = {}) {
+        let x = from.col;
+        let y = from.row;
+        const dx = Math.abs(to.col - x);
+        const dy = -Math.abs(to.row - y);
+        const sx = x < to.col ? 1 : -1;
+        const sy = y < to.row ? 1 : -1;
+        let err = dx + dy;
+        for (;;) {
+            if (x === to.col && y === to.row) return true;
+            const e2 = 2 * err;
+            if (e2 >= dy) { err += dy; x += sx; }
+            if (e2 <= dx) { err += dx; y += sy; }
+            if (x === to.col && y === to.row) return true;
+            if (this.blocksSight(x, y, opts)) return false;
+        }
+    }
 
-                if (dist < interactionRange) {
-                    obstacle.broken = true;
-                    this.game.showFloatingText(obstacle.x + this.game.tileSize/2, obstacle.y, 'Smashed!', '#5a4a6a');
-                    return true;
-                }
+    // The nearest unhit target on this floor in the player's row or column with a clear line, or null.
+    targetInLine() {
+        const { player, obstacles, tileSize: t, currentFloor } = this.game;
+        const me = centreTile({ x: player.x, y: player.y, w: player.width, h: player.height }, t);
+        let best = null;
+        let bestDistance = Infinity;
+        for (const o of obstacles) {
+            if (o.type !== 'target' || o.hit || o.floor !== currentFloor?.id) continue;
+            const to = { col: Math.round(o.x / t), row: Math.round(o.y / t) };
+            if (to.col !== me.col && to.row !== me.row) continue;
+            const distance = Math.abs(to.col - me.col) + Math.abs(to.row - me.row);
+            if (distance < bestDistance && this.clearLine(me, to)) {
+                best = o;
+                bestDistance = distance;
             }
         }
-        return false;
+        return best;
+    }
+
+    // The SPACE prompt for a lever, seal or target the current character can act on, or null.
+    // The prompt for the obstacle or shot SPACE would act on (same rules as handleObstacleInteraction).
+    obstaclePrompt() {
+        const { player, obstacles, tileSize: t } = this.game;
+        const range = getInteractionRange();
+        const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < range;
+        const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
+
+        const target = hasAbilityOf(this.game, 'nicholas') ? this.targetInLine() : null;
+        if (target) return at(target, 'SPACE: Shoot');
+        // The nearest one wins, so a lever next to a gate is pulled instead of the gate's hint showing.
+        const obstacle = obstacles
+            .filter(o => SPACE_OBSTACLES.includes(o.type) && this.isSolidObstacle(o) && near(o))
+            .sort((a, b) => Math.hypot(player.x - a.x, player.y - a.y) - Math.hypot(player.x - b.x, player.y - b.y))[0];
+        if (obstacle) return at(obstacle, obstacleLabel(obstacle, this.game));
+        return null;
+    }
+
+    // The prompt for the object SPACE would act on, or null. Same order as handleSpaceKeyInteractions.
+    objectPrompt() {
+        const { player, chests, fillableChasms, npcs, gameState, tileSize: t } = this.game;
+        const range = getInteractionRange();
+        const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
+
+        const item = floorItemPrompt(this.game);
+        if (item) return item;
+
+        const sentry = this.sentryInReach();
+        if (sentry) return at(sentry, 'SPACE: Fight');
+
+        const chest = chests.find(c => !c.opened && Math.hypot(player.x - c.x, player.y - c.y) < range);
+        if (chest) return at(chest, 'SPACE: Open');
+
+        const pet = npcs.find(n => n.id === 'pet');
+        if (pet && pet.position && !petIsFollowing(gameState)) {
+            const cx = player.x + player.width / 2;
+            const cy = player.y + player.height / 2;
+            if (Math.hypot(cx - (pet.position.x + 16), cy - (pet.position.y + 16)) < TALK_REACH) {
+                return { x: pet.position.x + t / 2, y: pet.position.y + t + 4, label: 'SPACE: Free the pet' };
+            }
+        }
+
+        const flap = flapPetAction(this.game);
+        if (flap) {
+            const front = flapInFront(this.game);
+            return { x: front.flap.col * t + t / 2, y: front.flap.row * t + t + 4, label: flap.label };
+        }
+
+        const obstacle = this.obstaclePrompt();
+        if (obstacle) return obstacle;
+
+        const gap = fillableChasms.find(c => !c.filled && Math.hypot(player.x - c.x, player.y - c.y) < range);
+        if (gap) return at(gap, hasAbilityOf(this.game, 'isabela') ? 'SPACE: Fill gap' : 'SPACE: Inspect gap');
+        return null;
+    }
+
+    // The prompt for the NPC SPACE would talk to (party members too: the menu is how you manage them).
+    npcPrompt(cx, cy) {
+        const { tileSize: t, gameState } = this.game;
+        const talk = this.nearestTalkable(cx, cy);
+        if (!talk) return null;
+        // A following teammate is at your side, so no icon is drawn for them, unless they are the one you face.
+        if (gameState.partyMode(talk.id) === 'follow' && talk !== this.npcInFront()) return null;
+        return { x: talk.position.x + t / 2, y: talk.position.y + t + 4, label: 'SPACE: Talk' };
+    }
+
+    // Can SPACE talk to this NPC at all? Not the player's character, not a pet that already follows.
+    isTalkable(npc) {
+        const { gameState } = this.game;
+        if (!npc.position || npc.id === gameState.currentCharacter) return false;
+        return !(npc.id === 'pet' && petIsFollowing(gameState));
+    }
+
+    // The talkable NPC on the tile right in front of the player (party members included), or null.
+    npcInFront() {
+        const { player, tileSize: t } = this.game;
+        const [dx, dy] = FACING[player.direction] || [0, 0];
+        const frontX = player.x + dx * t;
+        const frontY = player.y + dy * t;
+        return (this.game.npcs || []).find(n => this.isTalkable(n) &&
+            Math.abs(n.position.x - frontX) < t / 2 && Math.abs(n.position.y - frontY) < t / 2) || null;
+    }
+
+    // The NPC SPACE talks to. First the one in front of the player (so you can pick a party member in the line,
+    // map/mapLine.js). Otherwise the closest in reach: skips the player's character and a following pet. Party members
+    // can be talked to (that is where Wait here / Follow me / Leave the team live), but anyone else in reach wins.
+    nearestTalkable(cx, cy) {
+        const front = this.npcInFront();
+        if (front) return front;
+        const { npcs, gameState } = this.game;
+        let closest = null;
+        let closestDistance = TALK_REACH;
+        let member = null;
+        let memberDistance = TALK_REACH;
+        for (const npc of npcs) {
+            if (!this.isTalkable(npc)) continue;
+            const d = Math.hypot(cx - (npc.position.x + 16), cy - (npc.position.y + 16));
+            if (gameState.partyMode(npc.id)) {
+                if (d < memberDistance) { member = npc; memberDistance = d; }
+            } else if (d < closestDistance) {
+                closest = npc;
+                closestDistance = d;
+            }
+        }
+        return closest || member;
     }
 
     handleChasmInteraction(currentChar, interactionRange) {
-        if (currentChar.id !== 'isabela') return false;
 
         for (const chasm of this.game.fillableChasms) {
             if (!chasm.filled) {
@@ -331,13 +612,15 @@ export class MapInteractions {
                 const dist = Math.sqrt(dx * dx + dy * dy);
 
                 if (dist < interactionRange) {
-                    if (this.game.gameState.grist >= 10) {
+                    if (!hasAbilityOf(this.game, 'isabela')) {
+                        this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, 'Needs a builder (Isabela)', '#ff6666');
+                    } else if (this.game.gameState.spendGrist({ build: gapCost(chasm) }, 'isabela')) {
                         chasm.filled = true;
-                        this.game.gameState.grist -= 10;
-                        this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, 'Chasm Filled!', '#4a3a5a');
-                        this.game.gameState.save();
+                        const text = lentBy(this.game, 'isabela') ? 'Isabela fills the gap!' : 'Gap filled!';
+                        this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, text, '#4a3a5a');
+                        this.game.saveMapState();
                     } else {
-                        this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, 'Need 10 grist', '#ff6666');
+                        this.game.showFloatingText(chasm.x + this.game.tileSize/2, chasm.y, `Isabela needs ${gapCost(chasm)} Build grist`, '#ff6666');
                     }
                     return true;
                 }
@@ -346,10 +629,12 @@ export class MapInteractions {
         return false;
     }
 
+    // A grist chest's amount is saved too: a partly taken chest keeps what is left.
     saveChestStates() {
         this.game.gameState.chestStates = this.game.chests.map(chest => ({
             opened: chest.opened || false,
-            puzzleSolved: chest.puzzleSolved || false
+            puzzleSolved: chest.puzzleSolved || false,
+            amount: chest.item === 'grist' ? chest.amount : undefined
         }));
     }
 
@@ -359,12 +644,16 @@ export class MapInteractions {
                 if (this.game.chests[index]) {
                     this.game.chests[index].opened = savedState.opened || false;
                     this.game.chests[index].puzzleSolved = savedState.puzzleSolved || false;
+                    if (this.game.chests[index].item === 'grist' && typeof savedState.amount === 'number') {
+                        this.game.chests[index].amount = savedState.amount;
+                    }
                 }
             });
         }
     }
 
     onLogicPuzzleComplete(success) {
+        if (finishSealPuzzle(this.game, success)) return;
         if (success && this.game.currentPuzzleChest) {
             const chest = this.game.currentPuzzleChest;
 
@@ -396,70 +685,11 @@ export class MapInteractions {
             return;
         }
 
-        if (this.game.inCombat) {
+        if (this.game.inCombat || this.game.transition) {
             return;
         }
 
-        this.checkItemPickup(x, y);
         this.handleClickAbility(x, y);
-    }
-
-    checkItemPickup(x, y) {
-        const worldX = x + this.game.camera.x;
-        const worldY = y + this.game.camera.y;
-
-        for (const itemId in this.game.gameState.gameItems) {
-            const item = this.game.gameState.gameItems[itemId];
-            if (item.found || !item.position) continue;
-
-            const dx = worldX - item.position.x;
-            const dy = worldY - item.position.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-
-            if (distance < 40) {
-                this.game.gameState.gameItems[itemId].found = true;
-                this.game.gameState.addToInventory(this.game.gameState.currentCharacter, itemId);
-                this.game.showFloatingText(item.position.x - this.game.camera.x, item.position.y - this.game.camera.y, `Found ${itemId}!`, '#FFD700');
-                this.game.updateInventoryUI();
-                this.game.updateQuestUI();
-                this.game.gameState.save();
-                return;
-            }
-        }
-    }
-
-    checkForItemPickups() {
-        if (!this.game.gameState || !this.game.gameState.gameItems) return;
-
-        const playerCenterX = this.game.player.x + this.game.player.width / 2;
-        const playerCenterY = this.game.player.y + this.game.player.height / 2;
-        const pickupDistance = 40;
-
-        for (const [itemId, itemData] of Object.entries(this.game.gameState.gameItems)) {
-            if (!itemData.collected) {
-                const dx = playerCenterX - (itemData.x + 16);
-                const dy = playerCenterY - (itemData.y + 16);
-                const distance = Math.hypot(dx, dy);
-
-                if (distance < pickupDistance) {
-                    this.game.gameState.pickupItem(itemId);
-                    this.game.updateInventoryUI();
-
-                    if (this.game.questLogic) {
-                        this.game.questLogic.autoCompleteHistoricalActions('austine');
-                        this.game.questLogic.autoCompleteHistoricalActions('isabela');
-                        this.game.questLogic.autoCompleteHistoricalActions('alexis');
-                        this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-                        this.game.questLogic.autoCompleteHistoricalActions('tyson');
-                        this.game.questLogic.autoCompleteHistoricalActions('chloe');
-                        this.game.questLogic.autoCompleteHistoricalActions('opal');
-                        this.game.questLogic.autoCompleteHistoricalActions('victor');
-                    }
-
-                    this.game.updateQuestUI();
-                }
-            }
-        }
     }
 
     checkCollision(x, y, width, height, excludeAgent = null) {
@@ -479,39 +709,10 @@ export class MapInteractions {
             }
         }
 
-        for (const boulder of this.game.boulders) {
-            if (x < boulder.x + this.game.tileSize &&
-                x + width > boulder.x &&
-                y < boulder.y + this.game.tileSize &&
-                y + height > boulder.y) {
-                return true;
-            }
-        }
-
-        for (const obstacle of this.game.obstacles) {
-            if (!obstacle.broken) {
-                if (x < obstacle.x + this.game.tileSize &&
-                    x + width > obstacle.x &&
-                    y < obstacle.y + this.game.tileSize &&
-                    y + height > obstacle.y) {
-                    return true;
-                }
-            }
-        }
-
-        for (const chasm of this.game.fillableChasms) {
-            if (!chasm.filled) {
-                if (x < chasm.x + this.game.tileSize &&
-                    x + width > chasm.x &&
-                    y < chasm.y + this.game.tileSize &&
-                    y + height > chasm.y) {
-                    return true;
-                }
-            }
-        }
+        if (this.solidAt(x, y, width, height)) return true;
 
         for (const npc of this.game.npcs) {
-            if (npc && npc.position) {
+            if (npc && npc.position && !passesThrough(this.game.gameState, npc)) {
                 if (x < npc.position.x + this.game.tileSize &&
                     x + width > npc.position.x &&
                     y < npc.position.y + this.game.tileSize &&
@@ -522,7 +723,7 @@ export class MapInteractions {
         }
 
         for (const agent of this.game.agents) {
-            if (agent && !agent.defeated && agent !== excludeAgent) {
+            if (agent && !agent.defeated && agent !== excludeAgent && !sentryAndWalker(agent, excludeAgent)) {
                 if (x < agent.x + this.game.tileSize &&
                     x + width > agent.x &&
                     y < agent.y + this.game.tileSize &&
@@ -547,266 +748,64 @@ export class MapInteractions {
         return false;
     }
 
-    updatePlayerMovement() {
-        if (this.game.inCombat) return;
-        if (this.game.dialogueManager.showingMenu) return;
-        if (this.game.playerFrozen) return;
-
-        let dx = 0;
-        let dy = 0;
-
-        const base = this.game.player.speed;
-        const vertical = (this.game.keys['KeyW'] || this.game.keys['ArrowUp']) || (this.game.keys['KeyS'] || this.game.keys['ArrowDown']);
-        const horizontal = (this.game.keys['KeyA'] || this.game.keys['ArrowLeft']) || (this.game.keys['KeyD'] || this.game.keys['ArrowRight']);
-        const step = (vertical && horizontal) ? base * 0.82 : base;
-
-        if (this.game.keys['KeyW'] || this.game.keys['ArrowUp']) {
-            dy = -step;
-            this.game.player.direction = 'up';
-        }
-        if (this.game.keys['KeyS'] || this.game.keys['ArrowDown']) {
-            dy = step;
-            this.game.player.direction = 'down';
-        }
-        if (this.game.keys['KeyA'] || this.game.keys['ArrowLeft']) {
-            dx = -step;
-            this.game.player.direction = 'left';
-        }
-        if (this.game.keys['KeyD'] || this.game.keys['ArrowRight']) {
-            dx = step;
-            this.game.player.direction = 'right';
-        }
-
-        this.game.player.isMoving = dx !== 0 || dy !== 0;
-
-        let newX = Math.max(0, Math.min(this.game.mapWidth - this.game.player.width, this.game.player.x + dx));
-        let newY = Math.max(0, Math.min(this.game.mapHeight - this.game.player.height, this.game.player.y + dy));
-
-        const playerTileLeft = Math.floor(newX / this.game.tileSize);
-        const playerTileRight = Math.floor((newX + this.game.player.width - 1) / this.game.tileSize);
-        const playerTileTop = Math.floor(newY / this.game.tileSize);
-        const playerTileBottom = Math.floor((newY + this.game.player.height - 1) / this.game.tileSize);
-
-        for (let ty = playerTileTop; ty <= playerTileBottom; ty++) {
-            for (let tx = playerTileLeft; tx <= playerTileRight; tx++) {
-                if (ty >= 0 && ty < this.game.mapRows && tx >= 0 && tx < this.game.mapCols) {
-                    const tileType = this.game.mapTiles[ty][tx];
-                    if (tileType === 1 || tileType === 2) {
-                        return;
-                    }
-                }
-            }
-        }
-
-        const currentChar = this.game.gameState.getCurrentCharacter();
-
-        for (const boulder of this.game.boulders) {
-            if (newX < boulder.x + this.game.tileSize &&
-                newX + this.game.player.width > boulder.x &&
-                newY < boulder.y + this.game.tileSize &&
-                newY + this.game.player.height > boulder.y) {
-
-                if (this.game.boulderPushing) {
-                    return;
-                }
-
-                if (currentChar.id !== 'opal') {
-                    return;
-                }
-
-                let pushX = 0;
-                let pushY = 0;
-
-                if (this.game.player.direction === 'up') pushY = -this.game.tileSize;
-                else if (this.game.player.direction === 'down') pushY = this.game.tileSize;
-                else if (this.game.player.direction === 'left') pushX = -this.game.tileSize;
-                else if (this.game.player.direction === 'right') pushX = this.game.tileSize;
-
-                const newBoulderX = boulder.x + pushX;
-                const newBoulderY = boulder.y + pushY;
-
-                const boulderTileX = Math.floor(newBoulderX / this.game.tileSize);
-                const boulderTileY = Math.floor(newBoulderY / this.game.tileSize);
-
-                if (boulderTileY >= 0 && boulderTileY < this.game.mapRows &&
-                    boulderTileX >= 0 && boulderTileX < this.game.mapCols) {
-                    const tileType = this.game.mapTiles[boulderTileY][boulderTileX];
-
-                    let boulderBlocked = false;
-                    for (const otherBoulder of this.game.boulders) {
-                        if (otherBoulder !== boulder) {
-                            if (otherBoulder.x === newBoulderX && otherBoulder.y === newBoulderY) {
-                                boulderBlocked = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (tileType === 0 && !boulderBlocked) {
-                        this.game.boulderPushing = true;
-                        this.game.playerFrozen = true;
-
-                        const startX = boulder.x;
-                        const startY = boulder.y;
-                        const startTime = Date.now();
-                        const duration = 500;
-
-                        const animatePush = () => {
-                            const elapsed = Date.now() - startTime;
-                            const progress = Math.min(elapsed / duration, 1);
-
-                            boulder.x = startX + pushX * progress;
-                            boulder.y = startY + pushY * progress;
-
-                            if (progress < 1) {
-                                requestAnimationFrame(animatePush);
-                            } else {
-                                boulder.x = newBoulderX;
-                                boulder.y = newBoulderY;
-                                this.game.boulderPushing = false;
-                                this.game.playerFrozen = false;
-                                this.game.showFloatingText(boulder.x + this.game.tileSize/2, boulder.y, 'Pushed!', '#6a5a7a');
-                            }
-                        };
-
-                        animatePush();
-                    } else {
-                        this.game.showFloatingText(boulder.x + this.game.tileSize/2, boulder.y, 'Cannot push here', '#ff6666');
-                    }
-                }
-
-                return;
-            }
-        }
-
-        for (const obstacle of this.game.obstacles) {
-            if (!obstacle.broken) {
-                if (newX < obstacle.x + this.game.tileSize &&
-                    newX + this.game.player.width > obstacle.x &&
-                    newY < obstacle.y + this.game.tileSize &&
-                    newY + this.game.player.height > obstacle.y) {
-                    return;
-                }
-            }
-        }
-
-        for (const chasm of this.game.fillableChasms) {
-            if (!chasm.filled) {
-                if (newX < chasm.x + this.game.tileSize &&
-                    newX + this.game.player.width > chasm.x &&
-                    newY < chasm.y + this.game.tileSize &&
-                    newY + this.game.player.height > chasm.y) {
-                    return;
-                }
-            }
-        }
-
-        for (const npc of this.game.npcs) {
-            if (npc && npc.position) {
-                if (newX < npc.position.x + this.game.tileSize &&
-                    newX + this.game.player.width > npc.position.x &&
-                    newY < npc.position.y + this.game.tileSize &&
-                    newY + this.game.player.height > npc.position.y) {
-                    return;
-                }
-            }
-        }
-
-        for (const agent of this.game.agents) {
-            if (!agent.defeated) {
-                if (newX < agent.x + this.game.tileSize &&
-                    newX + this.game.player.width > agent.x &&
-                    newY < agent.y + this.game.tileSize &&
-                    newY + this.game.player.height > agent.y) {
-                    return;
-                }
-            }
-        }
-
-        this.game.player.x = newX;
-        this.game.player.y = newY;
-
-        if (currentChar && currentChar.id) {
-            this.game.gameState.characterPositions[currentChar.id] = { x: this.game.player.x, y: this.game.player.y };
-
-            const location = this.getCurrentLocation(newX, newY);
-            if (location) {
-                if (!this.game.gameState.visitedLocations) {
-                    this.game.gameState.visitedLocations = {};
-                }
-                if (!this.game.gameState.visitedLocations[location]) {
-                    this.game.gameState.visitedLocations[location] = true;
-                    if (this.game.questLogic) {
-                        this.game.questLogic.autoCompleteHistoricalActions('austine');
-                        this.game.questLogic.autoCompleteHistoricalActions('isabela');
-                        this.game.questLogic.autoCompleteHistoricalActions('alexis');
-                        this.game.questLogic.autoCompleteHistoricalActions('nicholas');
-                        this.game.questLogic.autoCompleteHistoricalActions('tyson');
-                        this.game.questLogic.autoCompleteHistoricalActions('chloe');
-                        this.game.questLogic.autoCompleteHistoricalActions('opal');
-                        this.game.questLogic.autoCompleteHistoricalActions('victor');
-                    }
-                }
-            }
-        }
+    getCurrentLocation(x, y) {
+        const col = x / this.game.tileSize;
+        const row = y / this.game.tileSize;
+        const room = this.game.rooms.find(r =>
+            col >= r.x && col < r.x + r.width && row >= r.y && row < r.y + r.height);
+        return room ? room.id : null;
     }
 
-    getCurrentLocation(x, y) {
-        if (x >= 5 && x <= 35 && y >= 5 && y <= 35) {
-            return 'skia';
-        }
-        return null;
+    // Where the camera wants to be: centred on the player, kept inside the current floor.
+    // A floor smaller than the view is centred on that axis.
+    cameraTarget() {
+        const { player, camera, currentFloor: floor, tileSize: t } = this.game;
+        const centerX = player.x + player.width / 2;
+        const centerY = player.y + player.height / 2;
+        const box = floor
+            ? { x: floor.x * t, y: floor.y * t, w: floor.width * t, h: floor.height * t }
+            : { x: 0, y: 0, w: this.game.mapWidth, h: this.game.mapHeight };
+        const fit = (value, start, size, view) => (size <= view
+            ? start + size / 2 - view / 2
+            : Math.max(start, Math.min(start + size - view, value)));
+        return {
+            x: fit(centerX - camera.width / 2, box.x, box.w, camera.width),
+            y: fit(centerY - camera.height / 2, box.y, box.h, camera.height),
+        };
+    }
+
+    // Jumps the camera to its target (used when the floor changes, so there is no slide across).
+    snapCamera() {
+        const target = this.cameraTarget();
+        this.game.camera.x = target.x;
+        this.game.camera.y = target.y;
     }
 
     updateCamera() {
-        const centerX = this.game.player.x + this.game.player.width / 2;
-        const centerY = this.game.player.y + this.game.player.height / 2;
-
-        let targetCameraX = centerX - this.game.camera.width / 2;
-        let targetCameraY = centerY - this.game.camera.height / 2;
-
-        targetCameraX = Math.max(0, Math.min(this.game.mapWidth - this.game.camera.width, targetCameraX));
-        targetCameraY = Math.max(0, Math.min(this.game.mapHeight - this.game.camera.height, targetCameraY));
-
-        this.game.camera.x += (targetCameraX - this.game.camera.x) * 0.1;
-        this.game.camera.y += (targetCameraY - this.game.camera.y) * 0.1;
+        const target = this.cameraTarget();
+        this.game.camera.x += (target.x - this.game.camera.x) * 0.1;
+        this.game.camera.y += (target.y - this.game.camera.y) * 0.1;
     }
 
+    // Records what SPACE would act on, so the renderer can show a prompt.
     checkForInteractions() {
-        const playerCenterX = this.game.player.x + this.game.player.width / 2;
-        const playerCenterY = this.game.player.y + this.game.player.height / 2;
-        const interactionDistance = 50;
-
-        for (const npc of this.game.npcs) {
-            const dx = playerCenterX - (npc.position.x + 16);
-            const dy = playerCenterY - (npc.position.y + 16);
-            const distance = Math.hypot(dx, dy);
-
-            if (distance < interactionDistance) {
-                return;
-            }
-        }
+        const { player, gameState } = this.game;
+        const centerX = player.x + player.width / 2;
+        const centerY = player.y + player.height / 2;
+        // Same order as SPACE: objects first, then the NPC it would talk to.
+        this.game.interactionTarget = this.objectPrompt() ||
+            this.npcPrompt(centerX, centerY);
     }
 
     tryInteract() {
         const playerCenterX = this.game.player.x + this.game.player.width / 2;
         const playerCenterY = this.game.player.y + this.game.player.height / 2;
-        const interactionDistance = 50;
 
-        let closestNPC = null;
-        let closestDistance = interactionDistance;
+        const closestNPC = this.nearestTalkable(playerCenterX, playerCenterY);
 
-        for (const npc of this.game.npcs) {
-            if (npc.id === this.game.gameState.currentCharacter) continue;
-
-            const dx = playerCenterX - (npc.position.x + 16);
-            const dy = playerCenterY - (npc.position.y + 16);
-            const distance = Math.hypot(dx, dy);
-
-            if (distance < closestDistance) {
-                closestNPC = npc;
-                closestDistance = distance;
-            }
+        if (closestNPC?.id === 'pet') {
+            freePet(this.game);
+            return true;
         }
 
         if (closestNPC) {
@@ -828,3 +827,8 @@ export class MapInteractions {
         return false;
     }
 }
+
+// isBlocked, solidAt and someSolid (the player's collision, with the walk-out rule): map/mapOverlap.js.
+Object.assign(MapInteractions.prototype, playerCollisionMethods);
+// updatePlayerMovement, tryStep, tryPushBoulder (grid movement): map/mapGridMove.js.
+Object.assign(MapInteractions.prototype, gridMoveMethods);

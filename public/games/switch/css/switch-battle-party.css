@@ -1,0 +1,230 @@
+/* switch-battle-party.css: the party / squad view of the battle screen (battle/battleUIParty.js). A squad battle is the 1 vs 1
+   stage zoomed out: all allies lower left and all enemies lower right, every sprite at 9/16 of the 1 vs 1 size (72 px wide instead
+   of 128), each with a small HEALTH VIAL over its head, its name under its feet and its chips over its feet, plus the pixel markers
+   of the commanded ally (its own colour) and the targeted enemy (red). Positions come from the classes below (columns sq-a0..a3 / sq-e0..e3, rows sq-r0 front / sq-r1 back);
+   HP widths are set by CSSOM. A 1 vs 1 battle draws none of it. Coordinates are the 700x500 battle box. */
+
+.battle-screen.squad {
+  --sq-ally-h: 98px;   /* 163x222 art at 72 px wide */
+  --sq-enemy-h: 79px;  /* 192x210 art at 72 px wide */
+  --sq-front: 482px;   /* feet line of the front row: the names (12 px) still fit above the stage bottom (496) */
+  --sq-back: 420px;    /* feet line of the back row: on the checker floor, which starts at y 405 below the railing (derse.png) */
+  --sq-vial: 15px;     /* the vial over the head: 13 px plus 2 px of air */
+}
+
+/* The site stylesheet gives every element a 2s colour transition for page theme changes; markers, bars and chips must show at once. */
+.battle-screen.squad .sq-slot,
+.battle-screen.squad .sq-slot *,
+.battle-screen.squad .sq-banner { transition: none; }
+.battle-screen.squad .sq-slot .hp-vial .vial-rod { transition: transform 120ms steps(3, end); }
+.battle-screen.squad .sq-slot .hp-vial .vial-gel { transition: width 120ms steps(3, end); }
+
+/* ---- Slots ---- */
+.sq-slot {
+  position: absolute;
+  width: 78px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: none;
+}
+.sq-slot.sq-r0 { z-index: 8; }
+.sq-slot.sq-r1 { z-index: 7; }
+.sq-slot.sq-acting { z-index: 12; }
+.sq-slot.sq-ally { top: calc(var(--sq-feet) - var(--sq-ally-h) - var(--sq-vial)); }
+.sq-slot.sq-enemy { top: calc(var(--sq-feet) - var(--sq-enemy-h) - var(--sq-vial)); }
+.sq-slot.sq-r0 { --sq-feet: var(--sq-front); }
+.sq-slot.sq-r1 { --sq-feet: var(--sq-back); }
+
+.sq-a0 { left: 10px; } .sq-a1 { left: 88px; } .sq-a2 { left: 166px; } .sq-a3 { left: 244px; }
+.sq-e0 { left: 378px; } .sq-e1 { left: 456px; } .sq-e2 { left: 534px; } .sq-e3 { left: 612px; }
+
+/* The sprite box: the 1 vs 1 container classes (player-/enemy-sprite-container) also sit on the acting pair, so their absolute
+   corner placement is switched off here; the slot places everything. */
+.battle-screen.squad .sq-unit {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  z-index: auto;
+  width: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+.sq-ally .sq-unit { height: var(--sq-ally-h); }
+.sq-enemy .sq-unit { height: var(--sq-enemy-h); }
+.battle-screen.squad .battle-sprite-img { width: 72px; }
+/* The idle (stepped, like the strife flash) is in css/switch-battle-motion.css. */
+
+/* A soft shadow on the floor under every battler. */
+.sq-unit::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: -3px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+/* ---- HP vial over the head (the 1 vs 1 HEALTH VIAL, battle/battleVial.js, at 0.34x, 54 px wide; its styles are in
+   css/switch-battle-vial.css) and the name under the feet ---- */
+.sq-slot > .sq-hp { margin-bottom: 2px; }
+.sq-panel {
+  position: relative;
+  width: 78px;
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.sq-name {
+  margin-top: 2px;
+  max-width: 76px;
+  white-space: nowrap;
+  font: 6px 'Press Start 2P', monospace;
+  color: #fff;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+}
+
+/* Chips stack upward from the name, over the battler's feet. */
+.sq-panel .battler-badges {
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  bottom: 100%;
+  width: auto;
+  margin: 0 0 2px;
+  gap: 2px;
+  justify-content: center;
+}
+.sq-panel .battler-chip { height: 11px; padding: 0 3px; gap: 2px; border-width: 1px; font-size: 6px; box-shadow: none; }
+.sq-panel .chip-arrow { border-left-width: 3px; border-right-width: 3px; border-bottom-width: 4px; }
+.sq-panel .chip-pips { display: none; }
+
+/* ---- Markers, drawn like the strife and Fraymotif effects: pixel art (SVG masks, crisp 1-cell steps), stepped frames, the
+   pixel rim on the sprite. --sq-mark is the battler's colour, set by CSSOM in refreshRoster (battle/battleUIParty.js): an ally's
+   own colour (chargeColor, the colour of its Fraymotif charge), red on an enemy.
+   Commanded ally: a bobbing pixel chevron over the vial, a pixel floor ring and a rim in its colour.
+   Targeted enemy: an ALIGN-style reticle locking onto the body, a pixel floor ring and a blinking red rim. ---- */
+.sq-arrow, .sq-reticle, .sq-unit::after { display: none; }
+.sq-mark.sq-ally .sq-arrow {
+  display: block;
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  width: 18px;
+  height: 10px;
+  margin-left: -9px;
+  z-index: 3;
+  /* The black outline: drop-shadows on the wrapper, the coloured chevron is its masked ::before. */
+  filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);
+  animation: sq-arrow-bob 0.64s steps(1, end) infinite;
+}
+.sq-mark.sq-ally .sq-arrow::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--sq-mark, #ffd700);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 5' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='9' height='1'/%3E%3Crect x='1' y='1' width='7' height='1'/%3E%3Crect x='2' y='2' width='5' height='1'/%3E%3Crect x='3' y='3' width='3' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 5' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='9' height='1'/%3E%3Crect x='1' y='1' width='7' height='1'/%3E%3Crect x='2' y='2' width='5' height='1'/%3E%3Crect x='3' y='3' width='3' height='1'/%3E%3Crect x='4' y='4' width='1' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+@keyframes sq-arrow-bob { 0% { translate: 0 0; } 25% { translate: 0 2px; } 50% { translate: 0 4px; } 75% { translate: 0 2px; } }
+
+.sq-mark.sq-enemy .sq-reticle {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -28px 0 0 -26px;
+  z-index: 3;
+  filter: drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);
+  animation: sq-reticle-lock 0.96s steps(1, end) infinite;
+}
+.sq-mark.sq-enemy .sq-reticle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--sq-mark, #ff1744);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='3' height='1'/%3E%3Crect x='10' y='0' width='3' height='1'/%3E%3Crect x='0' y='1' width='1' height='1'/%3E%3Crect x='12' y='1' width='1' height='1'/%3E%3Crect x='0' y='2' width='1' height='1'/%3E%3Crect x='12' y='2' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='6' y='4' width='1' height='1'/%3E%3Crect x='3' y='6' width='2' height='1'/%3E%3Crect x='6' y='6' width='1' height='1'/%3E%3Crect x='8' y='6' width='2' height='1'/%3E%3Crect x='6' y='8' width='1' height='1'/%3E%3Crect x='6' y='9' width='1' height='1'/%3E%3Crect x='0' y='10' width='1' height='1'/%3E%3Crect x='12' y='10' width='1' height='1'/%3E%3Crect x='0' y='11' width='1' height='1'/%3E%3Crect x='12' y='11' width='1' height='1'/%3E%3Crect x='0' y='12' width='3' height='1'/%3E%3Crect x='10' y='12' width='3' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='3' height='1'/%3E%3Crect x='10' y='0' width='3' height='1'/%3E%3Crect x='0' y='1' width='1' height='1'/%3E%3Crect x='12' y='1' width='1' height='1'/%3E%3Crect x='0' y='2' width='1' height='1'/%3E%3Crect x='12' y='2' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='6' y='4' width='1' height='1'/%3E%3Crect x='3' y='6' width='2' height='1'/%3E%3Crect x='6' y='6' width='1' height='1'/%3E%3Crect x='8' y='6' width='2' height='1'/%3E%3Crect x='6' y='8' width='1' height='1'/%3E%3Crect x='6' y='9' width='1' height='1'/%3E%3Crect x='0' y='10' width='1' height='1'/%3E%3Crect x='12' y='10' width='1' height='1'/%3E%3Crect x='0' y='11' width='1' height='1'/%3E%3Crect x='12' y='11' width='1' height='1'/%3E%3Crect x='0' y='12' width='3' height='1'/%3E%3Crect x='10' y='12' width='3' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='3' height='1'/%3E%3Crect x='10' y='0' width='3' height='1'/%3E%3Crect x='0' y='1' width='1' height='1'/%3E%3Crect x='12' y='1' width='1' height='1'/%3E%3Crect x='0' y='2' width='1' height='1'/%3E%3Crect x='12' y='2' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='6' y='4' width='1' height='1'/%3E%3Crect x='3' y='6' width='2' height='1'/%3E%3Crect x='6' y='6' width='1' height='1'/%3E%3Crect x='8' y='6' width='2' height='1'/%3E%3Crect x='6' y='8' width='1' height='1'/%3E%3Crect x='6' y='9' width='1' height='1'/%3E%3Crect x='0' y='10' width='1' height='1'/%3E%3Crect x='12' y='10' width='1' height='1'/%3E%3Crect x='0' y='11' width='1' height='1'/%3E%3Crect x='12' y='11' width='1' height='1'/%3E%3Crect x='0' y='12' width='3' height='1'/%3E%3Crect x='10' y='12' width='3' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 13 13' shape-rendering='crispEdges'%3E%3Crect x='0' y='0' width='3' height='1'/%3E%3Crect x='10' y='0' width='3' height='1'/%3E%3Crect x='0' y='1' width='1' height='1'/%3E%3Crect x='12' y='1' width='1' height='1'/%3E%3Crect x='0' y='2' width='1' height='1'/%3E%3Crect x='12' y='2' width='1' height='1'/%3E%3Crect x='6' y='3' width='1' height='1'/%3E%3Crect x='6' y='4' width='1' height='1'/%3E%3Crect x='3' y='6' width='2' height='1'/%3E%3Crect x='6' y='6' width='1' height='1'/%3E%3Crect x='8' y='6' width='2' height='1'/%3E%3Crect x='6' y='8' width='1' height='1'/%3E%3Crect x='6' y='9' width='1' height='1'/%3E%3Crect x='0' y='10' width='1' height='1'/%3E%3Crect x='12' y='10' width='1' height='1'/%3E%3Crect x='0' y='11' width='1' height='1'/%3E%3Crect x='12' y='11' width='1' height='1'/%3E%3Crect x='0' y='12' width='3' height='1'/%3E%3Crect x='10' y='12' width='3' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+}
+/* It snaps in from wide, locks, and blinks once (like ALIGN's lock-on). */
+@keyframes sq-reticle-lock {
+  0% { scale: 1.5; opacity: 0.6; } 8% { scale: 1.25; opacity: 0.85; } 16% { scale: 1; opacity: 1; }
+  70% { opacity: 0; } 78% { opacity: 1; }
+}
+
+.sq-mark .sq-unit::after {
+  display: block;
+  content: '';
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  bottom: -6px;
+  height: 12px;
+  background: var(--sq-mark, #ffd700);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 6' shape-rendering='crispEdges'%3E%3Crect x='10' y='0' width='6' height='1'/%3E%3Crect x='3' y='1' width='20' height='1'/%3E%3Crect x='0' y='2' width='3' height='1'/%3E%3Crect x='23' y='2' width='3' height='1'/%3E%3Crect x='0' y='3' width='3' height='1'/%3E%3Crect x='23' y='3' width='3' height='1'/%3E%3Crect x='3' y='4' width='20' height='1'/%3E%3Crect x='10' y='5' width='6' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 6' shape-rendering='crispEdges'%3E%3Crect x='10' y='0' width='6' height='1'/%3E%3Crect x='3' y='1' width='20' height='1'/%3E%3Crect x='0' y='2' width='3' height='1'/%3E%3Crect x='23' y='2' width='3' height='1'/%3E%3Crect x='0' y='3' width='3' height='1'/%3E%3Crect x='23' y='3' width='3' height='1'/%3E%3Crect x='3' y='4' width='20' height='1'/%3E%3Crect x='10' y='5' width='6' height='1'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  pointer-events: none;
+  animation: sq-ring-pulse 0.64s steps(1, end) infinite;
+}
+@keyframes sq-ring-pulse { 0% { opacity: 1; } 50% { opacity: 0.55; } }
+
+/* The pixel rim (strifeAnims rim()) in the battler's colour, 1 px, a 2 px flash every other frame pair. */
+.sq-mark .sq-unit .battle-sprite-img { animation: sq-rim 0.64s steps(1, end) infinite; }
+@keyframes sq-rim {
+  0% { filter: drop-shadow(1px 0 0 var(--sq-mark)) drop-shadow(-1px 0 0 var(--sq-mark)) drop-shadow(0 1px 0 var(--sq-mark)) drop-shadow(0 -1px 0 var(--sq-mark)); }
+  50% { filter: drop-shadow(2px 0 0 var(--sq-mark)) drop-shadow(-2px 0 0 var(--sq-mark)) drop-shadow(0 2px 0 var(--sq-mark)) drop-shadow(0 -2px 0 var(--sq-mark)); }
+}
+.sq-mark.sq-enemy .sq-unit .battle-sprite-img { animation-name: sq-rim-blink; }
+@keyframes sq-rim-blink {
+  0% { filter: drop-shadow(1px 0 0 var(--sq-mark)) drop-shadow(-1px 0 0 var(--sq-mark)) drop-shadow(0 1px 0 var(--sq-mark)) drop-shadow(0 -1px 0 var(--sq-mark)); }
+  50% { filter: none; }
+}
+
+/* ---- Targeting: living enemies take a click ---- */
+.battle-screen.targeting .sq-slot.sq-enemy:not(.sq-down) { pointer-events: auto; cursor: pointer; }
+
+/* ---- Fainted: grey and sunk, and they stay on the stage (the 1 vs 1 enemy fade-out is not used here) ---- */
+.sq-slot.sq-down .sq-unit,
+.battle-screen.squad .sq-unit.fx-fainted,
+.battle-screen.squad .sq-unit.fx-defeated {
+  opacity: 0.4;
+  translate: 0 12px;
+  filter: grayscale(1) brightness(0.55);
+}
+.battle-screen.squad .fx-faint { animation: fx-defeat 1s ease-in forwards; }
+.sq-slot.sq-down .sq-sprite,
+.sq-slot.sq-down .player-sprite,
+.sq-slot.sq-down .enemy-sprite { animation: none; }
+.sq-slot.sq-down .battle-sprite-img { transform: rotate(-12deg); transform-origin: 50% 100%; }
+
+/* ---- Banner ---- */
+.sq-banner {
+  position: absolute;
+  right: 12px;
+  top: 256px;
+  z-index: 11;
+  padding: 5px 7px 4px;
+  background: #000;
+  border: 2px solid var(--sq-mark, #ffd700);
+  box-shadow: 2px 2px 0 #000;
+  font: 7px 'Press Start 2P', monospace;
+  color: #fff;
+  pointer-events: none;
+}
+.sq-banner .sq-banner-name { color: var(--sq-mark, #ffd700); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sq-mark .sq-arrow, .sq-mark .sq-reticle, .sq-mark .sq-unit::after, .sq-mark .sq-unit .battle-sprite-img { animation: none; }
+  .sq-mark .sq-unit .battle-sprite-img { filter: drop-shadow(1px 0 0 var(--sq-mark)) drop-shadow(-1px 0 0 var(--sq-mark)) drop-shadow(0 1px 0 var(--sq-mark)) drop-shadow(0 -1px 0 var(--sq-mark)); }
+}

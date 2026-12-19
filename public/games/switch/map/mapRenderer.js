@@ -41,26 +41,38 @@ class GameRenderer {
     const onFloor = (list = []) => (floor ? list.filter(o => o.floor === floor.id) : list);
     const decor = onFloor(gameState.decor);
 
-    this.drawBackground(ctx, canvas, camera);
-    if (floor && floor.id === 'skia') this.drawSkaiaOrb(ctx, camera, floor);
-    this.drawMapTiles(ctx, canvas, camera, mapTiles, mapCols, mapRows, gameState.rooms, floor);
-    this.drawCarpets(ctx, camera, decor);
+    // Floors 1F/2F use the illustrated Derse art (map/mapArt*.js); every other floor keeps the original drawing.
+    const art = typeof DerseArt !== 'undefined' && DerseArt.applies(floor) ? DerseArt : null;
+    let artLayer = null;
+    if (art) {
+      art.drawBackground(ctx, canvas, camera, floor);
+      artLayer = art.drawWorld(ctx, canvas, camera, floor, mapTiles, decor);
+    } else {
+      this.drawBackground(ctx, canvas, camera);
+      if (floor && floor.id === 'skia') this.drawSkaiaOrb(ctx, camera, floor);
+      this.drawMapTiles(ctx, canvas, camera, mapTiles, mapCols, mapRows, gameState.rooms, floor);
+      this.drawCarpets(ctx, camera, decor);
+    }
     this.drawPads(ctx, camera, onFloor(gameState.pads));
-    this.drawMiasma(ctx, canvas, camera, onFloor(gameState.miasma));
     this.drawPlates(ctx, canvas, camera, onFloor(gameState.plates));
     this.drawStairs(ctx, canvas, camera, onFloor(gameState.stairs));
     this.drawFillableChasms(ctx, canvas, camera, onFloor(fillableChasms));
     this.drawHoles(ctx, canvas, camera, onFloor(gameState.holes));
     this.drawBoulders(ctx, canvas, camera, onFloor(boulders));
     this.drawObstacles(ctx, canvas, camera, onFloor(obstacles));
-    this.drawLamps(ctx, camera, decor);
+    if (art) { art.drawLamps(ctx, camera, decor); art.drawLighting(ctx, canvas, camera, floor, artLayer, onFloor(gameState.pads)); }
+    else this.drawLamps(ctx, camera, decor);
     this.drawChests(ctx, canvas, camera, onFloor(chests));
+    // Floor items (captchalogue cards) sit on the floor, under characters (map/mapFloorItems.js).
+    if (typeof MapFloorItems !== 'undefined') MapFloorItems.draw(ctx, canvas, camera, floor, gameState.gameState?.floorItems, this.tileSize, gameState.gameState?.currentCharacter);
     this.drawSigns(ctx, camera, onFloor(gameState.signs));
     // NPCs only show on the floor the camera is on (each floor is its own area).
     const npcsHere = floor ? (npcs || []).filter(n => n.position && inFloor(floor, n.position, this.tileSize)) : npcs;
     this.drawNPCs(ctx, canvas, camera, npcsHere, sprites, gameState.gameState);
     this.drawAgents(ctx, canvas, camera, onFloor(agents), sprites);
     this.drawPlayer(ctx, canvas, camera, player, sprites, gameState.gameState);
+    // Fog of memory: tiles never seen are darkened (map/mapSeen.js). Labels, prompts and HUD sit above it.
+    if (floor && typeof MapSeen !== 'undefined') MapSeen.drawUnseen(ctx, canvas, camera, floor, gameState.gameState?.seenTiles, mapCols, this.tileSize);
     this.drawLabels(ctx, canvas);
     if (!inMiniGame) this.drawInteractionPrompt(ctx, camera, gameState.interactionTarget);
     this.drawRoomHud(ctx, canvas, gameState);
@@ -306,6 +318,12 @@ class GameRenderer {
       if (!this.onScreen(canvas, x, y)) continue;
       const rect = (color, dx, dy, w, h) => { ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, w, h); };
       const pressed = !!p.pressed;
+      const sprite = typeof PlateSprites !== 'undefined' ? PlateSprites.pick(p, pressed) : null;
+      if (sprite) {
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sprite, x, y, t, t);
+        continue;
+      }
 
       rect('#1b1426', 2, 2, t - 4, t - 4);
       rect(pressed ? '#7a5a22' : '#4d4262', 4, 4, t - 8, t - 8);
@@ -326,28 +344,6 @@ class GameRenderer {
       ctx.closePath();
       ctx.stroke();
       ctx.restore();
-    }
-  }
-
-  // Dark green-black fog that drifts over its tile.
-  drawMiasma(ctx, canvas, camera, miasma) {
-    const t = this.tileSize;
-    const now = Date.now() / 900;
-    for (const m of miasma) {
-      const x = Math.floor(m.x - camera.x);
-      const y = Math.floor(m.y - camera.y);
-      if (!this.onScreen(canvas, x, y)) continue;
-      ctx.fillStyle = 'rgba(8, 24, 14, 0.85)';
-      ctx.fillRect(x, y, t, t);
-      for (let i = 0; i < 3; i++) {
-        const phase = now + i * 2.1 + (m.x + m.y) * 0.05;
-        const bx = x + t / 2 + Math.cos(phase) * 6;
-        const by = y + t / 2 + Math.sin(phase * 1.3) * 6;
-        ctx.fillStyle = i % 2 ? 'rgba(40, 110, 60, 0.35)' : 'rgba(20, 70, 40, 0.4)';
-        ctx.beginPath();
-        ctx.arc(bx, by, 9 + i * 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
     }
   }
 
@@ -373,6 +369,7 @@ class GameRenderer {
       const y = chasm.y - camera.y;
       if (!this.onScreen(canvas, x, y)) continue;
       const rect = (color, dx, dy, w, h) => { ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, w, h); };
+      if (this.drawGapVariant(ctx, chasm, x, y)) continue;
 
       if (chasm.filled) {
         rect('#b08ad8', 0, 0, t, t);
@@ -456,6 +453,7 @@ class GameRenderer {
       const y = o.y - camera.y;
       if (!this.onScreen(canvas, x, y)) continue;
       const rect = (color, dx, dy, w, h) => { ctx.fillStyle = color; ctx.fillRect(x + dx, y + dy, w, h); };
+      if (this.drawMechanicObstacle(ctx, o, x, y)) continue;
 
       if (o.type === 'rubble') {
         rect('#2a1448', 1, 14, 30, 17);
@@ -463,17 +461,6 @@ class GameRenderer {
         rect('#7d689c', 17, 15, 12, 14);
         rect('#b3a0cf', 9, 5, 14, 12);
         rect('#4a356b', 15, 7, 2, 18);
-      } else if (o.type === 'growth') {
-        ctx.strokeStyle = '#8d8a7a';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        for (const [a, b] of [[4, 14], [16, 2], [28, 18]]) {
-          ctx.moveTo(x + a, y + t);
-          ctx.quadraticCurveTo(x + b, y + 16, x + t - a, y + 2);
-        }
-        ctx.stroke();
-        rect('#5b584c', 8, 10, 5, 5);
-        rect('#5b584c', 20, 20, 5, 5);
       } else if (o.type === 'gate' && o.open) {
         // Open: the floor shows through, with recessed grooves.
         rect('rgba(10, 4, 20, 0.45)', 0, 0, t, t);
@@ -516,35 +503,6 @@ class GameRenderer {
         ctx.moveTo(x + 3, y + 16);
         ctx.lineTo(x + 29, y + 16);
         ctx.stroke();
-      } else if (o.type === 'reset') {
-        // Reset stone: a violet rune slab that glows.
-        const glow = 0.5 + Math.sin(Date.now() / 300) * 0.3;
-        ctx.fillStyle = `rgba(170, 100, 255, ${glow * 0.45})`;
-        ctx.beginPath();
-        ctx.arc(x + 16, y + 16, 15, 0, Math.PI * 2);
-        ctx.fill();
-        rect('#2b1450', 4, 4, t - 8, t - 8);
-        rect('#5c3a9a', 6, 6, t - 12, t - 12);
-        ctx.strokeStyle = `rgba(230, 200, 255, ${0.6 + glow * 0.4})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(x + 16, y + 8);
-        ctx.lineTo(x + 16, y + 24);
-        ctx.moveTo(x + 10, y + 13);
-        ctx.lineTo(x + 16, y + 8);
-        ctx.lineTo(x + 22, y + 13);
-        ctx.moveTo(x + 10, y + 19);
-        ctx.lineTo(x + 22, y + 19);
-        ctx.stroke();
-      } else {
-        rect('#2a1448', 13, 18, 6, 14);
-        for (const [color, r] of [['#fff', 14], ['#f2a400', 10], ['#fff', 6], ['#f2a400', 3]]) {
-          ctx.fillStyle = o.hit ? '#665c77' : color;
-          ctx.beginPath();
-          ctx.arc(x + 16, y + 15, r, 0, Math.PI * 2);
-          ctx.fill();
-        }
-        if (o.hit) rect('#f4e0b0', 15, 13, 17, 3);
       }
     }
   }
@@ -642,7 +600,7 @@ class GameRenderer {
             ctx.fillRect(screenX, screenY, tile, tile);
           }
 
-          this.queueLabel(npc.name || npc.id, npc.color, screenX + (tile / 2), screenY - 4);
+          this.queueLabel(String(npc.name || npc.id).replace(/_/g, ' '), npc.color, screenX + (tile / 2), screenY - 4);
         }
       }
     }
@@ -720,6 +678,8 @@ class GameRenderer {
             ctx.strokeRect(screenX - 2, screenY - 2, tile + 4, tile + 4);
           }
 
+          // A spire sentry only stands guard: no vision cone.
+          if (agent.sentry) continue;
           const centerX = screenX + tile / 2;
           const centerY = screenY + tile / 2;
           const visionLength = agent.detectionRange * tile;

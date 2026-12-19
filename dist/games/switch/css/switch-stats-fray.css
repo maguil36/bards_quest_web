@@ -1,0 +1,144 @@
+/* switch-stats-fray.css: the fray area of the character window (E), inside #characterStatsModal. Loaded after switch-stats.css.
+   Look copied from the battle Fraymotif menu in css/switch-battle.css (.fraymotif-panel, .fraymotif-slot and its
+   .fraymotif-charge bar, .fraymotif-ability-button, .fraymotif-background). Background image is set per character via CSSOM in map/mapStatsFray.js.
+   Battle rules are not loaded for this look: everything is scoped here. No transitions (instant). */
+
+#characterStatsModal .stats-area-fraymotifs {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background-color: #000;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transition: none;
+}
+
+/* Dark panel over the background, gold frame (battle .fraymotif-panel), fills the whole area. */
+#characterStatsModal .stats-area-fraymotifs .fraymotif-panel {
+  position: relative;
+  left: auto;
+  top: auto;
+  z-index: auto;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 3px solid #ffd700;
+  transition: none;
+}
+
+/* Button column: takes the room left above the description bar. */
+#characterStatsModal .stats-area-fraymotifs .fraymotif-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* One slot per fraymotif: the button and its thin charge bar (battle .fraymotif-slot, .fraymotif-charge in
+   css/switch-battle.css, painted by fraymotifStyle.js paintChargeBar). The slots share the column's height. */
+#characterStatsModal .stats-area-fraymotifs .fraymotif-slot {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Buttons (battle .fraymotif-ability-button). Height shrinks to fit five buttons in the 357px pane. */
+#characterStatsModal .stats-area-fraymotifs .fraymotif-ability-button {
+  flex: 1 1 0;
+  min-height: 0;
+  margin: 0;
+  background: rgba(255, 255, 255, 0.03);
+  border: 2px solid #555;
+  padding: 2px 10px;
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  opacity: 0.6;
+  transition: none;
+}
+
+/* Aspect-coloured buttons (battle/fraymotifStyle.js, same look as css/switch-battle.css .fm-*). */
+#characterStatsModal .stats-area-fraymotifs .fraymotif-ability-button.fm-aspect {
+  position: relative;
+  background: transparent;
+  border: none;
+  opacity: 1;
+  overflow: hidden;
+}
+
+#characterStatsModal .stats-area-fraymotifs .fm-aspect .fm-layer {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  background: var(--fm-bg);
+  border: 2px solid var(--fm-fx, var(--fm-fg));
+  padding: 2px 10px;
+  display: flex;
+  align-items: center;
+}
+
+/* Not charged yet: greyer, but the name must still read (this window is for browsing, not choosing). */
+#characterStatsModal .stats-area-fraymotifs .fm-aspect.is-dim .fm-layer {
+  opacity: 0.9;
+  filter: saturate(0.35);
+}
+
+/* Description bar: fixed height, always present, at the bottom. */
+#characterStatsModal .stats-area-fraymotifs .fraymotif-desc {
+  flex: none;
+  margin-top: auto;
+  height: 88px;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  overflow: hidden;
+  background: #000;
+  border: 2px solid #fff;
+  color: #fff;
+  font: 9px/15px 'Press Start 2P', monospace;
+  transition: none;
+}
+
+#characterStatsModal .stats-area-fraymotifs .fraymotif-desc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+#characterStatsModal .stats-area-fraymotifs .fraymotif-desc-name {
+  color: #ffd700;
+}
+
+#characterStatsModal .stats-area-fraymotifs .fraymotif-desc-with {
+  color: #fff;
+  white-space: nowrap;
+}
+
+#characterStatsModal .stats-area-fraymotifs .fraymotif-desc-cost {
+  color: #fff;
+  white-space: nowrap;
+}
+
+#characterStatsModal .stats-area-fraymotifs .fraymotif-desc-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#characterStatsModal .stats-area-fraymotifs .fraymotif-desc-text.is-hint {
+  color: #888;
+}

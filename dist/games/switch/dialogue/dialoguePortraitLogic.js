@@ -1,3 +1,4 @@
+// dialoguePortraitLogic.js: DialoguePortraitManager, shows and hides the player and NPC portraits for each line (classic script).
 class DialoguePortraitManager {
     constructor(game) {
         this.game = game;
@@ -15,54 +16,35 @@ class DialoguePortraitManager {
         this.initializePortraitContainers();
     }
 
+    // Portraits cover the whole window (children of <body>, outside the scaled stage) and are shown by toggling .is-shown.
+    // Their size and position come from css/switch-dialogue.css. A missing image is hidden, never a broken icon.
     initializePortraitContainers() {
-        this.playerPortraitContainer = document.createElement('div');
-        this.playerPortraitContainer.id = 'player-portrait-container';
-        this.playerPortraitContainer.style.cssText = `
-            position: fixed;
-            right: -100vh;
-            top: 10vh;
-            bottom: 0;
-            width: 40vh;
-            height: 80vh;
-            transition: right 0.4s ease-in-out;
-            z-index: 999;
-            pointer-events: none;
-        `;
+        const make = (id, flip) => {
+            const box = document.createElement('div');
+            box.id = id;
+            box.className = 'sw-portrait';
+            const img = document.createElement('img');
+            img.alt = '';
+            img.addEventListener('error', () => box.classList.add('is-hidden-img'));
+            img.addEventListener('load', () => box.classList.remove('is-hidden-img'));
+            box.appendChild(img);
+            document.body.appendChild(box);
+            return { box, img };
+        };
+        const player = make('player-portrait-container', false);
+        player.box.classList.add('side-right');
+        this.playerPortraitContainer = player.box;
+        this.playerImage = player.img;
+        const npc = make('npc-portrait-container', true);
+        npc.box.classList.add('side-left');
+        this.npcPortraitContainer = npc.box;
+        this.npcImage = npc.img;
+    }
 
-        this.playerImage = document.createElement('img');
-        this.playerImage.style.cssText = `
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        `;
-        this.playerPortraitContainer.appendChild(this.playerImage);
-
-        this.npcPortraitContainer = document.createElement('div');
-        this.npcPortraitContainer.id = 'npc-portrait-container';
-        this.npcPortraitContainer.style.cssText = `
-            position: fixed;
-            left: -100vh;
-            top: 10vh;
-            bottom: 0;
-            width: 40vh;
-            height: 80vh;
-            transition: left 0.4s ease-in-out;
-            z-index: 999;
-            pointer-events: none;
-        `;
-
-        this.npcImage = document.createElement('img');
-        this.npcImage.style.cssText = `
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transform: scaleX(-1);
-        `;
-        this.npcPortraitContainer.appendChild(this.npcImage);
-
-        document.body.appendChild(this.playerPortraitContainer);
-        document.body.appendChild(this.npcPortraitContainer);
+    // The player's portrait always slides in on the right and the NPC's on the left (the original layout).
+    placePortrait(box, preferred) {
+        box.classList.toggle('side-left', preferred === 'left');
+        box.classList.toggle('side-right', preferred === 'right');
     }
 
     setEncounterMode(isEncounter) {
@@ -75,13 +57,6 @@ class DialoguePortraitManager {
     showPlayerPortrait(characterId, imageName, image2Name = null, duration = 250) {
         if (this.isEncounterDialogue) return;
 
-        console.log('[PortraitManager] showPlayerPortrait:', {
-            characterId,
-            imageName,
-            image2Name,
-            duration,
-            containerStyleBefore: this.playerPortraitContainer.style.right
-        });
 
         this.currentPlayerCharacter = characterId;
 
@@ -107,26 +82,15 @@ class DialoguePortraitManager {
             this.playerImage.src = basePath + imageName;
         }
 
-        this.playerPortraitContainer.style.right = '0';
+        this.playerPortraitContainer.classList.add('is-shown');
+        this.placePortrait(this.playerPortraitContainer, 'right');
         this.isPlayerVisible = true;
 
-        console.log('[PortraitManager] Player portrait updated:', {
-            imageSrc: this.playerImage.src,
-            containerStyleAfter: this.playerPortraitContainer.style.right,
-            isVisible: this.isPlayerVisible
-        });
     }
 
     showNPCPortrait(characterId, imageName, image2Name = null, duration = 250) {
         if (this.isEncounterDialogue) return;
 
-        console.log('[PortraitManager] showNPCPortrait:', {
-            characterId,
-            imageName,
-            image2Name,
-            duration,
-            containerStyleBefore: this.npcPortraitContainer.style.left
-        });
 
         this.currentNPCCharacter = characterId;
 
@@ -152,23 +116,19 @@ class DialoguePortraitManager {
             this.npcImage.src = basePath + imageName;
         }
 
-        this.npcPortraitContainer.style.left = '0';
+        this.npcPortraitContainer.classList.add('is-shown');
+        this.placePortrait(this.npcPortraitContainer, 'left');
         this.isNPCVisible = true;
 
-        console.log('[PortraitManager] NPC portrait updated:', {
-            imageSrc: this.npcImage.src,
-            containerStyleAfter: this.npcPortraitContainer.style.left,
-            isVisible: this.isNPCVisible
-        });
     }
 
     hidePlayerPortrait() {
-        this.playerPortraitContainer.style.right = '-300px';
+        this.playerPortraitContainer.classList.remove('is-shown');
         this.isPlayerVisible = false;
     }
 
     hideNPCPortrait() {
-        this.npcPortraitContainer.style.left = '-300px';
+        this.npcPortraitContainer.classList.remove('is-shown');
         this.isNPCVisible = false;
     }
 
@@ -182,21 +142,13 @@ class DialoguePortraitManager {
     }
 
     updatePortraitsForLine(line, currentPlayerCharacterId, currentNPCCharacterId) {
-        console.log('[PortraitManager] updatePortraitsForLine called:', {
-            line,
-            currentPlayerCharacterId,
-            currentNPCCharacterId,
-            isEncounterDialogue: this.isEncounterDialogue
-        });
 
         if (this.isEncounterDialogue) {
-            console.log('[PortraitManager] Encounter dialogue - hiding all portraits');
             this.hideAllPortraits();
             return;
         }
 
         if (!line) {
-            console.log('[PortraitManager] No line provided - hiding all portraits');
             this.hideAllPortraits();
             return;
         }
@@ -206,12 +158,6 @@ class DialoguePortraitManager {
             const image2 = line.image2 || null;
             const duration = line.duration || 250;
 
-            console.log('[PortraitManager] Showing player portrait:', {
-                characterId: currentPlayerCharacterId,
-                image1,
-                image2,
-                duration
-            });
 
             this.showPlayerPortrait(currentPlayerCharacterId, image1, image2, duration);
             this.hideNPCPortrait();
@@ -220,12 +166,6 @@ class DialoguePortraitManager {
             const image2 = line.image2 || null;
             const duration = line.duration || 250;
 
-            console.log('[PortraitManager] Showing NPC portrait:', {
-                characterId: currentNPCCharacterId,
-                image1,
-                image2,
-                duration
-            });
 
             this.showNPCPortrait(currentNPCCharacterId, image1, image2, duration);
             this.hidePlayerPortrait();

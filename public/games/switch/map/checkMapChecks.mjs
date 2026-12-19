@@ -1,6 +1,7 @@
 // checkMapChecks.mjs: the individual design checks (completability, requirements, quest items, Opal alone, pet, patrols, walker routes, signals, spawns, items).
 // Part of the checker split: checkMap.mjs (the CLI entry point) imports these and re-exports the public functions.
-import { ADJACENT_KINDS, BOSSES, CHARACTERS, NO_BASE1, REQUIRED_ITEMS, SOLID_KINDS, allObjects, at, between, fail, gateOpen, idx, kindAt, neighbours, placeOf, pushable, reach, reachOn, warn } from './checkMapModel.mjs';
+import { ADJACENT_KINDS, BOSSES, DIRS, GRIST_TYPES, CHARACTERS, NO_BASE1, REQUIRED_ITEMS, SOLID_KINDS, allObjects, at, between, fail, gateOpen, idx, inRect, kindAt, neighbours, placeOf, pocketSendable, pushable, reach, reachOn, warn } from './checkMapModel.mjs';
+import { pocketAt, tileKey } from './mapPetPockets.js';
 import { petWalk } from './checkMapSolvers.mjs';
 import { SPAWNS, TILE } from './mapData.js';
 import { WALKER_FLOOR, WALKER_ROUTES } from './mapWalkers.js';
@@ -18,11 +19,16 @@ function describe(m, kind, obj) {
     }
 }
 
+// A pet plate (petOnly) is reached by the pet, not by a walker: it counts as reached when Chloe can send the pet to it
+// (pocketSendable: she stands beside a flap whose far side is its pocket). Pet pockets are never walked, so their tiles
+// are not "cut off"; a shutter gate is never walkable, so it is not either (like the other solid kinds).
 export function checkCompletable(m) {
     const { world } = m;
     const all = reach(m, new Set(CHARACTERS), true);
     for (const { kind, obj } of allObjects(world)) {
-        if (['chest', 'sign', 'lever', 'stair', 'plate', 'reset'].includes(kind) && !isReached(m, all, kind, at(m, obj))) {
+        const i = at(m, obj);
+        const sent = kind === 'plate' && obj.petOnly && pocketSendable(m, i, all);
+        if (['chest', 'sign', 'lever', 'stair', 'plate'].includes(kind) && !sent && !isReached(m, all, kind, i)) {
             fail(`${describe(m, kind, obj)} is unreachable`);
         }
     }
@@ -30,9 +36,10 @@ export function checkCompletable(m) {
         if (!all[at(m, a)]) fail(`guard ${a.type} on ${placeOf(m, at(m, a))} is unreachable`);
     }
     for (let i = 0; i < m.n; i++) {
-        if (m.tile[i] === TILE.FLOOR && !all[i] && !SOLID_KINDS.has(kindAt(m, i))) {
-            fail(`floor ${placeOf(m, i)} is cut off`);
-        }
+        if (m.tile[i] !== TILE.FLOOR || all[i] || SOLID_KINDS.has(kindAt(m, i))) continue;
+        if (m.at.get(i)?.kind === 'gate' && m.at.get(i).obj.shutter) continue;
+        if (pocketAt(m.pets, i % m.cols, Math.floor(i / m.cols))) continue; // a pet pocket: only the pet goes there
+        fail(`floor ${placeOf(m, i)} is cut off`);
     }
 }
 
@@ -55,7 +62,10 @@ export function checkRequirements(m) {
         const reachedBy = (seen) => isReached(m, seen, kind, i);
         if (!reachedBy(everyone)) continue; // unreachable: checkCompletable reports it
         const declared = obj.needs ?? [];
-        const needed = CHARACTERS.filter(who => !reachedBy(without.get(who)));
+        // A chest restricted to some characters needs one of them to open it, wherever it stands (the dreamer rooms'
+        // chests open only for their dreamer): a single restrictedTo character counts as needed.
+        const opener = kind === 'chest' && obj.restrictedTo?.length === 1 ? obj.restrictedTo[0] : null;
+        const needed = CHARACTERS.filter(who => who === opener || !reachedBy(without.get(who)));
         for (const who of declared) {
             if (!needed.includes(who)) fail(`${label} is reachable without ${who}`);
         }
@@ -70,7 +80,8 @@ export function checkRequirements(m) {
     }
 }
 
-// Opal can't climb the towers (the spire stairs refuse her), so the west3 boss is Alexis's to beat alone.
+// Design notes: the west3 boss is in reach of Alexis alone, and Opal alone reaches both spire stairs of base2 (she
+// takes them once Alexis has talked to her after her quest; the stages are in checkMapProgress.mjs).
 export function checkOpalAlone(m) {
     const { world } = m;
     const seen = reach(m, new Set(['opal']), false);
@@ -171,11 +182,12 @@ export function checkWalkerRoutes(m) {
 
 export function checkSignals(m) {
     const { world } = m;
-    const sourced = new Set(m.sources.map(s => s.signal));
+    // Rocks are sources too: a rock on a plate holds its signal on while it is whole (map/checkMapModel.mjs).
+    const sourced = new Set([...m.sources.map(s => s.signal), ...m.rocks.map(r => r.signal)]);
     const opened = new Set();
     for (const gate of world.obstacles.filter(o => o.type === 'gate')) {
-        for (const signal of gate.opens) {
-            opened.add(signal);
+        for (const signal of [...gate.opens, ...(gate.alsoOpens || []), ...(gate.closes || [])]) {
+            if (gate.opens.includes(signal) || (gate.alsoOpens || []).includes(signal)) opened.add(signal);
             if (!sourced.has(signal)) fail(`gate on ${placeOf(m, at(m, gate))} waits for '${signal}', which nothing sets`);
         }
     }
@@ -216,19 +228,131 @@ export function checkQuestItems(m) {
             if (!item) continue;
             const ok = world.chests.some(c => c.item === item &&
                 (!step.characterRequired || !c.restrictedTo || c.restrictedTo.includes(step.characterRequired)) &&
-                isReached(m, all, 'chest', at(m, c)));
-            if (!ok) fail(`quest step ${step.id} needs ${item}, but no chest ${item} is reachable by ${step.characterRequired ?? 'anyone'}`);
+                isReached(m, all, 'chest', at(m, c))) ||
+                world.agents.some(a => a.drops === item && dropReachable(m, a, step.characterRequired));
+            if (!ok) fail(`quest step ${step.id} needs ${item}, but no chest or guard drop ${item} is reachable by ${step.characterRequired ?? 'anyone'}`);
         }
     }
 }
 
+// A guard's drop (Courtyard Droll's amulet) is available to `who` when the guard is theirs (onlyFor, or anyone) and every tile
+// of its patrol is reached by the party (the same reach as the chests: the stairs need Alexis in the party). The drop lands on
+// the patrol (gameOrchestrator dropGuardItem). Null `who` means anyone.
+export function dropReachable(m, a, who) {
+    if (a.onlyFor && who && !a.onlyFor.includes(who)) return false;
+    const seen = reach(m, new Set(CHARACTERS), true);
+    return (a.patrolPath ?? [[a.x, a.y]]).every(([x, y]) => seen[idx(m, x, y)]);
+}
+
 export function checkItems(world) {
     const exactlyOne = (n, what) => { if (n !== 1) fail(`${what} appears ${n} times (expected exactly 1)`); };
-    for (const item of REQUIRED_ITEMS) exactlyOne(world.chests.filter(c => c.item === item).length, `item ${item}`);
+    for (const item of REQUIRED_ITEMS) {
+        exactlyOne(world.chests.filter(c => c.item === item).length + world.agents.filter(a => a.drops === item).length, `item ${item}`);
+    }
+    for (const a of world.agents) {
+        if (a.drops === undefined || a.drops === null) continue;
+        if (!REQUIRED_ITEMS.includes(a.drops)) fail(`guard ${a.type} drops unknown item ${a.drops}`);
+        if (!a.solo) fail(`guard ${a.type} drops ${a.drops} but is not solo (its drop is won in a 1 vs 1)`);
+        for (const who of a.onlyFor ?? []) if (!CHARACTERS.includes(who)) fail(`guard ${a.type} onlyFor names unknown character '${who}'`);
+    }
     for (const chest of world.chests) {
         if (chest.item !== 'grist' && !REQUIRED_ITEMS.includes(chest.item)) fail(`chest holds unknown item ${chest.item}`);
+        if (chest.gristType !== undefined && (chest.item !== 'grist' || !GRIST_TYPES.includes(chest.gristType))) {
+            fail(`chest ${chest.item} has gristType '${chest.gristType}' (grist chests only; one of ${GRIST_TYPES.join(', ')})`);
+        }
     }
     for (const boss of BOSSES) exactlyOne(world.agents.filter(a => a.type === boss).length, `boss ${boss}`);
 }
 
+// Floor items (`items` on a floor, map/mapFloorItems.js). Each lies on open floor that no object occupies and is not a
+// boulder's home, and not inside a puzzle area (the boulder rooms). Each is reachable by someone. Isabela's three
+// are each placed once, restricted to her, and reachable by her (alone, or with Alexis, the party for the skia stairs).
+// TODO: take the ids from SYLLADEX_ITEMS (map/sylladex/items.js) once that catalogue exists.
+export const FLOOR_ITEM_IDS = ['coldPizza', 'rubberDuck', 'glowStick', 'zilliumSandingBlock', 'yoyo', 'zilliumSantaStatue',
+    'bottleCap', 'lostMitten', 'aceOfZillyhoo'];
+export const ISABELA_ITEMS = ['zilliumSandingBlock', 'zilliumSantaStatue', 'aceOfZillyhoo'];
+
+export function checkFloorItems(m) {
+    const { world } = m;
+    const puzzleAreas = world.puzzleAreas;
+    const everyone = reach(m, new Set(CHARACTERS), true);
+    const alone = reach(m, new Set(['isabela']), true);
+    const withAlexis = reach(m, new Set(['isabela', 'alexis']), true);
+    const seenTiles = new Set();
+    for (const fi of world.floorItems) {
+        const i = idx(m, fi.x, fi.y);
+        const where = `floor item ${fi.item} on ${placeOf(m, i)}`;
+        if (!FLOOR_ITEM_IDS.includes(fi.item)) fail(`${where}: unknown item id '${fi.item}'`);
+        if (m.tile[i] !== TILE.FLOOR) fail(`${where} is not on floor`);
+        if (m.at.has(i)) fail(`${where} is on a ${m.at.get(i).kind}`);
+        if (world.boulders.some(b => b.floor === fi.floor && b.home.x === fi.x && b.home.y === fi.y)) fail(`${where} is on a boulder's home`);
+        if (puzzleAreas.some(a => inRect(a, fi.x, fi.y))) fail(`${where} is inside a puzzle area (a boulder room)`);
+        if (seenTiles.has(i)) fail(`${where}: two floor items on one tile`);
+        seenTiles.add(i);
+        if (!everyone[i]) fail(`${where} is unreachable`);
+        if (fi.restrictedTo !== undefined) {
+            for (const who of fi.restrictedTo) if (!CHARACTERS.includes(who)) fail(`${where}: restrictedTo names unknown character '${who}'`);
+        }
+    }
+    for (const item of ISABELA_ITEMS) {
+        const list = world.floorItems.filter(f => f.item === item);
+        if (list.length !== 1) { fail(`item ${item} is on the floors ${list.length} times (expected exactly 1)`); continue; }
+        const [fi] = list;
+        if (fi.restrictedTo?.join() !== 'isabela') fail(`item ${item} must be restricted to isabela`);
+        const i = idx(m, fi.x, fi.y);
+        if (alone[i]) continue;
+        if (withAlexis[i]) warn(`item ${item} is reachable by Isabela only with Alexis (${placeOf(m, i)})`);
+        else fail(`item ${item} (${placeOf(m, i)}) is not reachable by Isabela`);
+    }
+}
+
 // ---------- main ----------
+
+// A guard's optional `squad` lists the extra enemies that fight beside it (see docs/game-switch-map-towers.md, "Squads").
+// Known enemy types only, at most 4 enemies in all (the guard plus its squad), and floors base1 and base2 stay 1 vs 1 except
+// the guard at the pet's wing (base2 (23,2): a derseAgent with two derseGuards). Squads of four are allowed on base2 (Nicholas and Austine).
+export const SQUAD_TYPES = ['derseGuard', 'derseAgent', 'derseArchagent', 'hb', 'ss', 'dd', 'cd'];
+export const PET_WING_GUARD = { floor: 'base2', place: 'base2 (23,2)', type: 'derseAgent', squad: ['derseGuard', 'derseGuard'] };
+
+export function checkSquads(m) {
+    for (const a of m.world.agents) {
+        const where = `${a.type} on ${placeOf(m, at(m, a))}`;
+        const squad = a.squad ?? [];
+        if (!Array.isArray(squad)) { fail(`guard ${where}: squad must be a list of enemy types`); continue; }
+        for (const type of squad) {
+            if (!SQUAD_TYPES.includes(type)) fail(`guard ${where}: squad member '${type}' is not a known enemy type (${SQUAD_TYPES.join(', ')})`);
+        }
+        if (a.squadHp !== undefined && !(a.squadHp > 0.1 && a.squadHp <= 1.5)) fail(`guard ${where}: squadHp must be between 0.1 and 1.5`);
+        // The party bosses (hb, dd) carry a leader HP above 1 (the party-size scale multiplies it, battleBossData.js).
+        const leaderMax = BOSSES.includes(a.type) ? 10 : 1.5;
+        if (a.leaderHp !== undefined && !(a.leaderHp > 0.1 && a.leaderHp <= leaderMax)) fail(`guard ${where}: leaderHp must be between 0.1 and ${leaderMax}`);
+        if (1 + squad.length > 4) fail(`guard ${where}: ${1 + squad.length} enemies in the fight (at most 4)`);
+        const petWing = placeOf(m, at(m, a)) === PET_WING_GUARD.place;
+        if (petWing) {
+            if (a.type !== PET_WING_GUARD.type || squad.join() !== PET_WING_GUARD.squad.join()) {
+                fail(`the pet wing guard must be a ${PET_WING_GUARD.type} with squad ${PET_WING_GUARD.squad.join(', ')}`);
+            }
+        } else if (a.floor === 'base1' && squad.length) {
+            fail(`guard ${where}: floor base1 stays 1 vs 1 (only the pet wing guard and base2 guards have a squad)`);
+        }
+        if (a.floor === 'base2' && petWing && !squad.length) fail('the pet wing guard has no squad');
+    }
+}
+
+// Pet flaps (map/mapPetFlaps.js): every petOnly plate sits in a pocket that a flap cuts off, and holds one plate
+// only. A flap with no pocket behind it does nothing for the pet (a warning: it may be a plain door).
+export function checkPetFlaps(m) {
+    const { world } = m;
+    for (const plate of world.plates.filter(p => p.petOnly)) {
+        const where = `pet plate on ${placeOf(m, at(m, plate))}`;
+        const pocket = pocketAt(m.pets, plate.x, plate.y);
+        if (!pocket) { fail(`${where} is not in a pocket`); continue; }
+        if (pocket.plates.length > 1) fail(`${where}: its pocket has ${pocket.plates.length} petOnly plates (one per pocket)`);
+        const flapped = world.flaps.some(f => DIRS.some(([dx, dy]) => pocket.tiles.has(tileKey(f.x + dx, f.y + dy))));
+        if (!flapped) fail(`${where}: no pet flap leads into its pocket`);
+    }
+    for (const f of world.flaps) {
+        const sides = DIRS.filter(([dx, dy]) => pocketAt(m.pets, f.x + dx, f.y + dy));
+        if (!sides.length) warn(`pet flap on ${placeOf(m, at(m, f))} leads to no pocket`);
+    }
+}

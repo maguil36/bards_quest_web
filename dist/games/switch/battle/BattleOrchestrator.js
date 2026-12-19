@@ -1,3 +1,5 @@
+// BattleOrchestrator.js: battle mode for the game orchestrator. Starts a battle from a combat config (music, events,
+// controller hand-off) and ends it (fraymotif charge saved, callbacks and events fired).
 import { BaseOrchestrator } from '../orchestration/BaseOrchestrator.js';
 import { BattleState } from './BattleState.js';
 import { getCombatantData } from './battleCombatData.js';
@@ -52,7 +54,9 @@ export class BattleOrchestrator extends BaseOrchestrator {
             if (combatConfig.playerLevel !== undefined) {
                 playerData.level = combatConfig.playerLevel;
             }
-            enemyData = getCombatantData(combatConfig.enemyName);
+            enemyData = combatConfig.enemy && typeof combatConfig.enemy === 'object'
+                ? combatConfig.enemy
+                : getCombatantData(combatConfig.enemyName);
         } else if (combatConfig.player) {
             if (typeof combatConfig.player === 'string') {
                 playerData = getCombatantData(combatConfig.player);
@@ -87,12 +91,10 @@ export class BattleOrchestrator extends BaseOrchestrator {
             return;
         }
 
-        this.battleState.startBattle(playerData, enemyData, combatConfig.agent || null);
+        this.battleState.startBattle(playerData, enemyData, combatConfig.agent || null, combatConfig.squad || null);
         this.isActive = true;
 
-        console.log('[BattleOrchestrator] Attempting to play battle music for enemy:', enemyData.id);
         if (this.game?.battleAudio) {
-            console.log('[BattleOrchestrator] battleAudio exists, calling playEnemyMusic');
             this.game.battleAudio.playEnemyMusic(enemyData.id);
         } else {
             console.warn('[BattleOrchestrator] battleAudio NOT found!', {
@@ -104,7 +106,7 @@ export class BattleOrchestrator extends BaseOrchestrator {
         this.emit('battleStart', { player: playerData, enemy: enemyData });
 
         if (this.battleController) {
-            this.battleController.startAgentCombat(combatConfig.agent || null, playerData, enemyData);
+            this.battleController.startAgentCombat(combatConfig.agent || null, playerData, enemyData, combatConfig.squad || null);
         }
     }
 
@@ -116,15 +118,6 @@ export class BattleOrchestrator extends BaseOrchestrator {
         if (!this.isActive || !this.battleState.isInCombat()) return;
     }
 
-    selectMove(moveIndex) {
-        if (this.battleController) {
-            this.battleController.useCombatMove(moveIndex);
-        }
-    }
-
-    executePlayerTurn() {
-    }
-
     executeEnemyTurn() {
         if (this.battleController) {
             this.battleController.executeEnemyTurn();
@@ -132,20 +125,18 @@ export class BattleOrchestrator extends BaseOrchestrator {
     }
 
     endBattle(playerWon, resetOnly = false) {
-        console.log('[BattleOrchestrator] endBattle called:', { playerWon, resetOnly });
-
         if (this.combatSystem && this.combatSystem.player && this.gameState) {
-            const playerId = this.combatSystem.player.id;
-            const currentCharge = this.combatSystem.player.fraymotifCharge || 0;
-            if (this.gameState.characters[playerId]) {
-                this.gameState.characters[playerId].fraymotifCharge = Math.min(1000, currentCharge);
-                console.log(`[BattleOrchestrator] Saved fraymotif charge for ${playerId}: ${this.gameState.characters[playerId].fraymotifCharge}`);
+            // Every ally of a squad battle keeps their own charge (the acting pair is only whoever played last).
+            const fighters = this.combatSystem.isSquad ? this.combatSystem.allies : [this.combatSystem.player];
+            for (const fighter of fighters) {
+                if (this.gameState.characters[fighter.id]) {
+                    this.gameState.characters[fighter.id].fraymotifCharge = Math.min(1000, fighter.fraymotifCharge || 0);
+                }
             }
         }
 
         const summary = this.battleState.endBattle({ won: playerWon, escaped: resetOnly });
 
-        console.log('[BattleOrchestrator] Emitting battleEnd event');
         this.emit('battleEnd', { won: playerWon, resetOnly, summary });
         this.isActive = false;
 
@@ -164,43 +155,8 @@ export class BattleOrchestrator extends BaseOrchestrator {
         return this.battleState.isInCombat();
     }
 
-    getCurrentTurn() {
-        return this.battleUI ? this.battleUI.currentPhase : null;
-    }
-
-    getPlayerHealth() {
-        return this.combatSystem && this.combatSystem.player ? this.combatSystem.player.health : 0;
-    }
-
-    getEnemyHealth() {
-        return this.combatSystem && this.combatSystem.enemy ? this.combatSystem.enemy.health : 0;
-    }
-
-    getCombatStats() {
-        return {
-            player: this.combatSystem ? this.combatSystem.player : null,
-            enemy: this.combatSystem ? this.combatSystem.enemy : null
-        };
-    }
-
     getBattleSnapshot() {
         return this.battleState.getBattleSnapshot();
-    }
-
-    showMoveSelection() {
-        if (this.battleUI) {
-            this.battleUI.currentPhase = 'selecting';
-            this.battleUI.render();
-        }
-    }
-
-    updateHealthBars() {
-        if (this.battleUI && this.combatSystem) {
-            this.battleUI.updateCombatData({
-                player: this.combatSystem.player,
-                enemy: this.combatSystem.enemy
-            });
-        }
     }
 
     pause() {

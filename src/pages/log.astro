@@ -1,0 +1,50 @@
+---
+import MSPALayout from '../layouts/MSPALayout.astro';
+import { allPages } from '../utils/pageText';
+
+const canonical = Astro.site ? new URL('/log', Astro.site).toString() : undefined;
+
+// Newest first: the last page of the last chapter at the top
+const rows = allPages().reverse();
+---
+
+<MSPALayout title="Adventure Log" description="Every page of Bards Quest, newest first." canonical={canonical} page={0}>
+  <div class="alog" data-order="newest">
+    <h1 class="alog-title">Adventure Log</h1>
+    <button type="button" class="alog-toggle">View oldest to newest</button>
+    <ol class="alog-list" reversed>
+      {rows.map((row) => (
+        <li class="alog-row">
+          <span class="alog-when">Ch.{row.chapterId} p.{row.page}</span> - <a class="alog-link" href={row.href}>"{row.title}"</a>
+        </li>
+      ))}
+    </ol>
+  </div>
+
+  <script>
+    // Flip the list between newest-first and oldest-first, and remember the choice
+    const root = document.querySelector('.alog');
+    const toggle = document.querySelector('.alog-toggle');
+    const list = document.querySelector('.alog-list');
+
+    if (root && toggle && list) {
+      const setOrder = (order) => {
+        if (root.getAttribute('data-order') !== order) {
+          [...list.children].reverse().forEach((row) => list.appendChild(row));
+        }
+        root.setAttribute('data-order', order);
+        toggle.textContent = order === 'newest' ? 'View oldest to newest' : 'View newest to oldest';
+      };
+
+      toggle.addEventListener('click', () => {
+        const next = root.getAttribute('data-order') === 'newest' ? 'oldest' : 'newest';
+        setOrder(next);
+        try { localStorage.setItem('mspa:logOrder', next); } catch {}
+      });
+
+      let saved = null;
+      try { saved = localStorage.getItem('mspa:logOrder'); } catch {}
+      if (saved === 'oldest') setOrder('oldest');
+    }
+  </script>
+</MSPALayout>

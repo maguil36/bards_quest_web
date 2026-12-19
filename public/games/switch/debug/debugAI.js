@@ -1,5 +1,7 @@
 // debugAI.js: SwitchDebug AI checks: headless guard simulation (real MapAI) and enemy move choice statistics (real pickEnemyMoveIndex).
-import { ENEMY_MOVES } from '../battle/battleCombatData.js';
+import { ENEMY_TYPE_IDS, enemyMoveList } from '../battle/battleCombatData.js';
+import { hasEnemyKit } from '../battle/battleEnemyItems.js';
+import { isBoss } from '../battle/battleBossData.js';
 import { pickEnemyMoveIndex } from '../battle/battleAI.js';
 
 const TICK_MS = 1000 / 60;
@@ -116,6 +118,10 @@ export function createAI(game, core) {
         for (const [kind, k, sign] of picks) {
             const sx = g.x + d[0] * k * sign, sy = g.y + d[1] * k * sign;
             if (!walkable(sx, sy, floor)) continue;
+            // A guard cannot see across an unfilled hole, a gap or a closed gate: such a spot is not in line.
+            let blocked = false;
+            for (let i = 1; i < k * sign; i++) if (!walkable(g.x + d[0] * i * sign, g.y + d[1] * i * sign, floor)) blocked = true;
+            if (blocked) continue;
             spots.push({ kind, x: sx, y: sy, target: gi });
         }
         return spots;
@@ -176,10 +182,135 @@ export function createAI(game, core) {
         return game.rooms.filter((f) => game.agents.some((a) => a.floor === f.id)).map((f) => runGuardSim({ ...opts, floor: f.id }));
     }
 
+    // Item kits (battleEnemyItems.js, battleEnemyAI.js) are rule-driven, so their shares are not aiWeight shares. Each
+    // scenario sets up a battler state and calls the real pickEnemyMoveIndex n times; the checks are the rules of the design
+    // doc, and that every item of the kit is chosen in at least one scenario.
+    function runKitAIChoices({ enemy, n, seed }) {
+        const t0 = Date.now();
+        const moves = enemyMoveList(enemy);
+        const cs = game.combatSystem;
+        const rec = { name: `aichoice:${enemy}`, ok: true, ms: 0, n, problems: [], scenarios: [], errors: [], cspViolations: [] };
+        const chosen = new Set();
+        core.seed(seed);
+        try {
+            // scen(label, enemy hp, player hp, setup, expected item id or null, forbidden item ids)
+            // reset(e) (optional) runs before each pick: a pick that sets state (lastPick, dogPhase) is judged on the scenario's state.
+            const scen = (label, ehp, php, setup, expect, forbid = [], reset = null) => {
+                const e = cs.initBattler(false, null, { id: enemy, name: enemy });
+                const p = cs.initBattler(true, 'opal');
+                if (isBoss(enemy)) cs.initBoss(e);
+                e.hp = Math.max(1, Math.round(e.maxHp * ehp));
+                p.hp = Math.max(1, Math.round(p.maxHp * php));
+                const mates = [];
+                e.group = () => ({ allies: [p], enemies: [e, ...mates] });
+                if (setup) setup(e, p, mates);
+                const counts = {};
+                for (let i = 0; i < n; i++) {
+                    if (reset) reset(e);
+                    const m = e.moves[pickEnemyMoveIndex(e, p)];
+                    counts[m.itemId] = (counts[m.itemId] || 0) + 1;
+                    chosen.add(m.itemId);
+                }
+                const top = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+                rec.scenarios.push({ label, moves: top.map(([id, c]) => ({ name: moves.find(m => m.itemId === id).name, share: Math.round(c / n * 1000) / 10 })) });
+                if (expect && (counts[expect] || 0) < n) rec.problems.push(`${label}: expected ${expect} every time, got ${JSON.stringify(counts)}`);
+                for (const f of forbid) if (counts[f]) rec.problems.push(`${label}: ${f} must not be chosen (${counts[f]}x)`);
+            };
+            const withItems = (e, items) => { e.itemUses = {}; e.itemTotal = 0; items.forEach(id => { e.itemUses[id] = (e.itemUses[id] || 0) + 1; e.itemTotal++; }); e.lastItem = items[items.length - 1] || null; };
+            if (enemy === 'derseGuard') {
+                scen('alone, full HP', 1, 1, null, null, ['shield']);
+                scen('alone, 25% HP', 0.25, 1, null, 'shield');
+                scen('alone, 25% HP, Shield up', 0.25, 1, (e) => { e.statusEffects.shield = { turnsLeft: 2, reduction: 0.4 }; }, 'baton', ['shield']);
+                scen('alone, 25% HP, shielded last round', 0.25, 1, (e) => withItems(e, ['shield']), 'baton', ['shield']);
+                scen('ally hurt (50%)', 1, 1, (e, p, mates) => { mates.push({ hp: 150, maxHp: 450, stages: {}, statusEffects: {} }); }, 'shield');
+            } else if (enemy === 'derseAgent') {
+                scen('opening', 1, 1, null, 'flashlight');
+                scen('opening, target accuracy already down', 1, 1, (e, p) => { p.stages.accuracy = -1; }, null, ['flashlight']);
+                scen('after the opening, healthy target', 1, 1, (e) => withItems(e, ['flashlight']), null, ['flashlight', 'knife']);
+                scen('after the opening, target 20%', 1, 0.2, (e) => withItems(e, ['flashlight']), 'knife');
+                scen('aimed (after Scope)', 1, 1, (e) => { withItems(e, ['flashlight', 'scope']); e.statusEffects.aim = {}; }, 'pistol');
+            } else if (enemy === 'cd') {
+                // Courtyard Droll (battleBossAI.js cdItem): a raised stat on Tyson brings the Crook; the Hat leaves DEF at +2 alone;
+                // one C4 and one Time Bomb pending at a time; the Golf Club cools him off for a turn.
+                const ph = (k) => (e) => { e.bossPhase = k; cs.setBossMoves(e); };
+                const both = (...fns) => (e, pl, mates) => fns.forEach(f => f(e, pl, mates));
+                scen('phase 1, Tyson has a raised stage', 1, 1, both(ph(1), (e, pl) => { pl.stages.attack = 1; }), 'crook');
+                scen('phase 1, DEF already +2', 1, 1, both(ph(1), (e) => { e.stages.defense = 2; }), null, ['hat']);
+                scen('phase 2, C4 pending', 1, 1, both(ph(2), (e) => { e.bombPending = true; }), null, ['c4']);
+                scen('phase 2, Time Bomb pending', 1, 1, both(ph(2), (e) => { e.timeBombPending = true; }), null, ['timeBomb']);
+                scen('phase 1, DEF at 0: the Hat is one of the choices', 1, 1, ph(1), null, []);
+                scen('phase 2, below 45%, Gummy Bears left', 0.4, 1, ph(2), 'gummy', []);
+                scen('phase 3, cooling off (Golf Club)', 0.2, 1, both(ph(3), (e) => { e.cooling = true; }), 'golf');
+                scen('phase 3, normal turn', 0.2, 1, ph(3), null, ['umbrella', 'hat', 'billyClub']);
+            } else if (enemy === 'hb') {
+                // Hegemonic Brute (battleBossAI.js hbItem): the Spare Hat at DEF -2; Wax Lips below 45%; Red Cheeks once per phase;
+                // phase 2 the charge (the windup) is the item already charging. Phase 3 is the escalating strikes (no pick here).
+                const ph = (k) => (e) => { e.bossPhase = k; cs.setBossMoves(e); };
+                const both = (...fns) => (e, pl, mates) => fns.forEach(f => f(e, pl, mates));
+                scen('phase 1, DEF at -2: Spare Hat', 0.9, 1, both(ph(1), (e) => { e.stages.defense = -2; }), 'spareHat');
+                scen('phase 1, 40% HP: Wax Lips', 0.4, 1, ph(1), 'waxLips');
+                scen('phase 1, healthy: no Hat, no Lips', 0.9, 1, ph(1), null, ['spareHat', 'waxLips']);
+                scen('phase 2, Red Cheeks not yet used', 0.5, 1, ph(2), 'redCheeks', [], (e) => { e.cheeksPhase = 0; });
+                scen('phase 2, 40% HP: Wax Lips', 0.4, 1, both(ph(2), (e) => { e.cheeksPhase = 2; }), 'waxLips');
+                // Phase 3: the strike picks (battleBossAI.js pickStrikeItem), one per strike.
+                scen('phase 3, the strike picks', 0.2, 1, ph(3), null, []);
+                scen('phase 2, the charge (TV Antenna charging)', 0.5, 1, both(ph(2), (e) => { e.charging = { itemId: 'antenna', target: null }; }), 'antenna');
+                scen('phase 2, healthy, Red Cheeks used: the attacks', 0.8, 1, both(ph(2), (e) => { e.cheeksPhase = 2; }), null, ['redCheeks', 'waxLips'], (e) => { e.cheeksPhase = 2; });
+            } else if (enemy === 'dd') {
+                // Draconian Dignitary (battleBossAI.js ddItem): the Spare Suit at two lowered stages; the Cuestick every fourth turn
+                // of phase 1 or when no minion is left; the Machine Gun first in phase 3 and for its turns after that.
+                const ph = (k) => (e) => { e.bossPhase = k; cs.setBossMoves(e); };
+                const both = (...fns) => (e, pl, mates) => fns.forEach(f => f(e, pl, mates));
+                const minion = (e, pl, mates) => mates.push({ hp: 100, maxHp: 100, stages: {}, statusEffects: {} });
+                scen('phase 1, no minion left: Cuestick', 1, 1, ph(1), 'cuestick');
+                scen('phase 1, with a minion: Ladies or Radio', 1, 1, both(ph(1), minion), null, ['cuestick', 'spareSuit']);
+                scen('phase 1, two lowered stages: Spare Suit', 1, 1, both(ph(1), minion, (e) => { e.stages.attack = -1; e.stages.defense = -1; }), 'spareSuit');
+                scen('phase 2, 40% HP: Swedish Fish', 0.4, 1, ph(2), 'fish');
+                scen('phase 2, healthy: Sniper, Pistol or Cuestick', 0.8, 1, ph(2), null, ['ladies', 'radio', 'machineGun']);
+                scen('phase 3, the Machine Gun starts the phase', 0.2, 1, ph(3), 'machineGun');
+                scen('phase 3, the Machine Gun is firing', 0.2, 1, both(ph(3), (e) => { e.sprayStarted = true; e.sprayLeft = 1; }), 'machineGun');
+                scen('phase 3, after it, the last was the Cuestick', 0.2, 1, both(ph(3), (e) => { e.sprayStarted = true; e.lastPick = 'cuestick'; }), null, ['cuestick'], (e) => { e.lastPick = 'cuestick'; });
+            } else if (enemy === 'ss') {
+                // Jack Noir: phase 1 Switchblade 3 : Wit 1 (one Scotty Dog below 70%); phase 2 the stance his read of the player's
+                // last three actions calls for (70%), one Scotty Dog below 45%; phase 3 the Hitcher.
+                const ph = (k) => (e) => { e.bossPhase = k; cs.setBossMoves(e); };
+                const both = (...fns) => (e, pl, mates) => fns.forEach(f => f(e, pl, mates));
+                scen('phase 1, healthy', 1, 1, ph(1), null, ['scotty']);
+                scen('phase 1, below 70%, a Dog left', 0.6, 1, ph(1), 'scotty', [], (e) => { e.dogPhase = undefined; });
+                const readRazor = (label, hist, lo, hi) => {
+                    scen(label, 0.8, 1, both(ph(2), (e) => { e.playerHistory = hist; }), null, ['scotty']);
+                    const sc = rec.scenarios[rec.scenarios.length - 1];
+                    const razor = sc.moves.find(m => m.name === "Occam's Razor");
+                    const share = razor ? razor.share : 0;
+                    if (share < lo || share > hi) rec.problems.push(`${label}: Occam's Razor ${share}% (expected ${lo}-${hi}%)`);
+                };
+                readRazor('phase 2, the read is damage (3 of 3)', ['damage', 'damage', 'damage'], 60, 80);
+                readRazor('phase 2, the read is other (3 of 3)', ['other', 'other', 'other'], 0, 40);
+                readRazor('phase 2, no record (default damage)', [], 60, 80);
+                scen('phase 2, below 45%, a Dog left', 0.4, 1, ph(2), 'scotty', [], (e) => { e.dogPhase = undefined; });
+                scen('phase 3, the Hitcher', 0.2, 1, ph(3), 'hitcher', []);
+            } else if (enemy === 'derseArchagent') {
+                scen('opening', 1, 1, null, 'poisonGas');
+                scen('poisoned already, 40% HP', 0.4, 1, (e) => withItems(e, ['poisonGas']), 'smokeGrenade');
+                scen('poisoned already, healthy target, smoke up', 1, 1, (e, p) => { withItems(e, ['poisonGas']); p.statusEffects.smoke = { turnsLeft: 2 }; }, 'bastardSword', ['smokeGrenade']);
+                scen('target at 50%', 1, 0.5, (e) => withItems(e, ['poisonGas']), 'tommyGun');
+            }
+            const missing = moves.filter(m => !chosen.has(m.itemId)).map(m => m.name);
+            if (missing.length) rec.problems.push(`never chosen in any scenario: ${missing.join(', ')}`);
+        } catch (e) {
+            rec.problems.push(`exception: ${e.message}`);
+        } finally { core.seed(null); }
+        rec.note = rec.scenarios.map(sc => `${sc.label}: ${sc.moves.map(m => `${m.name} ${m.share}%`).join(', ')}`).join(' | ');
+        rec.ok = rec.problems.length === 0;
+        rec.ms = Date.now() - t0;
+        return rec;
+    }
+
     // Calls the real pickEnemyMoveIndex n times per scenario and reports how often each move was chosen.
     function runAIChoices({ enemy = 'derseAgent', n = 2000, seed = 7 } = {}) {
+        if (hasEnemyKit(enemy)) return runKitAIChoices({ enemy, n, seed });
         const t0 = Date.now();
-        const moves = ENEMY_MOVES[enemy];
+        const moves = enemyMoveList(enemy);
         if (!moves) throw new Error(`unknown enemy '${enemy}'`);
         const cs = game.combatSystem;
         const rec = { name: `aichoice:${enemy}`, ok: true, ms: 0, n, problems: [], scenarios: [], errors: [], cspViolations: [] };
@@ -231,7 +362,7 @@ export function createAI(game, core) {
     }
 
     function runAllAIChoices(opts = {}) {
-        return Object.keys(ENEMY_MOVES).map((enemy) => runAIChoices({ ...opts, enemy }));
+        return ENEMY_TYPE_IDS.map((enemy) => runAIChoices({ ...opts, enemy }));
     }
 
     return { runGuardSim, runGuardSimAll, runAIChoices, runAllAIChoices };

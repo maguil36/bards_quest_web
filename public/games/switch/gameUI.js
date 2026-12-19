@@ -27,7 +27,7 @@ export const gameUIMethods = {
         return !!(this.showingDialogue || this.inCombat || this.inMiniGame || this.logicPuzzle?.active ||
             this.miniGame?.active || this.isGlitching || this.isGameRunning === false ||
             document.getElementById('endingOverlay') || document.getElementById('endingCard') ||
-            ['settingsModal', 'characterStatsModal', 'questLogModal', 'combatUI'].some(open));
+            ['settingsModal', 'characterStatsModal', 'questLogModal', 'alchemizerModal', 'combatUI'].some(open));
     },
 
     syncChrome() {
@@ -43,6 +43,12 @@ export const gameUIMethods = {
         if (this.characterStatsUI) {
             this.characterStatsUI.updateStatsModal();
         }
+    },
+
+    // The HUD button is only offered while Isabela plays (G does the same thing).
+    updateAlchemizerButton() {
+        const btn = document.getElementById('alchemizerButton');
+        if (btn) btn.hidden = this.gameState.getCurrentCharacter().id !== 'isabela';
     },
 
     updateInventoryUI() {
@@ -143,21 +149,23 @@ export const gameUIMethods = {
                 });
 
                 optionElement.addEventListener('click', () => {
-                    const optionId = optionElement.getAttribute('data-option-id');
-                    this.dialogueManager.selectMenuOption(optionId);
-
-                    const interactionMenu = document.getElementById('interactionMenu');
-                    if (interactionMenu) {
-                        interactionMenu.style.display = 'none';
-                    }
-
-                    if (!this.dialogueManager.showingMenu && !this.dialogueManager.isActive) {
-                        this.closeDialogue();
-                    } else if (this.dialogueManager.isActive && !this.dialogueManager.showingMenu) {
-                        this.showDialogueUI();
-                    }
+                    this.dialogueManager.selectedMenuOption = idx;
+                    this.confirmInteractionMenu();
                 });
             }
         });
+    },
+
+    // Runs the selected interaction-menu option. SPACE and a mouse click both come here, so a click that ends the
+    // conversation (Stop talking to them, a refused switch...) also ends it in the dialogue orchestrator, which puts
+    // the game back in map mode. Closing only the UI left the game in dialogue mode: no movement, no menu.
+    confirmInteractionMenu() {
+        const dialogue = this.gameOrchestrator.dialogueOrchestrator;
+        dialogue.confirmMenuSelection();
+        if (!this.dialogueManager.showingMenu && !this.dialogueManager.isActive) {
+            dialogue.endDialogue();
+        } else if (this.dialogueManager.isActive && !this.dialogueManager.showingMenu) {
+            this.showDialogueUI();
+        }
     }
 };

@@ -66,7 +66,7 @@ export const gristIconPaths: Record<GristType, string> = {
   'Sulfur': '/images/blood/Sulfur.webp',
   'Tar': '/images/blood/Tar.webp',
   'Uranium': '/images/blood/Uranium.webp',
-  'Zillium': '/images/blood/Zillion.webp'
+  'Zillium': '/images/blood/Zillium.webp'
 };
 
 export interface GristDelta {

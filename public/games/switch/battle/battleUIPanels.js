@@ -1,35 +1,28 @@
-// battleUIPanels.js: battle field (sprites, HP bars, vitals) and the action panel (main strife menu with its option art).
+// battleUIPanels.js: battle field (sprites, HEALTH VIAL gauges) and the action panel (main strife menu with its option art).
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 // Static styling lives in css/switch-battle.css. Values that change (HP widths, colours) are set with CSSOM in battleUI.js.
 
 import { escapeHtml } from './battleUIShared.js';
+import { spriteUrl } from './battleUIParty.js';
+import { vialMarkup } from './battleVial.js';
 
 export const panelMethods = {
   renderBattleField(player, enemy) {
+    // A squad battle draws every combatant (battleUIParty.js); a 1 vs 1 keeps the two-sprite stage below, unchanged.
+    if (this.squadView) return this.renderSquadField();
     return `
       <div class="battlefield">
         <!-- Enemy sprite and HP panel -->
         <div class="enemy-sprite-container">
           <div class="enemy-sprite">
-            <img src="/games/switch/images/battleUI/battle_sprites/${enemy.id}_idle_0.png" alt="Enemy" class="battle-sprite-img">
+            <img src="${spriteUrl(enemy.id)}" alt="Enemy" class="battle-sprite-img">
           </div>
         </div>
 
         <div class="enemy-panel">
           ${this.renderBattlerBadges(enemy, 'enemy')}
           <div class="enemy-info-box">
-            <div class="hp-wrap hp-wrap-enemy">
-              <div class="hp-bar-container">
-                <div class="hp-bar">
-                  <div class="hp-track">
-                    <div class="hp-lost"></div>
-                    <div class="hp-current"></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div id="enemy-health-vital" class="hp-vital hp-vital-enemy">HEALTH VITAL</div>
+            <div class="hp-wrap hp-wrap-enemy">${vialMarkup()}</div>
           </div>
         </div>
 
@@ -42,21 +35,29 @@ export const panelMethods = {
 
         <div class="player-panel">
           ${this.renderBattlerBadges(player, 'player')}
-          <div class="hp-wrap hp-wrap-player">
-            <div class="hp-bar-container">
-              <div class="hp-bar">
-                <div class="hp-track">
-                  <div class="hp-lost hp-animated"></div>
-                  <div class="hp-current hp-animated"></div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div id="player-health-vital" class="hp-vital hp-vital-player">HEALTH VITAL</div>
+          <div class="hp-wrap hp-wrap-player">${vialMarkup()}</div>
         </div>
       </div>
     `;
+  },
+
+  // Lifts each 1 vs 1 HEALTH VIAL to just over its battler's head: the sprite box's height (its image may still be loading, so
+  // again on load). A squad stage places its vials in CSS (switch-battle-party.css).
+  placeSoloPanels() {
+    if (this.squadView || !this.container) return;
+    for (const side of ['player', 'enemy']) {
+      const box = this.container.querySelector(`.${side}-sprite-container`);
+      const panel = this.container.querySelector(`.${side}-panel`);
+      const img = box && box.querySelector('img');
+      if (!panel || !img) continue;
+      const place = () => {
+        if (!panel.isConnected) return;
+        const h = box.offsetHeight;
+        if (h > 40) panel.style.bottom = `${20 + h + 2}px`; // the container's own 20 px, then 2 px of air
+      };
+      if (img.complete) place();
+      else img.addEventListener('load', place, { once: true });
+    }
   },
 
   renderActionPanel(player, aspectColor) {
@@ -64,6 +65,10 @@ export const panelMethods = {
       return this.renderMainMenu(aspectColor);
     } else if (this.currentPhase === 'fraymotif') {
       return this.renderFragmotifSelection(player, aspectColor);
+    } else if (this.currentPhase === 'potion') {
+      return this.renderPotionSelection(player);
+    } else if (this.currentPhase === 'alternate') {
+      return this.renderAlternateSelection();
     } else if (this.currentPhase === 'animating') {
       return this.renderBattleLog();
     }
@@ -73,7 +78,8 @@ export const panelMethods = {
 
   // Strife options as art buttons. The ANTHEM (fraymotif) option is drawn with a charge fill (clip-path).
   renderMainMenu(aspectColor) {
-    const characterId = this.gameState.getCurrentCharacter().id;
+    // The commanded ally (in a 1 vs 1 battle that is the character you play).
+    const characterId = this.combatData?.player?.id || this.gameState.getCurrentCharacter().id;
     const strifeOptions = window.STRIFE_OPTIONS[characterId] || window.STRIFE_OPTIONS.opal;
 
     const buttons = strifeOptions.map(option => ({
@@ -129,9 +135,7 @@ export const panelMethods = {
 
     return `
       <div class="actions">
-        ${buttons.map(btn => `
-          <button class="action-button" data-action="${btn.id}" data-tooltip="${escapeHtml(btn.description || '')}"></button>
-        `).join('')}
+        ${buttons.map(btn => `<button class="action-button" data-action="${btn.id}" data-tooltip="${escapeHtml(btn.description || '')}"></button>`).join('')}
       </div>
     `;
   }

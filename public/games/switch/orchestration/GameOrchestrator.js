@@ -3,7 +3,10 @@ import { BaseOrchestrator } from './BaseOrchestrator.js';
 import { MapOrchestrator } from '../map/MapOrchestrator.js';
 import { BattleOrchestrator } from '../battle/BattleOrchestrator.js';
 import { DialogueOrchestrator } from '../dialogue/DialogueOrchestrator.js';
-import { CHARACTER_STATS } from '../battle/battleCombatData.js';
+import { CHARACTER_STATS, getCombatantData } from '../battle/battleCombatData.js';
+import { pickBattleAllies, squadFightData } from '../battle/battleSquad.js';
+import { isBoss, bossPartyScale, BOSS_DEFS } from '../battle/battleBossData.js';
+import { SYLLADEX_ITEMS } from '../map/sylladex/items.js';
 import { debugLog } from '../constants.js';
 
 const BOSS_TYPES = ['dd', 'ss', 'hb', 'cd'];
@@ -93,6 +96,9 @@ export class GameOrchestrator extends BaseOrchestrator {
             return;
         }
 
+        // The Alchemizer window and the "Which axe?" list pause the map (guards included), so nothing can spot the player while one is open.
+        if (this.currentMode === 'map' && (this.game.alchemizerUI?.isOpen() || this.dialogueOrchestrator.axePickUI?.isOpen())) return;
+
         if (this.currentMode === 'map' && !this.game.inCombat && (!this.game.showingDialogue || this.game.isEncounterDialogue)) {
             this.mapOrchestrator.update(deltaTime);
         } else if (this.currentMode === 'battle' && this.game.inCombat) {
@@ -153,11 +159,32 @@ export class GameOrchestrator extends BaseOrchestrator {
             this.game.gameState.bossesEntered[enemyName] = true;
         }
 
+        // Followers on this floor within 6 tiles join (battle/battleSquad.js); the guard's `squad` fights beside it.
+        // A restored fight keeps the allies and squad it was saved with.
+        // A solo guard (Jack Noir) fights alone: no followers join, and nothing is restored from a save.
+        const allyIds = agent.solo ? [] : (isRestore && Array.isArray(pc.allyIds) ? pc.allyIds : pickBattleAllies(this.game));
+        const fight = squadFightData([enemyName, ...(agent.squad || [])], getCombatantData, agent.squadHp, agent.leaderHp);
+        // A boss's HP follows the party's size (battleBossData.js BOSS_PARTY_HP); a restored fight keeps the saved HP.
+        const partyScale = !isRestore && isBoss(enemyName) ? bossPartyScale(enemyName, allyIds.length + 1) : 1;
+        if (fight[0] && partyScale !== 1) { fight[0].health = Math.round(fight[0].health * partyScale); fight[0].maxHealth = Math.round(fight[0].maxHealth * partyScale); }
+        const squadEnemies = fight.slice(1);
+        if (isRestore && Array.isArray(pc.squadEnemies)) {
+            squadEnemies.forEach((data, i) => {
+                const saved = pc.squadEnemies[i];
+                if (saved && saved.id === data.id) { data.health = saved.hp; data.maxHealth = saved.maxHp; }
+            });
+        }
+        // The map guard's own HP is scaled with its squad (a restored fight keeps the saved HP).
+        const guardScaled = !isRestore && (squadEnemies.length || agent.leaderHp !== 1 || partyScale !== 1) && fight[0]
+            ? { id: enemyName, name: fight[0].name, health: fight[0].health, maxHealth: fight[0].maxHealth } : null;
+
         this.battleOrchestrator.startBattle({
+            squad: allyIds.length || squadEnemies.length ? { allyIds, enemies: squadEnemies } : null,
             playerName: currentChar.id,
             playerLevel: this.game.gameState.levels[currentChar.id] || 100,
             enemyName: enemyName,
             agent: agent,
+            ...(guardScaled ? { enemy: guardScaled } : {}),
             ...(isRestore && pc.enemyHp != null ? {
                 enemy: {
                     id: enemyName,
@@ -168,7 +195,9 @@ export class GameOrchestrator extends BaseOrchestrator {
             } : {})
         });
 
-        if (!isRestore) {
+        // A spire sentry fight is never saved (the sentry is not saved either), so a reload mid-fight just reposts it.
+        this.game.battleVsSentry = !!agent.sentry;
+        if (!isRestore && !agent.sentry) {
             this.game.gameState.pendingCombat = {
                 agentKey: `${agent.spawnX}_${agent.spawnY}`,
                 enemyId: enemyName,
@@ -277,8 +306,19 @@ export class GameOrchestrator extends BaseOrchestrator {
 
     onCombatEnded(result) {
         const { won, resetOnly, summary } = result;
+        const sentryFight = !!this.game.battleVsSentry;
+        this.game.battleVsSentry = false;
+        let gristText = '';
 
         if (won && !resetOnly) {
+            // A guard's drop (gameState.dropGuardItem, on its first win): the line shows at the guard's tile.
+            const drop = this.game.gameState.lastDrop;
+            if (drop) {
+                this.game.gameState.lastDrop = null;
+                const name = BOSS_DEFS[drop.boss]?.name || drop.boss;
+                const itemName = SYLLADEX_ITEMS[drop.item]?.name || drop.item;
+                this.game.showFloatingText?.(drop.px, drop.py - 20, `${name} dropped the ${itemName}!`, '#e0b060');
+            }
             if (this.game.currentAgentInCombat) {
                 // Keyed by spawn point, as game.js and gameState.defeatAgent expect. Transient walkers aren't saved.
                 const agent = this.game.currentAgentInCombat;
@@ -291,13 +331,17 @@ export class GameOrchestrator extends BaseOrchestrator {
                 this.game.currentAgentInCombat.alerted = false;
             }
 
-            if (summary && summary.enemy && summary.playerCharacter) {
+            // A sentry comes back every time, so beating one pays no XP, counts for no quest and drops nothing.
+            if (!sentryFight && summary && summary.enemy && summary.playerCharacter) {
                 const enemyId = summary.enemy.id;
                 const playerId = summary.playerCharacter.id;
                 const enemyStats = CHARACTER_STATS[enemyId];
 
-                if (enemyStats && enemyStats.xpDrop) {
-                    this.awardXP(playerId, enemyStats.xpDrop);
+                // A squad fight pays the XP of every enemy in it, to you and to each ally who fought.
+                const xpTotal = this.battleXp(summary);
+                if (xpTotal > 0) {
+                    this.awardXP(playerId, xpTotal);
+                    (summary.squad?.allyIds || []).forEach(id => this.awardXP(id, xpTotal));
                 }
 
                 if (this.game.questLogic) {
@@ -327,6 +371,7 @@ export class GameOrchestrator extends BaseOrchestrator {
                 }
             }
 
+            gristText = sentryFight ? '' : this.game.gameState.battleGristDrop(BOSS_TYPES.includes(summary?.enemy?.id));
             this.game.gameState.save();
         }
 
@@ -343,15 +388,30 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.switchToMapMode();
 
         if (won && !resetOnly) {
-            const xp = CHARACTER_STATS[summary?.enemy?.id]?.xpDrop;
+            // A character at the level cap (100) gains no XP, so the popup says "Victory!" like a sentry fight.
+            const gs = this.game.gameState;
+            const maxed = (gs?.levels?.[gs?.currentCharacter] || 1) >= 100;
+            const xp = sentryFight || maxed ? 0 : this.battleXp(summary);
+            if (gristText) this.game.showFloatingText(
+                this.game.player.x + this.game.player.width / 2,
+                this.game.player.y - 44,
+                gristText,
+                '#d85221'
+            );
             this.game.showFloatingText(
                 this.game.player.x + this.game.player.width / 2,
                 this.game.player.y - 24,
-                xp ? `Victory! +${xp.toLocaleString()} XP` : 'Victory!',
+                xp ? `+${xp.toLocaleString()} XP` : 'Victory!',
                 '#FFD700'
             );
         }
         this.emit('combatEnded', { won, resetOnly });
+    }
+
+    // The XP a won battle pays: the guard's drop plus the drop of every enemy of its squad.
+    battleXp(summary) {
+        const drop = (e) => CHARACTER_STATS[e?.id]?.xpDrop || 0;
+        return drop(summary?.enemy) + (summary?.squad?.enemies || []).reduce((sum, e) => sum + drop(e), 0);
     }
 
     awardXP(characterId, xpAmount) {

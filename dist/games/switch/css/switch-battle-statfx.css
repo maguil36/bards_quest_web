@@ -1,0 +1,120 @@
+/* switch-battle-statfx.css: the stat raise / lower effect on a battle sprite (battle/battleStatFx.js). 24 frames of 40 ms, all
+   step-end like the strife flash. Up is blue, down is purple (the stat chips' colours). The overlay (.stat-fx) is the sprite box,
+   cut to the sprite's silhouette by a mask set with CSSOM; inside it a colour flash (.stat-fx-tint) and a chevron stream
+   (.stat-fx-chev: a flat colour cut to a chevron tile, the tile scrolling up or down). The sprite image itself gets a coloured
+   pixel outline that flickers, and a hop (up) or squash (down). */
+
+.stat-fx-host { position: relative; }
+
+.stat-fx {
+  --stat-c: #42a5f5;
+  --stat-hi: #bbdefb;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+}
+.stat-fx-down { --stat-c: #ab47bc; --stat-hi: #e1bee7; }
+.stat-fx, .stat-fx * { transition: none; }
+
+/* ---- The colour flash: two quick flashes, then a faint wash (only the leading direction flashes) ---- */
+.stat-fx-tint {
+  position: absolute;
+  inset: 0;
+  background: var(--stat-hi);
+  opacity: 0;
+}
+.stat-fx-lead .stat-fx-tint { animation: stat-tint 960ms step-end forwards; }
+.stat-fx-down.stat-fx-lead .stat-fx-tint { background: #4a148c; }
+@keyframes stat-tint {
+  0%      { opacity: 0; }
+  4.17%   { opacity: 0.5; }
+  8.33%   { opacity: 0; }
+  12.5%   { opacity: 0.4; }
+  16.67%  { opacity: 0; }
+}
+
+/* ---- The chevron band: three rows of chevrons (a 16x40 tile repeated across) sweep over the sprite, up for a raise and down
+   for a drop, in 40 ms steps: 1 sweep for 1 stage, 2 for 2, 3 for 3 or more (each faster) ---- */
+.stat-fx-chev {
+  position: absolute;
+  inset: 0;
+  background: var(--stat-c);
+  opacity: 0.8;
+  mask-size: 16px 40px;
+  -webkit-mask-size: 16px 40px;
+  mask-repeat: repeat-x;
+  -webkit-mask-repeat: repeat-x;
+  mask-position: 0 -40px;
+  -webkit-mask-position: 0 -40px;
+}
+.stat-fx-up .stat-fx-chev {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='40' shape-rendering='crispEdges'%3E%3Cpath d='M2 11 8 5 14 11 M2 23 8 17 14 23 M2 35 8 29 14 35' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='40' shape-rendering='crispEdges'%3E%3Cpath d='M2 11 8 5 14 11 M2 23 8 17 14 23 M2 35 8 29 14 35' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E");
+  animation: stat-sweep-up 960ms steps(24, end) 1 forwards;
+}
+.stat-fx-down .stat-fx-chev {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='40' shape-rendering='crispEdges'%3E%3Cpath d='M2 5 8 11 14 5 M2 17 8 23 14 17 M2 29 8 35 14 29' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E");
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='40' shape-rendering='crispEdges'%3E%3Cpath d='M2 5 8 11 14 5 M2 17 8 23 14 17 M2 29 8 35 14 29' fill='none' stroke='%23000' stroke-width='3'/%3E%3C/svg%3E");
+  animation: stat-sweep-down 960ms steps(24, end) 1 forwards;
+}
+.stat-fx-x2 .stat-fx-chev { animation-duration: 480ms; animation-timing-function: steps(12, end); animation-iteration-count: 2; }
+.stat-fx-x3 .stat-fx-chev { animation-duration: 320ms; animation-timing-function: steps(8, end); animation-iteration-count: 3; }
+
+@keyframes stat-sweep-up {
+  from { mask-position: 0 calc(100% + 40px); -webkit-mask-position: 0 calc(100% + 40px); }
+  to   { mask-position: 0 -40px; -webkit-mask-position: 0 -40px; }
+}
+@keyframes stat-sweep-down {
+  from { mask-position: 0 -40px; -webkit-mask-position: 0 -40px; }
+  to   { mask-position: 0 calc(100% + 40px); -webkit-mask-position: 0 calc(100% + 40px); }
+}
+
+/* ---- The sprite: a 2 px outline in the colour that flickers, and a hop (up) or a squash (down) ---- */
+.battle-sprite-img.stat-fx-img-up,
+.battle-sprite-img.stat-fx-img-down { transform-origin: 50% 100%; }
+.battle-sprite-img.stat-fx-img-up {
+  animation: stat-outline-up 960ms step-end forwards, stat-hop 960ms step-end forwards;
+}
+.battle-sprite-img.stat-fx-img-down {
+  animation: stat-outline-down 960ms step-end forwards, stat-squash 960ms step-end forwards;
+}
+@keyframes stat-outline-up {
+  0%, 12.5%, 25%, 91.67%, 100% { filter: none; }
+  4.17%, 16.67%, 29.17% {
+    filter: drop-shadow(2px 0 0 #42a5f5) drop-shadow(-2px 0 0 #42a5f5) drop-shadow(0 2px 0 #42a5f5) drop-shadow(0 -2px 0 #42a5f5);
+  }
+}
+@keyframes stat-outline-down {
+  0%, 12.5%, 25%, 91.67%, 100% { filter: none; }
+  4.17%, 16.67%, 29.17% {
+    filter: drop-shadow(2px 0 0 #ab47bc) drop-shadow(-2px 0 0 #ab47bc) drop-shadow(0 2px 0 #ab47bc) drop-shadow(0 -2px 0 #ab47bc);
+  }
+}
+@keyframes stat-hop {
+  0%      { transform: none; }
+  4.17%   { transform: translateY(-3px); }
+  8.33%   { transform: translateY(-6px) scaleY(1.03); }
+  12.5%   { transform: translateY(-4px); }
+  16.67%  { transform: translateY(-1px); }
+  20.83%  { transform: none; }
+}
+@keyframes stat-squash {
+  0%      { transform: none; }
+  4.17%   { transform: translateY(2px) scale(1.03, 0.94); }
+  8.33%   { transform: translateY(3px) scale(1.04, 0.92); }
+  12.5%   { transform: translateY(2px) scale(1.02, 0.96); }
+  20.83%  { transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-fx-up .stat-fx-chev,
+  .stat-fx-down .stat-fx-chev { animation: none; mask-position: 0 50%; -webkit-mask-position: 0 50%; opacity: 0.5; }
+  .stat-fx-lead .stat-fx-tint { animation: stat-tint 400ms step-end forwards; }
+  .battle-sprite-img.stat-fx-img-up,
+  .battle-sprite-img.stat-fx-img-down { animation: none; }
+}

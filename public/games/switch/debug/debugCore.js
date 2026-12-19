@@ -1,6 +1,8 @@
 // debugCore.js: SwitchDebug map and state tools (teleport, switching, unlocks, quests, items, god, seed, clock) on the game's real objects.
 import { CHARACTERS } from '../map/mapCharacters.js';
+import { GRIST_TYPES, GRIST_CAP, GRIST_CACHES, GRIST_PLAYERS, POTION_IDS, POTION_MAX, gristLimit } from '../map/mapGrist.js';
 import { CHARACTER_QUESTS } from '../map/mapQuestData.js';
+import { HAND_SIZE } from '../map/sylladex/modi.js';
 import { GAME_CONSTANTS } from '../constants.js';
 import { sleep, frames, pollUntil, mulberry32 } from './debugUtil.js';
 
@@ -101,7 +103,7 @@ export function createCore(game) {
             const from = game.currentFloor;
             game.setCurrentFloor(floor);
             if (from === floor) game.mapInteractions.snapCamera();
-            else game.floorBanner = { label: floor.label, name: floor.name, t: 0, duration: GAME_CONSTANTS.FLOOR_BANNER_MS };
+            else game.floorBanner = { name: floor.name, t: 0, duration: GAME_CONSTANTS.FLOOR_BANNER_MS };
             gs.characterPositions[gs.currentCharacter] = { x: p.x, y: p.y };
             gs.save();
             await frames(2);
@@ -175,11 +177,105 @@ export function createCore(game) {
             return ok;
         },
 
-        setGrist(n) {
-            gs.grist = Math.max(0, Math.floor(n));
+        // Sets one of the 21 grist types (id such as build, ruby, zillium; see GRIST_TYPES in mapGrist.js) in a player's
+        // cache to n, clamped to 0..that player's limit (default: the current character).
+        setGrist(n, type = 'build', charId = gs.currentCharacter) {
+            if (!GRIST_TYPES.some((t) => t.id === type)) return `Unknown grist type: ${type}`;
+            if (!GRIST_PLAYERS.includes(charId)) return `Unknown player: ${charId}`;
+            gs.grist[charId][type] = Math.max(0, Math.min(gristLimit(charId, type), GRIST_CAP, Math.floor(n)));
             gs.save();
             game.updateInventoryUI?.();
-            return gs.grist;
+            return gs.grist[charId][type];
+        },
+
+        // Changes a player's download speed (grist per second, GRIST_CACHES). Not saved: a reload restores the table.
+        setGristSpeed(charId, n) {
+            if (!GRIST_CACHES[charId]) return `Unknown player: ${charId}`;
+            GRIST_CACHES[charId].speed = Math.max(0, Number(n) || 0);
+            return GRIST_CACHES[charId].speed;
+        },
+
+        // Changes a player's cache limit: for every grist type, or only `type` (an override in GRIST_CACHES.limits).
+        // Not saved: a reload restores the table.
+        setGristLimit(charId, n, type) {
+            const cache = GRIST_CACHES[charId];
+            if (!cache) return `Unknown player: ${charId}`;
+            const value = Math.max(0, Math.min(GRIST_CAP, Math.floor(Number(n) || 0)));
+            if (type) {
+                cache.limits = { ...(cache.limits || {}), [type]: value };
+                return cache.limits[type];
+            }
+            cache.limit = value;
+            return cache.limit;
+        },
+
+        // Sets potions (default every kind: heal, atk, def, spatk, spdef, speed; or the kinds in `ids`) to n, clamped to
+        // 0..POTION_MAX. Potions are cards in Isabela's binary deck (28 slots + 2 hands): cards that don't fit spill onto
+        // the floor, and only fetchable ones can be drunk. For a drinkable set, give one or two kinds and call
+        // lightDeck('isabela'). Redraws an open potion menu.
+        setPotions(n, ids = POTION_IDS) {
+            const count = Math.max(0, Math.min(POTION_MAX, Math.floor(n)));
+            ids.forEach((id) => gs.setPotionCount(id, count));
+            gs.save();
+            if (game.inCombat && game.battleUI.currentPhase === 'potion') game.battleUI.render();
+            return { ...gs.potions };
+        },
+
+        // Debug OVERRIDE, not a reachable state: sets every slot's bit to 1 (empty slots too, prevBits as well), so the
+        // cards of an AND deck (Isabela) have lit neighbours and are fetchable. A bit is normally the occupancy (1 when the
+        // slot holds a card), so this is only for tests that need the lit look: each later deck action still sets only its
+        // own slot's bit, and a save reload recomputes the bits from the occupancy. Returns the bits.
+        lightDeck(charId = gs.currentCharacter) {
+            const m = gs.sylladexMetaFor(charId);
+            m.slots.forEach((sl) => { sl.bit = 1; });
+            m.prevBits = m.slots.map((sl) => sl.bit);
+            gs.syncSylladexInventory(charId);
+            gs.save();
+            if (game.inCombat && game.battleUI.currentPhase === 'potion') game.battleUI.render();
+            return m.slots.map((sl) => sl.bit);
+        },
+
+        // Debug OVERRIDE, not a reachable state: puts an item in a character's hand, bypassing the sylladex gate (the Ability
+        // Amulet's power works only from a hand). A card in a slot is moved out into a free hand; a card not held is added
+        // to one. Returns the hand's items, or null when both hands are full (nothing changes).
+        toHand(charId = gs.currentCharacter, item) {
+            const m = gs.sylladexMetaFor(charId);
+            if (!m.hand.some((c) => c.item === item)) {
+                if (m.hand.length >= HAND_SIZE) return null;
+                const s = m.slots.find((sl) => sl.item === item);
+                if (s) {
+                    m.hand.push({ uid: s.uid, item: s.item, ...(s.restrictedTo ? { restrictedTo: s.restrictedTo } : {}) });
+                    s.item = null;
+                    s.uid = null;
+                    delete s.restrictedTo;
+                    s.bit = 0;
+                } else {
+                    m.hand.push(gs.newCard(charId, item));
+                }
+                gs.syncSylladexInventory(charId);
+                gs.save();
+            }
+            return m.hand.map((c) => c.item);
+        },
+
+        // Debug: empties one slot of a character's deck, so the cards that need it empty (its neighbours under a gate) are
+        // locked. The card in the slot goes to the floor at the character's feet (nothing is lost). The bit is set to 0,
+        // the occupancy of the now-empty slot. Returns the bits.
+        emptySlot(charId, index) {
+            const m = gs.sylladexMetaFor(charId);
+            const slot = m.slots[index];
+            if (!slot) return m.slots.map((sl) => sl.bit);
+            if (slot.item) {
+                const spot = gs.sylladexDropSpot(charId);
+                if (spot) gs.dropFloorItem(slot.item, spot, slot.restrictedTo);
+            }
+            slot.item = null;
+            slot.uid = null;
+            delete slot.restrictedTo;
+            slot.bit = 0;
+            gs.syncSylladexInventory(charId);
+            gs.save();
+            return m.slots.map((sl) => sl.bit);
         },
 
         // Player cannot drop below 1 HP in battle. The clamp is an accessor on the battler, installed at each startCombat.
@@ -233,12 +329,13 @@ export function createCore(game) {
             return n;
         },
 
-        // predicate: function, or a state name: map | battle | dialogue | menu (battle command menu ready) | idle.
+        // predicate: function, or a state name: map | battle | dialogue | menu (battle command menu ready) | victory (victory panel open) | idle.
         async waitFor(what, timeoutMs = 10000) {
             const states = {
                 map: () => core.mode() === 'map' && !game.showingDialogue,
                 battle: () => game.inCombat && game.battleUI.isVisible,
                 dialogue: () => game.showingDialogue,
+                victory: () => game.battleUI.isVictoryOpen(),
                 menu: () => game.inCombat && game.battleUI.isVisible && game.battleUI.currentPhase === 'selecting' && !game.battleUI.buttonCooldownActive,
                 idle: () => core.mode() === 'map' && !game.transition && !game.floorBanner
             };

@@ -1,5 +1,6 @@
 // DialogueOrchestrator.js: drives dialogue lines, the reply menu and the minigame hand-off. Extends BaseOrchestrator.
 import { BaseOrchestrator } from '../orchestration/BaseOrchestrator.js';
+import { MapAxePickUI } from '../map/mapAxePickUI.js';
 
 export class DialogueOrchestrator extends BaseOrchestrator {
     constructor(game) {
@@ -142,6 +143,11 @@ export class DialogueOrchestrator extends BaseOrchestrator {
             this.endDialogue();
             this.emit('minigameRequested', result.target);
             return result;
+        } else if (result && typeof result === 'object' && result.action === 'axePick') {
+            // The talk is over: close it (the map resumes), then open the list on top of the map.
+            this.endDialogue();
+            this.openAxePick();
+            return null;
         } else if (!result) {
             this.endDialogue();
             return null;
@@ -158,6 +164,40 @@ export class DialogueOrchestrator extends BaseOrchestrator {
         }
 
         return result;
+    }
+
+    // Opens the "Which axe?" list (after Alexis asks Isabela, see DialogueManager.showStealWeaponDialogue).
+    openAxePick() {
+        if (!this.axePickUI) {
+            this.axePickUI = new MapAxePickUI(this.game, (id, name) => this.pickAxe(id, name));
+        }
+        this.axePickUI.open();
+    }
+
+    // Alexis picked an axe: Isabela hands it over and the two closing lines play on the map.
+    pickAxe(axeId, axeName) {
+        this.dialogueManager.delayTextCrawlStart = true;
+
+        if (!this.dialogueManager.startAxeGiftDialogue(axeId, axeName)) return;
+
+        this.isActive = true;
+        if (this.portraitManager) {
+            this.portraitManager.setEncounterMode(false);
+            const currentLine = this.dialogueManager.getCurrentLine();
+            const currentCharacter = this.game.gameState.getCurrentCharacter();
+            this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, 'isabela');
+        }
+
+        setTimeout(() => {
+            this.dialogueManager.delayTextCrawlStart = false;
+            this.dialogueManager.startTextCrawl();
+        }, 400);
+
+        if (this.dialogueBox) {
+            this.dialogueBox.style.display = 'block';
+        }
+        this.game.showingDialogue = true;
+        this.game.showDialogueUI();
     }
 
     endDialogue() {

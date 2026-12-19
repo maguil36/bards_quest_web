@@ -1,0 +1,659 @@
+/* switch-sylladex-binary.css: the binary + logic gate sylladex page (map/sylladex/ui/binaryPage.js, binaryParts.js).
+   Built on css/switch-sylladex-kit.css (the cards, the page frame, the badges and the pixel buttons). Class prefix syl-bin-.
+   Hard pixel edges, no border-radius. Animations (the shake, the flip-in) stop under prefers-reduced-motion. */
+
+.syl-bin-host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.syl-bin-host > .syl-kit-page {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.syl-bin-note {
+  padding: 10px;
+  font-size: 7px;
+}
+
+/* ---------- the scene: short (the selected card is md), the deck gets the height ---------- */
+
+.syl-kit-page.syl-bin-page.is-compact > .syl-kit-scene {
+  height: 100px;
+  padding: 4px 10px 4px;
+}
+
+.syl-kit-page.syl-bin-page.is-compact .syl-kit-detail {
+  max-height: 92px;
+}
+
+.syl-bin-scene {
+  position: relative;
+}
+
+.syl-bin-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.syl-bin-detail-title {
+  font-size: 8px;
+  color: var(--kit-shade);
+}
+
+.syl-bin-detail-text {
+  font-size: 6px;
+  line-height: 1.6;
+}
+
+.syl-bin-gateline {
+  font-size: 6px;
+  line-height: 1.6;
+  color: var(--kit-shade);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.syl-bin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+/* the three modus cards (array + binary + gate) side by side in the scene's top right corner */
+.syl-bin-badge-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.syl-bin-badge-btn:focus-visible {
+  outline: 2px solid #33ffe0;
+  outline-offset: 2px;
+}
+
+/* the log line: one row, nothing wraps */
+.syl-bin-log {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  padding: 0 10px 2px;
+  font-size: 6px;
+  line-height: 1.5;
+  color: #b9a8cf;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- the deck: the grid (centred, packed), the wires, the hands ---------- */
+
+.syl-kit-deck.syl-bin-deck {
+  display: block;
+  padding: 4px 6px;
+  overflow: auto;
+}
+
+.syl-bin-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  height: 100%;
+}
+
+.syl-bin-gridwrap {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+/* Cards are smaller here than the kit's sm. A deck has up to four rows (Isabela's 7 x 4); the deck area scrolls past its height. */
+.syl-bin-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--bin-cols, 3), auto);
+  justify-content: center;
+  align-content: start;
+  column-gap: 14px;
+  row-gap: 6px;
+  padding: 2px 10px 8px 12px;
+}
+
+.syl-bin-grid .syl-kit-size-sm {
+  --kit-w: 40px;
+  --kit-h: 51px;
+}
+
+.syl-bin-wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+  /* the deck is the gate colour: the wires are the shade (dark) */
+  color: var(--kit-shade, #000000);
+}
+
+.syl-bin-wire,
+.syl-bin-wrap {
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+  opacity: 0.85;
+}
+
+.syl-bin-wrap {
+  stroke-dasharray: 3 2;
+}
+
+.syl-bin-arrow {
+  fill: currentColor;
+  opacity: 0.85;
+}
+
+.syl-bin-cell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 8px;
+  cursor: pointer;
+  outline: none;
+}
+
+.syl-bin-cell:focus-visible .syl-bin-card,
+.syl-bin-cell:focus-visible .syl-bin-empty {
+  outline: 2px solid #33ffe0;
+  outline-offset: 2px;
+}
+
+.syl-bin-cell.is-target {
+  cursor: copy;
+}
+
+/* the slot index, top right of its cell (clear of the wires, which enter the card at its centre) */
+.syl-bin-idx {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: 6px;
+  line-height: 1;
+  color: var(--kit-ink, #ffffff);
+}
+
+.syl-bin-cell.is-selected .syl-bin-card,
+.syl-bin-cell.is-selected .syl-bin-empty {
+  outline: 2px solid var(--kit-ink, #ffffff);
+  outline-offset: 1px;
+}
+
+/* the bit: a bold square tab over the card's top-left corner. Bit 1: black tab, white 1. Bit 0: white tab, black 0. */
+.syl-bin-bit {
+  position: absolute;
+  left: -3px;
+  top: -4px;
+  z-index: 2;
+  box-sizing: border-box;
+  width: 13px;
+  height: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  background: #000000;
+  color: #ffffff;
+  border: 1px solid #ffffff;
+}
+
+.syl-bin-bit-md {
+  width: 20px;
+  height: 20px;
+  font-size: 15px;
+  left: -4px;
+  top: -5px;
+}
+
+.syl-bin-card.is-bit0 .syl-bin-bit,
+.syl-bin-empty.is-bit0 .syl-bin-bit {
+  background: #ffffff;
+  color: #000000;
+  border-color: #000000;
+}
+
+/* bit 1: the white face with the colour (the kit's card as drawn) */
+/* bit 0: a black face, the art and the picture in greyscale */
+.syl-bin-card.is-bit0 .syl-kit-face {
+  background: #000000;
+}
+
+.syl-bin-card.is-bit0 .syl-kit-art,
+.syl-bin-card.is-bit0 .syl-kit-pic {
+  filter: grayscale(1);
+}
+
+.syl-bin-card.is-bit0 .syl-kit-initials,
+.syl-bin-card.is-bit0 .syl-kit-name {
+  color: #c8c8c8;
+}
+
+/* fetchable: a bright outline in the card's ink, and a white glow; the picture stays as it is */
+.syl-bin-card.is-fetchable {
+  outline: 2px solid var(--kit-ink, #ffffff);
+  outline-offset: 1px;
+  filter: drop-shadow(0 0 2px #ffffff) drop-shadow(0 0 1px #ffffff);
+}
+
+/* locked: the face and frame are darkened a little; the picture and the bit tab stay readable */
+.syl-bin-card.is-locked .syl-kit-art,
+.syl-bin-card.is-locked .syl-kit-face {
+  filter: brightness(0.7);
+}
+
+.syl-bin-card .syl-kit-x {
+  display: none;
+}
+
+/* an empty slot: a dashed outline (in the gate colour for bit 1, grey for bit 0), its bit tab faint */
+.syl-bin-empty {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--kit-w);
+  height: var(--kit-h);
+  border: 1px dashed var(--kit-frame, #888888);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.syl-bin-empty.is-bit0 {
+  border-color: #666666;
+}
+
+.syl-bin-empty .syl-bin-bit {
+  opacity: 0.55;
+}
+
+/* the hover preview: on the card itself, an up arrow (a slot that unlocks) or a down arrow (a slot that locks), and an
+   outline in the same colour, so the mark can't be read as belonging to the row below */
+.syl-bin-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 0;
+  height: 0;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: none;
+  z-index: 3;
+  filter: drop-shadow(0 0 1px #000) drop-shadow(0 0 1px #000);
+}
+
+.syl-bin-cell.is-will-unlock .syl-bin-mark {
+  display: block;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-bottom: 13px solid #33ff66;
+}
+
+.syl-bin-cell.is-will-lock .syl-bin-mark {
+  display: block;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 13px solid #ff3355;
+}
+
+.syl-bin-cell.is-will-unlock { outline: 2px dashed #33ff66; outline-offset: 1px; }
+.syl-bin-cell.is-will-lock { outline: 2px dashed #ff3355; outline-offset: 1px; }
+
+/* the hands: two places in a column, each a card, its name and its buttons */
+.syl-bin-hands {
+  flex: 0 0 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.syl-bin-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  box-sizing: border-box;
+  padding: 3px;
+  border: 1px dashed rgba(255, 255, 255, 0.3);
+}
+
+.syl-bin-hand.is-captch {
+  border: 1px solid #33ffe0;
+}
+
+.syl-bin-hand-empty {
+  width: 100%;
+  font-size: 6px;
+  color: var(--kit-ink, #ffffff);
+  text-align: center;
+  padding: 14px 0;
+}
+
+.syl-bin-hand-name {
+  max-width: 100%;
+  font-size: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--kit-ink, #ffffff);
+}
+
+.syl-bin-hand .syl-kit-btn {
+  width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+/* ---------- the flip: the modus back, Isabela's recipe back and cookbook (cover the scene) ---------- */
+
+.syl-bin-flip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  background: #fbf9ff;
+  color: #1b1420;
+  font-size: 7px;
+  overflow: auto;
+  transform-origin: center;
+  animation: syl-bin-flip-in 0.25s ease-out;
+}
+
+@keyframes syl-bin-flip-in {
+  from { transform: perspective(400px) rotateY(90deg); }
+  to { transform: perspective(400px) rotateY(0deg); }
+}
+
+.syl-bin-back {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.syl-bin-back-title {
+  font-size: 8px;
+  color: var(--kit-shade);
+}
+
+.syl-bin-back-rule,
+.syl-bin-back-note,
+.syl-bin-recipe-line {
+  font-size: 6px;
+  line-height: 1.6;
+}
+
+.syl-bin-back-note {
+  color: #5b4f66;
+}
+
+.syl-bin-back-label {
+  font-size: 6px;
+  color: #5b4f66;
+}
+
+.syl-bin-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.syl-bin-options .syl-kit-btn.is-chosen {
+  box-shadow: inset 0 0 0 2px #1b1420;
+}
+
+.syl-bin-truth {
+  display: inline-flex;
+  flex-direction: column;
+  border: 1px solid #1b1420;
+  font-size: 6px;
+}
+
+.syl-bin-truth-row {
+  display: flex;
+}
+
+.syl-bin-truth-cell {
+  min-width: 34px;
+  padding: 2px 5px;
+  text-align: center;
+  border-right: 1px solid #1b1420;
+}
+
+.syl-bin-truth-row.is-head {
+  background: var(--kit-shade);
+  color: #ffffff;
+}
+
+.syl-bin-truth-row > .syl-bin-truth-cell:last-child {
+  border-right: 0;
+}
+
+.syl-bin-cookbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* a refused locked card shakes once (no motion under reduced motion) */
+.syl-bin-card.is-shake,
+.syl-bin-empty.is-shake {
+  animation: syl-bin-shake 0.35s linear;
+}
+
+@keyframes syl-bin-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syl-bin-flip,
+  .syl-bin-card.is-shake,
+  .syl-bin-empty.is-shake {
+    animation: none;
+  }
+}
+
+/* ---------- the modus guide: covers the whole sylladex page, scrolls inside itself (modusGuide.js) ---------- */
+
+.syl-bin-page {
+  position: relative;
+}
+
+.syl-bin-badges {
+  display: flex;
+  gap: 3px;
+}
+
+.syl-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 8px;
+  background: #241e2b;
+  color: #ffffff;
+  font-size: 7px;
+  overflow: hidden;
+}
+
+.syl-guide-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+}
+
+.syl-guide-spacer {
+  flex: 1 1 auto;
+}
+
+.syl-guide-tabs .syl-kit-btn.is-chosen,
+.syl-guide-row .syl-kit-btn.is-chosen {
+  outline: 2px solid #ffffff;
+  outline-offset: 1px;
+}
+
+.syl-guide-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow: auto;
+  font-size: 7px;
+  line-height: 1.7;
+}
+
+.syl-guide-title {
+  font-size: 8px;
+  color: var(--guide-frame, #ffffff);
+}
+
+.syl-guide-body,
+.syl-guide-part {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.syl-guide-p,
+.syl-guide-line,
+.syl-guide-tip {
+  margin: 0;
+}
+
+.syl-guide-rule {
+  margin: 0;
+  color: var(--guide-frame, #ffffff);
+}
+
+.syl-guide-tip {
+  color: #e6dcf0;
+}
+
+.syl-guide-label,
+.syl-guide-note,
+.syl-guide-caption {
+  font-size: 6px;
+  color: #b7aac4;
+}
+
+.syl-guide-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.syl-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--guide-cols, 4), 18px);
+  gap: 2px;
+}
+
+.syl-guide-cell {
+  box-sizing: border-box;
+  width: 18px;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed #7d7189;
+  font-size: 6px;
+  color: #b7aac4;
+}
+
+.syl-guide-cell.is-full {
+  border-style: solid;
+  border-color: var(--guide-frame, #ffffff);
+  background: var(--guide-frame, #ffffff);
+  color: #ffffff;
+}
+
+.syl-guide-cell.is-start {
+  font-weight: bold;
+}
+
+.syl-guide-bits {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.syl-guide-bits-label {
+  width: 40px;
+  font-size: 6px;
+  color: #b7aac4;
+}
+
+.syl-guide-bit {
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+}
+
+.syl-guide-bit.is-lit {
+  background: #ffffff;
+  color: #1b1420;
+}
+
+.syl-guide-bit.is-dark {
+  background: #000000;
+  color: #ffffff;
+}
+
+.syl-guide-bit.is-picked {
+  outline: 2px solid var(--guide-frame, #ffffff);
+  outline-offset: 1px;
+}
+
+/* Item hover / focus tooltip (map/sylladex/ui/itemTip.js): the name, the description, and the howTo line under it. */
+.syl-item-tip {
+  position: fixed; z-index: 400; box-sizing: border-box; width: 240px; max-width: calc(100vw - 12px); padding: 7px 9px;
+  font-family: Verdana, 'Trebuchet MS', Arial, sans-serif; font-size: 11px; line-height: 1.35; color: #3d3d4a;
+  background: #fff; border: 2px solid #1ea5e0; border-radius: 2px; box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25); pointer-events: none;
+}
+.syl-item-tip[hidden] { display: none; }
+.syl-item-tip-name { font-weight: bold; color: #1b7fb0; margin-bottom: 3px; }
+.syl-item-tip-desc { margin-bottom: 4px; }
+.syl-item-tip-how { padding-top: 4px; border-top: 1px dashed #c4c4c4; color: #4a4a4a; }

@@ -45,9 +45,32 @@ The `preMinigame` branch the engine reads is not defined in any pair yet. The en
 
 Used by the built-in conversations in `DialogueManager`:
 
-- `healing.chloe`: Chloe heals the player (`showHealingDialogue`). The heal itself uses the character's max HP from `CHARACTER_STATS`.
-- `weaponSteal.alexis`: Alexis takes a weapon (`showStealWeaponDialogue`).
-- `nicholasMinigame.success` and `.failure`: the result lines after the Nicholas click game (`showMinigameResultDialogue`).
+- `healing.chloe`: Chloe heals the player (`showHealingDialogue`). The heal itself uses the character's max HP from `CHARACTER_STATS`. Without the Ability Amulet on Chloe, `showHealingDialogue` plays an inline explanation instead (Chloe needs something to focus her healing; ask Austine to lend the amulet) and nothing heals.
+- `weaponSteal.alexis`: Alexis takes a weapon (`showStealWeaponDialogue`). Isabela has her own branch in that function (see the Isabela axe section below), so this entry is for the other NPCs.
+- `nicholasMinigame.success` and `.failure`: the result lines after the Nicholas target game (`showMinigameResultDialogue`).
+
+## Isabela's axes (`showStealWeaponDialogue` in `dialogueLogic.js`)
+
+The steal option on Isabela (Alexis talking to her) is labelled "Ask for one of her axes" and always stays in the menu, so Alexis can ask again to swap. The lines are written inline in `dialogueLogic.js`, not in `SPECIAL_DIALOGUES`:
+
+- No axe to give yet (`gameState.alexisAxeChoices()` is empty, so Isabela has not made Chain, Diamond or Flame Axe): Alexis asks for a spare axe, Isabela says she needs to alchemize something better first, and Alexis says he will come back. Nothing changes.
+- Otherwise: Alexis asks for one of her axes and Isabela says "Fine. Pick one." If she owns the Axe of Zillyhoo, she adds that it stays with her. The "Which axe?" list opens after these lines (the core doc has the flow).
+- The pick: Isabela says "Here. Try not to lose it.", then Alexis reads "<Axe name> acquired! ALTERNATE swaps it in during a strife." The first axe Alexis gets from Isabela also counts as a weapon collected (`stolenWeapons.stolen` and `weaponsCollected.alexis` get `isabela` once), and the same quest update runs as for the other steals. Later swaps do not add it again.
+
+The pick list itself (`map/mapAxePickUI.js`) is not dialogue text. Its title is "Which axe?", each axe is a button with its name (the held axe is marked "(yours)"), and the last button is "Never mind". Its hint line is "Arrows choose, Space picks, Esc cancels".
+
+## Ability Amulet hand-over (`dialogueAmulet.js`)
+
+Menu options added by `showInteractionMenu` (before Cancel) through `amuletMenuOption`:
+
+- `giveAmulet` (Give the Ability Amulet): Austine, talking to Chloe, while he holds `ability_amulet`.
+- `returnAmulet` (Return the Ability Amulet): Chloe, talking to Austine, while she holds it.
+- `askAmuletChloe` (Ask for the Ability Amulet): Austine, talking to Chloe, while she holds it.
+- `askAmuletAustine` (Ask for the Ability Amulet): Chloe, talking to Austine, while he holds it.
+
+Either way the holder must be able to fetch the amulet (`canFetch`), and it only moves when the receiver has room. Whoever holds it (fetchable in the deck or in a hand: `canUseItem`) gets its power: Austine auto-solves seals and puzzle cases, Chloe's healing is focused.
+
+`startAmuletDialogue` adds the item to the receiver first, then removes it from the giver, and saves. If the receiver's inventory is full (`addToInventory` returns false), nothing moves and the "no room" lines play. A floating line (`<Name> received the Ability Amulet`) shows on a move. The dialogue lines use `player` for the current character and `npc` for the other one. Austine speaks plainly and practically. Chloe is warm and a little wistful, and thanks him for thinking of her.
 
 ## Adding a line
 
@@ -64,3 +87,7 @@ Used by the built-in conversations in `DialogueManager`:
 | `dialogue/dialogueSwitchCharacter.js` | `SWITCH_DIALOGUES`: switch lines per current and target character (`firstTime`, `success`, `failure`). |
 | `dialogue/dialogueEncounter.js` | `AGENT_ENCOUNTER_DIALOGUES`: guard-spotted lines. |
 | `dialogue/dialogueSpecial.js` | `SPECIAL_DIALOGUES`: healing, weapon steal, and Nicholas mini-game results. |
+| `dialogue/dialogueLogic.js` | Also holds the Isabela axe talk (inside `showStealWeaponDialogue`) and `startAxeGiftDialogue` (the closing lines). Lines are written inline. |
+| `map/mapAxePickUI.js` | The "Which axe?" list shown after the Isabela axe talk. Its text is written in the code, not in a dialogue file. |
+| `dialogue/dialogueParty.js` | Classic script after `dialogueAmulet.js`. The short party answers (`PARTY_LINES`: join, wait, follow, leave), the same for every character. |
+| `dialogue/dialogueAmulet.js` | Classic script after `dialogueLogic.js`. Adds the Ability Amulet hand-over (`amuletMenuOption`, `startAmuletDialogue`) to `DialogueManager.prototype`. |

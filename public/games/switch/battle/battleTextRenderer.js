@@ -268,7 +268,7 @@ class BattleTextRenderer {
       if (currentHitIndex >= hitData.length) {
         const times = hitData.length;
         const summaryMessage = `${moveName} hit ${times} time${times > 1 ? 's' : ''} for ${totalDamage} damage!`;
-        this.addLogMessage(summaryMessage, '#0f0', context.onRender);
+        this.addLogMessage(summaryMessage, context.color || '#0f0', context.onRender);
 
         this.waitForInput(() => {
           if (finalCallback) finalCallback();
@@ -280,7 +280,7 @@ class BattleTextRenderer {
       totalDamage += hit.damage;
 
       const hitMessage = `Hit for ${hit.damage} damage!`;
-      this.addLogMessage(hitMessage, '#fff', context.onRender);
+      this.addLogMessage(hitMessage, context.color || '#0f0', context.onRender);
 
       if (context.onUpdateHpSnapshot) {
         context.onUpdateHpSnapshot(hit.defenderHp);

@@ -2,6 +2,43 @@
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 import { CHARACTERS } from './mapCharacters.js';
 
+// The current step line of a character's quest, e.g. "Step 3: Opal must use each of her 5 fraymotifs ... (0/5)".
+// Returns null when the quest has no such step (finished). Shared by the quest log and the stats window.
+export function questStepText(gameState, characterId) {
+  const questData = CHARACTER_QUESTS[characterId];
+  if (!questData) return null;
+  const progress = gameState.questProgress?.[characterId] || { currentStep: 0, completed: false };
+  if (progress.completed) return null;
+  const currentStep = questData.steps[progress.currentStep];
+  if (!currentStep) return null;
+  let text = `Step ${progress.currentStep + 1}: ${currentStep.description}`;
+
+  if (currentStep.checkType === 'fraymotifs' && characterId === 'opal') {
+    const used = gameState.fraymotifsUsed?.opal?.size || 0;
+    text += ` (${used}/${currentStep.checkData?.count || 5})`;
+  }
+
+  if (currentStep.checkType === 'talk_to_all' && characterId === 'isabela') {
+    const talked = gameState.interactions ?
+      Object.keys(gameState.interactions).filter(id => gameState.interactions[id] > 0 && id !== characterId).length : 0;
+    text += ` (${talked}/${currentStep.checkData?.count || 6})`;
+  }
+
+  if (currentStep.checkType === 'collect_weapons' && characterId === 'alexis') {
+    const collected = gameState.weaponsCollected?.alexis?.length || 0;
+    text += ` (${collected}/${currentStep.checkData?.count || 6})`;
+  }
+
+  if (currentStep.checkType === 'all_quests_complete' && characterId === 'victor') {
+    const done = Object.keys(CHARACTER_QUESTS).filter(charId => {
+      if (charId === 'victor') return false;
+      return gameState.questProgress?.[charId]?.completed === true;
+    }).length;
+    text += ` (${done}/${currentStep.checkData?.count || 7})`;
+  }
+  return text;
+}
+
 export class MapQuestLogUI {
   constructor(gameState) {
     this.gameState = gameState;
@@ -35,7 +72,7 @@ export class MapQuestLogUI {
     const isCompleted = progress.completed;
 
     let html = '<div class="quest-chain" data-chain-id="' + characterId + '">';
-    html += `<div class="quest-item ${isCompleted ? 'completed-chain' : 'active'}">`;
+    html += `<div class="quest-item ${isCompleted ? 'completed-chain' : 'active'}${characterId === currentCharacter?.id ? ' quest-mine' : ''}">`;
 
     html += '<div class="quest-progress">';
     html += `<div class="quest-progress-count">${completedSteps}/${totalSteps}</div>`;
@@ -74,38 +111,7 @@ export class MapQuestLogUI {
     if (!isCompleted) {
       const currentStep = questData.steps[progress.currentStep];
       if (currentStep) {
-        let stepDescription = `Step ${progress.currentStep + 1}: ${currentStep.description}`;
-
-        if (currentStep.checkType === 'fraymotifs' && characterId === 'opal') {
-          const fraymotifsUsed = this.gameState.fraymotifsUsed?.opal?.size || 0;
-          const fraymotifsNeeded = currentStep.checkData?.count || 5;
-          stepDescription += ` (${fraymotifsUsed}/${fraymotifsNeeded})`;
-        }
-
-        if (currentStep.checkType === 'talk_to_all' && characterId === 'isabela') {
-          const talked = this.gameState.interactions ?
-            Object.keys(this.gameState.interactions).filter(id =>
-              this.gameState.interactions[id] > 0 && id !== characterId
-            ).length : 0;
-          const talkedNeeded = currentStep.checkData?.count || 6;
-          stepDescription += ` (${talked}/${talkedNeeded})`;
-        }
-
-        if (currentStep.checkType === 'collect_weapons' && characterId === 'alexis') {
-          const weaponsCollected = this.gameState.weaponsCollected?.alexis?.length || 0;
-          const weaponsNeeded = currentStep.checkData?.count || 6;
-          stepDescription += ` (${weaponsCollected}/${weaponsNeeded})`;
-        }
-
-        if (currentStep.checkType === 'all_quests_complete' && characterId === 'victor') {
-          const completedQuests = Object.keys(CHARACTER_QUESTS).filter(charId => {
-            if (charId === 'victor') return false;
-            const progress = this.gameState.questProgress?.[charId];
-            return progress?.completed === true;
-          }).length;
-          const questsNeeded = currentStep.checkData?.count || 7;
-          stepDescription += ` (${completedQuests}/${questsNeeded})`;
-        }
+        const stepDescription = questStepText(this.gameState, characterId);
 
         html += `<div class="quest-desc">${stepDescription}</div>`;
 

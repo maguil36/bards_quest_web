@@ -6,18 +6,9 @@
 
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
 import { playFraymotifAnimation, stopFraymotifFx, syncFraymotifAuras } from './fraymotifAnims/index.js';
+import { stopStrifeFx } from './strifeAnims/index.js';
 
 const FX_READY_CHARGE = 1000;
-
-const STAT_COLORS = {
-  attack: '#ff5252',
-  defense: '#42a5f5',
-  specialAttack: '#ffa726',
-  specialDefense: '#26c6da',
-  speed: '#ffee58',
-  accuracy: '#ffffff',
-  evasion: '#66bb6a'
-};
 
 const reducedMotion = () => typeof window !== 'undefined'
   && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -63,6 +54,7 @@ export const effectMethods = {
   // Removes every running effect (called from show() and hide()).
   fxClear() {
     stopFraymotifFx(this);
+    stopStrifeFx(this);
     document.getElementById('battleFxLayer')?.replaceChildren();
     this.container?.classList.remove('fx-shake');
     this._fxCrit = false;
@@ -70,8 +62,10 @@ export const effectMethods = {
 
   // Anchor for floats: a stat chip for stat arrows, else the side's sprite (top, middle or chip row).
   fxAnchor(side, selector) {
-    const el = (selector && this.container?.querySelector(selector))
-      || this.container?.querySelector(`.${side}-sprite-container`);
+    // In a squad battle the chips of every battler are on the stage, so a chip is looked up in this side's own slot.
+    const sprite = this.container?.querySelector(`.${side}-sprite-container`);
+    const root = (this.squadView && sprite?.closest('.sq-slot')) || this.container;
+    const el = (selector && root?.querySelector(selector)) || sprite;
     const rect = el?.getBoundingClientRect();
     if (rect && rect.width) {
       return { x: rect.left + rect.width / 2, top: rect.top + 6, mid: rect.top + rect.height / 2 };
@@ -84,7 +78,7 @@ export const effectMethods = {
   fxFloat(side, text, cls, opts = {}) {
     const anchor = this.fxAnchor(side, opts.anchorSelector);
     const div = document.createElement('div');
-    div.className = `fx-float ${cls}`;
+    div.className = `fx-float ${cls}${this.squadView ? ' fx-squad' : ''}`;
     if (opts.color) div.style.color = opts.color;
     for (let i = 0; i < (opts.arrows || 0); i++) {
       const arrow = document.createElement('span');
@@ -229,11 +223,14 @@ export const effectMethods = {
         const up = change.delta > 0;
         this.fxFloat(side, label, `fx-stat ${up ? 'fx-stat-up' : 'fx-stat-down'}`, {
           arrows: Math.min(3, Math.max(1, Math.ceil(Math.abs(change.delta)))),
-          color: STAT_COLORS[change.stat] || '#fff',
           anchorSelector: `[data-fx-stat="${change.stat}"]`,
           at: 'mid',
           delay: i * 140
         });
+        // The chip that changed pops too (3 stepped frames).
+        const sprite = this.container?.querySelector(`.${side}-sprite-container`);
+        const root = (this.squadView && sprite?.closest('.sq-slot')) || this.container;
+        restartFx(root?.querySelector(`[data-fx-stat="${change.stat}"]`), 'chip-pop', 360);
       });
       prev.stages = { ...nowStages };
 

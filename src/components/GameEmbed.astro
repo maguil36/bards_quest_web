@@ -6,6 +6,8 @@ export interface Props {
     height?: number;
     chapter?: any;
     page?: number;
+    // Starting grist for the game, keyed by the comic's grist names (e.g. { Ruby: 15 })
+    grist?: Record<string, number>;
 }
 
 const { 
@@ -14,7 +16,8 @@ const {
     width = 650, 
     height = 450,
     chapter,
-    page 
+    page,
+    grist = {}
 } = Astro.props;
 
  // Map game types to their HTML files
@@ -36,7 +39,13 @@ gameParams.set('seed', seed.toString());
 if (chapter) gameParams.set('chapter', chapter.id?.toString() || '1');
 if (page) gameParams.set('page', page.toString());
 
-const fullGameUrl = `${gameUrl}?${gameParams.toString()}`;
+// grist=Ruby:15,Quartz:12 (names and numbers need no escaping, so the value is written as is)
+const gristParam = Object.entries(grist)
+    .filter(([, amount]) => amount > 0)
+    .map(([name, amount]) => `${name}:${amount}`)
+    .join(',');
+
+const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=${gristParam}` : ''}`;
 ---
 
 <div class="game-embed-container" data-game-type={gameType}>
@@ -47,8 +56,12 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}`;
         class="game-iframe"
         title={`${gameType} game`}
         loading="lazy"
-        style="border: none;"
+        style={`max-width: ${width}px; aspect-ratio: ${width} / ${height};`}
     ></iframe>
+
+    <!-- Touch devices (and ?touch=1 for testing; ?touch=0 turns it off): the iframe is too small for the game's on-screen
+         controls, so it is hidden and this opens the game on its own page instead. -->
+    <button type="button" class="game-touch-play" hidden>Tap to play</button>
 
     <!-- Game completion handler -->
     <script is:inline define:vars={{ chapter, page }}>
@@ -64,6 +77,36 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}`;
                 window.location.href = `/read/${currentChapter}/${nextPage}`;
             }
         });
+
+        // Tap to play: the game opens in this tab, with its own controls, and "Back to comic" returns here.
+        const embed = document.currentScript.parentElement;
+        const gameIframe = embed.querySelector('.game-iframe');
+        const playButton = embed.querySelector('.game-touch-play');
+        const urlTouch = new URLSearchParams(window.location.search).get('touch');
+        const touchDevice = urlTouch === '1' || (urlTouch !== '0' && window.matchMedia('(pointer: coarse)').matches);
+        if (touchDevice && gameIframe && playButton) {
+            gameIframe.hidden = true;
+            playButton.hidden = false;
+            playButton.addEventListener('click', () => {
+                const here = window.location.pathname + window.location.search;
+                const nextPage = (page || 1) + 1;
+                const next = `/read/${chapter?.id || 1}/${nextPage}`;
+                window.location.href = `${gameIframe.getAttribute('src')}&touch=1` +
+                    `&return=${encodeURIComponent(here)}&next=${encodeURIComponent(next)}`;
+            });
+        }
+
+        // Keyboard focus goes to the game as soon as it loads, so arrows and Space move the player instead of
+        // scrolling the comic page. Not while the reader is typing in a field on the page, and not on touch devices.
+        if (gameIframe && !touchDevice) {
+            const focusGame = () => {
+                const active = document.activeElement;
+                const typing = !!active && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName));
+                if (!typing) gameIframe.focus();
+            };
+            gameIframe.addEventListener('load', focusGame);
+            focusGame();
+        }
     </script>
 </div>
 
@@ -79,21 +122,42 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}`;
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
     }
     
+    /* The iframe fills the reader column (never wider than its configured width) and keeps the
+       configured aspect ratio; games scale themselves to fit the iframe window (Switch: stageFit.js). */
     .game-iframe {
         display: block;
+        width: 100%;
+        height: auto;
         border: none;
         background: #000;
     }
+
+    .game-iframe:focus {
+        outline: none;
+    }
     
+    .game-iframe[hidden],
+    .game-touch-play[hidden] {
+        display: none;
+    }
+
+    .game-touch-play {
+        display: block;
+        width: 100%;
+        padding: 56px 16px;
+        font-family: 'Courier New', monospace;
+        font-size: 1.1rem;
+        color: #fff;
+        background: #1a1424;
+        border: 2px solid #8a72b8;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
     /* Responsive design */
     @media (max-width: 768px) {
         .game-embed-container {
             margin: 10px -20px;
-        }
-        
-        .game-iframe {
-            width: 100% !important;
-            height: 400px !important;
         }
     }
     

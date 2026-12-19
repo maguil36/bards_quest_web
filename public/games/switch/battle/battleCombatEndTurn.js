@@ -1,49 +1,59 @@
-// battleCombatEndTurn.js: end-of-turn effects (status ticks, stat stage decay, bombs, blood alchemy healing).
+// battleCombatEndTurn.js: end-of-turn effects (status ticks, stat stage decay, the ball and chain's wind-up, blood alchemy healing).
 // Methods are mixed into PokemonCombatSystem.prototype by battleCombat.js; `this` is the combat system.
 
-import { ENDTURN_HEAL_DIVISOR, BOMB_POWER_PER_TURN, BOMB_CHARGED_POWER, decrementStageModifiers } from './battleCombatShared.js';
+import { ENDTURN_HEAL_DIVISOR, decrementStageModifiers } from './battleCombatShared.js';
+import { battlerName } from './battleNames.js';
 
 export const endTurnMethods = {
-  handleEndOfTurn() {
+  // opts.part: 'ally' runs only the effects on this.player, 'enemy' only the ones on this.enemy (and the delayed moves);
+  // the default runs both, which is the whole 1 vs 1 battle. A squad battle (battleCombatSquad.js) calls it once per combatant.
+  handleEndOfTurn(opts = {}) {
+    const doAlly = opts.part !== 'enemy';
+    const doEnemy = opts.part !== 'ally';
     const messages = [];
 
-    if (this.player.statusEffects.ameliorate) {
-      const healAmount = Math.floor(this.player.maxHp / 16);
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
-      messages.push(`${this.player.id} restored ${healAmount} HP from AMELIORATE!`);
+    if (doAlly) {
 
-      this.player.statusEffects.ameliorate.turnsLeft--;
-      if (this.player.statusEffects.ameliorate.turnsLeft <= 0) {
-        delete this.player.statusEffects.ameliorate;
-        messages.push(`AMELIORATE effect ended!`);
+    // A block (ABJURE, AVENGE) only covers the turn it was used in.
+    delete this.player.statusEffects.abjure;
+    delete this.player.statusEffects.avenge;
+
+    // ANALYZE: the crit stage it gave lasts 4 turns.
+    if (this.player.statusEffects.analyze) {
+      const analyze = this.player.statusEffects.analyze;
+      analyze.turnsLeft--;
+      if (analyze.turnsLeft <= 0) {
+        this.player.critStage = Math.max(0, this.player.critStage - analyze.stages);
+        delete this.player.statusEffects.analyze;
+        messages.push(`${battlerName(this.player)}'s critical hit ratio returned to normal!`);
+      }
+    }
+
+    // Resonant Rise and Pulse Pizzicato leave timed drawbacks (companion exhausted, weapon abilities disabled).
+    for (const key of ['animalCompanionDisabled', 'weaponAbilitiesDisabled']) {
+      const status = this.player.statusEffects[key];
+      if (!status) continue;
+      status.turnsRemaining--;
+      if (status.turnsRemaining <= 0) {
+        delete this.player.statusEffects[key];
+        messages.push(key === 'animalCompanionDisabled' ? `${battlerName(this.player)}'s animal companion has recovered!` : `${battlerName(this.player)}'s weapon abilities are back!`);
       }
     }
 
     if (this.player.statusEffects.apparate) {
       this.player.critStage = Math.min(3, this.player.critStage + 1);
-      messages.push(`${this.player.id}'s critical hit ratio rose from APPARATE!`);
+      messages.push(`${battlerName(this.player)}'s critical hit ratio rose from APPARATE!`);
       delete this.player.statusEffects.apparate;
     }
 
-    if (this.player.statusEffects.thrownBombs) {
-      for (const bomb of this.player.statusEffects.thrownBombs) {
-        bomb.turnsActive++;
-        if (bomb.turnsActive >= 3 && !bomb.autoDetonated) {
-          const power = bomb.charged ? BOMB_CHARGED_POWER : BOMB_POWER_PER_TURN * bomb.turnsActive;
-          const damage = this.calculateWeaponDamage(this.player, this.enemy, power, 1, false);
-          this.enemy.hp = Math.max(0, this.enemy.hp - damage);
-          messages.push(`Bomb auto-detonated for ${damage} damage!`);
-          bomb.autoDetonated = true;
-        }
-      }
-      this.player.statusEffects.thrownBombs = this.player.statusEffects.thrownBombs.filter(b => !b.autoDetonated);
-    }
+    // The ball and chain's wind-up: wound this turn -> ready next turn -> gone (battleCombatWindUp.js).
+    this.tickWindUp(this.player);
 
     if (this.player.statusEffects.defenseBoost) {
       this.player.statusEffects.defenseBoost.turnsLeft--;
       if (this.player.statusEffects.defenseBoost.turnsLeft <= 0) {
         delete this.player.statusEffects.defenseBoost;
-        messages.push(`${this.player.id}'s defense boost wore off!`);
+        messages.push(`${battlerName(this.player)}'s defense boost wore off!`);
       }
     }
 
@@ -51,7 +61,7 @@ export const endTurnMethods = {
       this.player.statusEffects.defenseDouble.turnsRemaining--;
       if (this.player.statusEffects.defenseDouble.turnsRemaining <= 0) {
         delete this.player.statusEffects.defenseDouble;
-        messages.push(`${this.player.id}'s defense boost wore off!`);
+        messages.push(`${battlerName(this.player)}'s defense boost wore off!`);
       }
     }
 
@@ -59,45 +69,53 @@ export const endTurnMethods = {
       const regen = this.player.statusEffects.regeneration;
       const healAmount = Math.floor(this.player.maxHp * regen.healPerTurn);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
-      messages.push(`${this.player.id} regenerated ${healAmount} HP!`);
+      messages.push(`${battlerName(this.player)} regenerated ${healAmount} HP!`);
       regen.turnsRemaining--;
       if (regen.turnsRemaining <= 0) {
         delete this.player.statusEffects.regeneration;
-        messages.push(`${this.player.id}'s regeneration wore off!`);
+        messages.push(`${battlerName(this.player)}'s regeneration wore off!`);
       }
     }
 
-    if (this.enemy && this.enemy.statusEffects.residualDamage) {
-      const residual = this.enemy.statusEffects.residualDamage;
-      const damageAmount = Math.floor(this.enemy.maxHp * residual.damagePerTurn);
-      this.enemy.hp = Math.max(0, this.enemy.hp - damageAmount);
-      messages.push(`${this.enemy.name} took ${damageAmount} residual damage!`);
-      residual.turnsRemaining--;
-      if (residual.turnsRemaining <= 0) {
-        delete this.enemy.statusEffects.residualDamage;
-        messages.push(`Residual damage wore off!`);
-      }
     }
 
-    if (this.player.ability.effect === 'endTurnHeal') {
+    // Damage over time (residual damage, bleed, poison) and the item statuses (Shield, smoke) of each side
+    // (battleCombatEnemyItems.js).
+    if (doAlly) {
+      this.tickDamageOverTime(this.player, messages);
+      this.tickItemStatuses(this.player, messages);
+    }
+    if (doEnemy && this.enemy) {
+      this.tickDamageOverTime(this.enemy, messages);
+      this.tickItemStatuses(this.enemy, messages);
+      // A boss's block line and regeneration (battleCombatBoss.js).
+      this.bossEndOfRound(this.enemy, messages);
+    }
+
+    if (doAlly && this.player.ability.effect === 'endTurnHeal') {
       const healAmount = Math.floor(this.player.maxHp / ENDTURN_HEAL_DIVISOR);
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmount);
-      messages.push(`${this.player.id} restored ${healAmount} HP from Life Player!`);
+      messages.push(`${battlerName(this.player)} restored ${healAmount} HP from blood alchemy!`);
     }
 
-    this.delayedMoves = this.delayedMoves.filter(dm => {
+    if (doEnemy) this.delayedMoves = this.delayedMoves.filter(dm => {
       dm.turnsLeft--;
       if (dm.turnsLeft <= 0) {
+        if (dm.bomb) {
+          messages.push(...this.detonateBomb(dm));
+          return false;
+        }
         messages.push(dm.move.effect.failMessage || 'Delayed attack activated!');
         return false;
       }
+      this.tickTimeBomb(dm);
       return true;
     });
 
-    if (this.player.stageModifiers && this.player.stageModifiers.length > 0) {
+    if (doAlly && this.player.stageModifiers && this.player.stageModifiers.length > 0) {
       decrementStageModifiers(this.player, messages);
     }
-    if (this.enemy && this.enemy.stageModifiers && this.enemy.stageModifiers.length > 0) {
+    if (doEnemy && this.enemy && this.enemy.stageModifiers && this.enemy.stageModifiers.length > 0) {
       decrementStageModifiers(this.enemy, messages);
     }
 

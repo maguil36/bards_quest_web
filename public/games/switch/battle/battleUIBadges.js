@@ -2,6 +2,10 @@
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
+import { missingPartners, partnerNames, pooledCharge } from './battleFraymotifData.js';
+
+// A strife option's tooltip appears after this long on the button (the CSS shine in css/switch-battle-fx.css runs for the same 2 s).
+export const TOOLTIP_DELAY_MS = 2000;
 
 // Up to four pips for the turns left (the usual timer); longer timers show the number instead.
 const renderTurnPips = (turns) => {
@@ -12,6 +16,14 @@ const renderTurnPips = (turns) => {
 };
 
 export const badgeMethods = {
+  // The boss phase banner: top centre, large, for the whole boss fight ("PHASE 1 · PLAYING AROUND"). this.bossBanner is set by
+  // battleControllerBoss.js _syncBossBanner (null when no boss is fighting).
+  renderBossPhaseBanner() {
+    const b = this.bossBanner;
+    if (!b || this.currentPhase === 'fraymotif') return '';
+    return `<div class="boss-phase-banner">PHASE ${b.phase} <span class="boss-phase-name">· ${escapeHtml(b.phaseName.toUpperCase())}</span></div>`;
+  },
+
   // The tooltip frame: its border is forced to the theme gold by css/switch-battle-fx.css.
   renderTooltipElement() {
     return '<div id="battleTooltip" class="battle-tooltip"></div>';
@@ -23,6 +35,14 @@ export const badgeMethods = {
     if (!battler) return '';
 
     const chips = [];
+    // A boss: its phase, the amulet while it glows (CD) and the charge of a windup (HB) (battleCombatBoss.js).
+    if (battler.amulet && battler.amulet.glow) chips.push('<span class="battler-chip chip-boss chip-amulet">AMULET</span>');
+    if (battler.charging) chips.push('<span class="battler-chip chip-boss chip-charging">CHARGING</span>');
+    // Courtyard Droll's Time Bomb on this battler: the count it is at (3, then 2, 1; then it goes off).
+    if (battler.bombTurns) chips.push(`<span class="battler-chip chip-boss chip-bomb">BOMB ${battler.bombTurns}</span>`);
+    // Stage 3: the Dignitary's mark on a party member, Jack's stance while it is up (battleBossDD.js, battleBossJack.js).
+    if (battler.marked) chips.push('<span class="battler-chip chip-boss chip-marked">MARKED</span>');
+    if (battler.stance) chips.push(`<span class="battler-chip chip-boss chip-stance">${battler.stance === 'razor' ? 'RAZOR' : 'SWORD'}</span>`);
     const modifiers = battler.stageModifiers || [];
 
     Object.entries(battler.stages || {}).forEach(([stat, value]) => {
@@ -71,15 +91,28 @@ export const badgeMethods = {
   getFraymotifTooltip(ability, charge) {
     const categoryLabels = { physical: 'Physical', special: 'Special', status: 'Status' };
     const category = categoryLabels[ability.category] || ability.category || 'Move';
+    const partners = ability.partners || [];
     const lines = [
       ability.name.toUpperCase(),
       `Cost: ${ability.cost} charge`,
       `Type: ${category}`,
-      `Power: ${this.describeFraymotifPower(ability)}`,
-      ability.description
+      `Power: ${this.describeFraymotifPower(ability)}`
     ];
+    if (partners.length) lines.push(`With ${partnerNames(partners)}: needs them in the strife, pools their charge`);
+    lines.push(ability.description);
     if (charge !== undefined) {
-      lines.push(charge >= ability.cost ? 'Ready to use' : `Need ${ability.cost - charge} more charge`);
+      const allies = this.strifeAllies();
+      const missing = missingPartners(ability, allies);
+      const pool = pooledCharge(ability, charge, allies);
+      // A joint fraymotif shows whose charge goes in: "Charge: 700 + Chloe 300 = 1000".
+      if (partners.length && !missing.length) {
+        const lent = partners.map((id) => allies.find((b) => b && b.id === id && b.hp > 0))
+          .filter(Boolean).map((b) => ` + ${partnerNames([b.id])} ${b.fraymotifCharge || 0}`).join('');
+        lines.push(`Charge: ${charge}${lent} = ${pool}`);
+      }
+      if (missing.length) lines.push(`Needs ${partnerNames(missing)} in the strife`);
+      else if (pool < ability.cost) lines.push(`Need ${ability.cost - pool} more charge`);
+      else lines.push('Ready to use');
     }
     return lines.join('\n');
   },
@@ -92,22 +125,63 @@ export const badgeMethods = {
       case 'weapon':
         return `${power.multiplier}x weapon power`;
       case 'fixed':
-        return `${power.amount} flat damage`;
+        return `${power.amount} fixed power`;
       case 'damageScaling':
-        return `${power.multiplier}x scaled damage`;
+        return `${power.multiplier}x missing HP`;
       case 'animalCompanion':
-        return `${power.multiplier}x companion damage`;
+        return `${power.multiplier}x companion power`;
       default:
         return power.multiplier ? `${power.type} ${power.multiplier}x` : power.type;
     }
   },
 
+  // Shows the tooltip of the focused or hovered button. A strife option's tooltip waits TOOLTIP_DELAY_MS of continuous hover or
+  // focus first, and the button shows a shine sweeping left to right meanwhile (.tip-charging, css/switch-battle-fx.css).
+  // The other menus (Fraymotif, potion, ALTERNATE) show their tooltips at once.
   showTooltipForButton(button) {
+    if (button && button.classList && button.classList.contains('action-button')) {
+      // No strife tooltip while the turn resolves (or the intro plays): only the idle menu shows one.
+      if (this.currentPhase !== 'selecting') { this.hideTooltip(); return; }
+      this.scheduleStrifeTooltip(button);
+      return;
+    }
+    this.cancelTooltipDelay();
+    this.displayTooltip(button);
+  },
+
+  // Called every time focus lands on a strife button (including re-renders and repeat calls for the same button).
+  scheduleStrifeTooltip(button) {
+    // Already waiting on, or showing, this very button: keep going rather than restarting the 2 seconds.
+    if (this.tooltipButton === button) return;
+    this.cancelTooltipDelay();
+    this.displayTooltip(null);
+    if (!button.dataset.tooltip) return;
+
+    this.tooltipButton = button;
+    button.classList.add('tip-charging');
+    this.tooltipTimer = setTimeout(() => {
+      this.tooltipTimer = null;
+      // The click that picked an option re-renders the screen: the button this timer was started for may be gone by now.
+      if (this.currentPhase !== 'selecting' || !button.isConnected) { this.cancelTooltipDelay(); return; }
+      button.classList.remove('tip-charging');
+      button.classList.add('tip-shown');
+      this.displayTooltip(button);
+    }, TOOLTIP_DELAY_MS);
+  },
+
+  cancelTooltipDelay() {
+    clearTimeout(this.tooltipTimer);
+    this.tooltipTimer = null;
+    if (this.tooltipButton) this.tooltipButton.classList.remove('tip-charging', 'tip-shown');
+    this.tooltipButton = null;
+  },
+
+  displayTooltip(button) {
     const tip = this.container?.querySelector('#battleTooltip');
     const frameEl = this.container?.querySelector('.battle-screen');
     const text = button?.dataset?.tooltip;
     if (!tip || !frameEl || !text) {
-      this.hideTooltip();
+      if (tip) tip.style.display = 'none';
       return;
     }
 
@@ -137,6 +211,7 @@ export const badgeMethods = {
   },
 
   hideTooltip() {
+    this.cancelTooltipDelay();
     const tip = this.container?.querySelector('#battleTooltip');
     if (tip) tip.style.display = 'none';
   }

@@ -1,0 +1,436 @@
+/* switch-sylladex-binary.css: the binary + logic gate sylladex page (map/sylladex/ui/binaryPage.js, binaryParts.js).
+   Built on css/switch-sylladex-kit.css (the cards, the page frame, the badges and the pixel buttons). Class prefix syl-bin-.
+   Hard pixel edges, no border-radius. Animations (the shake, the flip-in) stop under prefers-reduced-motion. */
+
+.syl-bin-host {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.syl-bin-host > .syl-kit-page {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.syl-bin-note {
+  padding: 10px;
+  font-size: 7px;
+}
+
+/* ---------- the scene: the selected card, the detail and the modus badge ---------- */
+
+.syl-bin-scene {
+  position: relative;
+}
+
+.syl-bin-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.syl-bin-detail-title {
+  font-size: 8px;
+  color: var(--kit-shade);
+}
+
+.syl-bin-detail-text {
+  font-size: 6px;
+  line-height: 1.6;
+}
+
+.syl-bin-gateline {
+  font-size: 6px;
+  line-height: 1.6;
+  color: var(--kit-shade);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.syl-bin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 2px;
+}
+
+.syl-bin-badge-btn {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+
+.syl-bin-badge-btn:focus-visible {
+  outline: 2px solid #33ffe0;
+  outline-offset: 2px;
+}
+
+/* the log and status lines: one row each, nothing wraps */
+.syl-bin-log {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  padding: 0 10px 3px;
+  font-size: 6px;
+  line-height: 1.6;
+  color: #b9a8cf;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* the status line shakes with the card: the shake is on the card, the reason is in the status */
+
+/* ---------- the deck: the grid, the wires and the hands ---------- */
+
+.syl-kit-deck.syl-bin-deck {
+  display: block;
+  padding: 8px;
+  overflow: auto;
+}
+
+.syl-bin-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.syl-bin-gridwrap {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.syl-bin-grid {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--bin-cols, 3), minmax(0, 1fr));
+  justify-items: center;
+  gap: 6px 8px;
+  padding: 2px 2px 14px;
+}
+
+.syl-bin-wires {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: visible;
+  /* the deck is the gate colour, so the wires use the shade (dark) and a white line under it for contrast */
+  color: var(--kit-shade, #000000);
+  opacity: 0.9;
+}
+
+.syl-bin-wire,
+.syl-bin-wrap {
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.syl-bin-wrap {
+  stroke-dasharray: 3 3;
+}
+
+.syl-bin-cell {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+  outline: none;
+}
+
+.syl-bin-cell:focus-visible .syl-bin-card,
+.syl-bin-cell:focus-visible .syl-bin-empty {
+  outline: 2px solid #33ffe0;
+  outline-offset: 2px;
+}
+
+.syl-bin-cell.is-target {
+  cursor: copy;
+}
+
+.syl-bin-idx {
+  font-size: 6px;
+  line-height: 1;
+  color: #b9a8cf;
+}
+
+.syl-bin-cell.is-selected .syl-bin-card,
+.syl-bin-cell.is-selected .syl-bin-empty {
+  outline: 2px solid var(--kit-ink, #ffffff);
+  outline-offset: 1px;
+}
+
+/* the pixel bit: big, in the corner of the face (white on the black face) */
+.syl-bin-bit {
+  position: absolute;
+  left: 12%;
+  top: 9%;
+  line-height: 1;
+  pointer-events: none;
+  color: var(--kit-frame, #ffffff);
+}
+
+.syl-bin-bit-sm { font-size: 15px; }
+.syl-bin-bit-md { font-size: 24px; }
+
+.syl-bin-card.is-bit0 .syl-bin-bit {
+  color: #ffffff;
+}
+
+/* bit 1: the white face with the colour (the kit's card as drawn) */
+/* bit 0: a black face, the art and the picture in greyscale */
+.syl-bin-card.is-bit0 .syl-kit-face {
+  background: #000000;
+}
+
+.syl-bin-card.is-bit0 .syl-kit-art,
+.syl-bin-card.is-bit0 .syl-kit-pic {
+  filter: grayscale(1);
+}
+
+.syl-bin-card.is-bit0 .syl-kit-initials,
+.syl-bin-card.is-bit0 .syl-kit-name {
+  color: #c8c8c8;
+}
+
+/* fetchable: a glow in the gate colour; locked: dimmed (a grey wash over the card) */
+.syl-bin-card.is-fetchable {
+  filter: drop-shadow(0 0 2px var(--kit-frame)) drop-shadow(0 0 3px var(--kit-frame));
+}
+
+.syl-bin-card.is-locked {
+  opacity: 0.5;
+}
+
+.syl-bin-card.is-locked .syl-kit-art {
+  filter: grayscale(0.6) brightness(0.8);
+}
+
+.syl-bin-card .syl-kit-x {
+  display: none;
+}
+
+/* an empty slot: a dashed outline (in the gate colour for bit 1, grey for bit 0), its bit faint */
+.syl-bin-empty {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--kit-w);
+  height: var(--kit-h);
+  border: 1px dashed var(--kit-frame, #888888);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.syl-bin-empty.is-bit0 {
+  border-color: #666666;
+}
+
+.syl-bin-empty .syl-bin-bit {
+  opacity: 0.45;
+}
+
+.syl-bin-empty.is-bit0 .syl-bin-bit {
+  color: #888888;
+}
+
+/* the modus-card hover preview: an up arrow (a slot that unlocks) or a down arrow (a slot that locks) */
+.syl-bin-mark {
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 0;
+  height: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+  display: none;
+}
+
+.syl-bin-cell.is-will-unlock .syl-bin-mark {
+  display: block;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 6px solid #33ff66;
+}
+
+.syl-bin-cell.is-will-lock .syl-bin-mark {
+  display: block;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 6px solid #ff3355;
+}
+
+/* the hands: two places in a column, each a card, its name and its buttons */
+.syl-bin-hands {
+  flex: 0 0 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.syl-bin-hand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  box-sizing: border-box;
+  padding: 4px;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+}
+
+.syl-bin-hand.is-captch {
+  border: 1px solid #33ffe0;
+}
+
+.syl-bin-hand-empty {
+  width: 100%;
+  font-size: 6px;
+  color: #b9a8cf;
+  text-align: center;
+  padding: 14px 0;
+}
+
+.syl-bin-hand-name {
+  max-width: 100%;
+  font-size: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #f1e6ff;
+}
+
+.syl-bin-hand .syl-kit-btn {
+  width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+  text-align: center;
+}
+
+/* ---------- the flip: the modus back, Isabela's recipe back and cookbook (cover the scene) ---------- */
+
+.syl-bin-flip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 5;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  background: #fbf9ff;
+  color: #1b1420;
+  font-size: 7px;
+  overflow: auto;
+  transform-origin: center;
+  animation: syl-bin-flip-in 0.25s ease-out;
+}
+
+@keyframes syl-bin-flip-in {
+  from { transform: perspective(400px) rotateY(90deg); }
+  to { transform: perspective(400px) rotateY(0deg); }
+}
+
+.syl-bin-back {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: flex-start;
+}
+
+.syl-bin-back-title {
+  font-size: 8px;
+  color: var(--kit-shade);
+}
+
+.syl-bin-back-rule,
+.syl-bin-back-note,
+.syl-bin-recipe-line {
+  font-size: 6px;
+  line-height: 1.6;
+}
+
+.syl-bin-back-note {
+  color: #5b4f66;
+}
+
+.syl-bin-back-label {
+  font-size: 6px;
+  color: #5b4f66;
+}
+
+.syl-bin-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+}
+
+.syl-bin-options .syl-kit-btn.is-chosen {
+  box-shadow: inset 0 0 0 2px #1b1420;
+}
+
+.syl-bin-truth {
+  display: inline-flex;
+  flex-direction: column;
+  border: 1px solid #1b1420;
+  font-size: 6px;
+}
+
+.syl-bin-truth-row {
+  display: flex;
+}
+
+.syl-bin-truth-cell {
+  min-width: 34px;
+  padding: 2px 5px;
+  text-align: center;
+  border-right: 1px solid #1b1420;
+}
+
+.syl-bin-truth-row.is-head {
+  background: var(--kit-shade);
+  color: #ffffff;
+}
+
+.syl-bin-truth-row > .syl-bin-truth-cell:last-child {
+  border-right: 0;
+}
+
+.syl-bin-cookbook-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* the status line's reason on a shake: the card moves sideways once (no motion under reduced motion) */
+.syl-bin-card.is-shake,
+.syl-bin-empty.is-shake {
+  animation: syl-bin-shake 0.35s linear;
+}
+
+@keyframes syl-bin-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syl-bin-flip,
+  .syl-bin-card.is-shake,
+  .syl-bin-empty.is-shake {
+    animation: none;
+  }
+}

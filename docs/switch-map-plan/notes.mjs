@@ -114,7 +114,7 @@ export const INTRO = `
   <div><b>1F · opening</b><br>The dreamers have just arrived from Prospit by the transport pad on the east side. They've gathered at the west end round Austine, who is giving a speech. You start as Opal in the front row beside Tyson. The grand stair up is clear.</div>
   <div><b>2F · Opal's tutorial</b><br>Opal finishes <i>all</i> her quests on 1F–2F. Derse guards patrol, two more keep coming down the tower stairs while she still has quests, and a Derse agent guards the cell holding the lost pet.</div>
   <div><b>Rescue the pet</b><br>Push the boulder onto the plate, the cell bars open, then talk to the pet and it follows you. That finishes "rescue the lost pet" and unlocks Chloe.</div>
-  <div><b>Opal stays below</b><br>The tower stairs refuse Opal. Once her quests are done she can't start fights. Apparate always takes her back to her 1F spot.</div>
+  <div><b>The spire stairs open in stages</b><br>Until Opal's quests are done, sentries guard both spire stairs for everyone. Then everyone but Opal may climb; once Alexis has talked to her, the sentries leave and she climbs too. Once her quests are done she can't start fights. Apparate always takes her back to her 1F spot.</div>
 </div>
 <h3>Changes in this round</h3>
 <ul>
@@ -129,10 +129,10 @@ export const INTRO = `
 <h3>Items: what the quests actually need</h3>
 <table class="items">
 <tr><th>Item</th><th>Needed by</th><th>Keep?</th></tr>
-<tr><td>necessary_item</td><td>Tyson finds it and delivers it to Austine (unlocks Austine)</td><td class="new">keep</td></tr>
+<tr><td>ability_amulet</td><td>Tyson takes it from Courtyard Droll's drop on West 5F and delivers it to Austine (unlocks Austine). Replaces the old placeholder <code>necessary_item</code>.</td><td class="new">keep</td></tr>
 <tr><td>queen_map</td><td>Austine: "intel on the Black Queen"</td><td class="new">keep</td></tr>
-<tr><td>zillian_zillium</td><td>Isabela: collect it</td><td class="new">keep</td></tr>
-<tr><td>finalWeapon</td><td>Isabela: "upgrade her weapon" (picking it up is what counts)</td><td class="new">keep</td></tr>
+<tr><td>zillian_zillium</td><td>Isabela: collect a zillion Zillium grist (now grist, not an item; her chest holds a zillion)</td><td class="change">now grist</td></tr>
+<tr><td>finalWeapon</td><td>Isabela: "alchemize the Axe of Zillyhoo". Now 1,500 Build grist in her chest; the axe is made in the Alchemizer.</td><td class="change">now grist</td></tr>
 <tr><td>guidebook</td><td>Nicholas finds it and delivers it to Austine</td><td class="new">keep</td></tr>
 <tr><td>lost_pet</td><td>Chloe: "rescue the lost pet"</td><td class="change">becomes a character (above)</td></tr>
 <tr><td>puzzlePiece, shieldOfValor, heroicSword, healingTool, opalMap, austineMap</td><td>No quest checks them. Only an old, unused completion check mentions them.</td><td class="change">replace with grist</td></tr>
@@ -176,7 +176,7 @@ export const NOTES = {
 <ul><li>The pet replaces the puzzle piece in the cell. Push the boulder onto the plate, the bars open, then talk to the pet and it follows you.</li></ul>
 <h3>Unchanged lessons</h3><ul>
   <li>The east lever opens the east hall. Closets preview each character's ability, with grist inside.</li>
-  <li>The red crosses mark the tower stairs, which refuse Opal.</li></ul>`,
+  <li>The red crosses mark the spire stairs: guarded for everyone until Opal's quests are done, then for Opal until Alexis has talked to her.</li></ul>`,
     west3: `<h3>Not revised yet</h3><ul><li>We'll redo the tower floors after 1F and 2F. Placeholder chests already show as grist. The lost pet moves to 2F.</li></ul>`,
     west4: `<h3>Not revised yet</h3>`,
     west5: `<h3>Not revised yet</h3>`,

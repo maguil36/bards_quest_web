@@ -45,6 +45,9 @@ body {
    overflow: hidden;
 }
 
+/* Aim-mode canvas (target mini game): the pixel crosshair replaces the cursor. */
+#gameCanvas.tg-aim { cursor: none; }
+
 #gameCanvas {
    display: block;
    width: 640px;

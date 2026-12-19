@@ -1,0 +1,14 @@
+/* switch-fraymotif-fx.css: overlay canvases for Fraymotif animations and auras, and the sprite-hide states. */
+.fray-canvas {
+  position: fixed;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  /* Under the name banner and the floating numbers, which are later siblings in #battleFxLayer. */
+  z-index: 0;
+}
+.fray-aura { opacity: 0.95; }
+
+/* Opal blinks out (Quantum Quasi): the sprite is hidden while its ghosts act. */
+#combatUI.fray-hide-player .player-sprite-container { visibility: hidden; }
+#combatUI.fray-hide-enemy .enemy-sprite-container { visibility: hidden; }

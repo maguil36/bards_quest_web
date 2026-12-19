@@ -1,0 +1,89 @@
+/* switch-battle-boss.css: the boss phase cut-in (battle/battleBossCutin.js) and the boss badges (battle/battleUIBadges.js:
+   PHASE n, AMULET, CHARGING). The cut-in's moving values are set with CSSOM each frame, so no style attribute is written. */
+
+.boss-cutin {
+  position: fixed;
+  inset: 0;
+  z-index: 9500;
+  pointer-events: none;
+  overflow: hidden;
+  --boss-accent: #ffb020;
+}
+.boss-cutin-hb { --boss-accent: #7dff4a; }
+
+.boss-cutin-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+
+.boss-cutin-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 36%;
+  height: 28%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  background: linear-gradient(90deg, rgba(8, 6, 14, 0.96), rgba(20, 14, 34, 0.92));
+  border-top: 3px solid var(--boss-accent);
+  border-bottom: 3px solid var(--boss-accent);
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+
+.boss-cutin-name {
+  font: 700 clamp(14px, 2.2vw, 24px) monospace;
+  letter-spacing: 0.3em;
+  color: var(--boss-accent);
+  opacity: 0;
+}
+
+.boss-cutin-phase {
+  font: 900 clamp(40px, 9vw, 110px) / 1 Impact, 'Arial Black', sans-serif;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 0 18px var(--boss-accent), 4px 4px 0 #000;
+  opacity: 0;
+  transform-origin: center;
+}
+
+.boss-cutin-line {
+  font: 600 clamp(14px, 2vw, 22px) monospace;
+  color: #eee;
+  opacity: 0;
+}
+
+/* Boss badges (battleUIBadges.js): the phase, the amulet glow, a charge, the Dignitary's mark, Jack's stance and the Time Bomb count. */
+/* The boss phase banner (battleUIBadges.js renderBossPhaseBanner): a small line at the top edge, centre, for the whole boss fight.
+   Kept small so it clears the strife options (the left column) and the battle log. */
+.boss-phase-banner {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  padding: 0 6px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 1px solid #ffe27a;
+  color: #ffe27a;
+  font: 7px/9px 'Press Start 2P', monospace;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.boss-phase-banner .boss-phase-name { color: #fff; }
+.battler-chip.chip-boss.chip-marked { color: #ff6a6a; box-shadow: 0 0 6px #ff6a6a; }
+.battler-chip.chip-boss.chip-stance { color: #9ad8ff; box-shadow: 0 0 6px #9ad8ff; }
+.battler-chip.chip-boss.chip-amulet { color: #ffb020; box-shadow: 0 0 6px #ffb020; }
+.battler-chip.chip-boss.chip-bomb { color: #ff9a3c; box-shadow: 0 0 6px #ff9a3c; }
+.battler-chip.chip-boss.chip-charging {
+  color: #7dff4a;
+  animation: boss-chip-blink 0.8s steps(2, jump-none) infinite;
+}
+@keyframes boss-chip-blink {
+  to { opacity: 0.35; }
+}

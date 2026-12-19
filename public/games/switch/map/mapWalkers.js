@@ -8,10 +8,10 @@
 export const WALKER_FLOOR = 'base2';
 export const WALKER_RESPAWN_MS = 15000;
 export const WALKER_ROUTES = [
-    // West Spire stair (0,10) down, east along row 9, to the East Spire stair (65,10).
-    { route: [[0, 10], [1, 10], [1, 9], [64, 9], [64, 10], [65, 10]], dir: 'right' },
-    // East Spire stair (65,10) down, west along row 11, to the West Spire stair (0,10).
-    { route: [[65, 10], [64, 10], [64, 11], [1, 11], [1, 10], [0, 10]], dir: 'left' },
+    // West Spire stair (0,15) down, east along row 14, to the East Spire stair (63,15).
+    { route: [[0, 15], [1, 15], [1, 14], [62, 14], [62, 15], [63, 15]], dir: 'right' },
+    // East Spire stair (63,15) down, west along row 14, to the West Spire stair (0,15).
+    { route: [[63, 15], [62, 15], [62, 14], [1, 14], [1, 15], [0, 15]], dir: 'left' },
 ];
 
 export class MapWalkers {
@@ -40,7 +40,7 @@ export class MapWalkers {
 
     isActive() {
         const { game } = this;
-        return game.currentFloor?.id === WALKER_FLOOR && game.gameState?.questProgress?.opal?.completed !== true;
+        return game.currentFloor?.id === WALKER_FLOOR && !game.gameState?.opalPartDone();
     }
 
     // Takes a walker off the floor. Beaten or gone walkers start their stair's cooldown.
@@ -57,8 +57,10 @@ export class MapWalkers {
         const { game } = this;
         const t = game.tileSize;
         const [start, next] = this.worldRoute(index);
-        return !game.checkCollision(start[0] * t, start[1] * t, t, t) &&
-            !game.checkCollision(next[0] * t, next[1] * t, t, t);
+        // The probe makes checkCollision ignore the spire sentries, who stand on these stairs (map/mapSentries.js).
+        const probe = { walkerIndex: index };
+        return !game.checkCollision(start[0] * t, start[1] * t, t, t, probe) &&
+            !game.checkCollision(next[0] * t, next[1] * t, t, t, probe);
     }
 
     spawn(index) {

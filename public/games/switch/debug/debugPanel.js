@@ -1,7 +1,8 @@
 // debugPanel.js: the debug panel (backtick toggles, themed with .sw-panel); keys go to it while open, shift+click teleports.
 import { CHARACTERS } from '../map/mapCharacters.js';
+import { GRIST_TYPES } from '../map/mapGrist.js';
 import { CHARACTER_QUESTS } from '../map/mapQuestData.js';
-import { ENEMY_MOVES } from '../battle/battleCombatData.js';
+import { ENEMY_TYPE_IDS } from '../battle/battleCombatData.js';
 import { PLAYABLE } from './debugBattle.js';
 
 function el(tag, cls, text, attrs) {
@@ -62,14 +63,19 @@ export function createPanel(api) {
     const item = input(r, 'text', 'queen_map', 'sw-debug-wide');
     button(r, 'Give', () => (api.give(item.value) ? 'Given' : 'Inventory full'));
     r = row(s);
+    const gristSel = options(el('select', 'sw-debug-input'), GRIST_TYPES.map((t) => t.id)); r.appendChild(gristSel);
     const grist = input(r, 'number', '100', 'sw-debug-num');
-    button(r, 'Set grist', () => `Grist ${api.setGrist(+grist.value)}`);
+    button(r, 'Set grist', () => `${gristSel.value} ${api.setGrist(+grist.value, gristSel.value)}`);
+    r = row(s);
+    const potions = input(r, 'number', '3', 'sw-debug-num');
+    button(r, 'Set potions (each)', () => `potions ${JSON.stringify(api.setPotions(+potions.value))}`);
 
     // Toggles
     s = section('Toggles');
     r = row(s);
     const toggle = (label, fn, getter) => {
         const b = button(r, label, () => { const on = fn(!getter()); b.classList.toggle('is-on', on); return `${label}: ${on ? 'on' : 'off'}`; });
+        b.classList.toggle('is-on', !!getter());
         return b;
     };
     toggle('God', (v) => api.god(v), () => api.flags.god);
@@ -84,7 +90,7 @@ export function createPanel(api) {
     s = section('Battle');
     r = row(s);
     const bChar = options(el('select', 'sw-debug-input'), PLAYABLE); r.appendChild(bChar);
-    const bEnemy = options(el('select', 'sw-debug-input'), Object.keys(ENEMY_MOVES)); r.appendChild(bEnemy);
+    const bEnemy = options(el('select', 'sw-debug-input'), ENEMY_TYPE_IDS); r.appendChild(bEnemy);
     button(r, 'Start', async () => { await api.battle({ character: bChar.value, enemy: bEnemy.value, charge: 1000 }); return 'Battle ready'; });
     button(r, 'End', async () => { await api.endBattle(); return 'Battle ended'; });
 

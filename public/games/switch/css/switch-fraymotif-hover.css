@@ -1,0 +1,435 @@
+/* switch-fraymotif-hover.css: the hover (and focus) effect of each Fraymotif button, one look per aspect.
+   battle/fraymotifStyle.js buildAspectFx(aspect) adds the .fm-fx element to every layer (one per cast member) and the
+   layer gets .fm-aspect-<aspect>. The effect runs while the button is .is-focused, :hover or :focus-visible, and stops
+   (no animation set) when it is not, so it restarts on every new hover. Used by the battle menu and the character
+   window's Fraymotif area alike. Loaded after switch-battle.css so the base rules below win over it.
+   Keyframes are prefixed fm-hover-<aspect>-. Reduced motion: no animation, the still end state is shown. */
+
+/* Base: the layer clips its effects, the name canvas sits above them, and .fm-fx covers the layer. */
+.fm-aspect .fm-layer { overflow: hidden; }
+.fm-aspect .fm-layer > canvas { position: relative; z-index: 1; }
+.fm-fx { position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0; }
+.fm-fx-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+
+/* Partner hexagons (fraymotifStyle.js buildPartnerHexes): layers over the fraymotif background, each the coloured
+   hexagon of one joint partner's aspect, laid out like the background (cover, centred) so it lands on the banner.
+   Hidden, and shown only while a joint fraymotif whose effect is that partner's aspect is hovered or focused: hovering
+   Isabela's Crimson Cantata colours in the rage hexagon next to her blood one. Battle (.battle-screen holds the menu
+   and .fraymotif-background) and the character window (.stats-area-fraymotifs holds both) alike. */
+.fraymotif-background { position: relative; }
+.fm-hex {
+  position: absolute;
+  inset: 0;
+  display: none;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* The caster's own hexagon, laid last, always shows (a partner's hexagon edge never cuts into it). */
+.fm-hex.fm-hex-own { display: block; }
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="space"]) .fm-hex-space,
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="blood"]) .fm-hex-blood,
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="doom"]) .fm-hex-doom,
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="life"]) .fm-hex-life,
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="mind"]) .fm-hex-mind,
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="light"]) .fm-hex-light,
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="rage"]) .fm-hex-rage {
+  display: block;
+}
+
+/* ---------- space: stars (three star fields, one per layer of .fm-fx, each twinkling at its own pace) ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-space .fm-fx {
+  opacity: 1;
+  background:
+    radial-gradient(2px 2px at 8% 14%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 22% 62%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 31% 28%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 46% 80%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 58% 18%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 67% 55%, #cfe3ff 50%, transparent 51%),
+    radial-gradient(2px 2px at 78% 88%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 88% 34%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 95% 70%, #e6dcff 50%, transparent 51%),
+    radial-gradient(3px 3px at 14% 92%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 40% 44%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 74% 8%, #fff 50%, transparent 51%);
+  animation:
+    fm-hover-space-twinkle 2.3s ease-in-out infinite alternate,
+    fm-hover-space-drift 6s ease-in-out infinite alternate;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-space .fm-fx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(2px 2px at 12% 40%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 26% 8%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 36% 70%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 52% 50%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 61% 92%, #cfe3ff 50%, transparent 51%),
+    radial-gradient(2px 2px at 70% 30%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 83% 62%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 92% 12%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 4% 78%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 18% 30%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 58% 74%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 98% 90%, #e6dcff 50%, transparent 51%);
+  animation:
+    fm-hover-space-twinkle 1.1s ease-in-out infinite alternate,
+    fm-hover-space-drift 6s ease-in-out infinite alternate;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-space .fm-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(2px 2px at 5% 22%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 16% 84%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 27% 46%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 39% 16%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 49% 66%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 56% 36%, #cfe3ff 50%, transparent 51%),
+    radial-gradient(2px 2px at 65% 96%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 76% 42%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 86% 20%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 93% 58%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 32% 92%, #fff 50%, transparent 51%),
+    radial-gradient(2px 2px at 81% 80%, #e6dcff 50%, transparent 51%);
+  animation:
+    fm-hover-space-twinkle 1.7s ease-in-out infinite alternate,
+    fm-hover-space-drift 6s ease-in-out infinite alternate;
+}
+@keyframes fm-hover-space-twinkle {
+  from { opacity: 0.2; }
+  to { opacity: 1; }
+}
+@keyframes fm-hover-space-drift {
+  from { background-position: 0 0; }
+  to { background-position: 30px 0; }
+}
+
+/* ---------- blood: the whole button beats (lub-dub: its colours, border and name brighten together; nothing inside
+   it changes size), and blood cells flow through it left to right, surging on each beat ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-blood {
+  animation: fm-hover-blood-beat 1.1s infinite;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-blood .fm-fx {
+  opacity: 1;
+  background: linear-gradient(to bottom, transparent 10%, rgba(120, 0, 8, 0.45) 30% 70%, transparent 90%);
+}
+/* the flow: two layers of blood cells, smeared into streaks by the speed, on tiles of different widths (70px and 113px)
+   so the pattern does not repeat in step. Both surge on lub and on dub and drift between. */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-blood .fm-fx::before,
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-blood .fm-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-blood .fm-fx::before {
+  background:
+    radial-gradient(ellipse 13px 3px at 14px 28%, #ff2a33 25%, rgba(200, 10, 20, 0.6) 55%, transparent 80%),
+    radial-gradient(ellipse 9px 2.5px at 47px 61%, #e8141e 25%, rgba(200, 10, 20, 0.55) 55%, transparent 80%),
+    radial-gradient(ellipse 6px 2px at 33px 80%, #ff3a40 30%, transparent 80%);
+  background-size: 70px 100%;
+  animation: fm-hover-blood-flow-a 1.1s infinite;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-blood .fm-fx::after {
+  opacity: 0.85;
+  background:
+    radial-gradient(ellipse 16px 3.5px at 30px 46%, #d0101a 25%, rgba(150, 0, 10, 0.6) 55%, transparent 80%),
+    radial-gradient(ellipse 7px 2px at 88px 20%, #ff2a33 30%, transparent 80%),
+    radial-gradient(ellipse 11px 2.5px at 70px 70%, #e8141e 25%, rgba(200, 10, 20, 0.5) 55%, transparent 80%);
+  background-size: 113px 100%;
+  animation: fm-hover-blood-flow-b 1.1s infinite;
+}
+@keyframes fm-hover-blood-beat {
+  0% { filter: brightness(1); border-color: var(--fm-fx, var(--fm-fg)); }
+  12% { filter: brightness(1.7) saturate(1.3); border-color: #ff2a33; }
+  22% { filter: brightness(1.15); border-color: var(--fm-fx, var(--fm-fg)); }
+  34% { filter: brightness(1.5) saturate(1.2); border-color: #ff2a33; }
+  60%, 100% { filter: brightness(1); border-color: var(--fm-fx, var(--fm-fg)); }
+}
+/* the flow: a surge on lub and on dub, a slow drift between; one tile of each layer per beat */
+@keyframes fm-hover-blood-flow-a {
+  0% { background-position: 0 0; }
+  12% { background-position: 30px 0; }
+  22% { background-position: 37px 0; }
+  34% { background-position: 58px 0; }
+  100% { background-position: 70px 0; }
+}
+@keyframes fm-hover-blood-flow-b {
+  0% { background-position: 0 0; }
+  12% { background-position: 48px 0; }
+  22% { background-position: 60px 0; }
+  34% { background-position: 94px 0; }
+  100% { background-position: 113px 0; }
+}
+
+/* ---------- rage: lightning. Bolts (fraymotifStyle.js buildLightning) strike from the top edge down, in two volleys per
+   1.2 s (one every 0.6 s, under 3 flashes a second). As each volley lands the whole box flashes and shakes hard, then
+   sits still until the next. The flash is under the name, so it stays readable. ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage .fm-fx { opacity: 1; }
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage .fm-fx-svg {
+  filter: drop-shadow(0 0 3px var(--fm-fx, var(--fm-fg)));
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage :is(.fm-bolt, .fm-bolt-glow) {
+  fill: none;
+  stroke-linejoin: miter;
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: 0;
+  animation: fm-hover-rage-bolt 1.2s linear infinite;
+  animation-delay: var(--d, 0s);
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage .fm-bolt-glow {
+  stroke: var(--fm-fx, var(--fm-fg));
+  stroke-width: 5;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage .fm-bolt {
+  stroke: #fff6ff;
+  stroke-width: 1.8;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage .fm-bolt.is-fork { stroke-width: 1.2; }
+/* The box flash: a white-violet sheet over the background, on each strike. */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage .fm-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: #d9a6ff;
+  animation: fm-hover-rage-flash 0.6s linear infinite;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-rage {
+  animation: fm-hover-rage-strike 0.6s linear infinite;
+}
+/* A bolt draws down in 0.07 s, holds, flickers and is gone by 0.2 s; it strikes once per 1.2 s, half the bolts
+   half a cycle later (--d), so a volley lands every 0.6 s, in step with the flash and the shake. */
+@keyframes fm-hover-rage-bolt {
+  0% { stroke-dashoffset: 100; opacity: 1; }
+  6% { stroke-dashoffset: 0; opacity: 1; }
+  10% { opacity: 0.4; }
+  12% { opacity: 1; }
+  17%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes fm-hover-rage-flash {
+  0%, 10% { opacity: 0; }
+  13% { opacity: 0.55; }
+  24% { opacity: 0.15; }
+  27% { opacity: 0.35; }
+  40%, 100% { opacity: 0; }
+}
+/* The jolt as the bolt hits the bottom: a hard, violent shake with a little twist, then still. */
+@keyframes fm-hover-rage-strike {
+  0%, 10% { transform: none; filter: none; }
+  13% { transform: translate(-5px, 3px) rotate(-1.2deg); filter: brightness(1.35); }
+  17% { transform: translate(6px, -3px) rotate(1deg); filter: brightness(1.25); }
+  21% { transform: translate(-4px, -2px) rotate(-0.6deg); filter: brightness(1.15); }
+  25% { transform: translate(3px, 2px) rotate(0.4deg); filter: brightness(1.05); }
+  30% { transform: translate(-1px, 0); filter: none; }
+  36%, 100% { transform: none; filter: none; }
+}
+
+/* ---------- mind: synapse. A mesh of faint neuron paths, two bright sparks racing along each (0.5 s a run), nodes
+   firing at the joins, each at its own pace (fraymotifStyle.js sets --d and --t) ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-mind .fm-fx {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, rgba(6, 255, 201, 0.18), transparent 70%);
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-mind .fm-fx-svg {
+  filter: drop-shadow(0 0 2px var(--fm-fx, var(--fm-fg)));
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-mind .fm-axon {
+  fill: none;
+  stroke: var(--fm-fx, var(--fm-fg));
+  stroke-width: 1.4;
+  opacity: 0.55;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-mind .fm-spark {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+  stroke-dasharray: 6 44;
+  stroke-dashoffset: 100;
+  animation: fm-hover-mind-spark 0.5s linear infinite;
+  animation-delay: var(--d);
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-mind .fm-node {
+  fill: var(--fm-fx, var(--fm-fg));
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fm-hover-mind-node var(--t, 0.45s) infinite;
+  animation-delay: var(--d);
+}
+@keyframes fm-hover-mind-spark {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fm-hover-mind-node {
+  0%, 100% { opacity: 0.3; transform: scale(1); }
+  10% { opacity: 1; transform: scale(1.6); }
+  30% { opacity: 0.5; transform: scale(1.1); }
+}
+
+/* ---------- light: the whole button flashes like a burst of light: a hard white-gold flash that fades, about once
+   every 1.3 s (well under 3 a second), with the layer itself brightening in step ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-light {
+  animation: fm-hover-light-glare 1.3s ease-out infinite;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-light .fm-fx {
+  opacity: 1;
+  background: radial-gradient(ellipse at center, #fffef0 0%, rgba(255, 250, 190, 0.9) 45%, rgba(255, 236, 120, 0.7) 100%);
+  animation: fm-hover-light-flash 1.3s ease-out infinite;
+}
+@keyframes fm-hover-light-flash {
+  0% { opacity: 0.1; }
+  6% { opacity: 0.85; }
+  35% { opacity: 0.3; }
+  100% { opacity: 0.1; }
+}
+@keyframes fm-hover-light-glare {
+  0% { filter: brightness(1); }
+  6% { filter: brightness(1.6); }
+  35% { filter: brightness(1.15); }
+  100% { filter: brightness(1); }
+}
+
+/* ---------- doom: darkness closes in from the edges and holds black for about 3 s, then the button flashes back to
+   dark grey and the darkness closes in again (a 5 s loop) ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-doom .fm-fx {
+  opacity: 1;
+}
+/* the darkness and the grey flash are sibling layers, so the flash shows while the darkness is gone */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-doom .fm-fx::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, transparent 30%, rgba(0, 0, 0, 0.7) 100%);
+  box-shadow: inset 0 0 22px 14px rgba(0, 0, 0, 0.92);
+  animation: fm-hover-doom-dark 5s infinite;
+}
+/* the dark grey flash, over the whole button (under the name) */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-doom .fm-fx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #3a3a3a;
+  opacity: 0;
+  animation: fm-hover-doom-grey 5s infinite;
+}
+@keyframes fm-hover-doom-dark {
+  0% { opacity: 0; animation-timing-function: ease-in; }
+  24% { opacity: 1; }
+  82% { opacity: 1; }
+  84% { opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes fm-hover-doom-grey {
+  0%, 82% { opacity: 0; }
+  84% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
+
+/* ---------- life: overgrowth. Vines grow up from the bottom and down from the top, close together, leaves (two
+   greens) open on them, a few flower, and then the whole plant sways ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-life .fm-fx {
+  opacity: 1;
+  background:
+    linear-gradient(to top, rgba(60, 160, 30, 0.6), rgba(114, 235, 52, 0.25) 45%, transparent 75%),
+    linear-gradient(to bottom, rgba(60, 160, 30, 0.45), transparent 35%);
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-life .fm-fx-svg {
+  transform-origin: 50% 100%;
+  animation: fm-hover-life-sway 2.5s ease-in-out 1.4s infinite alternate;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-life .fm-vine {
+  fill: none;
+  stroke: var(--fm-fx, var(--fm-fg));
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: fm-hover-life-grow 0.9s ease-out forwards;
+  animation-delay: var(--d);
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-life .fm-leaf {
+  fill: var(--fm-fx, var(--fm-fg));
+  transform: scale(0);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fm-hover-life-leaf 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) forwards;
+  animation-delay: var(--d);
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-life .fm-leaf.is-dark { fill: #3f9e1c; }
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-life .fm-flower {
+  fill: #fff6c8;
+  stroke: #ff8fc8;
+  stroke-width: 1.2;
+  transform: scale(0);
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fm-hover-life-leaf 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) forwards;
+  animation-delay: var(--d);
+}
+@keyframes fm-hover-life-grow {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes fm-hover-life-leaf {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+@keyframes fm-hover-life-sway {
+  from { transform: skewX(-2deg); }
+  to { transform: skewX(2deg); }
+}
+
+/* ---------- time: a red hand ticking round the box (steps, not a smooth sweep) ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-time .fm-fx {
+  opacity: 1;
+  box-shadow: inset 0 0 10px rgba(255, 33, 6, 0.6);
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-time .fm-fx::before {
+  content: '';
+  position: absolute;
+  left: -100%;
+  top: -100%;
+  width: 300%;
+  height: 300%;
+  background: conic-gradient(from 0deg, rgba(255, 40, 10, 0.55) 0 8deg, transparent 8deg 360deg);
+  animation: fm-hover-time-tick 2.4s steps(12) infinite;
+}
+@keyframes fm-hover-time-tick {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- void (default): deep blue darkness fading in, with a slow inner blink ---------- */
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-void .fm-fx {
+  opacity: 1;
+  background: radial-gradient(ellipse, transparent 20%, rgba(0, 10, 60, 0.85) 100%);
+  animation: fm-hover-void-fade 1s forwards;
+}
+.fm-aspect:is(.is-focused, :hover, :focus-visible) .fm-aspect-void .fm-fx::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, rgba(40, 90, 255, 0.25), transparent 60%);
+  animation: fm-hover-void-blink 3s ease-in-out 1s infinite alternate both;
+}
+@keyframes fm-hover-void-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fm-hover-void-blink {
+  from { opacity: 0.2; }
+  to { opacity: 0.8; }
+}
+
+/* Reduced motion: nothing moves. The still end state shows while the button is active (.fm-fx opacity 1 above). */
+@media (prefers-reduced-motion: reduce) {
+  .fm-fx, .fm-fx::before, .fm-fx::after, .fm-fx-svg, .fm-fx-svg *, .fm-aspect .fm-layer { animation: none !important; }
+  .fm-fx-svg .fm-vine { stroke-dashoffset: 0 !important; }
+  .fm-fx-svg .fm-leaf, .fm-fx-svg .fm-flower { transform: none !important; }
+  /* light's still frame is a soft glow, not the full flash */
+  .fm-aspect-light .fm-fx { opacity: 0.35 !important; }
+}

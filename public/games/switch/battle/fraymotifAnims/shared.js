@@ -366,9 +366,12 @@ function stopAuras(ui) {
   state(ui).aura = null;
 }
 
+// The fraymotif menu covers the battlefield, so no aura shows while it is open; the next render after it closes
+// (battleUI.render -> fxAfterRender) brings them back.
 export function syncAuras(ui, specs) {
   const st = state(ui);
   const cd = ui.combatData;
+  if (ui.currentPhase === 'fraymotif') { stopAuras(ui); return; }
   if (!ui.isVisible || !cd || st.busy) return;
   const active = specs.filter((sp) => {
     const b = cd[sp.side];

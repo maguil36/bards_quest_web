@@ -2,6 +2,9 @@
 import { SPAWN_FACING } from './map/mapData.js';
 import { CHARACTER_ASPECTS } from './constants.js';
 import { CHARACTERS } from './map/mapCharacters.js';
+import { separateAfterSwitch } from './map/mapOverlap.js';
+import { clearTrail } from './map/mapLine.js';
+import { ensureOpalReachable } from './map/mapOpalLock.js';
 
 export const gameCharactersMethods = {
 
@@ -13,9 +16,10 @@ export const gameCharactersMethods = {
         if (!this.gameState.canSwitchToCharacter(characterId)) return false;
         if (!CHARACTERS[characterId]) return false;
 
-        // Victor is the final character. Once every other interaction is done, switching to him is the
-        // ending, not a plain switch. Mid-dialogue the ending waits until the dialogue has closed.
-        if (CHARACTERS[characterId].isFinalCharacter && this.gameState.getRemainingInteractionsToFinishGame() === 0) {
+        // Victor is the final character. For now switching to him always breaks time (startFinalEnding), even with
+        // every interaction done. Mid-dialogue it waits until the dialogue has closed. (Planned: once the reader
+        // has passed a set story page, Victor becomes playable for the rest of the game.)
+        if (CHARACTERS[characterId].isFinalCharacter) {
             if (this.showingDialogue) this.endingPending = true;
             else this.startFinalEnding();
             return false;
@@ -23,19 +27,27 @@ export const gameCharactersMethods = {
 
         const oldCharId = this.gameState.currentCharacter;
 
-        // Save current player position before switching
+        // Save current player position before switching, and where each party member stands right now
+        // (followers only persist their position about once a second).
         this.gameState.characterPositions[oldCharId] = {
             x: this.player.x,
             y: this.player.y
         };
+        for (const npc of this.npcs) {
+            if (npc.position && this.gameState.isInParty(npc.id)) {
+                this.gameState.characterPositions[npc.id] = { x: npc.position.x, y: npc.position.y };
+            }
+        }
 
         // Switch the character in game state
         if (this.gameState.switchCharacter(characterId)) {
             const newChar = this.gameState.getCurrentCharacter();
+            this.gameState.noteCharacterLeft(oldCharId);
 
-            // The new player is never also a party member (the others stay in the party).
+            // The new player is never also a party member. Members who are not on a team with the new
+            // player leave the party and stay where they are.
             this.gameState.leaveParty(characterId);
-            this.gameState.sanitizeParty();
+            const left = this.gameState.sanitizeParty();
 
             if (!this.gameState.characterSwitches) {
                 this.gameState.characterSwitches = {};
@@ -86,6 +98,18 @@ export const gameCharactersMethods = {
                 this.player.x = savedPos.x;
                 this.player.y = savedPos.y;
             }
+            clearTrail(this);
+            // The character you left stays where you stood; if that overlaps the new player (they were following right
+            // beside you), it steps to the nearest free tile (map/mapOverlap.js).
+            separateAfterSwitch(this, oldCharId);
+
+            if (left.length) {
+                const names = left.map(id => CHARACTERS[id]?.name || id).join(' and ');
+                this.showFloatingText?.(this.player.x, this.player.y - 40, `${names} stay${left.length === 1 ? 's' : ''} behind`, '#c8a070');
+            }
+
+            // Opal was just locked (if she was left after her part): she must stay reachable for Alexis (map/mapOpalLock.js).
+            if (ensureOpalReachable(this)) this.gameState.save();
 
             // Update UI and theme
             this.updateCharacterUI();
@@ -110,18 +134,23 @@ export const gameCharactersMethods = {
         return false;
     },
 
-    // Starts the ending (complete or incomplete, picked by EndingManager). The map loop stops first, so no
-    // movement or interaction runs during it.
+    // A switch to Victor. For now it always breaks time (startTimeBreak), whatever is done. The old ending path
+    // (triggerGlitchEnding: the complete-ending video or the incomplete ending) is kept for the planned Victor
+    // unlock but nothing calls it from here.
     startFinalEnding() {
         this.endingPending = false;
-        this.isGameRunning = false;
-        const interactionMenu = document.getElementById('interactionMenu');
-        if (interactionMenu) interactionMenu.style.display = 'none';
-        this.triggerGlitchEnding();
+        this.startTimeBreak('victor');
     },
 
     triggerGlitchEnding() {
         this.endingManager.triggerGlitchEnding();
+    },
+
+    // Time breaks (map/mapEnding.js startTimeBreak): a switch to Victor too early, or a story item taken by
+    // someone it is not meant for (map/mapFloorItems.js). Nothing is saved from here on.
+    startTimeBreak(reason) {
+        this.endingPending = false;
+        this.endingManager.startTimeBreak(reason);
     },
 
     updateCharacterUI() {
@@ -131,11 +160,19 @@ export const gameCharactersMethods = {
         // Update all UI elements to reflect new character
         this.updateInventoryUI();
         this.updateQuestUI();
+        this.updateAlchemizerButton();
 
         // Also refresh settings panel values if open
         const settingsModal = document.getElementById('settingsModal');
         if (settingsModal && settingsModal.style.display === 'block') {
             this.updateSettingsPanel();
+        }
+
+        // And the Character Stats window, if it is open.
+        const statsModal = document.getElementById('characterStatsModal');
+        if (statsModal && statsModal.style.display === 'block' && this.characterStatsUI &&
+            typeof this.characterStatsUI.updateStatsModal === 'function') {
+            this.characterStatsUI.updateStatsModal();
         }
     },
 

@@ -1,0 +1,67 @@
+/* switch-menus.css: quest log (Q). A themed panel covering the 640x480 stage. */
+
+#questLogModal { position: absolute; inset: 0; z-index: 125; display: none; overflow: hidden; }
+#questLogModalBody { height: calc(100% - 46px); overflow-y: auto; padding: 12px; box-sizing: border-box; }
+
+.quest-chains-container { display: flex; flex-direction: column; gap: 8px; }
+.quest-item {
+   background: var(--sw-panel-deep);
+   border: 2px solid var(--sw-purple);
+   padding: 8px;
+   display: flex;
+   align-items: center;
+   gap: 10px;
+}
+.quest-item.completed-chain { border-color: var(--sw-ok); }
+.quest-item.active { border-color: var(--sw-gold); }
+.quest-progress { display: flex; flex-direction: column; align-items: center; min-width: 44px; padding-right: 8px; border-right: 2px solid var(--sw-purple); }
+.quest-progress-count { font-size: var(--sw-fs-small); color: var(--sw-gold); margin-bottom: 6px; }
+.quest-progress-dots { display: flex; gap: 2px; }
+.quest-progress-dot { width: 5px; height: 5px; background: var(--sw-purple-mid); }
+.quest-progress-dot.completed { background: var(--sw-ok); }
+.quest-progress-dot.active { background: var(--sw-gold); }
+.quest-content { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.quest-title-row { display: flex; align-items: center; gap: 6px; }
+.quest-title { flex: 1; font-size: var(--sw-fs-small); color: var(--sw-char); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.quest-item.completed-chain .quest-title { color: var(--sw-ok); }
+.quest-badge { padding: 3px 5px; font-size: 7px; text-transform: uppercase; white-space: nowrap; border: 2px solid; line-height: 1; }
+.quest-badge.active { color: var(--sw-gold); border-color: var(--sw-gold); }
+.quest-badge.completed { color: var(--sw-ok); border-color: var(--sw-ok); }
+.quest-badge.locked { color: var(--sw-muted); border-color: var(--sw-purple-mid); }
+.quest-desc { font-size: var(--sw-fs-small); line-height: 1.7; color: var(--sw-text); }
+.quest-reward-compact { font-size: 7px; color: var(--sw-gold); }
+.quest-actions { display: flex; }
+.quest-history-btn {
+   background: var(--sw-panel-deep); color: var(--sw-gold); border: 2px solid var(--sw-gold-dim);
+   font-family: var(--sw-font); font-size: 7px; padding: 5px 6px; cursor: pointer; white-space: nowrap;
+}
+.quest-history-btn:hover, .quest-history-btn:focus-visible, .quest-history-btn.expanded { background: var(--sw-gold); color: var(--sw-panel-deep); outline: none; }
+.quest-history { max-height: 0; overflow: hidden; }
+.quest-history.show { max-height: 600px; }
+.quest-history-item {
+   display: flex; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 58px;
+   font-size: 7px; color: var(--sw-muted); border: 2px solid var(--sw-purple); border-top: none; background: var(--sw-panel-solid);
+}
+.quest-history-title { color: var(--sw-text); }
+.quest-history-status { color: var(--sw-ok); white-space: nowrap; }
+
+
+/* "Which axe?" list (map/mapAxePickUI.js): a backdrop over the stage with a small themed panel in the middle. */
+.axe-pick-backdrop {
+   position: absolute; inset: 0; z-index: 127; overflow: hidden;
+   display: flex; align-items: center; justify-content: center;
+   background: rgba(8, 6, 14, 0.6);
+}
+.axe-pick { width: 260px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.axe-pick-title { text-align: center; }
+.axe-pick-list { display: flex; flex-direction: column; gap: 6px; }
+.axe-pick-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
+.axe-pick-option.is-selected { background: var(--sw-gold); color: var(--sw-panel-deep); }
+.axe-pick-name { flex: 1; white-space: nowrap; }
+.axe-pick-tag { color: var(--sw-muted); font-size: var(--sw-fs-small); white-space: nowrap; }
+.axe-pick-option.is-selected .axe-pick-tag { color: var(--sw-panel-deep); }
+.axe-pick-cancel { margin-top: 4px; }
+.axe-pick-hint { font-size: var(--sw-fs-small); color: var(--sw-muted); text-align: center; line-height: 1.6; }
+
+/* The quest of the character you play now: gold glow (same family as the stats window's Current Quest box). */
+.quest-item.quest-mine { border-color: var(--sw-gold); box-shadow: 0 0 0 2px var(--sw-purple-dark), 0 0 8px var(--sw-gold); background: color-mix(in srgb, var(--sw-gold) 14%, var(--sw-panel-deep)); }

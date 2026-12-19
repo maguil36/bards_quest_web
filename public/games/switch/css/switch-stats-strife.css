@@ -1,0 +1,114 @@
+/* switch-stats-strife.css: the strife area of the character window (E), inside #characterStatsModal. Loaded after switch-stats.css.
+   The option buttons copy the battle's action menu (css/switch-battle.css .actions / .action-icon / .anthem-*, and the text
+   fallback .action-label), scoped here so the battle rules do not apply. The description bar is fixed at the bottom of the
+   pane; it never resizes, so the grid above it never moves. Nothing transitions (#characterStatsModal sets transition: none). */
+
+#characterStatsModal .stats-area-strife {
+   position: relative;
+   box-sizing: border-box;
+   width: 100%;
+   height: 100%;
+   overflow: hidden;
+}
+
+#characterStatsModal .stats-area-strife .strife-grid {
+   box-sizing: border-box;
+   width: 468px;                 /* two 227px art buttons and a 14px gap, centred in the 597px pane */
+   margin: 0 auto;
+   padding-top: 8px;
+   margin-bottom: 56px;          /* keeps the grid clear of the description bar (height 56px) */
+   display: flex;
+   flex-wrap: wrap;
+   justify-content: center;
+   gap: 4px 14px;
+}
+
+#characterStatsModal .stats-area-strife .strife-btn {
+   position: relative;
+   display: block;
+   width: 227px;
+   height: 43px;
+   margin: 0;
+   padding: 0;
+   border: none;
+   background: transparent;
+   cursor: pointer;
+   overflow: hidden;
+   font: inherit;
+}
+
+#characterStatsModal .stats-area-strife .strife-btn:focus-visible {
+   outline: 2px solid var(--sb-blue);
+   outline-offset: 1px;
+}
+
+#characterStatsModal .stats-area-strife .strife-art {
+   display: block;
+   width: 227px;
+   height: 43px;
+   image-rendering: pixelated;
+   image-rendering: crisp-edges;
+}
+
+/* ANTHEM: a greyed image with the coloured one clipped to the charge on top. */
+#characterStatsModal .stats-area-strife .strife-anthem-art {
+   position: relative;
+   width: 227px;
+   height: 43px;
+   overflow: hidden;
+}
+
+#characterStatsModal .stats-area-strife .strife-anthem-grey,
+#characterStatsModal .stats-area-strife .strife-anthem-color {
+   position: absolute;
+   top: 0;
+   left: 0;
+}
+
+#characterStatsModal .stats-area-strife .strife-anthem-grey { filter: grayscale(100%) brightness(0.5); }
+
+/* Text fallback when an art image fails to load (the border colour is the option's category colour, set by CSSOM). */
+#characterStatsModal .stats-area-strife .strife-label {
+   box-sizing: border-box;
+   width: 227px;
+   height: 43px;
+   border: 5px solid #000;
+   background: #fff;
+   color: #000;
+   font: 18px/33px 'Press Start 2P', monospace;
+   text-align: left;
+   padding-left: 5px;
+   white-space: nowrap;
+   overflow: hidden;
+}
+
+/* The description bar: always present, fixed height, pinned to the bottom of the pane. */
+#characterStatsModal .stats-area-strife .strife-desc {
+   position: absolute;
+   left: 0;
+   right: 0;
+   bottom: 0;
+   box-sizing: border-box;
+   height: 56px;
+   padding: 6px 12px;
+   overflow: hidden;
+   border-top: 1px solid #d0d0d0;
+   background: #f6f6f6;
+   color: #555;
+   line-height: 1.3;
+}
+
+#characterStatsModal .stats-area-strife .strife-desc-title {
+   font-weight: bold;
+   color: #333;
+   white-space: nowrap;
+   overflow: hidden;
+   text-overflow: ellipsis;
+   min-height: 16px;
+}
+
+#characterStatsModal .stats-area-strife .strife-desc-text {
+   color: #555;
+   max-height: 32px;
+   overflow: hidden;
+}

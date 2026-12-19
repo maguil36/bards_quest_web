@@ -187,3 +187,34 @@ button.sw-button {
 /* Panels that sit over the map text need a solid fill so sprites and labels do not show through. */
 #dialogueBox, #interactionMenu, #settingsModal,
 #characterStatsModal, #questLogModal, .hud-panel { background: var(--sw-panel-solid); }
+
+/* ---- JUJU tag: a small label after the name of a JUJU item or weapon. Glows and cycles red, green, blue. ---- */
+.sw-juju {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 1px 3px;
+  font-family: var(--sw-font);
+  font-size: 6px;
+  line-height: 1.4;
+  text-transform: uppercase;
+  background: var(--sw-panel-deep);
+  border: 1px solid #e0556b;
+  color: #ff4d4d;
+  text-shadow: 0 0 4px #ff4d4d;
+  animation: sw-juju-cycle 3.5s linear infinite;
+}
+/* The rainbow: red, orange, yellow, green, blue, indigo, violet, then back to red. */
+@keyframes sw-juju-cycle {
+  0%, 100% { color: #ff4d4d; border-color: #ff4d4d; text-shadow: 0 0 4px #ff4d4d; }
+  14% { color: #ff9f40; border-color: #ff9f40; text-shadow: 0 0 4px #ff9f40; }
+  28% { color: #ffe14d; border-color: #ffe14d; text-shadow: 0 0 4px #ffe14d; }
+  42% { color: #4dff7a; border-color: #4dff7a; text-shadow: 0 0 4px #4dff7a; }
+  57% { color: #4d9dff; border-color: #4d9dff; text-shadow: 0 0 4px #4d9dff; }
+  71% { color: #7a5cff; border-color: #7a5cff; text-shadow: 0 0 4px #7a5cff; }
+  85% { color: #d45cff; border-color: #d45cff; text-shadow: 0 0 4px #d45cff; }
+}
+/* Reduced motion: no cycle, but the tag keeps its three colours. */
+@media (prefers-reduced-motion: reduce) {
+  .sw-juju { animation: none; color: #4dff7a; border-color: #e0556b; text-shadow: 0 0 4px #4d9dff; }
+}

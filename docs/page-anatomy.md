@@ -129,7 +129,7 @@ Only rendered when `shouldShowGame(chapter, currentPage)` is `true`.
 { chapter: any; page: number }
 ```
 
-Contains an internal `getNarrationContent(ch, p)` function that returns `{ hasNarration: boolean; narration: string }`. Chapter 1 pages 1–19 have hardcoded narration strings; all other pages default to `{ hasNarration: false, narration: '' }`.
+Calls `getNarrationContent(ch, p)` from `src/utils/pageText.ts`, which returns `{ hasNarration: boolean; narration: string }`. Chapter 1 pages 1–19 have hardcoded narration strings; all other pages default to `{ hasNarration: false, narration: '' }`.
 
 When `hasNarration` is `true`, renders:
 ```html
@@ -153,7 +153,7 @@ Paragraphs are split on `'\n\n'`.
 { chapter: any; page: number }
 ```
 
-Contains an internal `getDialogueContent(ch, p)` function that returns:
+Calls `getDialogueContent(ch, p)` from `src/utils/pageText.ts`, which returns:
 ```ts
 { showDialog: boolean; dialogueLines: Array<{ person: string; handle: string; message: string }> }
 ```

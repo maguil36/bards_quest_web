@@ -1,3 +1,4 @@
+// BaseOrchestrator.js: small event base class (on, emit, isActive) shared by the three orchestrators.
 export class BaseOrchestrator {
     constructor() {
         this.listeners = new Map();

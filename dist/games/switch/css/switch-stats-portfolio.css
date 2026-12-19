@@ -1,0 +1,44 @@
+/* switch-stats-portfolio.css: the portfolio area of the character window (E), inside #characterStatsModal. Loaded after switch-stats.css.
+   Built by map/mapItemsPages.js (strifePageEl). The pane is 597 x 357: the portfolio art on the left (scaled from 474 x 328 to
+   330 px wide, 330 / 474), the Holding column on the right (250 px). Nothing scrolls. Sburb look: white panels, #d0d0d0 borders,
+   blue bold headings, #4a4a4a text in Verdana. */
+
+#characterStatsModal .pf-page {
+   box-sizing: border-box; width: 597px; height: 357px; overflow: hidden;
+   display: grid; grid-template-columns: 330px 250px; column-gap: 17px; align-items: stretch;
+   font-family: var(--stats-font); color: var(--sb-text);
+}
+
+/* Left: the portfolio, scaled down as a whole (the pick targets scale with it). */
+#characterStatsModal .pf-left { display: flex; flex-direction: column; gap: 8px; width: 330px; }
+#characterStatsModal .pf-folio {
+   position: relative; flex: none; width: 330px; height: 229px; overflow: hidden;
+}
+#characterStatsModal .pf-folio > .sf-folio {
+   transform: scale(0.696203); transform-origin: 0 0;
+}
+#characterStatsModal .pf-hint { font-size: 11px; color: #777; line-height: 1.4; }
+
+/* Right: Holding, the specibus, the weapon, then the JUJU box at the bottom. */
+#characterStatsModal .pf-right {
+   display: flex; flex-direction: column; gap: 8px; width: 250px; min-height: 0; box-sizing: border-box;
+}
+#characterStatsModal .pf-heading {
+   font-size: 13px; font-weight: bold; color: var(--sb-blue); padding-bottom: 4px; border-bottom: 1px solid #d0d0d0;
+}
+#characterStatsModal .pf-box {
+   flex: none; box-sizing: border-box; padding: 8px 10px; background: #fff; border: 1px solid #d0d0d0; border-radius: 6px;
+}
+#characterStatsModal .pf-label { font-size: 10px; color: #777; margin-bottom: 2px; }
+#characterStatsModal .pf-kind { font-size: 12px; font-weight: bold; color: var(--sb-blue); margin-bottom: 3px; overflow-wrap: anywhere; }
+#characterStatsModal .pf-text { font-size: 11px; color: #4a4a4a; line-height: 1.35; overflow-wrap: anywhere; }
+#characterStatsModal .pf-name { font-size: 13px; font-weight: bold; color: #333; overflow-wrap: anywhere; }
+#characterStatsModal .pf-power { margin-top: 2px; font-size: 11px; color: #777; }
+
+/* The JUJU box: a bordered white box at the bottom when the held weapon is a JUJU. Otherwise it is an empty element with no
+   border, background or text, so nothing shows. */
+#characterStatsModal .pf-juju { flex: none; margin-top: auto; box-sizing: border-box; }
+#characterStatsModal .pf-juju.is-on {
+   padding: 8px 10px; background: #fff; border: 1px solid #d0d0d0; border-radius: 6px;
+}
+#characterStatsModal .pf-juju .sw-juju { display: inline-block; margin: 0 0 4px; padding: 0 3px; font-size: 9px; }

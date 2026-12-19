@@ -1,0 +1,27 @@
+/* switch-debug.css: the debug panel layout; only linked by debug/index.js when ?debug=1 (docs/game-switch-debug.md). */
+.sw-debug {
+  position: fixed;
+  top: 8px;
+  right: 8px;
+  z-index: 100000;
+  width: 330px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  padding: 10px;
+  font-size: 8px;
+}
+.sw-debug[hidden] { display: none; }
+.sw-debug-readout { margin: 8px 0; padding: 6px; background: var(--sw-panel-deep); color: var(--sw-ok); white-space: pre-wrap; font: inherit; line-height: 1.6; min-height: 3.4em; }
+.sw-debug-section { margin-top: 8px; border-top: 1px solid var(--sw-gold-dim); padding-top: 6px; }
+.sw-debug-title { color: var(--sw-gold); margin-bottom: 4px; }
+.sw-debug-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; align-items: center; }
+.sw-debug .sw-debug-btn { font-size: 8px; padding: 5px 7px; }
+.sw-debug .sw-debug-btn.is-on { background: var(--sw-gold); color: var(--sw-panel-deep); }
+.sw-debug-input { font: inherit; font-size: 8px; background: var(--sw-panel-deep); color: var(--sw-text); border: 2px solid var(--sw-gold-dim); padding: 4px; min-width: 0; }
+.sw-debug-num { width: 52px; }
+.sw-debug-wide { width: 140px; }
+.sw-debug-status { margin: 4px 0; }
+.sw-debug-results { max-height: 240px; overflow-y: auto; }
+.sw-debug-result { padding: 2px 0; line-height: 1.5; word-break: break-word; }
+.sw-debug-result.is-ok { color: var(--sw-ok); }
+.sw-debug-result.is-bad { color: var(--sw-danger); }

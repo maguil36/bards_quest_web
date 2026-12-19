@@ -45,6 +45,10 @@ export class Session {
         await this.page.waitForFunction(() => window.SwitchDebug, null, { timeout: 30000 });
         await this.page.evaluate(() => window.SwitchDebug.ready);
         await this.page.evaluate(() => window.SwitchDebug.unlockAll());
+        // A brand-new game opens the Settings panel (its controls list); Esc closes it so the suite starts in play.
+        if (await this.page.evaluate(() => document.getElementById('settingsModal')?.style.display === 'block')) {
+            await this.page.keyboard.press('Escape');
+        }
     }
 
     async reload() {

@@ -1,4 +1,10 @@
+// MapOrchestrator.js: map mode: player movement, camera, NPC and guard updates, party following. Extends BaseOrchestrator.
 import { BaseOrchestrator } from '../orchestration/BaseOrchestrator.js';
+import { updatePet } from './mapPet.js';
+import { updateParty } from './mapParty.js';
+import { computeLineSlots } from './mapLine.js';
+import { MapWalkers } from './mapWalkers.js';
+import { trackSeen } from './mapSeen.js';
 
 export class MapOrchestrator extends BaseOrchestrator {
     constructor(game) {
@@ -7,6 +13,8 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.mapInteractions = game.mapInteractions;
         this.mapAI = game.mapAI;
         this.mapQuests = game.mapQuests;
+        this.mapWalkers = new MapWalkers(game);
+        this.mapSentries = game.mapSentries;
     }
 
     initialize() {
@@ -16,13 +24,17 @@ export class MapOrchestrator extends BaseOrchestrator {
     update(deltaTime) {
         if (!this.isActive) return;
 
+        // First, so a sentry beaten in the last fight is replaced (and its stair reserved) before the player can move.
+        this.mapSentries.update();
         this.updatePlayerMovement();
+        trackSeen(this.game);
         this.updatePetFollowing();
         this.updateCamera();
         this.updateAnimations();
+        this.mapWalkers.update(deltaTime);
         this.updateAgents();
         this.checkForInteractions();
-        this.checkForItemPickups();
+        this.showQuestNotices();
         this.updateFloatingTexts();
         this.updateUI();
         this.updateUI();
@@ -32,66 +44,11 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.mapInteractions.updatePlayerMovement();
     }
 
+    // The line (map/mapLine.js) is worked out once, before the pet and the party walk to their places in it.
     updatePetFollowing() {
-        const pet = this.game.npcs.find(npc => npc.id === 'pet');
-        if (!pet) return;
-
-        const currentChar = this.game.gameState.getCurrentCharacter();
-        if (!currentChar) return;
-
-        const petTalkedTo = this.game.gameState.completedDialogues &&
-                           Array.from(this.game.gameState.completedDialogues).some(dialogue =>
-                               dialogue.endsWith(':pet')
-                           );
-
-        if (!petTalkedTo) return;
-
-        const shouldFollowChloe = this.game.gameState.hasPlayedAs &&
-                                 this.game.gameState.hasPlayedAs('chloe');
-
-        let targetX, targetY;
-
-        if (shouldFollowChloe && currentChar.id === 'chloe') {
-            targetX = this.game.player.x;
-            targetY = this.game.player.y;
-        } else if (!shouldFollowChloe) {
-            targetX = this.game.player.x;
-            targetY = this.game.player.y;
-        } else {
-            const chloeNpc = this.game.npcs.find(npc => npc.id === 'chloe');
-            if (chloeNpc) {
-                targetX = chloeNpc.x;
-                targetY = chloeNpc.y;
-            } else {
-                return;
-            }
-        }
-
-        const distance = Math.sqrt(
-            Math.pow(targetX - pet.x, 2) +
-            Math.pow(targetY - pet.y, 2)
-        );
-
-        if (distance > 40) {
-            const speed = this.game.player.speed;
-            const angle = Math.atan2(targetY - pet.y, targetX - pet.x);
-
-            const oldX = pet.x;
-            const oldY = pet.y;
-
-            pet.x += Math.cos(angle) * speed;
-            pet.y += Math.sin(angle) * speed;
-
-            if (Math.abs(pet.x - oldX) > Math.abs(pet.y - oldY)) {
-                pet.direction = pet.x > oldX ? 'right' : 'left';
-            } else {
-                pet.direction = pet.y > oldY ? 'down' : 'up';
-            }
-
-            pet.isMoving = true;
-        } else {
-            pet.isMoving = false;
-        }
+        const slots = computeLineSlots(this.game);
+        updatePet(this.game, slots);
+        updateParty(this.game, slots);
     }
 
     updateCamera() {
@@ -102,7 +59,8 @@ export class MapOrchestrator extends BaseOrchestrator {
         const player = this.game.player;
         const currentChar = this.game.gameState.getCurrentCharacter();
         const isAustine = currentChar && currentChar.id === 'austine';
-        const animationSpeed = isAustine ? 12.5 : 10;
+        // Running halves the frame delay, so the walk cycle runs twice as fast.
+        const animationSpeed = (isAustine ? 12.5 : 10) / (player.running ? 2 : 1);
 
         if (player.isMoving) {
             player.animationTimer++;
@@ -136,18 +94,37 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.mapInteractions.checkForInteractions();
     }
 
-    checkForItemPickups() {
-        this.mapInteractions.checkForItemPickups();
-    }
-
     updateFloatingTexts() {
         if (!this.game.floatingTexts) return;
 
         this.game.floatingTexts = this.game.floatingTexts.filter(text => {
-            text.y -= 1;
-            text.alpha -= 0.016;
+            text.y -= text.rise ?? 1;
+            text.alpha -= text.fade ?? 0.016;
             text.lifetime--;
             return text.lifetime > 0 && text.alpha > 0;
+        });
+    }
+
+    // Quest messages queued by the quest logic (e.g. Opal's completion) show once, over the player.
+    // The lines read top to bottom in queue order, stacked above the player and kept inside the view.
+    showQuestNotices() {
+        const gs = this.game.gameState;
+        if (!gs.pendingQuestNotices || gs.pendingQuestNotices.length === 0) return;
+        const lines = gs.pendingQuestNotices;
+        gs.pendingQuestNotices = [];
+        const p = this.game.player;
+        const cam = this.game.camera;
+        const LINE = 20;
+        const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+        // The lowest line sits above the player's head; the view's top and bottom edges bound the stack.
+        const lowest = clamp(p.y - 40, cam.y + 24 + (lines.length - 1) * LINE, cam.y + cam.height - 8);
+        lines.forEach((line, i) => {
+            const half = Math.min(line.length * 4.5, cam.width / 2);
+            const x = clamp(p.x + p.width / 2, cam.x + half, cam.x + cam.width - half);
+            const y = lowest - (lines.length - 1 - i) * LINE;
+            this.game.showFloatingText(x, y, line, '#FFD700', 360);
+            // Long-lived texts drift upward; notices stay where they were placed so they stay in view.
+            this.game.floatingTexts[this.game.floatingTexts.length - 1].rise = 0;
         });
     }
 
@@ -160,25 +137,8 @@ export class MapOrchestrator extends BaseOrchestrator {
         }
     }
 
-    handlePlayerInteraction() {
-        const npcInteracted = this.tryInteract();
-        if (!npcInteracted) {
-            this.tryInteractWithObjects();
-        }
-        return npcInteracted;
-    }
 
-    tryInteract() {
-        const result = this.mapInteractions.tryInteract();
-        if (result) {
-            this.emit('dialogueRequested', result);
-        }
-        return result;
-    }
 
-    tryInteractWithObjects() {
-        this.mapInteractions.tryInteractWithObjects();
-    }
 
     movePlayer(direction) {
         const player = this.game.player;

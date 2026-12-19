@@ -87,6 +87,11 @@ Returns a human-readable command string for the page.
 - Chapter 1 pages 1–18 have hardcoded titles (e.g. page 1 → `"Bard's Quest"`, page 12 → `"Switch Characters"`). Note: the source contains a duplicate `if (page === 3)` — the first returns `"R Find the Boy"` (the actual result) and the second returns `"Device whats Going On"`, which is unreachable dead code. Page 3 always resolves to `"R Find the Boy"`.
 - All other pages generate a title by combining a verb from a fixed list (`Examine`, `Deploy`, `Converse`, `Investigate`, `Acquire`, `Combine`, `Confront`, `Consult`) and a subject from a fixed list (`Widget`, `Terminal`, `Memo`, `Artifact`, `Instrument`, `Contraption`, `Console`, `Cache`). The indices are `(chapterId + page) % 8` and `(bookId + page) % 8`.
 
+### Page text: `src/utils/pageText.ts`
+
+- `getNarrationContent(ch, p)` and `getDialogueContent(ch, p)` hold the per-page narration and dialogue (moved out of `PageNarration.astro` and `DialogueBox.astro`, same behaviour).
+- `allPages()` returns every page of every chapter in reading order (`PageEntry`: `chapterId`, `bookId`, `chapterInBook`, `chapterTitle`, `page`, `title`, `text`, `href`). `text` is the narration plus dialogue messages. The Adventure Log (`/log`, newest first) and Search (`/search`, index serialised into the page) are both built from it.
+
 ### `getImageSrc(page)`
 
 ```ts

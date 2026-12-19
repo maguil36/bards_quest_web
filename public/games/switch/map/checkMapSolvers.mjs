@@ -2,6 +2,7 @@
 // Part of the checker split: checkMap.mjs (the CLI entry point) imports these and re-exports the public functions.
 import { BLOCK_CELLS, BLOCK_OFFSETS, DIRS, ROOM_KINDS, SEARCH_CAP, SIGHT_BLOCKERS, TELE_DX, TELE_DY, allObjects, at, between, gateOpen, idx, inRect, kindAt, near, neighbours, placeOf, reach, xyOf } from './checkMapModel.mjs';
 import { TILE } from './mapData.js';
+import { gateWanted } from './mapObstacleRules.js';
 
 
 export function analyseBoulderArea(m, fi, area, { teleport = true, cap = SEARCH_CAP * 2 } = {}) {
@@ -16,26 +17,50 @@ export function analyseBoulderArea(m, fi, area, { teleport = true, cap = SEARCH_
             return { solvable: false, reason: `area holds a ${kind} at ${placeOf(m, t)}, which the room analysis does not model` };
         }
     }
+    // Latched, as already done: the signals of this floor's seals are on, and a rubble inside the area is
+    // broken (open floor). The reach model (checkMapModel.mjs) does the sealing and smashing; here they are fixed.
+    const latched = new Set();
+    for (const o of m.world.obstacles) {
+        if (o.floor !== f.id) continue;
+        if (o.type === 'seal') for (const s of [o.signal, o.byHand, o.auto]) if (s) latched.add(s);
+    }
+    // Gates inside the area are dynamic: open by gateWanted with the latched signals and the boulder plates a boulder holds.
+    const gates = [];
+    const gateAt = new Int16Array(n).fill(-1);
+    const plateSig = new Map(); // tile -> signal of a boulder plate inside the area
+    for (const t of cells) {
+        const kind = kindAt(m, t);
+        if (kind === 'gate') { gateAt[t] = gates.length; gates.push(m.at.get(t).obj); }
+        if (kind === 'plate' && m.at.get(t).obj.boulder) plateSig.set(t, m.at.get(t).obj.signal);
+    }
     // openS: Opal can stand here and a boulder can rest here (boulders excluded; they are the search state).
-    // sightS: blocks a teleport line whatever the boulders are doing.
+    // sightS: blocks a teleport line whatever the boulders are doing (a gate inside the area is dynamic: see gateStates).
     const openS = new Uint8Array(n);
     const sightS = new Uint8Array(n);
     for (let t = 0; t < n; t++) {
         const kind = kindAt(m, t);
         if (m.tile[t] === TILE.WALL) { sightS[t] = 1; continue; }
-        if (m.tile[t] === TILE.FLOOR && m.floorOf[t] === fi && (kind === undefined || kind === 'plate' || (kind === 'boulder' && inside(t)))) openS[t] = 1;
-        if (kind === 'boulder') sightS[t] = inside(t) ? 0 : 1;
-        else if (kind === 'gate' || SIGHT_BLOCKERS.has(kind)) sightS[t] = 1;
+        const within = inside(t);
+        if (m.tile[t] === TILE.FLOOR && m.floorOf[t] === fi && (kind === undefined || kind === 'plate' || (within && (kind === 'boulder' || kind === 'seal' || kind === 'rubble')))) openS[t] = 1;
+        if (kind === 'boulder' || kind === 'gate' || kind === 'rubble' || kind === 'seal') sightS[t] = within ? 0 : 1;
+        else if (SIGHT_BLOCKERS.has(kind)) sightS[t] = 1; // walls, chests, signs, levers, rocks: solid to a line
     }
+    // The gates' open state for a boulder set B (one entry per gate inside the area).
+    const gateStates = (B) => {
+        const on = new Set(latched);
+        for (const [t, sig] of plateSig) if (B[t]) on.add(sig);
+        return gates.map(g => gateWanted(g, (s) => on.has(s)));
+    };
     const start = m.world.stairs.find(s => s.floor === f.id && s.to === 'base1');
     if (!start) return { solvable: false, reason: `no stair from base1 onto ${f.id} to start from` };
     const p0 = idx(m, start.arrive.x, start.arrive.y);
-    const chestSets = cells.filter(t => kindAt(m, t) === 'chest').map(c => neighbours(m, c).filter(t => openS[t]));
+    const chestSets = cells.filter(t => kindAt(m, t) === 'chest').map(c => neighbours(m, c).filter(t => openS[t] || gateAt[t] >= 0));
     if (chestSets.length === 0) return { solvable: false, reason: 'the area has no chest to reach' };
 
     // Teleport lines from each open tile: static sight is checked once; boulder-capable tiles on the line
     // are kept as `mids`, and each 2x2 block that holds the click tile (all four tiles open) as `blocks`.
     const pairs = new Map();
+    const openPot = (t) => openS[t] || gateAt[t] >= 0; // open now, or when its gate opens
     if (teleport) {
         for (let s = 0; s < n; s++) {
             if (!openS[s]) continue;
@@ -53,12 +78,12 @@ export function analyseBoulderArea(m, fi, area, { teleport = true, cap = SEARCH_
                     for (const [x, y] of between(sx, sy, qx, qy)) {
                         const k = idx(m, x, y);
                         if (k < 0 || sightS[k]) { clear = false; break; }
-                        if (openS[k]) mids.push(k);
+                        if (openPot(k)) mids.push(k);
                     }
                     if (!clear) continue;
                     const blocks = BLOCK_OFFSETS
                         .map(([ox, oy]) => BLOCK_CELLS.map(([cx, cy]) => idx(m, qx + ox + cx, qy + oy + cy)))
-                        .filter(tiles => tiles.every(t => t >= 0 && openS[t]));
+                        .filter(tiles => tiles.every(t => t >= 0 && openPot(t)));
                     if (blocks.length) list.push({ mids, blocks });
                 }
             }
@@ -67,20 +92,22 @@ export function analyseBoulderArea(m, fi, area, { teleport = true, cap = SEARCH_
     }
 
     // Opal's region from tile p with boulder set B: walking, and teleports from region tiles.
-    const region = (p, B) => {
+    // gOpen: the gates' open state for this boulder set (gateStates). A closed gate is a wall, and a line through it is blocked.
+    const openNow = (t, B, gOpen) => t >= 0 && !B[t] && (openS[t] === 1 || (gateAt[t] >= 0 && gOpen[gateAt[t]]));
+    const region = (p, B, gOpen) => {
         const seen = new Uint8Array(n);
         const list = [p];
         seen[p] = 1;
-        const open = (t) => t >= 0 && openS[t] && !B[t];
+        const open = (t) => openNow(t, B, gOpen);
         for (let h = 0; h < list.length; h++) {
             const i = list[h];
             for (const j of neighbours(m, i)) {
                 if (!seen[j] && open(j)) { seen[j] = 1; list.push(j); }
             }
             for (const e of pairs.get(i) ?? []) {
-                if (e.mids.some(k => B[k])) continue;
+                if (e.mids.some(k => B[k] || (gateAt[k] >= 0 && !gOpen[gateAt[k]]))) continue;
                 for (const tiles of e.blocks) {
-                    if (tiles.some(t => B[t])) continue;
+                    if (tiles.some(t => !open(t))) continue;
                     for (const t of tiles) if (!seen[t]) { seen[t] = 1; list.push(t); }
                 }
             }
@@ -91,7 +118,7 @@ export function analyseBoulderArea(m, fi, area, { teleport = true, cap = SEARCH_
     const nodes = new Map();
     const queue = [];
     const addNode = (B, stand, parent, move) => {
-        const seen = region(stand, B);
+        const seen = region(stand, B, gateStates(B));
         const bs = [];
         for (let t = 0; t < n; t++) if (B[t]) bs.push(t);
         const key = `${bs.join(',')}|${Buffer.from(seen).toString('latin1')}`;
@@ -145,21 +172,22 @@ function local(m, fi, t) {
 
 // ---------- holes: the boulder puzzle solver ----------
 // Model (shared with the design scratch tools). The puzzle box is the bounding box of the floor's boulders,
-// holes, gaps, gates, reset stones, boulder plates and the pet spawn. Opal's area is a connected region over
+// holes, gaps, gates, boulder plates and the pet spawn. Opal's area is a connected region over
 // the box's tiles plus one OUT node standing for every floor tile outside the box. Walking and teleports link
 // tiles; a teleport needs a clear line both ways (walls, closed gates, boulders, signs, solid objects block;
 // holes and gaps do not). A push moves a boulder one tile into a floor, plate or filled hole; into an unfilled
 // hole it falls in and the hole fills. Goal: every boulder plate on the floor held at once, and the pet can
 // walk out of the box (gaps passable, unfilled holes and boulders blocking).
 
-// The box: the bounding box of the floor's boulders, holes, boulder plates, reset stones and the pet spawn,
-// grown to take in any gap or gate within two tiles of that core (the door gap, the pet's gate).
+// The box: the bounding box of the floor's boulders, holes, boulder plates and the pet spawn,
+// grown to take in every gap or gate of the puzzle area (the pet wing's door gap, the pet's gate). The old
+// reset stones on the area's edge used to pull the door gap in; the area itself now does that.
 function puzzleBox(m, fi, area) {
     const onFloor = (o) => m.floorOf[idx(m, o.x, o.y)] === fi && inRect(area, o.x, o.y);
     const core = [];
     for (const { kind, obj } of allObjects(m.world)) {
         if (!onFloor(obj)) continue;
-        if (['boulder', 'hole', 'reset'].includes(kind) || (kind === 'plate' && obj.boulder)) core.push([obj.x, obj.y]);
+        if (['boulder', 'hole'].includes(kind) || (kind === 'plate' && obj.boulder)) core.push([obj.x, obj.y]);
     }
     const pet = m.world.spawns.pet;
     if (m.floorOf[idx(m, pet.x, pet.y)] === fi && inRect(area, pet.x, pet.y)) core.push([pet.x, pet.y]);
@@ -171,7 +199,7 @@ function puzzleBox(m, fi, area) {
     const near = [];
     for (const { kind, obj } of allObjects(m.world)) {
         if (!onFloor(obj) || !(kind === 'chasm' || kind === 'gate')) continue;
-        if (obj.x >= c.x0 - 2 && obj.x <= c.x1 + 2 && obj.y >= c.y0 - 2 && obj.y <= c.y1 + 2) near.push([obj.x, obj.y]);
+        near.push([obj.x, obj.y]);
     }
     const b = bounds([...core, ...near]);
     return { x0: b.x0, y0: b.y0, bw: b.x1 - b.x0 + 1, bh: b.y1 - b.y0 + 1 };
@@ -329,7 +357,7 @@ export function buildPuzzle(m, fi, area) {
 function derive(P, B, F) {
     const on = new Set();
     for (const p of P.plates) if (B[p.k]) on.add(p.signal);
-    const gateOpen = P.gates.map(g => g.opens.every(s => on.has(s)));
+    const gateOpen = P.gates.map(g => gateWanted(g, (s) => on.has(s)));
     const land = new Uint8Array(P.n);
     const sightBlock = new Uint8Array(P.n);
     for (let k = 0; k < P.n; k++) {
@@ -564,13 +592,13 @@ export function petWalk(m, fi, from, to, cfg) {
 
 // ---------- soft locks: can Opal always get home? ----------
 // Opal alone on a base floor (the only floors she teleports on). A state is her tile plus the world as her
-// own actions left it: boulders and filled holes in one resets area (the area under test; every other
+// own actions left it: boulders and filled holes in one puzzle area (the area under test; every other
 // area stays as built), pulled levers and opened chests (latched), and the plates that boulders hold.
 // Momentary plates are held only while she stands on one, so a gate is open only while she is on its plate
 // (a boulder on a plate holds it for good), and a gate never closes on her while she stands in it.
 // Her moves: walk, push a boulder one tile (into a hole it falls in and fills it), teleport (the screen
 // window around her, clear line, 2x2 landing, exactly as the checker models it elsewhere), pull a lever,
-// open a chest, and SPACE at a reset stone (refused while she stands on a boulder home or a hole of that
-// stone's area). A boulder pushed out of the area stays where it lands (it is put back by a reset).
+// open a chest, and walk out of view of the area (the loose boulders roll back home, see map/mapPuzzleReset.js).
+// A boulder pushed out of the area stays where it lands (it is put back home once the area is out of view).
 // "Home" is the main hall: every tile you can walk to from the base2<->base1 stair with plate gates shut.
 // From EVERY state she can reach there must be a way home. Anything else is a trap.

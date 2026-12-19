@@ -17,10 +17,20 @@ npm run test:switch -- <suite>   # Switch auto tests (smoke, fraymotifs, strife,
 
 > Always edit files in `public/`, never in `dist/`. Astro copies `public/` into `dist/` on build.
 
+## Working with subagents
+
+The main agent (Opus) supervises and makes the design decisions. It hands work to subagents and always passes `model` explicitly, because leaving it out runs the subagent on Opus:
+
+- **Building** (writing code to a clear spec): a **Haiku** subagent.
+- **Testing** (browser or Playwright runs, `test:switch`, the map checker, solvers, any verification) and code review: a **Sonnet** subagent. Never Haiku.
+- **Opus** subagent: only when the subagent itself has to make design choices.
+
+Split a mixed job into stages: the main agent decides, Haiku builds, Sonnet tests, and the main agent reviews everything that was built and tested before reporting or committing.
+
 ## Conventions
 
 - **File size:** keep source files under about 1000 lines. Past that, split the file into a host class plus mixin modules that each export a method object, mixed in with `Object.assign(Host.prototype, ...)`. `this` and method names stay the same. Pattern and examples in `docs/game-switch.md`.
-- **Map checker:** from `public/games/switch`, `node map/checkMap.mjs` (add `--fast` to skip the soft-lock search). Run it after any edit to the map floors or `mapData.js`. See `docs/game-switch-map-core.md`.
+- **Map checker:** from `public/games/switch`, `node map/checkMap.mjs` (add `--fast` to skip the soft-lock search, `--traps` to list every soft-lock trap; traps are info, not failures). Run it after any edit to the map floors or `mapData.js`. See `docs/game-switch-map-core.md`.
 
 ## Architecture: How Everything Connects
 
@@ -45,9 +55,11 @@ COMIC STRUCTURE (content.js)
                           │             → docs/game-switch-map-interactions.md
                           │             → docs/game-switch-map-quests.md
                           │             → docs/game-switch-map-minigames.md
+                          │             → docs/game-switch-map-sylladex.md
                           ├── Battle    → docs/game-switch-battle-core.md
                           │             → docs/game-switch-battle-combat.md
                           │             → docs/game-switch-battle-fraymotifs.md
+                          │             → docs/game-switch-battle-enemies.md
                           │             → docs/game-switch-battle-ui.md
                           │             → docs/game-switch-battle-animations.md
                           ├── Dialogue  → docs/game-switch-dialogue-core.md
@@ -77,9 +89,11 @@ COMIC STRUCTURE (content.js)
 | Map: interactions, chests, triggers | `docs/game-switch-map-interactions.md` |
 | Map: quest system (steps, checks, quest log) | `docs/game-switch-map-quests.md` |
 | Map: mini-games, ending sequence | `docs/game-switch-map-minigames.md` |
+| Map: sylladexes, fetch modi (array + binary + gate), floor items | `docs/game-switch-map-sylladex.md` |
 | Battle: orchestrator, state, AI, audio | `docs/game-switch-battle-core.md` |
 | Battle: combat engine, stats, turns | `docs/game-switch-battle-combat.md` |
 | Battle: fraymotifs (all 35) | `docs/game-switch-battle-fraymotifs.md` |
+| Battle: enemies and bosses (items, phases, AI, encounters) | `docs/game-switch-battle-enemies.md` |
 | Battle: UI, input, text renderer | `docs/game-switch-battle-ui.md` |
 | Battle: animations, effects CSS | `docs/game-switch-battle-animations.md` |
 | Dialogue: orchestrator, engine, portraits | `docs/game-switch-dialogue-core.md` |

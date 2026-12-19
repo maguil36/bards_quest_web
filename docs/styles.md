@@ -18,6 +18,8 @@ All styles are global — there is no CSS module system or scoped styling (Astro
 | `styles/06-pass2-pesterlog-options-map.css` | 421 | 1513–1933 | Second copy of Quest Log (Pesterlog) through Map Page |
 | `styles/07-pass3-base-reader.css` | 315 | 1934–2248 | Third copy of Desktop & Accessibility through Reader |
 | `styles/08-pass3-pesterlog-options-map.css` | 430 | 2249–2678 | Third copy of Quest Log (Pesterlog) through Map Page |
+| `styles/09-sylladex.css` | new | — | The doom aspect's sylladex sprite (`SylladexSprite.astro`). Not part of the original file. |
+| `styles/10-mspa-nav-map.css` | new | — | The top nav colour bar (`.mspa-nav`, `.mspa-nav-group.tone-1`…`tone-5`, the pencil and separators), the `.sr-only` helper, the Adventure Map page (`.amap-*`), and the Adventure Log and Search pages (`.alog-*`, `.asrch-*`, sharing one frame). Loaded last, so it overrides the duplicated `.mspa-nav` rules in 02/05/07. Not part of the original file. |
 
 The `pass2` and `pass3` files are repeated copies of the layout sections (see below). Their names only say which copy they are.
 
@@ -160,7 +162,7 @@ Site-wide bottom footer.
 | Comic reader | Reader (`03-reader-pesterlog.css`) | `.reader`, `.reader .frame`, `.mspa-utility`, `.mspa-command`, `.mspa-pester-toggle` |
 | Pesterlog / dialogue | Quest Log (`03-reader-pesterlog.css`) | `.pesterlog`, `.pesterlog-content`, `.pesterlog .line`, `.pesterlog .<character>` |
 | Options page | Options Page (`04-options-map.css`) | `.opt-list`, `.opt-row`, `.opt-control`, `.opt-title`, `.opt-desc`, `.check-line`, `.range-val` |
-| Map/chapter index | Map Page (`04-options-map.css`) | `.mspa-chapter`, `.mspa-chapter-header`, `.mspa-waypoints`, `.mspa-waypoint` |
+| Map/chapter index | Adventure Map (`10-mspa-nav-map.css`) | `.amap`, `.amap-head`, `.amap-book`, `.amap-rail`, `.amap-tab`, `.amap-act`, `.amap-card`, `.amap-pages`, `.amap-page` (the old `.mspa-chapter`/`.mspa-waypoint` rules in 04/06/08 are no longer used by the map) |
 | MSPA layout chrome | Bards Quest Layout (`02-base-layout.css`) | `.mspa-card`, `.mspa-card .panel`, `.ctas`, `.cta`, `.mspa-footer`, `.sprite` |
 | Grist counter (game HUD) | Bards Quest Layout (`02-base-layout.css`) | `.grist-counter`, `.grist-list`, `.grist-item`, `.grist-icon`, `.grist-amount` |
 | Accessibility / desktop | Desktop & Accessibility (`02-base-layout.css`) | `[data-desktop="1"]`, `[data-contrast="high"]`, `[data-kbd]` |
