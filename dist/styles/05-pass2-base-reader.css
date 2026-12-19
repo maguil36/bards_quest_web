@@ -1,0 +1,315 @@
+/* =============================
+   Desktop & Accessibility
+   ============================= */
+html[data-desktop="1"] .wrap {
+  width: min(1100px, 100%);
+}
+
+html[data-contrast="high"] .pesterlog .person1 .handle,
+html[data-contrast="high"] .pesterlog .person1 .msg {
+  color: #58d7ff;
+  text-shadow: 0 0 2px rgba(0,0,0,.6);
+}
+
+html[data-contrast="high"] .pesterlog .person2 .handle,
+html[data-contrast="high"] .pesterlog .person2 .msg {
+  color: #ff6aa3;
+  text-shadow: 0 0 2px rgba(0,0,0,.6);
+}
+
+/* =============================
+   Global Reset & Utilities
+   ============================= */
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg-color, var(--bg-soft));
+  color: var(--text-color, var(--text));
+  font: var(--reader-text, 18px)/1.5 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+}
+
+body[data-font="inter"] {
+  font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+}
+
+body[data-font="comic"] {
+  font-family: "Comic Sans MS", "Comic Sans", cursive, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+}
+
+.container {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.mt-1 { margin-top: 1rem; }
+.mt-05 { margin-top: .5rem; }
+.mt-02 { margin-top: .2rem; }
+.muted { color: var(--muted); }
+.narrow { max-width: 700px; }
+.hidden { display: none !important; }
+
+/* =============================
+   Header & Footer
+   ============================= */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.navbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 72px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.brand-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #ff7549, #ff3d00);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset;
+}
+
+.brand-title {
+  font-weight: 700;
+  letter-spacing: .2px;
+}
+
+.nav-links a {
+  color: var(--muted);
+  text-decoration: none;
+  margin-left: 1rem;
+  padding: .4rem .6rem;
+  border-radius: 8px;
+}
+
+.nav-links a:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--surface) 85%, white 15%);
+}
+
+.footer {
+  border-top: 1px solid var(--border);
+  margin-top: 2rem;
+  padding: 1rem 0;
+  color: var(--muted);
+}
+
+/* =============================
+   Bards Quest Layout
+   ============================= */
+body.mspa {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.wrap {
+  width: min(920px, 100%);
+  margin: 0 auto;
+  padding: 0 1rem 4rem;
+  position: relative;
+}
+
+.mspa-nav {
+  margin: 0 auto;
+  margin-top: 1rem;
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0 .5rem;
+}
+
+.mspa-nav a {
+  color: var(--accent);
+  text-decoration: none;
+  font-size: 13px;
+  letter-spacing: .3px;
+}
+
+.mspa-nav a:hover {
+  text-decoration: underline;
+}
+
+.mspa-nav .dot {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.mspa-card {
+  margin-top: 1.2rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  padding: 1.2rem;
+}
+
+.mspa-card .panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 1.2rem;
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.mspa-card h1 {
+  margin: .2rem 0 .8rem;
+  font-size: var(--reader-title, 38px);
+  letter-spacing: .5px;
+  color: var(--text);
+}
+
+.mspa-card p {
+  margin: .5rem 0;
+  color: var(--text);
+}
+
+.mspa-card a {
+  color: var(--accent);
+}
+
+.mspa-card a:hover {
+  text-decoration: underline;
+}
+
+.ctas {
+  margin-top: 1rem;
+  display: grid;
+  gap: .6rem;
+  justify-items: center;
+}
+
+.cta {
+  font-size: 22px;
+  text-decoration: underline;
+  color: var(--accent);
+}
+
+.mspa-footer {
+  text-align: center;
+  color: var(--muted);
+  margin-top: 1.4rem;
+}
+
+.mspa-footer a {
+  color: var(--accent);
+}
+
+.sprite {
+  position: absolute;
+  bottom: 10px;
+  width: 72px;
+  height: 72px;
+  object-fit: contain;
+  opacity: .9;
+}
+
+.sprite.left { left: 10px; }
+.sprite.right { right: 10px; }
+
+/* =============================
+   Reader
+   ============================= */
+.reader .frame {
+  margin-top: .8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  overflow: hidden;
+  box-shadow: none;
+}
+
+.reader img.page {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.mspa-pester-toggle-wrap {
+  text-align: center;
+  margin: .6rem 0 .2rem;
+}
+
+.mspa-pester-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 12px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.mspa-pester-toggle:hover {
+  background: color-mix(in srgb, var(--surface) 85%, white 15%);
+}
+
+.mspa-utility {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .4rem;
+  margin-top: .8rem;
+  font-size: 12px;
+}
+
+.mspa-utility .left,
+.mspa-utility .right {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.mspa-utility a,
+.mspa-utility .as-link {
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.mspa-utility .sep {
+  color: var(--muted);
+}
+
+.mspa-command {
+  text-align: left;
+  margin: .8rem 0 0;
+  font-size: 28px;
+  line-height: 1.15;
+}
+
+.mspa-command a {
+  color: var(--accent);
+  text-decoration: underline;
+  display: inline-block;
+}
+

@@ -1,5 +1,5 @@
 // mapRendererHud.js: GameRenderer methods for the text drawn on top of the world: name labels (with overlap
-// avoidance), the "SPACE: ..." prompt, floor label and grist, plaque text, floating text and the floor banner.
+// avoidance), the "SPACE: ..." prompt, floor label, plaque text, floating text and the floor banner.
 // Classic script loaded after mapRenderer.js; mixed into GameRenderer.prototype so method names and `this` are unchanged.
 // All text uses the self-hosted pixel font (css/switch-theme.css). Panels match the DOM theme: flat, gold 2px border.
 const SW_FONT = '"Press Start 2P", "Courier New", monospace';
@@ -66,18 +66,17 @@ const rendererHudMethods = {
       for (let i = 0; i < 6 && hits(); i++) y -= 11;
       if (y < 12) y = 12;
       placed.push({ x: x - w / 2, y: y - 10, w });
-      swOutlinedText(ctx, l.text, x, y, l.isPlayer ? '#ffffff' : swLiftColor(l.color));
+      swOutlinedText(ctx, l.text, x, y, swLiftColor(l.color));
     }
     ctx.restore();
     this.labels = [];
   },
 
-  // Floor name card shown after a stair warp: fades in, holds, fades out.
+  // Floor name card shown when the party moves to another floor (stairs, party switch): fades in, holds, fades out.
   drawFloorBanner(ctx, canvas, banner) {
     if (!banner) return;
     const alpha = Math.min(1, banner.t / 200, (banner.duration - banner.t) / 400);
     if (alpha <= 0) return;
-    const repeated = banner.label.includes(banner.name);
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.textAlign = 'center';
@@ -86,44 +85,26 @@ const rendererHudMethods = {
     ctx.font = `${size}px ${SW_FONT}`;
     while (size > 8 && ctx.measureText(swClean(banner.name)).width > canvas.width - 80) { size -= 2; ctx.font = `${size}px ${SW_FONT}`; }
     const w = Math.min(canvas.width - 24, Math.max(320, ctx.measureText(swClean(banner.name)).width + 48));
-    const h = repeated ? 48 : 62;
+    const h = 48;
     const x = (canvas.width - w) / 2;
     const y = 44;
     swPanel(ctx, x, y, w, h);
-    if (!repeated) {
-      ctx.fillStyle = SW_GOLD;
-      ctx.font = `8px ${SW_FONT}`;
-      ctx.fillText(swClean(banner.label), canvas.width / 2, y + 18);
-    }
     ctx.fillStyle = '#f2ecff';
     ctx.font = `${size}px ${SW_FONT}`;
-    ctx.fillText(swClean(banner.name), canvas.width / 2, repeated ? y + h / 2 + 1 : y + 41);
+    ctx.fillText(swClean(banner.name), canvas.width / 2, y + h / 2 + 1);
     ctx.restore();
   },
 
-  // Floor label and name, grist, and the text of any plaque the player is standing beside.
+  // The text of any plaque the player is standing beside.
   drawRoomHud(ctx, canvas, state) {
-    const { player, floor, signs = [], gameState, playerBusy } = state;
+    const { player, floor, signs = [], playerBusy } = state;
     if (playerBusy || state.inMiniGame) return;
 
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.font = `8px ${SW_FONT}`;
-    const panel = (text, x, y, align) => {
-      const width = Math.ceil(ctx.measureText(text).width) + 16;
-      const left = align === 'right' ? x - width : x;
-      swPanel(ctx, left, y, width, 22);
-      ctx.fillStyle = SW_GOLD;
-      ctx.fillText(text, left + 8, y + 12);
-    };
-    if (floor) {
-      const title = floor.label.includes(floor.name) ? floor.label : `${floor.label} - ${floor.name}`;
-      panel(swClean(title), 8, 8);
-    }
-    // Leaves room for the settings gear in the top-right corner.
-    panel(`Grist ${gameState.grist}`, canvas.width - 44, 8, 'right');
-
+    // The floor's name is not shown here: the floor banner (drawFloorBanner) calls it out when you arrive.
     const sign = signs.find(s => Math.hypot(player.x - s.x, player.y - s.y) < this.tileSize * 1.6);
     if (sign) {
       const maxW = canvas.width - 64;

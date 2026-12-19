@@ -1,12 +1,16 @@
+// battleCombatFrayMotif.js: Fraymotif execution: damage, status and stat effects for each Fraymotif.
 import { WEAPON_DATABASE } from './battleCombatData.js';
-import { getFraymotifAbilities } from './battleFraymotifData.js';
+import { getFraymotifAbilities, pooledCharge, spendPooledCharge } from './battleFraymotifData.js';
+import { addTimedStage, refreshTimedStage, statLabel } from './battleCombatShared.js';
 
 export class FraymotifExecutor {
   constructor(combatSystem) {
     this.combat = combatSystem;
   }
 
-  executeFraymotif(fraymotifId, attacker, defender) {
+  // `allies`: the battlers in the strife (the combat system's allies). A joint fraymotif's living partners among them
+  // lend their charge: the cost comes out of the caster's charge first, then theirs.
+  executeFraymotif(fraymotifId, attacker, defender, allies = []) {
     const abilities = getFraymotifAbilities(attacker.id);
     const fraymotif = abilities.find(f => f.id === fraymotifId);
 
@@ -15,13 +19,18 @@ export class FraymotifExecutor {
       return { success: false };
     }
 
-    if (attacker.fraymotifCharge < fraymotif.cost) {
+    // The later casts of a locked-in Discordant Crescendo are free.
+    const lockedIn = !!attacker.statusEffects?.crescendoLocked && fraymotif.effect?.type === 'crescendo';
+    if (!lockedIn && pooledCharge(fraymotif, attacker.fraymotifCharge, allies) < fraymotif.cost) {
       return { success: false, message: 'Not enough charge!' };
     }
 
-    attacker.fraymotifCharge -= fraymotif.cost;
+    const paid = lockedIn ? [] : spendPooledCharge(fraymotif, attacker, allies);
 
     this.combat.addLog(`${attacker.id} used ${fraymotif.name}!`);
+    for (const { id, paid: amount } of paid) {
+      if (id !== attacker.id) this.combat.addLog(`${id.charAt(0).toUpperCase() + id.slice(1)} added ${amount} charge!`);
+    }
 
     const result = this.executeEffect(fraymotif, attacker, defender);
 
@@ -46,6 +55,7 @@ export class FraymotifExecutor {
     const { power, effect, category } = fraymotif;
     let totalDamage = 0;
     let hits = 1;
+    const hitResults = [];
 
     const basePower = this.calculatePower(power, attacker, defender);
     
@@ -53,10 +63,13 @@ export class FraymotifExecutor {
       hits = this.calculateHits(effect, attacker, defender);
     }
 
+    // alwaysHits is a flag (Resonant Rise) or the whole effect (Solar Sforzando).
+    const alwaysHits = !!effect.alwaysHits || effect.type === 'alwaysHits';
+
     const move = {
       power: basePower,
       type: category === 'physical' ? 'physical' : 'special',
-      accuracy: effect.alwaysHits ? 100 : 100,
+      accuracy: 100,
       priority: effect.priority || 0
     };
 
@@ -74,17 +87,17 @@ export class FraymotifExecutor {
 
       const moveForHit = { ...move, power: hitPower };
       
-      let accuracy = 100;
-      if (effect.independentAccuracy) {
-        accuracy = this.combat.checkAccuracy(attacker, defender, 100) ? 100 : 0;
-      } else if (!effect.alwaysHits) {
-        accuracy = this.combat.checkAccuracy(attacker, defender, 100) ? 100 : 0;
-      }
+      // Fraymotifs are not weapon strikes, so Light Destroyer's halved accuracy does not apply to them.
+      const landed = alwaysHits || this.combat.checkAccuracy(attacker, defender, 100, { ignoreAbility: true });
 
-      if (accuracy > 0 || effect.alwaysHits) {
+      let hitDamage = 0;
+      let hitCrit = false;
+      if (landed) {
         const isCrit = effect.guaranteedCrit || this.combat.checkCritical(attacker, defender);
         const damage = this.calculateDamageWithModifiers(attacker, defender, moveForHit, isCrit, effect);
         
+        hitDamage = damage;
+        hitCrit = !!isCrit;
         totalDamage += damage;
         defender.hp = Math.max(0, defender.hp - damage);
 
@@ -94,15 +107,19 @@ export class FraymotifExecutor {
           this.combat.addLog(`${attacker.id} recovered ${healAmount} HP!`);
         }
       }
+      // One entry per strike, so the battle animation can land (or whiff) each hit on its own.
+      hitResults.push({ hit: landed, damage: hitDamage, crit: hitCrit });
     }
 
     if (totalDamage > 0) {
       this.combat.addLog(`Dealt ${totalDamage} damage!`);
     }
 
+    // crescendoStage: which stage of the lock-in this cast was (read before applySecondaryEffects resets it); the animation plays that stage.
+    const stage = effect.type === 'crescendo' ? Math.min(2, attacker.crescendoTurn || 0) : undefined;
     this.applySecondaryEffects(effect, attacker, defender);
 
-    return { damage: totalDamage, hits };
+    return { damage: totalDamage, hits, hitResults, crescendoStage: stage };
   }
 
   executeStatusMove(fraymotif, attacker, defender) {
@@ -168,7 +185,7 @@ export class FraymotifExecutor {
       case 'complexStatChange':
         if (effect.targetSelection) {
           this.applyStatChanges(attacker, effect.positiveStats, effect.duration);
-          this.applyStatChanges(attacker, effect.negativeStats, effect.duration);
+          this.applyStatChanges(defender, effect.negativeStats, effect.duration);
         }
         break;
 
@@ -211,8 +228,8 @@ export class FraymotifExecutor {
         return powerDef.amount;
 
       case 'animalCompanion':
-        const baseWeapon = WEAPON_DATABASE[attacker.weapon];
-        return Math.floor((baseWeapon?.power || 50) * powerDef.multiplier);
+        // The companion's own power (animalCompanion in WEAPON_DATABASE), not the wielded weapon's.
+        return Math.floor(WEAPON_DATABASE.animalCompanion.power * powerDef.multiplier);
 
       case 'damageScaling':
         const missingHP = attacker.maxHp - attacker.hp;
@@ -261,12 +278,13 @@ export class FraymotifExecutor {
 
     if (effect.type === 'damageBasedOnMissingHP') {
       const missingHP = attacker.maxHp - attacker.hp;
-      damage = Math.floor(missingHP * 1.25);
+      damage = Math.max(1, Math.floor(missingHP * 1.25));
     }
 
     if (effect.type === 'damageScaledByMissingHP') {
-      const hpPercent = attacker.hp / attacker.maxHp;
-      const damageMultiplier = Math.max(effect.minPercent || 0.1, hpPercent);
+      // More missing HP, more damage: the share of damage is the share of HP Chloe has lost (10% at least).
+      const missingPercent = 1 - attacker.hp / attacker.maxHp;
+      const damageMultiplier = Math.max(effect.minPercent || 0.1, missingPercent);
       damage = Math.floor(damage * damageMultiplier);
     }
 
@@ -316,12 +334,37 @@ export class FraymotifExecutor {
       this.combat.addLog(`${attacker.id}'s animal companion is exhausted!`);
     }
 
-    if (effect.type === 'crescendo' && effect.locked) {
-      attacker.statusEffects.crescendoLocked = {
-        turnsRemaining: effect.duration,
-        currentTurn: 0
+    // Discordant Crescendo: casts 1x, then locks the user into repeating it (free) at 2x and 4x on the next two turns.
+    if (effect.type === 'crescendo') {
+      const last = effect.powerMultipliers.length - 1;
+      const turn = attacker.crescendoTurn || 0;
+      if (turn >= last) {
+        delete attacker.statusEffects.crescendoLocked;
+        attacker.crescendoTurn = 0;
+      } else if (effect.locked) {
+        attacker.crescendoTurn = turn + 1;
+        attacker.statusEffects.crescendoLocked = { turnsRemaining: last - turn };
+        this.combat.addLog(`${attacker.id} is locked into the crescendo!`);
+      }
+    }
+
+    // Nicholas's damaging Fraymotifs carry a rider that only the status path used to apply (Blinding Bolero, Lucid Lament).
+    if (effect.type === 'accuracyLowerAndFlinch') {
+      this.applyStatChanges(defender, { accuracy: effect.accuracy }, effect.duration);
+      defender.flinched = true;
+      this.combat.addLog(`${defender.id} flinched!`);
+    }
+    if (effect.type === 'temporaryAccuracyCrit') {
+      this.applyStatChanges(attacker, { accuracy: effect.accuracyBoost }, 4);
+    }
+
+    // Damage moves can leave a residual (Opal's Vortex Valse): the end-of-turn tick reads this status.
+    if (effect.type === 'residualDamage') {
+      defender.statusEffects.residualDamage = {
+        damagePerTurn: effect.damagePerTurn,
+        turnsRemaining: effect.duration
       };
-      attacker.crescendoTurn = 0;
+      this.combat.addLog(`${defender.id} will take residual damage each turn!`);
     }
 
     if (effect.disableWeaponAbilities) {
@@ -337,26 +380,31 @@ export class FraymotifExecutor {
   }
 
   applyStatChanges(target, stats, duration) {
+    let changedEnemy = false;
     for (const stat in stats) {
       const change = stats[stat];
-      if (!target.stageModifiers) {
-        target.stageModifiers = [];
+      const before = target.stages[stat] || 0;
+      target.stages[stat] = Math.max(-6, Math.min(6, before + change));
+      // Only the stages that really changed are given back when the timer runs out.
+      const net = target.stages[stat] - before;
+      if (net === 0) {
+        // Already at +6 / -6: no change, but its timer starts over.
+        if (change) {
+          refreshTimedStage(target, stat, change, duration);
+          this.combat.addLog(`${target.id}'s ${statLabel(stat)} won't go any ${change > 0 ? 'higher' : 'lower'}!`);
+        }
+        continue;
       }
 
-      target.stages[stat] = (target.stages[stat] || 0) + change;
-      target.stages[stat] = Math.max(-6, Math.min(6, target.stages[stat]));
+      addTimedStage(target, stat, net, duration);
 
-      target.stageModifiers.push({
-        stat: stat,
-        stages: change,
-        turnsRemaining: duration,
-        applied: Date.now()
-      });
-
-      const direction = change > 0 ? 'rose' : 'fell';
-      const amount = Math.abs(change);
-      this.combat.addLog(`${target.id}'s ${stat} ${direction} by ${amount}!`);
+      const direction = net > 0 ? 'rose' : 'fell';
+      this.combat.addLog(`${target.id}'s ${statLabel(stat)} ${direction} by ${Math.abs(net)}!`);
+      if (target === this.combat.enemy) changedEnemy = true;
     }
+
+    // Alexis's Opportunist also reacts to Fraymotifs that raise or lower the enemy's stats.
+    if (changedEnemy) this.combat.opportunistGain().forEach(msg => this.combat.addLog(msg));
   }
 }
 

@@ -44,19 +44,25 @@ export class BattleUIInput {
     }
   }
 
-  // The buttons that can take focus, in order: strife options, Fraymotif abilities, and the Fraymotif back button.
+  // The buttons that can take focus, in order: strife options, Fraymotif abilities and back, then potion rows and back, then the ALTERNATE rows and back.
   getNavigableButtons() {
     const container = this.battleUI.container;
     const buttons = [
       ...container.querySelectorAll('.action-button'),
       ...container.querySelectorAll('.fraymotif-ability-button'),
-      ...container.querySelectorAll('.fraymotif-back-button')
+      ...container.querySelectorAll('.fraymotif-back-button'),
+      ...container.querySelectorAll('.potion-button'),
+      ...container.querySelectorAll('.potion-back-button'),
+      ...container.querySelectorAll('.alt-button'),
+      ...container.querySelectorAll('.alt-back-button')
     ];
     return buttons.filter(btn => btn.offsetParent !== null);
   }
 
   updateButtonFocus(buttons) {
     buttons.forEach((btn, index) => {
+      // The focused button also gets the is-focused class (css/switch-battle.css styles the aspect-coloured Fraymotif buttons with it).
+      btn.classList.toggle('is-focused', index === this.battleUI.focusedButtonIndex);
       if (index === this.battleUI.focusedButtonIndex) {
         btn.style.transform = 'scale(1.05)';
         btn.style.boxShadow = '0 0 20px currentColor';

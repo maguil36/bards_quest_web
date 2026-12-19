@@ -120,6 +120,21 @@ function applyTheme() {
 - `'space'` → removes `data-theme` attribute but stores `'space'` in localStorage (locks to dark theme).
 - Any other value → sets `data-theme` attribute and stores the value.
 
+### Remove foul language
+
+`#opt-clean-language` stores `mspa:clean-language` (`'1'` on). The filter itself is `public/js/cleanLanguage.js` (`window.BQClean`: `enabled()`, `clean(text)`, `cleanTree(root)`, plus `rage()`, `spicy()`, `addFoul(text)`). It masks swear words, keeping the first letter and the length (`fucking` → `f******`); "hell" and "crap" are left alone, and whole-word lists keep words like "class" and "Dickens" safe.
+
+### Add extra foul language (Rage theme only)
+
+`#opt-extra-foul` stores `mspa:extra-foul` (`'1'` on). Its row (`#opt-row-extra`) is hidden unless the theme dropdown is `rage`; while Rage is chosen, the "Remove foul language" row (`#opt-row-clean`) is hidden instead. `options.js` `applyFoulRows()` does the swap and runs from `applyTheme`, so it runs on load and on every theme change.
+
+- `BQClean.rage()` is `localStorage['mspa:theme'] === 'rage'`. `BQClean.spicy()` is rage plus the extra key. `enabled()` (masking) is false while Rage is chosen.
+- `BQClean.clean(text)`: spicy → `addFoul(text)`; else masking when enabled; else unchanged. `cleanTree` makes the same choice per text node and keeps a `WeakSet` of processed nodes, so running it twice never adds swearing twice.
+- `addFoul` is deterministic (no `Math.random`), case-preserving, and works on whole words only. Rules in order: (a) whole-word swaps (very → fucking, really → really fucking, awful → shitty, stupid → fucking stupid, strange/weird → fucked-up, darn/dang → damn, heck → hell); (b) a question starting with What/Where/Who/Why/How gets "the fuck" after the first word; (c) sentence-start interjections (Oh, Wow, Hey, Huh, Well, Man); (d) "the/this/that" + a lowercase word of 4+ letters not in the stop list gets "goddamn " when a char-code sum is divisible by 3; (e) an "!" sentence whose char-code sum is divisible by 4 gets " Fuck!" after it. `\n` ends a sentence too.
+
+- Comic pages: `read/[id]/[page].astro` loads it before `reader.js`, which runs `BQClean.cleanTree` on `#reader-root` (page text and chat logs).
+- Switch game: `index.html` loads it before `dialogue/dialogueLogic.js`; `startTextCrawl` cleans each line before the typewriter starts. Masking keeps the length, so a half-typed word is never shown unmasked. Added swearing is applied to the whole line before the typewriter starts, so it is in place from the first character.
+
 ### Data export/import/reset
 
 The options page provides three buttons:

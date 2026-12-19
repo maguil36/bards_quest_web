@@ -1,0 +1,31 @@
+/* switch-ending.css: ending overlays and the end card (map/mapEnding.js). They cover the stage, not the page. */
+
+.sw-ending {
+   position: absolute;
+   inset: 0;
+   z-index: 1000;
+   background: #000;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   color: var(--sw-text);
+   font-family: var(--sw-font);
+}
+.sw-ending video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+.sw-ending-skip { position: absolute; right: 12px; bottom: 12px; z-index: 2; font-size: var(--sw-fs-small); }
+.sw-ending-card {
+   position: absolute;
+   inset: 0;
+   display: flex;
+   flex-direction: column;
+   align-items: center;
+   justify-content: center;
+   gap: 18px;
+   text-align: center;
+   background: radial-gradient(ellipse at center, var(--sw-purple-dark) 0%, #07050c 75%);
+   padding: 24px;
+   box-sizing: border-box;
+}
+.sw-ending-card .sw-title { font-size: 20px; line-height: 1.5; }
+.sw-ending-card p { margin: 0; font-size: var(--sw-fs-body); line-height: 2; color: var(--sw-muted); max-width: 480px; }
+.sw-ending-endcard { position: absolute; left: 0; right: 0; bottom: 24px; display: flex; justify-content: center; z-index: 1001; }

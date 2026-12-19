@@ -91,7 +91,7 @@ export class BattleOrchestrator extends BaseOrchestrator {
             return;
         }
 
-        this.battleState.startBattle(playerData, enemyData, combatConfig.agent || null);
+        this.battleState.startBattle(playerData, enemyData, combatConfig.agent || null, combatConfig.squad || null);
         this.isActive = true;
 
         if (this.game?.battleAudio) {
@@ -106,7 +106,7 @@ export class BattleOrchestrator extends BaseOrchestrator {
         this.emit('battleStart', { player: playerData, enemy: enemyData });
 
         if (this.battleController) {
-            this.battleController.startAgentCombat(combatConfig.agent || null, playerData, enemyData);
+            this.battleController.startAgentCombat(combatConfig.agent || null, playerData, enemyData, combatConfig.squad || null);
         }
     }
 
@@ -126,10 +126,12 @@ export class BattleOrchestrator extends BaseOrchestrator {
 
     endBattle(playerWon, resetOnly = false) {
         if (this.combatSystem && this.combatSystem.player && this.gameState) {
-            const playerId = this.combatSystem.player.id;
-            const currentCharge = this.combatSystem.player.fraymotifCharge || 0;
-            if (this.gameState.characters[playerId]) {
-                this.gameState.characters[playerId].fraymotifCharge = Math.min(1000, currentCharge);
+            // Every ally of a squad battle keeps their own charge (the acting pair is only whoever played last).
+            const fighters = this.combatSystem.isSquad ? this.combatSystem.allies : [this.combatSystem.player];
+            for (const fighter of fighters) {
+                if (this.gameState.characters[fighter.id]) {
+                    this.gameState.characters[fighter.id].fraymotifCharge = Math.min(1000, fighter.fraymotifCharge || 0);
+                }
             }
         }
 

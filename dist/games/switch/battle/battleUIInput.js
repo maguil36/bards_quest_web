@@ -1,3 +1,6 @@
+// battleUIInput.js: BattleUIInput: keyboard navigation (arrows, W/S, Space, Enter) and the focus ring over the visible buttons.
+// Mixed into a BattleUI instance as `inputHandler` (created by battleUI.js).
+
 export class BattleUIInput {
   constructor(battleUI) {
     this.battleUI = battleUI;
@@ -10,8 +13,6 @@ export class BattleUIInput {
     }
 
     this.keydownListener = (e) => {
-      if (!this.battleUI.keyboardNavigationEnabled) return;
-
       const buttons = this.getNavigableButtons();
       if (buttons.length === 0) return;
 
@@ -25,27 +26,12 @@ export class BattleUIInput {
         this.updateButtonFocus(buttons);
       } else if (e.key === ' ') {
         e.preventDefault();
-
-        if (e.repeat) {
-          return;
-        }
-
-        if (this.battleUI.buttonCooldownActive) {
-          console.log('[INPUT] Spacebar pressed during cooldown - action blocked');
-          return;
-        }
-
-        if (buttons[this.battleUI.focusedButtonIndex]) {
-          console.log('[INPUT] Spacebar pressed - clicking focused button:', buttons[this.battleUI.focusedButtonIndex].dataset.action);
-          buttons[this.battleUI.focusedButtonIndex].click();
-        }
+        if (e.repeat || this.battleUI.buttonCooldownActive) return;
+        buttons[this.battleUI.focusedButtonIndex]?.click();
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        if (!this.battleUI.buttonCooldownActive && buttons[this.battleUI.focusedButtonIndex]) {
-          console.log('[INPUT] Enter pressed - clicking focused button:', buttons[this.battleUI.focusedButtonIndex].dataset.action);
-          buttons[this.battleUI.focusedButtonIndex].click();
-        } else if (this.battleUI.buttonCooldownActive) {
-          console.log('[INPUT] Enter pressed during cooldown - action blocked');
+        if (!this.battleUI.buttonCooldownActive) {
+          buttons[this.battleUI.focusedButtonIndex]?.click();
         }
       }
     };
@@ -58,20 +44,25 @@ export class BattleUIInput {
     }
   }
 
+  // The buttons that can take focus, in order: strife options, Fraymotif abilities and back, then potion rows and back, then the ALTERNATE rows and back.
   getNavigableButtons() {
-    const actionButtons = Array.from(this.battleUI.container.querySelectorAll('.action-button'));
-    const moveButtons = Array.from(this.battleUI.container.querySelectorAll('.move-button'));
-    const backButtons = Array.from(this.battleUI.container.querySelectorAll('.back-button'));
-    const fraymotifButtons = Array.from(this.battleUI.container.querySelectorAll('.fraymotif-ability-button'));
-    const fraymotifBackButtons = Array.from(this.battleUI.container.querySelectorAll('.fraymotif-back-button'));
-
-    return [...actionButtons, ...moveButtons, ...backButtons, ...fraymotifButtons, ...fraymotifBackButtons].filter(btn =>
-      btn.offsetParent !== null
-    );
+    const container = this.battleUI.container;
+    const buttons = [
+      ...container.querySelectorAll('.action-button'),
+      ...container.querySelectorAll('.fraymotif-ability-button'),
+      ...container.querySelectorAll('.fraymotif-back-button'),
+      ...container.querySelectorAll('.potion-button'),
+      ...container.querySelectorAll('.potion-back-button'),
+      ...container.querySelectorAll('.alt-button'),
+      ...container.querySelectorAll('.alt-back-button')
+    ];
+    return buttons.filter(btn => btn.offsetParent !== null);
   }
 
   updateButtonFocus(buttons) {
     buttons.forEach((btn, index) => {
+      // The focused button also gets the is-focused class (css/switch-battle.css styles the aspect-coloured Fraymotif buttons with it).
+      btn.classList.toggle('is-focused', index === this.battleUI.focusedButtonIndex);
       if (index === this.battleUI.focusedButtonIndex) {
         btn.style.transform = 'scale(1.05)';
         btn.style.boxShadow = '0 0 20px currentColor';
@@ -80,6 +71,9 @@ export class BattleUIInput {
         btn.style.boxShadow = 'none';
       }
     });
+
+    // Keyboard focus and hover both show the focused option's tooltip.
+    this.battleUI.showTooltipForButton(buttons[this.battleUI.focusedButtonIndex]);
   }
 
   cleanup() {

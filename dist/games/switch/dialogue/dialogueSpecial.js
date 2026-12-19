@@ -1,3 +1,4 @@
+// dialogueSpecial.js: SPECIAL_DIALOGUES, one-off scripted lines (classic script).
 const SPECIAL_DIALOGUES = {
     healing: {
         chloe: [
@@ -15,7 +16,7 @@ const SPECIAL_DIALOGUES = {
     },
     nicholasMinigame: {
         success: [
-            { speaker: 'npc', text: "Impressive shooting! I didn't expect you to hit all of those. You've proven yourself worthy." }
+            { speaker: 'npc', text: "Impressive shooting! Five shots, and you made them count. You've proven yourself worthy." }
         ],
         failure: [
             { speaker: 'npc', text: "Not bad, but you'll need to get good if you want to unlock my potential. Try again!" }

@@ -1,6 +1,8 @@
+// mapQuests.js: quest progress and the current-quest HUD (#questUI). Quest data and step checks live in mapQuestData.js and mapQuestLogic.js.
 import { CHARACTER_QUESTS } from './mapQuestData.js';
-
-let hasLoggedOnce = false;
+import { repairQuestProgress } from './mapQuestLogic.js';
+import { itemName } from './mapItems.js';
+import { gristType, formatGristAmount } from './mapGrist.js';
 
 export class MapQuests {
     constructor(config) {
@@ -33,17 +35,9 @@ export class MapQuests {
             progress.completed = false;
         }
 
+        repairQuestProgress(this.gameState, characterId);
+
         return progress;
-    }
-
-    getActiveQuestStep(characterId) {
-        const questData = CHARACTER_QUESTS[characterId];
-        if (!questData) return null;
-
-        const progress = this.getCurrentQuestStep(characterId);
-        if (progress.completed) return null;
-
-        return questData.steps[progress.currentStep] || null;
     }
 
     checkQuestStepCondition(step, characterId = null) {
@@ -81,6 +75,15 @@ export class MapQuests {
             case 'quest_complete':
                 return this.checkQuestComplete(step.checkData, currentChar);
 
+            case 'step_done':
+                return this.checkStepDone(step.checkData);
+
+            case 'switched_away':
+                return this.checkSwitchedAway();
+
+            case 'alexis_met_opal':
+                return this.checkAlexisMetOpal();
+
             case 'enter_boss_combat':
                 return this.checkEnterBossCombat(step.checkData, currentChar);
 
@@ -108,6 +111,12 @@ export class MapQuests {
             case 'weapon_upgrade':
                 return this.checkWeaponUpgrade(step.checkData, currentChar);
 
+            case 'grist':
+                return this.checkGrist(step.checkData);
+
+            case 'pet_delivered':
+                return { met: !!this.gameState.petGivenToChloe, reason: this.gameState.petGivenToChloe ? '' : 'Bring the lost pet to Chloe' };
+
             default:
                 return { met: false, reason: 'Unknown check type' };
         }
@@ -129,8 +138,8 @@ export class MapQuests {
     checkItem(data, character) {
         if (!this.gameState.inventory) this.gameState.inventory = {};
         if (!this.gameState.inventory[character]) this.gameState.inventory[character] = [];
-        const hasItem = this.gameState.inventory[character].includes(data.item);
-        return { met: hasItem, reason: hasItem ? '' : `Collect ${data.item}` };
+        const hasItem = Object.values(this.gameState.inventory).some(items => items.includes(data.item));
+        return { met: hasItem, reason: hasItem ? '' : `Collect ${itemName(data.item)}` };
     }
 
     checkGiveItem(data, character) {
@@ -177,6 +186,24 @@ export class MapQuests {
         const progress = this.getCurrentQuestStep(data.quest);
         const met = progress.completed === true;
         return { met, reason: met ? '' : `Complete ${data.quest}'s quest` };
+    }
+
+    // Another quest's step is done: the reason names that step.
+    checkStepDone(data) {
+        const met = this.gameState.stepDone(data.quest, data.step);
+        const questData = CHARACTER_QUESTS[data.quest];
+        const stepName = questData?.steps.find(s => s.id === data.step)?.name || data.step;
+        return { met, reason: met ? '' : `Finish ${data.quest}'s step: ${stepName}` };
+    }
+
+    checkSwitchedAway() {
+        const met = this.gameState.settleOpalLeft();
+        return { met, reason: met ? '' : 'Switch to another dreamer' };
+    }
+
+    checkAlexisMetOpal() {
+        const met = this.gameState.alexisMetOpalAfterQuest === true;
+        return { met, reason: met ? '' : 'Play as Alexis and talk to Opal' };
     }
 
     checkEnterBossCombat(data, character) {
@@ -250,32 +277,11 @@ export class MapQuests {
         return { met: upgraded, reason: upgraded ? '' : `Upgrade weapon` };
     }
 
-    completeQuestStep(characterId) {
-        const progress = this.getCurrentQuestStep(characterId);
-        const questData = CHARACTER_QUESTS[characterId];
-
-        if (!questData || progress.completed) return { success: false };
-
-        const currentStep = questData.steps[progress.currentStep];
-        if (!currentStep) return { success: false };
-
-        const check = this.checkQuestStepCondition(currentStep, characterId);
-        if (!check.met) return { success: false, reason: check.reason };
-
-        if (currentStep.unlockPlayable) {
-            if (!this.gameState.unlockedCharacters) {
-                this.gameState.unlockedCharacters = new Set(['opal']);
-            }
-            this.gameState.unlockedCharacters.add(currentStep.unlockPlayable);
-        }
-
-        progress.currentStep++;
-
-        if (progress.currentStep >= questData.steps.length || currentStep.completes) {
-            progress.completed = true;
-        }
-
-        return { success: true, step: currentStep, completed: progress.completed };
+    // Holding at least the amount of one grist type across the party (the zillion Zillium for the Axe of Zillyhoo).
+    checkGrist(data) {
+        const met = this.gameState.totalGrist(data.type) >= data.amount;
+        const name = gristType(data.type)?.name || data.type;
+        return { met, reason: met ? '' : `Collect ${formatGristAmount(data.amount)} ${name} grist` };
     }
 
     getQuestProgressText(characterId) {
@@ -291,7 +297,7 @@ export class MapQuests {
         if (progress.completed) {
             return {
                 description: questData.name,
-                progress: '<div style="color: var(--accent);">✓ Quest Complete!</div>'
+                progress: '<div class="hud-quest-complete">✓ Quest Complete!</div>'
             };
         }
 
@@ -306,36 +312,49 @@ export class MapQuests {
         const statusIcon = check.met ? '✓' : '✗';
 
         const characterTag = currentStep.characterRequired ? ` [${currentStep.characterRequired}]` : ' [any]';
-        const unlockTag = currentStep.unlockPlayable ? ' 🔓' : '';
+        const unlockTag = currentStep.unlockPlayable ? ' (unlocks)' : '';
 
-        const progressHTML = `<div style="margin-bottom: 4px;"><strong>Step ${progress.currentStep + 1}/${questData.steps.length}:</strong> ${currentStep.name}${characterTag}${unlockTag} <span style="color: ${check.met ? 'var(--success)' : 'var(--error)'};">${statusIcon}</span></div>
-                              <div style="font-size: 0.9em; color: #aaa; margin-bottom: 6px;">${currentStep.description}</div>
-                              ${!check.met && check.reason ? `<div style="font-size: 0.85em; color: var(--warning); font-style: italic;">${check.reason}</div>` : ''}`;
+        const statusClass = check.met ? 'hud-quest-met' : 'hud-quest-unmet';
+        const progressHTML = `<div class="hud-quest-step"><strong>Step ${progress.currentStep + 1}/${questData.steps.length}:</strong> ${currentStep.name}${characterTag}${unlockTag} <span class="${statusClass}">${statusIcon}</span></div>
+                              <div class="hud-quest-desc">${currentStep.description}</div>
+                              ${!check.met && check.reason ? `<div class="hud-quest-reason">${check.reason}</div>` : ''}`;
 
         return { description: questData.name, progress: progressHTML };
     }
 
-    updateQuestUI() {
-        if (!hasLoggedOnce) {
-            hasLoggedOnce = true;
-            console.log('=== QUEST UI DEBUG (ONE TIME ONLY) ===');
-            console.log('currentCharacter:', this.gameState.currentCharacter);
-            console.log('questProgress:', this.gameState.questProgress);
-            console.log('CHARACTER_QUESTS keys:', Object.keys(CHARACTER_QUESTS));
-            const questInfo = this.getQuestProgressText(this.gameState.currentCharacter);
-            console.log('questInfo result:', questInfo);
-            console.log('=== END DEBUG ===');
-        }
+    // Why a character can't be switched to yet, as the line shown in the dialogue box.
+    // Null when the character is already switchable (or has no unlock step).
+    getUnlockRequirementMessage(characterId) {
+        const questData = CHARACTER_QUESTS[characterId];
+        const unlockIndex = questData ? questData.steps.findIndex(step => step.unlockPlayable === characterId) : -1;
+        if (unlockIndex === -1) return null;
 
+        const progress = this.getCurrentQuestStep(characterId);
+        if (progress.currentStep > unlockIndex) return null;
+
+        const blocking = questData.steps[progress.currentStep];
+        if (!blocking) return null;
+
+        const name = characterId.charAt(0).toUpperCase() + characterId.slice(1);
+        return `Finish ${name}'s quest step: ${blocking.name}.`;
+    }
+
+    updateQuestUI() {
         const questDesc = document.getElementById('questDescription');
         const questProg = document.getElementById('questProgress');
 
         if (!questDesc || !questProg) return;
 
-        const currentChar = this.gameState.currentCharacter;
-        const questInfo = this.getQuestProgressText(currentChar);
+        const questInfo = this.getQuestProgressText(this.gameState.currentCharacter);
+        const descHTML = `<div>${questInfo.description}</div>`;
+        const progHTML = questInfo.progress;
 
-        questDesc.innerHTML = `<div>${questInfo.description}</div>`;
-        questProg.innerHTML = questInfo.progress;
+        // This runs every frame; only touch the DOM when the quest text actually changed.
+        const last = this.lastQuestHudHTML;
+        if (last && last.desc === descHTML && last.prog === progHTML) return;
+        this.lastQuestHudHTML = { desc: descHTML, prog: progHTML };
+
+        questDesc.innerHTML = descHTML;
+        questProg.innerHTML = progHTML;
     }
 }

@@ -1,4 +1,35 @@
+// mapQuestLogic.js: quest step checks, completion notices, repair of saved quest progress.
 import { CHARACTER_QUESTS } from './mapQuestData.js';
+import { SYLLADEX_ITEMS } from './sylladex/items.js';
+
+// Queue lines for the map to show as floating text (pendingQuestNotices, shown by MapOrchestrator.showQuestNotices).
+export function queueNotice(gameState, lines) {
+  if (!lines) return;
+  gameState.pendingQuestNotices = [...(gameState.pendingQuestNotices || []), ...lines];
+}
+
+// Queue a quest's completionNotice (if it has one) when the quest finishes.
+export function queueCompletionNotice(gameState, characterId) {
+  queueNotice(gameState, CHARACTER_QUESTS[characterId]?.completionNotice);
+}
+
+// Saves can hold a quest position past the last step, or a quest marked complete before steps were added after it
+// (Opal's old saves completed at her third step). Those quests are settled here: past the last step they are finished,
+// and a completed quest with steps left is reopened at its next step.
+export function repairQuestProgress(gameState, characterId) {
+  const questData = CHARACTER_QUESTS[characterId];
+  const progress = gameState.questProgress?.[characterId];
+  if (!questData || !progress) return;
+  if (progress.completed) {
+    if (progress.currentStep < questData.steps.length) progress.completed = false;
+    return;
+  }
+  if (progress.currentStep >= questData.steps.length) {
+    progress.currentStep = questData.steps.length;
+    progress.completed = true;
+    queueCompletionNotice(gameState, characterId);
+  }
+}
 
 export class MapQuestLogic {
   constructor(gameState) {
@@ -27,6 +58,8 @@ export class MapQuestLogic {
       progress.completed = false;
     }
 
+    repairQuestProgress(this.gameState, characterId);
+
     return progress;
   }
 
@@ -49,8 +82,11 @@ export class MapQuestLogic {
 
     progress.currentStep++;
 
+    // A step's own notice (Opal's part, at her third step) shows when that step is done.
+    queueNotice(this.gameState, currentStep.notice);
     if (progress.currentStep >= questData.steps.length || currentStep.completes) {
       progress.completed = true;
+      queueCompletionNotice(this.gameState, characterId);
     }
 
     this.autoCompleteHistoricalActions(characterId);
@@ -145,10 +181,11 @@ export class MapQuestLogic {
 
     let autoCompleted = false;
 
-    while (progress.currentStep < questData.steps.length) {
+    while (!progress.completed && progress.currentStep < questData.steps.length) {
       const step = questData.steps[progress.currentStep];
 
-      const conditionMet = this.checkStepConditionMet(step, characterId);
+      // Some steps must be done by another character, so check that character's history.
+      const conditionMet = this.checkStepConditionMet(step, step.characterRequired || characterId);
 
       if (conditionMet) {
         this.completeQuestStep(characterId);
@@ -159,6 +196,49 @@ export class MapQuestLogic {
     }
 
     return autoCompleted;
+  }
+
+  // One pass over every quest, in data order, settling any step whose condition is already met.
+  autoCompleteAllQuests() {
+    for (const characterId of Object.keys(CHARACTER_QUESTS)) {
+      this.autoCompleteHistoricalActions(characterId);
+    }
+  }
+
+  // A give_item step is done when its giver talks to the recipient while still holding the item, and the item can be
+  // fetched (map/sylladex). Steps come from CHARACTER_QUESTS, so this covers every give step, not one character.
+  // Returns the notice lines for held items that cannot be fetched yet (the dialogue shows them).
+  recordItemsGiven(characterId, npcId) {
+    const notices = [];
+    for (const questData of Object.values(CHARACTER_QUESTS)) {
+      for (const step of questData.steps) {
+        if (step.checkType !== 'give_item') continue;
+        const { item, recipient } = step.checkData;
+        if (step.characterRequired !== characterId || recipient !== npcId) continue;
+        if (!this.gameState.hasInInventory(characterId, item)) continue;
+        if (!this.gameState.canFetch(characterId, item)) {
+          const name = SYLLADEX_ITEMS[item]?.name || item;
+          notices.push(`The ${name} can't be given yet. ${this.gameState.fetchBlockReason(characterId, item)}`);
+          continue;
+        }
+        if (!this.gameState.itemsGiven) this.gameState.itemsGiven = {};
+        this.gameState.itemsGiven[`${characterId}_${item}_${recipient}`] = true;
+      }
+    }
+    return notices;
+  }
+
+  // Credit anything already done. Repeats because one quest can depend on another.
+  syncAll() {
+    let changed = false;
+    let progressed;
+    do {
+      progressed = false;
+      for (const characterId of Object.keys(CHARACTER_QUESTS)) {
+        if (this.autoCompleteHistoricalActions(characterId)) progressed = changed = true;
+      }
+    } while (progressed);
+    return changed;
   }
 
   checkStepConditionMet(step, characterId) {
@@ -173,8 +253,11 @@ export class MapQuestLogic {
         return gs.dialogues && gs.dialogues[dialogueKey] === true;
 
       case 'item':
-        return gs.inventory && gs.inventory[characterId] &&
-               gs.inventory[characterId].includes(step.checkData.item);
+        if (!gs.inventory) return false;
+        if (!step.characterRequired) {
+          return Object.values(gs.inventory).some(items => items.includes(step.checkData.item));
+        }
+        return !!gs.inventory[characterId]?.includes(step.checkData.item);
 
       case 'give_item':
         const key = `${characterId}_${step.checkData.item}_${step.checkData.recipient}`;
@@ -205,6 +288,18 @@ export class MapQuestLogic {
       case 'quest_complete':
         const questProgress = this.getCurrentQuestStep(step.checkData.quest);
         return questProgress.completed === true;
+
+      // Another quest's step is done (checkData: { quest, step } with the step's id).
+      case 'step_done':
+        return gs.stepDone(step.checkData.quest, step.checkData.step);
+
+      // Opal has been left for good after her part (GameState.settleOpalLeft).
+      case 'switched_away':
+        return gs.settleOpalLeft();
+
+      // Alexis, played, has talked to Opal since her part (GameState.alexisMetOpalAfterQuest).
+      case 'alexis_met_opal':
+        return gs.alexisMetOpalAfterQuest === true;
 
       case 'enter_boss_combat':
         if (!gs.bossesEntered) return false;
@@ -240,8 +335,15 @@ export class MapQuestLogic {
       case 'location':
         return gs.visitedLocations && gs.visitedLocations[step.checkData.location] === true;
 
+      // A grist step is credited when the chest is opened; completed steps are never checked again (currentStep moves on).
+      case 'grist':
+        return gs.totalGrist(step.checkData.type) >= step.checkData.amount;
+
       case 'weapon_upgrade':
         return gs.weaponUpgrades && gs.weaponUpgrades[characterId] === true;
+
+      case 'pet_delivered':
+        return !!gs.petGivenToChloe;
 
       default:
         return false;

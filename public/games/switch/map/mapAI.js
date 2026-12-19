@@ -1,3 +1,6 @@
+// Guard sight rules (map/mapObstacleRules.js) are shared with the sight of Opal's teleport line.
+import { obstacleBlocksGuardSight } from './mapObstacleRules.js';
+
 // Ticks (60 Hz) a chasing guard may go without getting closer before the encounter starts anyway.
 const CHASE_STUCK_TICKS = 90;
 // Ticks after which one chase ends in an encounter, so the frozen player is never left waiting.
@@ -47,6 +50,14 @@ export class MapAI {
         for (const agent of this.agents) {
             if (agent.defeated) continue;
             if (this.game && agent.floor !== floorId) continue;
+            // Spire sentries only stand guard: no patrol, no spotting, no chase (map/mapSentries.js).
+            if (agent.sentry) continue;
+            // A guard with onlyFor spots and chases only those characters (Courtyard Droll: Tyson). Anyone else walks past it.
+            if (agent.onlyFor && this.game && !agent.onlyFor.includes(this.game.gameState.currentCharacter)) {
+                agent.alerted = false;
+                agent.chasing = false;
+                agent.encounterStarted = false;
+            }
 
             let isMoving = false;
 
@@ -312,19 +323,18 @@ export class MapAI {
             const y = agent.y + t / 2 + (this.player.y - agent.y) * d / distance;
             if (this.game.mapTiles[Math.floor(y / t)]?.[Math.floor(x / t)] === 1) return false;
             const inside = (o) => x >= o.x && x < o.x + t && y >= o.y && y < o.y + t;
-            if (this.game.obstacles.some(o => !o.broken && inside(o)) || this.game.boulders.some(inside)) return false;
-            // Pits and miasma block sight too, so a guard can't spot the player across a gap it can't cross.
+            if (this.game.obstacles.some(o => obstacleBlocksGuardSight(o) && inside(o)) || this.game.boulders.some(inside)) return false;
+            // Pits block sight too, so a guard can't spot the player across a gap it can't cross.
             if (this.game.fillableChasms.some(c => !c.filled && inside(c))) return false;
             if ((this.game.holes || []).some(h => !h.filled && inside(h))) return false;
-            if (this.game.miasma.some(inside)) return false;
         }
         return true;
     }
 
     checkAgentDetection(agent) {
         if (this.game && !this.canSee(agent)) return;
-        // Once Opal's quests are done she can't start fights: guards don't spot her.
-        if (this.game && this.game.gameState.currentCharacter === 'opal' && this.game.gameState.hasFinishedQuest('opal')) return;
+        // Once Opal's part is done she can't start fights: guards don't spot her.
+        if (this.game && this.game.gameState.currentCharacter === 'opal' && this.game.gameState.opalPartDone()) return;
         const detectionDistance = agent.detectionRange * this.tileSize;
         let checkX = agent.x;
         let checkY = agent.y;

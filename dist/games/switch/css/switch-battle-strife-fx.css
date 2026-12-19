@@ -1,0 +1,166 @@
+/* switch-battle-strife-fx.css: the strife option animations (battle/strifeAnims/). A stage (.sfx-stage) is laid over the battle box
+   in #battleFxLayer at the box's own 700x500 size and scaled like it; its pieces (.sfx) are flat colour or pixel pictures (data URI
+   SVGs set with CSSOM), moved by the script in 40 ms steps. The few loops here (blink, sparks) are step-end too, like the strife
+   flash. Base styles are a visible frame, so prefers-reduced-motion (animations off) still shows one still picture. */
+
+.sfx-stage {
+  position: fixed;
+  transform-origin: 0 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* Under the floating numbers and banners, which are later siblings in #battleFxLayer. */
+  z-index: 0;
+}
+.sfx-stage, .sfx-stage * { transition: none; }
+
+.sfx {
+  position: absolute;
+  pointer-events: none;
+  box-sizing: border-box;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.sfx-flash { opacity: 0; }
+
+/* ---- Text: the pixel font with a hard black outline, centred on its point ---- */
+.sfx-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+  white-space: nowrap;
+  font-family: 'Press Start 2P', monospace;
+  line-height: 1;
+  color: #fff;
+  text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 0 2px 0 #000, 2px 0 0 #000, 0 -2px 0 #000, -2px 0 0 #000;
+}
+.sfx-text-left { justify-content: flex-start; }
+.sfx-text-right { justify-content: flex-end; }
+.sfx-text-y { color: #ffe600; }
+.sfx-text-r { color: #ff1744; }
+.sfx-text-g { color: #00e676; }
+.sfx-text-p { color: #e040fb; }
+.sfx-text-o { color: #ff8a00; }
+.sfx-text-w { color: #ffffff; }
+.sfx-text-grey { color: #b0abc2; }
+
+.sfx-blink { animation: sfx-blink 160ms step-end infinite; }
+@keyframes sfx-blink { 0% { opacity: 1; } 50% { opacity: 0; } }
+
+/* ---- Strikes ---- */
+.sfx-slash { background: #fff; box-shadow: 0 0 0 2px #ffe600; }
+.sfx-slash-y { background: #ffe600; box-shadow: 0 0 0 2px #fff; }
+.sfx-slash-r { background: #fff; box-shadow: 0 0 0 2px #ff1744; }
+.sfx-whiff { opacity: 0.55; box-shadow: none; }
+.sfx-claw { background: #ff1744; box-shadow: 0 0 0 1px #fff; }
+.sfx-speedline { background: #fff; }
+.sfx-speedline-c { background: #7fdbff; }
+.sfx-trail { background: #ff1744; box-shadow: 0 -3px 0 0 #ff8a80, 0 3px 0 0 #b71c1c; }
+.sfx-counterline { background: #fff; box-shadow: 0 0 0 2px #ff1744; }
+.sfx-ray { background: #ffe600; }
+.sfx-ray-y { background: #fff; }
+
+/* ANNIHILATE's beam: an orange edge round a white core. */
+.sfx-beam { background: #ff8a00; box-shadow: 0 0 0 2px #ffe600; }
+.sfx-beam-core { position: absolute; left: 0; right: 0; top: 28%; bottom: 28%; background: #fff; }
+.sfx-bit { background: #ffe600; box-shadow: 0 0 0 1px #fff; }
+
+/* ---- Pieces with colour only ---- */
+.sfx-plate {
+  background: #8d93a6;
+  border: 2px solid #3a3f52;
+  box-shadow: inset 0 3px 0 #d3d8e6, inset 0 -3px 0 #5b6075;
+}
+.sfx-plate-hit { background: #fff; border-color: #fff; }
+.sfx-crack { position: absolute; inset: 15% 10%; background-size: 100% 100%; image-rendering: pixelated; }
+.sfx-shard { background: #b9bfd0; border: 1px solid #3a3f52; }
+.sfx-laser { background: #ff1744; }
+.sfx-grid {
+  background-image:
+    repeating-linear-gradient(0deg, #00e676 0 1px, transparent 1px 6px),
+    repeating-linear-gradient(90deg, #00e676 0 1px, transparent 1px 6px);
+  background-size: auto;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+}
+.sfx-scan { background: #00e676; box-shadow: 0 -2px 0 0 rgba(0, 230, 118, 0.45), 0 2px 0 0 rgba(0, 230, 118, 0.45); }
+.sfx-heal-col {
+  background: repeating-linear-gradient(0deg, rgba(105, 240, 174, 0.55) 0 4px, rgba(185, 246, 202, 0.35) 4px 8px);
+  border-left: 2px solid #b9f6ca;
+  border-right: 2px solid #b9f6ca;
+}
+.sfx-dot { background: #e040fb; box-shadow: 0 0 0 1px #fff; }
+.sfx-mote { background: #e040fb; }
+.sfx-fog {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Crect width='2' height='2' fill='%239ccc3c'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%237b1fa2'/%3E%3C/svg%3E");
+  background-size: 6px 6px;
+  background-repeat: repeat;
+  opacity: 0.5;
+}
+.sfx-guard { background: #e8e4f4; box-shadow: 0 0 0 2px #0b0914; }
+.sfx-guard-broken { background: #6c6880; }
+.sfx-wall {
+  background: rgba(100, 181, 246, 0.55);
+  border: 2px solid #e3f2fd;
+  box-shadow: inset 0 0 0 2px #1e88e5;
+}
+.sfx-wall-hit { background: rgba(255, 255, 255, 0.9); }
+.sfx-shimmer { background: #fff; }
+.sfx-column { background: #fff; box-shadow: 0 0 0 3px #c9c1ff; }
+/* Afterimages: the battler's silhouette in one flat colour (its picture is the mask, the colour is set by the script). */
+.sfx-ghost {
+  opacity: 0.6;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+}
+
+/* ---- ALTERNATE's captchalogue card ---- */
+.sfx-card {
+  background: #d9d2c3;
+  border: 3px solid #4b4760;
+  box-shadow: 3px 3px 0 #0b0914;
+  background-image: repeating-linear-gradient(45deg, #b5ad9a 0 3px, transparent 3px 8px);
+  overflow: hidden;
+}
+.sfx-card-new {
+  background-color: #eef6e4;
+  background-image: none;
+  border-color: #1b5e20;
+}
+.sfx-card-label {
+  position: absolute;
+  left: 3px;
+  right: 3px;
+  top: 30%;
+  font-family: 'Press Start 2P', monospace;
+  line-height: 1.3;
+  color: #4b4760;
+  text-align: center;
+  overflow-wrap: break-word;
+}
+.sfx-card-new .sfx-card-label { color: #1b5e20; }
+.sfx-card-glint { position: absolute; top: -20%; bottom: -20%; left: -10px; width: 6px; background: #fff; transform: rotate(20deg); }
+
+/* ---- Sparks: each flies out on its own --dx / --dy in 3 stepped frames, staggered by its delay ---- */
+.sfx-spark {
+  background: #ffe600;
+  animation: sfx-spark 160ms step-end infinite;
+}
+.sfx-spark-w { background: #fff; }
+@keyframes sfx-spark {
+  0% { transform: translate(0, 0); opacity: 1; }
+  25% { transform: translate(calc(var(--dx, 0px) * 0.4), calc(var(--dy, 0px) * 0.4)); }
+  50% { transform: translate(calc(var(--dx, 0px) * 0.8), calc(var(--dy, 0px) * 0.8)); }
+  75% { transform: translate(var(--dx, 0px), var(--dy, 0px)); opacity: 0.5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sfx-stage .sfx { animation: none !important; }
+}

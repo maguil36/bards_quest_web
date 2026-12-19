@@ -1,8 +1,8 @@
 // battleUIHandlers.js: event wiring: document keyboard listeners, the click-to-finish log, and the click and hover
-// handlers of the strife, Fraymotif and back buttons.
+// handlers of the strife, Fraymotif, potion and back buttons.
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
-import { getFraymotifAbilities } from './battleFraymotifData.js';
+import { getFraymotifAbilities, missingPartners, partnerNames, pooledCharge } from './battleFraymotifData.js';
 
 export const handlerMethods = {
   setupEventListeners() {
@@ -15,6 +15,20 @@ export const handlerMethods = {
         e.stopImmediatePropagation();
         this.textRenderer.finishTyping();
       }
+    }, true);
+
+    // Escape in a sub-menu (Fraymotif, potion, ALTERNATE) goes back to the main strife menu without using the turn, as
+    // its BACK TO STRIFE button does. Capture phase and stopped, so the same press does not also open the settings
+    // window. On the main menu Esc is left alone: the global listener (gameInput.js) opens the settings window (in a
+    // squad, battleUIParty.js first takes it to undo the previous ally's pick). The target step has its own Esc.
+    const backToStrife = { fraymotif: () => this.closeFraymotifMenu(), potion: () => this.closePotionMenu(), alternate: () => this.closeAlternateMenu() };
+    document.addEventListener('keydown', (e) => {
+      if (!this.isVisible || e.key !== 'Escape' || this.targetMode) return;
+      const close = backToStrife[this.currentPhase];
+      if (!close) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (!e.repeat) close();
     }, true);
 
     // Clicking the battle log finishes the line that is typing.
@@ -33,13 +47,25 @@ export const handlerMethods = {
 
     this.container.querySelectorAll('.action-button').forEach((button) => {
       button.addEventListener('click', (e) => {
-        // Buttons are disabled for the cooldown, so mashing does not skip the animations.
-        if (this.buttonCooldownActive) return;
+        // Buttons are disabled for the 600 ms cooldown after each render, and only the 'selecting' phase takes a
+        // choice: during the intro (which the cooldown can end before) or a turn in progress, a click does nothing.
+        if (this.buttonCooldownActive || this.currentPhase !== 'selecting') return;
 
         const action = e.currentTarget.dataset.action;
+        this.strifeNotice = '';
 
         if (action === 'anthem') {
           this.showFraymotifUI();
+          return;
+        }
+
+        if (action === 'alchemize') {
+          this.openPotionMenu();
+          return;
+        }
+
+        if (action === 'alternate') {
+          this.openAlternateMenu();
           return;
         }
 
@@ -59,11 +85,17 @@ export const handlerMethods = {
         const ability = getFraymotifAbilities(player?.id)[abilityIndex];
 
         if (!isNaN(abilityIndex) && ability) {
-          if (fraymotifCharge >= ability.cost) {
-            this.handleFragmotifSelection(abilityIndex);
-          } else {
-            this.fraymotifNotice = `Not enough charge (${fraymotifCharge}/${ability.cost})`;
+          const allies = this.strifeAllies();
+          const missing = missingPartners(ability, allies);
+          const pool = pooledCharge(ability, fraymotifCharge, allies);
+          if (missing.length) {
+            this.fraymotifNotice = `Needs ${partnerNames(missing)} in the strife!`;
             this.render();
+          } else if (pool < ability.cost) {
+            this.fraymotifNotice = `Not enough charge (${pool}/${ability.cost})`;
+            this.render();
+          } else {
+            this.handleFragmotifSelection(abilityIndex);
           }
         }
       });
@@ -73,19 +105,19 @@ export const handlerMethods = {
 
     const fraymotifBackButton = this.container.querySelector('.fraymotif-back-button');
     if (fraymotifBackButton) {
-      fraymotifBackButton.addEventListener('click', () => {
-        this.currentPhase = 'selecting';
-        this.commandPrompt = '==> What will you do?';
-        this.fraymotifNotice = '';
-        this.render();
-      });
+      fraymotifBackButton.addEventListener('click', () => this.closeFraymotifMenu());
       this.bindHover(fraymotifBackButton);
     }
+
+    this.attachPotionHandlers();
+    this.attachAlternateHandlers();
   },
 
   // Hovering a button moves the keyboard focus to it (so the focus ring and tooltip follow the mouse).
   bindHover(button) {
     button.addEventListener('mouseenter', () => {
+      // Entering a button starts its tooltip wait afresh, even if keyboard focus was already resting on it.
+      this.hideTooltip();
       const allButtons = this.inputHandler.getNavigableButtons();
       const buttonIndex = allButtons.indexOf(button);
       if (buttonIndex !== -1) {

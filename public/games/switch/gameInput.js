@@ -1,6 +1,19 @@
 // gameInput.js: input methods of SwitchGame. Mixed into SwitchGame.prototype by game.js; `this` is the game.
 import { deliverPetToChloe } from './map/mapPet.js';
-import { toggleTeammate, tabSwitch } from './map/mapParty.js';
+import { tabSwitch } from './map/mapParty.js';
+import { DIR_KEYS } from './map/mapGridMove.js';
+
+// Direction of each movement key (WASD and arrows), for the press order in game.dirOrder.
+const DIR_OF_KEY = {};
+for (const [dir, codes] of Object.entries(DIR_KEYS)) for (const code of codes) DIR_OF_KEY[code] = dir;
+
+// Keys that scroll a page. The game is often an iframe in a comic page with nothing to scroll, so these are
+// swallowed here (the browser would otherwise scroll the host page) unless a text field has the focus.
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'PageUp', 'PageDown']);
+function isTypingTarget() {
+    const el = document.activeElement;
+    return !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+}
 
 export const gameInputMethods = {
     setupEventListeners() {
@@ -22,12 +35,34 @@ export const gameInputMethods = {
                 // Apply theme in case styles loaded later
                 this.applyCharacterTheme(currentChar);
             }
+            if (SCROLL_KEYS.has(e.code) && !isTypingTarget()) e.preventDefault();
             this.keys[e.code] = true;
+            // Most recently pressed direction wins (map/mapGridMove.js wantedDirection). Auto-repeat doesn't reorder.
+            const dir = DIR_OF_KEY[e.code];
+            if (dir && !e.repeat) {
+                this.dirOrder = (this.dirOrder || []).filter(d => d !== dir);
+                this.dirOrder.push(dir);
+            }
+            if (this.isMapMovementShortcut(e)) e.preventDefault();
             this.handleKeyPress(e);
+        });
+
+        // A key released while the window is unfocused (or the tab hidden) never sends its keyup: forget held keys.
+        const clearHeldKeys = () => {
+            this.keys = {};
+            this.dirOrder = [];
+        };
+        window.addEventListener('blur', clearHeldKeys);
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) clearHeldKeys();
         });
 
         document.addEventListener('keyup', (e) => {
             this.keys[e.code] = false;
+            const dir = DIR_OF_KEY[e.code];
+            if (dir && !DIR_KEYS[dir].some(code => this.keys[code])) {
+                this.dirOrder = (this.dirOrder || []).filter(d => d !== dir);
+            }
         });
 
         // Settings UI
@@ -60,11 +95,10 @@ export const gameInputMethods = {
             if (restartBtn) restartBtn.focus();
         };
         const doRestart = () => {
-            if (this.gameState && typeof this.gameState.reset === 'function') {
-                this.gameState.reset();
-            }
+            this.isGameRunning = false;
+            this.gameState?.reset?.();
+            this.gameState?.wipeSave?.(); // back to the spawn: nothing saves again before the reload
             localStorage.removeItem('switchAudioSettings');
-            localStorage.removeItem('switchGameState');
             window.location.reload();
         };
         if (restartBtn && confirmEl) {
@@ -92,13 +126,17 @@ export const gameInputMethods = {
             statsPortrait.addEventListener('load', () => statsPortrait.classList.remove('is-missing'));
         }
 
-        // Character stats modal
+        // Character window (E): one window with six areas (map/mapStatsAreas.js). The Items button in the Esc menu opens it on
+        // the Sylladex area. A click passes an event to the open handler, so only a string argument picks an area.
         const statsModal = document.getElementById('characterStatsModal');
         const statsModalClose = document.getElementById('statsModalClose');
         const openStatsModalBtn = document.getElementById('openStatsModalBtn');
         const viewCharacterStatsBtn = document.getElementById('viewCharacterStatsBtn');
+        const statsInfo = document.getElementById('statsInfoSection');
 
-        const openStatsModal = () => {
+        const openStatsModal = (area) => {
+            // Each open starts on the character you play now (party browsing resets) and on the area last used (or `area`).
+            this.characterStatsUI?.resetStatsView?.(typeof area === 'string' ? area : undefined);
             if (this.characterStatsUI && typeof this.characterStatsUI.updateStatsModal === 'function') {
                 this.characterStatsUI.updateStatsModal();
             }
@@ -106,6 +144,8 @@ export const gameInputMethods = {
                 statsModal.style.display = 'block';
                 statsModal.classList.add('show');
             }
+            // After the window is shown, so the right panel starts at the top.
+            if (statsInfo) statsInfo.scrollTop = 0;
             if (settingsModal) {
                 settingsModal.style.display = 'none';
             }
@@ -122,26 +162,35 @@ export const gameInputMethods = {
         if (viewCharacterStatsBtn) viewCharacterStatsBtn.addEventListener('click', openStatsModal);
         if (statsModalClose) statsModalClose.addEventListener('click', closeStatsModal);
 
-        // E key to toggle stats modal
+        // The one window-level key listener for the character window while it is open. Capture phase on window, so the map
+        // never sees these keys (the map also stops moving while the window is open, see chromeHidden). Esc and E close it;
+        // the other keys (roster, areas, the strife portfolio's focus and pick) are in map/mapStatsAreas.js handleStatsKey.
+        window.addEventListener('keydown', (e) => {
+            if (!statsModal || statsModal.style.display !== 'block') return;
+            // An open modus guide on the sylladex page takes the Escape: it closes the guide, not the window.
+            if (e.key === 'Escape' && window.SylladexGuide?.escape?.()) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                return;
+            }
+            const closeKey = e.key === 'Escape' || ((e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.altKey && !e.metaKey);
+            if (closeKey) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                if (!e.repeat) closeStatsModal();
+                return;
+            }
+            this.characterStatsUI?.handleStatsKey?.(e);
+        }, true);
+
+        // E opens the window (closing it is the capture listener above).
         document.addEventListener('keydown', (e) => {
             if (e.key === 'e' || e.key === 'E') {
                 if (this.showingDialogue || this.inBattle) return;
                 if (settingsModal && settingsModal.style.display === 'block') return;
+                if (statsModal && statsModal.style.display === 'block') return;
                 e.preventDefault();
-                if (statsModal && statsModal.style.display === 'block') {
-                    closeStatsModal();
-                } else {
-                    openStatsModal();
-                }
-            }
-        });
-
-        // Escape to close stats modal
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && statsModal && statsModal.style.display === 'block') {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                closeStatsModal();
+                openStatsModal();
             }
         });
 
@@ -255,6 +304,16 @@ export const gameInputMethods = {
             if (settingsModal) settingsModal.style.display = 'block';
         });
 
+        // G opens the Alchemizer (Isabela only). While it is open, its own key listener takes the keys first.
+        const alchemizerBtn = document.getElementById('alchemizerButton');
+        if (alchemizerBtn) alchemizerBtn.addEventListener('click', () => this.tryOpenAlchemizer());
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'KeyG' && !e.repeat) {
+                e.preventDefault();
+                this.tryOpenAlchemizer();
+            }
+        });
+
         // Initialize slider from audio manager
         if (volSlider && volValue && this.audioManager && typeof this.audioManager.getVolume === 'function') {
             const v = Math.round(this.audioManager.getVolume() * 100);
@@ -277,6 +336,18 @@ export const gameInputMethods = {
         }
     },
 
+    // G or the HUD button. Opens the Alchemizer while Isabela is playing and nothing else is on screen.
+    tryOpenAlchemizer() {
+        if (!this.isGameRunning || this.awaitingEnding || this.transition || this.playerFrozen) return;
+        if (!this.alchemizerUI || this.alchemizerUI.isOpen() || this.chromeHidden()) return;
+        if (this.gameOrchestrator?.currentMode !== 'map') return;
+        if (this.gameState.getCurrentCharacter().id !== 'isabela') {
+            this.showFloatingText(this.player.x, this.player.y, 'Only Isabela can alchemize', '#f2ecff', 120);
+            return;
+        }
+        this.alchemizerUI.open();
+    },
+
     handleCanvasClick(e) {
         if (!this.isGameRunning || this.awaitingEnding) return;
         this.mapInteractions.handleCanvasClick(e);
@@ -287,6 +358,18 @@ export const gameInputMethods = {
         if (!currentChar || !currentChar.abilities) return;
 
         this.mapInteractions.handleClickAbility(x, y);
+    },
+
+    // Ctrl+W/A/S/D and Ctrl+arrow while walking the map are movement keys here, so the browser must not act on them
+    // (Ctrl+S save page, Ctrl+D bookmark, Ctrl+A select all). Plain Ctrl, Shift or any other combination is left alone,
+    // and so is typing in a text field.
+    isMapMovementShortcut(e) {
+        if (!e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return false;
+        if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) return false;
+        if (this.gameOrchestrator?.currentMode !== 'map') return false;
+        const el = document.activeElement;
+        const typing = !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
+        return !typing;
     },
 
     handleKeyPress(e) {
@@ -306,12 +389,7 @@ export const gameInputMethods = {
                 e.preventDefault();
                 if (this.showingDialogue) {
                     if (this.dialogueManager.showingMenu) {
-                        this.gameOrchestrator.dialogueOrchestrator.confirmMenuSelection();
-                        if (!this.dialogueManager.showingMenu && !this.dialogueManager.isActive) {
-                            this.gameOrchestrator.dialogueOrchestrator.endDialogue();
-                        } else if (this.dialogueManager.isActive && !this.dialogueManager.showingMenu) {
-                            this.showDialogueUI();
-                        }
+                        this.confirmInteractionMenu();
                     } else {
                         this.gameOrchestrator.dialogueOrchestrator.advanceDialogue();
                         this.showDialogueUI();
@@ -337,13 +415,11 @@ export const gameInputMethods = {
                 }
                 break;
 
-            case 'KeyF':
             case 'Tab':
-                // Party keys (map/mapParty.js): F brings along or toggles a teammate, TAB swaps control.
-                if (e.code === 'Tab') e.preventDefault();
+                // Party key (map/mapParty.js): TAB passes control to the next party member.
+                e.preventDefault();
                 if (e.repeat || !this.canUsePartyKeys()) break;
-                if (e.code === 'KeyF') toggleTeammate(this);
-                else tabSwitch(this);
+                tabSwitch(this);
                 break;
 
             case 'Escape':
@@ -357,7 +433,7 @@ export const gameInputMethods = {
         return this.mapInteractions.handleSpaceKeyInteractions();
     },
 
-    // F and TAB only work when nothing else has the controls: walking the map, not in a dialogue,
+    // TAB only works when nothing else has the controls: walking the map, not in a dialogue,
     // battle, mini-game, puzzle, prompt or stair fade.
     canUsePartyKeys() {
         return !this.transition && !this.showingDialogue && !this.inCombat &&

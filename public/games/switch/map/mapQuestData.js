@@ -23,20 +23,20 @@ export const CHARACTER_QUESTS = {
       },
       {
         id: 'austine_3',
-        name: 'Obtain necessary item',
-        description: 'Tyson must find the necessary item',
+        name: 'Take the Ability Amulet',
+        description: 'Courtyard Droll guards the Ability Amulet. Tyson must beat him and take it.',
         characterRequired: 'tyson',
         checkType: 'item',
-        checkData: { item: 'necessary_item' },
+        checkData: { item: 'ability_amulet' },
         unlockPlayable: null
       },
       {
         id: 'austine_4',
         name: 'Give to Austine',
-        description: 'Tyson must deliver the item to Austine',
+        description: 'Tyson must deliver the Ability Amulet to Austine',
         characterRequired: 'tyson',
         checkType: 'give_item',
-        checkData: { item: 'necessary_item', recipient: 'austine' },
+        checkData: { item: 'ability_amulet', recipient: 'austine' },
         unlockPlayable: 'austine'
       },
       {
@@ -84,17 +84,17 @@ export const CHARACTER_QUESTS = {
       },
       {
         id: 'isabela_4',
-        name: 'Obtain a zillian zillium',
-        description: 'Isabela must collect zillian zillium',
+        name: 'Collect a zillion Zillium',
+        description: 'Isabela must collect a zillion Zillium grist',
         characterRequired: 'isabela',
-        checkType: 'item',
-        checkData: { item: 'zillian_zillium' },
+        checkType: 'grist',
+        checkData: { type: 'zillium', amount: 1000000000 },
         unlockPlayable: null
       },
       {
         id: 'isabela_5',
         name: 'Upgrade weapon',
-        description: 'Isabela must upgrade her weapon',
+        description: 'Isabela must alchemize the Axe of Zillyhoo (Axe + Zillium Santa Statue)',
         characterRequired: 'isabela',
         checkType: 'weapon_upgrade',
         checkData: {},
@@ -183,9 +183,9 @@ export const CHARACTER_QUESTS = {
         description: 'Complete the mini game successfully',
         characterRequired: null,
         checkType: 'minigame',
-        // Stored as bullseyes in the last run (0-5). 5 is the mini game's own pass bar (all five targets
-        // must be bullseyes) and the same bar game.js uses to gate the switch, so the quest can't be
-        // passed by a run the game itself calls a failure.
+        // Stored as bullseyes in the last run (0-5 possible). 5 is the mini game's own pass bar (TG.REQUIRED in
+        // map/mapTargetGame.js: 5 bullseyes in 5 shots), so the quest can't be passed by a run the game itself
+        // calls a failure.
         checkData: { score: 5 },
         unlockPlayable: 'nicholas'
       },
@@ -234,11 +234,11 @@ export const CHARACTER_QUESTS = {
       },
       {
         id: 'tyson_3',
-        name: "Complete Opal's quests",
-        description: 'Opal must complete all her quests',
+        name: "Finish Opal's part",
+        description: "Opal must finish her part (her first three steps)",
         characterRequired: 'opal',
-        checkType: 'quest_complete',
-        checkData: { quest: 'opal' },
+        checkType: 'step_done',
+        checkData: { quest: 'opal', step: 'opal_3' },
         unlockPlayable: 'tyson'
       },
       {
@@ -317,8 +317,6 @@ export const CHARACTER_QUESTS = {
 
   opal: {
     name: "Opal's Quest",
-    // Shown as a floating message when the quest completes (one entry per line).
-    completionNotice: ["Opal's part is done.", 'Talk to another dreamer to switch to them.'],
     steps: [
       {
         id: 'opal_1',
@@ -345,6 +343,26 @@ export const CHARACTER_QUESTS = {
         characterRequired: 'opal',
         checkType: 'fraymotifs',
         checkData: { count: 5 },
+        unlockPlayable: null,
+        // Opal's part is done here (see GameState.opalPartDone). Shown as a floating message when this step is done.
+        notice: ["Opal's part is done.", 'Talk to another dreamer to switch to them.']
+      },
+      {
+        id: 'opal_4',
+        name: 'Switch to another dreamer',
+        description: 'Talk to another dreamer and switch to them',
+        characterRequired: null,
+        checkType: 'switched_away',
+        checkData: {},
+        unlockPlayable: null
+      },
+      {
+        id: 'opal_5',
+        name: 'Alexis talks to Opal',
+        description: 'Play as Alexis and talk to Opal so she can be played again',
+        characterRequired: 'alexis',
+        checkType: 'alexis_met_opal',
+        checkData: {},
         unlockPlayable: null,
         completes: true
       }

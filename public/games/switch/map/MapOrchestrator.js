@@ -2,7 +2,9 @@
 import { BaseOrchestrator } from '../orchestration/BaseOrchestrator.js';
 import { updatePet } from './mapPet.js';
 import { updateParty } from './mapParty.js';
+import { computeLineSlots } from './mapLine.js';
 import { MapWalkers } from './mapWalkers.js';
+import { trackSeen } from './mapSeen.js';
 
 export class MapOrchestrator extends BaseOrchestrator {
     constructor(game) {
@@ -12,6 +14,7 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.mapAI = game.mapAI;
         this.mapQuests = game.mapQuests;
         this.mapWalkers = new MapWalkers(game);
+        this.mapSentries = game.mapSentries;
     }
 
     initialize() {
@@ -21,7 +24,10 @@ export class MapOrchestrator extends BaseOrchestrator {
     update(deltaTime) {
         if (!this.isActive) return;
 
+        // First, so a sentry beaten in the last fight is replaced (and its stair reserved) before the player can move.
+        this.mapSentries.update();
         this.updatePlayerMovement();
+        trackSeen(this.game);
         this.updatePetFollowing();
         this.updateCamera();
         this.updateAnimations();
@@ -38,9 +44,11 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.mapInteractions.updatePlayerMovement();
     }
 
+    // The line (map/mapLine.js) is worked out once, before the pet and the party walk to their places in it.
     updatePetFollowing() {
-        updatePet(this.game);
-        updateParty(this.game);
+        const slots = computeLineSlots(this.game);
+        updatePet(this.game, slots);
+        updateParty(this.game, slots);
     }
 
     updateCamera() {
@@ -51,7 +59,8 @@ export class MapOrchestrator extends BaseOrchestrator {
         const player = this.game.player;
         const currentChar = this.game.gameState.getCurrentCharacter();
         const isAustine = currentChar && currentChar.id === 'austine';
-        const animationSpeed = isAustine ? 12.5 : 10;
+        // Running halves the frame delay, so the walk cycle runs twice as fast.
+        const animationSpeed = (isAustine ? 12.5 : 10) / (player.running ? 2 : 1);
 
         if (player.isMoving) {
             player.animationTimer++;

@@ -7,26 +7,48 @@ export function getStaticPaths() { return [{ params: {}}]; }
 const canonical = Astro.site ? new URL('/map', Astro.site).toString() : undefined;
 ---
 
-<MSPALayout title="Browse Adventures" description="Jump into any chapter at start, middle, or end." canonical={canonical} page={0}>
-  <h1 class="mspa-title">BROWSE ADVENTURES</h1>
-  <p class="mspa-sub">Choose a book, then jump into the start, middle, or end of any chapter.</p>
+<MSPALayout title="Adventure Map" description="Jump into any chapter at start, middle, or end." canonical={canonical} page={0}>
+  <div class="amap">
+    <header class="amap-head">
+      <h1 class="amap-title">Adventure Map</h1>
+      <p class="amap-sub">Choose a book, then jump into the start, middle, or end of any chapter.</p>
+    </header>
 
-  {books.map((b) => (
-    <section>
-      <h2 class="mspa-book-title">BOOK {b.id}</h2>
+    <div class="amap-body">
+      {books.map((b) => (
+        <section class={`amap-book ${b.id % 2 === 1 ? 'amap-rail-green' : 'amap-rail-grey'}`} aria-labelledby={`amap-book-${b.id}`}>
+          <div class="amap-rail" aria-hidden="true">
+            <div class="amap-tab">
+              <span class="amap-tab-word">BOOK</span>
+              <span class="amap-tab-num">{b.id}</span>
+            </div>
+          </div>
+          <h2 class="amap-book-heading" id={`amap-book-${b.id}`}>Book {b.id}</h2>
 
-      {b.chapters.map((c) => (
-        <div class="mspa-chapter">
-          <div class="mspa-chapter-header">Chapter {c.chapterInBook} – "{c.title}" – {c.totalPages} pages</div>
-          <div class="mspa-waypoints">
-            {c.waypoints.map((w) => (
-              <a class="mspa-waypoint" href={`/read/${c.id}/${w.page}`} aria-label={`${w.label} of ${c.title}`} title={`${w.label}`}>
-                <img src={w.thumb} alt="" loading="lazy" />
-              </a>
+          <div class="amap-chapters">
+            {b.chapters.map((c) => (
+              <article class="amap-act">
+                <a class="amap-card" href={`/read/${c.id}/${c.waypoints[0].page}`} aria-label={`Chapter ${c.chapterInBook}: ${c.title}`}>
+                  <img class="amap-card-thumb" src={c.waypoints[0].thumb} alt="" loading="lazy" />
+                  <div class="amap-card-text">
+                    <div class="amap-card-num">Chapter {c.chapterInBook}</div>
+                    <div class="amap-card-title">“{c.title}”</div>
+                    <div class="amap-card-meta">{c.totalPages} pages</div>
+                  </div>
+                </a>
+                <div class="amap-pages">
+                  {c.waypoints.map((w) => (
+                    <a class="amap-page" href={`/read/${c.id}/${w.page}`} title={w.label} aria-label={`${w.label} of ${c.title}`}>
+                      <img src={w.thumb} alt="" loading="lazy" />
+                      <span class="amap-page-label">{w.label}</span>
+                    </a>
+                  ))}
+                </div>
+              </article>
             ))}
           </div>
-        </div>
+        </section>
       ))}
-    </section>
-  ))}
+    </div>
+  </div>
 </MSPALayout>

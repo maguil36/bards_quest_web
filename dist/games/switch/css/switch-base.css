@@ -1,0 +1,146 @@
+/* switch-base.css: page layout, the scaled stage, canvas, settings panel and the yes/no prompts.
+   Colours, fonts and the shared .sw-panel/.sw-button/.sw-range classes come from switch-theme.css.
+   Layout: #gameContainer (window) > #gameFrame (sized by stageFit.js) > #gameStage (640x480, scaled with transform). */
+
+html, body { height: 100%; }
+
+body {
+   margin: 0;
+   padding: 0;
+   background: var(--sw-bg);
+   color: var(--sw-text);
+   font-family: var(--sw-font);
+   font-size: var(--sw-fs-body);
+   overflow: hidden;
+}
+
+#gameContainer {
+   position: fixed;
+   inset: 0;
+   display: flex;
+   justify-content: center;
+   align-items: center;
+   background:
+      radial-gradient(ellipse at center, #17111f 0%, var(--sw-bg) 70%);
+}
+
+#gameFrame {
+   position: relative;
+   flex: none;
+   width: 640px;
+   height: 480px;
+   border: 2px solid var(--sw-purple);
+   box-sizing: content-box;
+   background: #000;
+   /* Frame keeps the 2px border outside the scaled area so the stage fills it exactly. */
+}
+
+#gameStage {
+   position: absolute;
+   left: 0;
+   top: 0;
+   width: 640px;
+   height: 480px;
+   transform-origin: 0 0;
+   overflow: hidden;
+}
+
+/* Aim-mode canvas (target mini game): the pixel crosshair replaces the cursor. */
+#gameCanvas.tg-aim { cursor: none; }
+
+#gameCanvas {
+   display: block;
+   width: 640px;
+   height: 480px;
+   background: var(--sw-bg);
+   image-rendering: pixelated;
+   image-rendering: -moz-crisp-edges;
+   image-rendering: crisp-edges;
+}
+
+#ui { position: absolute; top: 10px; left: 10px; z-index: 50; }
+#currentCharacter { display: none; }
+
+/* ---- Settings gear (top-right of the canvas) ---- */
+#settingsButton {
+   position: absolute;
+   top: 8px;
+   right: 8px;
+   width: 28px;
+   height: 28px;
+   padding: 0;
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   cursor: pointer;
+   z-index: 60;
+   color: var(--sw-gold);
+}
+#settingsButton .gear { width: 16px; height: 16px; fill: currentColor; shape-rendering: crispEdges; }
+#settingsButton:hover,
+#settingsButton:focus-visible { background: var(--sw-gold); color: var(--sw-panel-deep); outline: none; }
+
+/* ---- Settings panel ---- */
+#settingsModal {
+   position: absolute;
+   top: 50%;
+   left: 50%;
+   transform: translate(-50%, -50%);
+   width: 420px;
+   max-height: 440px;
+   padding: 14px 16px;
+   z-index: 120;
+   display: none;
+   overflow-y: auto;
+}
+#settingsHeader {
+   display: flex;
+   align-items: center;
+   justify-content: space-between;
+   margin-bottom: 12px;
+   padding-bottom: 10px;
+   border-bottom: 2px solid var(--sw-purple);
+}
+.settingsRow { margin: 0 0 12px; }
+.settingsRow:last-child { margin-bottom: 0; }
+.settingsLabel { color: var(--sw-gold); font-size: var(--sw-fs-small); text-transform: uppercase; margin-bottom: 6px; }
+.settingsLabel.settingsDanger { color: var(--sw-danger); }
+.settingsValue { color: var(--sw-muted); font-size: var(--sw-fs-small); line-height: 1.9; }
+.settingsButtons { display: flex; gap: 8px; }
+.settingsButtons .sw-button { flex: 1; font-size: var(--sw-fs-small); padding: 8px 6px; }
+.volumeRow { display: flex; align-items: center; gap: 10px; }
+.volumeRow #volumeValue { min-width: 40px; text-align: right; font-size: var(--sw-fs-small); color: var(--sw-text); }
+#volumeSlider { flex: 1; }
+#restartGameBtn { margin-bottom: 8px; font-size: var(--sw-fs-small); }
+
+/* ---- Glitch and error overlays (covered the viewport before; now the stage) ---- */
+#glitchOverlay {
+   position: absolute;
+   inset: 0;
+   display: none;
+   z-index: 200;
+   background: rgba(0,0,0,0.8);
+   mix-blend-mode: screen;
+   pointer-events: none;
+}
+@keyframes glitch {
+   0% { filter: hue-rotate(0deg) saturate(1); opacity: 0.8; }
+   25% { filter: hue-rotate(90deg) saturate(2); opacity: 0.6; }
+   50% { filter: hue-rotate(180deg) saturate(3); opacity: 0.9; }
+   75% { filter: hue-rotate(270deg) saturate(2); opacity: 0.7; }
+   100% { filter: hue-rotate(360deg) saturate(1); opacity: 0.85; }
+}
+#errorMessage {
+   position: absolute;
+   top: 50%;
+   left: 50%;
+   transform: translate(-50%, -50%);
+   width: 560px;
+   color: var(--sw-danger);
+   font-family: var(--sw-font);
+   font-size: var(--sw-fs-body);
+   line-height: 2;
+   text-align: center;
+   display: none;
+   z-index: 201;
+}

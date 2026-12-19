@@ -45,3 +45,23 @@
 .quest-history-title { color: var(--sw-text); }
 .quest-history-status { color: var(--sw-ok); white-space: nowrap; }
 
+
+/* "Which axe?" list (map/mapAxePickUI.js): a backdrop over the stage with a small themed panel in the middle. */
+.axe-pick-backdrop {
+   position: absolute; inset: 0; z-index: 127; overflow: hidden;
+   display: flex; align-items: center; justify-content: center;
+   background: rgba(8, 6, 14, 0.6);
+}
+.axe-pick { width: 260px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.axe-pick-title { text-align: center; }
+.axe-pick-list { display: flex; flex-direction: column; gap: 6px; }
+.axe-pick-option { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; text-align: left; }
+.axe-pick-option.is-selected { background: var(--sw-gold); color: var(--sw-panel-deep); }
+.axe-pick-name { flex: 1; white-space: nowrap; }
+.axe-pick-tag { color: var(--sw-muted); font-size: var(--sw-fs-small); white-space: nowrap; }
+.axe-pick-option.is-selected .axe-pick-tag { color: var(--sw-panel-deep); }
+.axe-pick-cancel { margin-top: 4px; }
+.axe-pick-hint { font-size: var(--sw-fs-small); color: var(--sw-muted); text-align: center; line-height: 1.6; }
+
+/* The quest of the character you play now: gold glow (same family as the stats window's Current Quest box). */
+.quest-item.quest-mine { border-color: var(--sw-gold); box-shadow: 0 0 0 2px var(--sw-purple-dark), 0 0 8px var(--sw-gold); background: color-mix(in srgb, var(--sw-gold) 14%, var(--sw-panel-deep)); }

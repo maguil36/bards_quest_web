@@ -1,0 +1,519 @@
+/* switch-sylladex-kit.css: the shared sylladex look (captchalogue cards, page frame, fetch modus badges, pixel buttons).
+   Markup and palettes come from map/sylladex/ui/kit.js. Class prefix syl-kit-. The card and badge art are the reference
+   PNGs (images/sylladex/cards, images/sylladex/modi): a card is its frame image with the face box laid over the white
+   face. Colours are CSS variables set with style.setProperty (--kit-frame, --kit-shade, --kit-ink, --kit-band,
+   --kit-band-ink, --kit-dot, --kit-deck).
+   Hard pixel edges only: image-rendering pixelated, no blur, no border-radius.
+   Animations and transitions stop under prefers-reduced-motion. */
+
+.syl-kit-page,
+.syl-kit-card,
+.syl-kit-badge {
+  /* The stepped silhouette (kept for the pair page's panels, which clip their own frames the same way). */
+  --syl-kit-clip: polygon(0 0, 78% 0, 78% 9%, 89% 9%, 89% 18%, 100% 18%, 100% 100%, 0 100%);
+}
+
+.syl-kit-page,
+.syl-kit-card,
+.syl-kit-badge,
+.syl-kit-btn {
+  font-family: var(--sw-font), 'Courier New', monospace;
+  image-rendering: pixelated;
+}
+
+/* ---------- captchalogue card ---------- */
+
+/* Sizes: sm deck strip, md, lg selected card. The root is the card's box (aspect 0.789, the reference card). */
+/* --kit-name-row: the strip under the picture on the face where the name sits (the picture is shorter by that much). */
+.syl-kit-size-sm { --kit-w: 44px; --kit-h: 56px; --kit-fs-init: 9px; --kit-fs-x: 6px; --kit-fs-name: 0; --kit-name-row: 0px; --kit-fs-glyph: 4px; }
+.syl-kit-size-md { --kit-w: 72px; --kit-h: 91px; --kit-fs-init: 14px; --kit-fs-x: 6px; --kit-fs-name: 6px; --kit-name-row: 9px; --kit-fs-glyph: 5px; }
+.syl-kit-size-lg { --kit-w: 120px; --kit-h: 152px; --kit-fs-init: 24px; --kit-fs-x: 8px; --kit-fs-name: 8px; --kit-name-row: 11px; --kit-fs-glyph: 6px; }
+
+.syl-kit-card {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  width: var(--kit-w);
+  height: var(--kit-h);
+  cursor: default;
+}
+
+button.syl-kit-card {
+  cursor: pointer;
+}
+
+.syl-kit-card:focus-visible {
+  outline: 2px solid #33ffe0;
+  outline-offset: 2px;
+}
+
+/* selected: a 2px ink outline around the card (no tint on the frame) */
+.syl-kit-card.is-selected {
+  outline: 2px solid var(--kit-ink);
+  outline-offset: 1px;
+}
+
+/* the card image fills the box */
+.syl-kit-art {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* bare and white cards: the box is the white face itself (68.6% x 76.2% of the card). card-face.png fills it, and the
+   face box is at inset 0, so no transparent margin is left around the white card. */
+.syl-kit-card.is-bare {
+  width: calc(var(--kit-w) * 0.686);
+  height: calc(var(--kit-h) * 0.762);
+}
+.syl-kit-card.is-bare .syl-kit-art {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+.syl-kit-card.is-bare .syl-kit-face {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* the placeholder: the palette's card at 45%, with an empty face */
+.syl-kit-card.is-placeholder .syl-kit-art {
+  opacity: 0.45;
+}
+
+/* queue band: a strip under the face, across the card minus its right 5% (the count is drawn on it) */
+.syl-kit-band {
+  position: absolute;
+  left: 0;
+  top: 87%;
+  width: 95%;
+  height: 9%;
+  background: var(--kit-band, transparent);
+}
+
+/* the face box: the white face of the card image (or its frame colour when face-down) */
+.syl-kit-face {
+  position: absolute;
+  left: 8.9%;
+  top: 9.7%;
+  width: 68.6%;
+  height: 76.2%;
+  box-sizing: border-box;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding-top: 6%;
+}
+
+/* face-down: the face box in the frame colour, with the notch glyph (a bare white card keeps its white face) */
+.syl-kit-card.is-facedown:not(.is-bare) .syl-kit-face {
+  background: var(--kit-frame);
+}
+
+.syl-kit-card.is-encrypted .syl-kit-face {
+  background: #000000;
+}
+
+/* dim: a 55% grey wash over the face */
+.syl-kit-card.is-dim .syl-kit-face::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #7a7a7a;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+/* the picture stops at the name row: its max-height is the face height minus the name row */
+.syl-kit-pic {
+  flex: 0 1 auto;
+  min-height: 0;
+  width: 100%;
+  height: auto;
+  max-height: calc(100% - var(--kit-name-row) - 2px);
+  object-fit: contain;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.syl-kit-initials {
+  font-size: var(--kit-fs-init);
+  line-height: 1;
+  color: var(--kit-shade);
+  white-space: nowrap;
+}
+
+/* the name sits in its own row under the picture */
+.syl-kit-name {
+  flex: 0 0 auto;
+  max-width: 100%;
+  height: var(--kit-name-row);
+  padding: 0 3px;
+  box-sizing: border-box;
+  font-size: var(--kit-fs-name);
+  line-height: 1.2;
+  color: #222222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.syl-kit-size-sm .syl-kit-name {
+  display: none;
+}
+
+/* encrypted face: the face is black and holds short lines of code, spaced evenly from its top to its bottom. Each line
+   is one row (nowrap), clipped to the face, so nothing wraps or leaves the card. */
+.syl-kit-card.is-encrypted .syl-kit-face {
+  padding: 0;
+  justify-content: stretch;
+}
+.syl-kit-glyphs {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-size: var(--kit-fs-glyph);
+  line-height: 1.4;
+  color: var(--kit-ink);
+  text-align: left;
+  padding: 0 3px;
+}
+
+.syl-kit-glyph-line {
+  display: block;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.syl-kit-notch {
+  width: 45%;
+  height: 45%;
+  fill: #ffffff;
+}
+
+.syl-kit-lock {
+  width: 40%;
+  height: 50%;
+  color: var(--kit-frame);
+}
+
+.syl-kit-lock rect {
+  fill: currentColor;
+}
+
+.syl-kit-punch-grid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.syl-kit-dot {
+  position: absolute;
+  right: 12%;
+  top: 16%;
+  width: 22%;
+  aspect-ratio: 1;
+  background: var(--kit-dot, var(--kit-frame));
+}
+
+/* the count (xN): the count spot of the reference card, ink colour; on the queue band it takes the band ink */
+.syl-kit-x {
+  position: absolute;
+  left: 12%;
+  top: 87.5%;
+  height: 8%;
+  display: flex;
+  align-items: center;
+  font-size: var(--kit-fs-x);
+  line-height: 1;
+  color: var(--kit-ink);
+  white-space: nowrap;
+}
+
+.syl-kit-card.is-band .syl-kit-x {
+  color: var(--kit-band-ink, var(--kit-ink));
+}
+
+/* white face-down card (memory): the count in the shade colour */
+.syl-kit-card.is-white .syl-kit-x {
+  color: var(--kit-shade);
+}
+
+/* the empty-selection placeholder is not clickable */
+.syl-kit-card.is-placeholder {
+  cursor: default;
+}
+
+/* ---------- page frame ---------- */
+
+.syl-kit-page {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #241e2b;
+  color: #ffffff;
+  font-size: 7px;
+}
+
+.syl-kit-scene {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 10px 10px 6px;
+}
+
+/* compact pages (pageFrame compact): a short scene, the selected card md, the deck gets the rest */
+.syl-kit-page.is-compact > .syl-kit-scene {
+  height: 130px;
+}
+
+.syl-kit-page.is-compact .syl-kit-detail {
+  max-height: 114px;
+}
+
+.syl-kit-page.is-compact .syl-kit-selected .syl-kit-size-lg {
+  --kit-w: 72px;
+  --kit-h: 91px;
+  --kit-fs-init: 14px;
+  --kit-fs-x: 6px;
+  --kit-fs-name: 6px;
+  --kit-name-row: 9px;
+  --kit-fs-glyph: 5px;
+}
+
+.syl-kit-selected {
+  flex: 0 0 auto;
+}
+
+.syl-kit-detail {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 180px;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 8px;
+  background: #fbf9ff;
+  color: #1b1420;
+  font-size: 7px;
+  line-height: 1.7;
+}
+
+/* the fetch modus badges, one above the other (the reference modus images, 72px tall) */
+.syl-kit-badges {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.syl-kit-status {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  min-height: 1.7em;
+  padding: 3px 10px;
+  color: var(--kit-frame);
+  font-size: 6px;
+  line-height: 1.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.syl-kit-deckbar {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.syl-kit-deckstrip {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 18px;
+  padding: 0 8px;
+  background: var(--kit-shade);
+  color: #33ffe0;
+  font-size: 7px;
+  white-space: nowrap;
+}
+
+.syl-kit-deck {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 6px;
+  background: var(--kit-deck, var(--kit-frame));
+}
+
+/* encryption deck: near-black with a faint green grid */
+.syl-kit-deck-grid {
+  background-image:
+    linear-gradient(rgba(51, 255, 51, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(51, 255, 51, 0.08) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+/* ---------- fetch modus badge (the reference image, 72px tall, at most 150px wide) ---------- */
+
+.syl-kit-badge {
+  display: block;
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  line-height: 0;
+}
+
+.syl-kit-badge-img {
+  display: block;
+  height: 72px;
+  width: auto;
+  max-width: 150px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+/* ---------- pixel button ---------- */
+
+.syl-kit-btn {
+  margin: 0 3px 3px 0;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 0;
+  background: var(--kit-frame, #ff0a84);
+  color: var(--kit-ink, #ffffff);
+  box-shadow: 2px 2px 0 var(--kit-shade, #a8005a);
+  font-size: 7px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.05s;
+}
+
+.syl-kit-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.syl-kit-btn:active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 0 0 0 var(--kit-shade, #a8005a);
+}
+
+.syl-kit-btn:focus-visible {
+  outline: 2px solid #33ffe0;
+  outline-offset: 2px;
+}
+
+.syl-kit-btn:disabled {
+  background: #8a8a8a;
+  color: #d8d8d8;
+  box-shadow: 2px 2px 0 #55555a;
+  cursor: default;
+}
+
+/* ---------- debug preview layout (debug/sylladex-kit-preview.html) ---------- */
+
+.syl-kit-preview {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 16px;
+  background: #15121a;
+  color: #f1e6ff;
+  font-family: var(--sw-font), 'Courier New', monospace;
+  font-size: 8px;
+  line-height: 1.6;
+}
+
+.syl-kit-preview h2 {
+  margin: 18px 0 8px;
+  font-size: 10px;
+  font-weight: 400;
+  color: #33ffe0;
+}
+
+.syl-kit-preview-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.syl-kit-preview-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.syl-kit-preview-label {
+  font-size: 6px;
+  color: #b9a8cf;
+}
+
+.syl-kit-preview-frame {
+  width: 100%;
+  height: 520px;
+  box-sizing: border-box;
+  border: 1px solid #3b3346;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syl-kit-btn {
+    transition: none;
+  }
+}
+
+/* The stats window sets its own font on every descendant (#characterStatsModal *, switch-stats.css); the sylladex
+   pages use the comic's pixel font instead, so this rule needs the same ID specificity. */
+#characterStatsModal .syl-kit-page,
+#characterStatsModal .syl-kit-page * { font-family: var(--sw-font), 'Courier New', monospace; }
+
+/* Two badges (combined modi) stack in the badge column: each is 60px tall on the compact scene (130px), so both fit. */
+.syl-kit-page.is-compact .syl-kit-badge-img,
+.syl-kit-badges > .syl-kit-badge:nth-child(n + 2) .syl-kit-badge-img,
+.syl-kit-badges > .syl-kit-badge:first-child:not(:only-child) .syl-kit-badge-img {
+  height: 60px;
+  max-width: 130px;
+}

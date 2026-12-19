@@ -16,7 +16,7 @@ class DialoguePortraitManager {
         this.initializePortraitContainers();
     }
 
-    // Portraits live inside #gameStage (so they scale with the canvas) and are shown by toggling .is-shown.
+    // Portraits cover the whole window (children of <body>, outside the scaled stage) and are shown by toggling .is-shown.
     // Their size and position come from css/switch-dialogue.css. A missing image is hidden, never a broken icon.
     initializePortraitContainers() {
         const make = (id, flip) => {
@@ -28,7 +28,7 @@ class DialoguePortraitManager {
             img.addEventListener('error', () => box.classList.add('is-hidden-img'));
             img.addEventListener('load', () => box.classList.remove('is-hidden-img'));
             box.appendChild(img);
-            (document.getElementById('gameStage') || document.body).appendChild(box);
+            document.body.appendChild(box);
             return { box, img };
         };
         const player = make('player-portrait-container', false);
@@ -41,36 +41,10 @@ class DialoguePortraitManager {
         this.npcImage = npc.img;
     }
 
-    // Puts the portrait on its usual side unless a character sprite would be hidden behind it, then uses the other
-    // side. The dialogue box padding follows the side so the text never sits under the portrait.
+    // The player's portrait always slides in on the right and the NPC's on the left (the original layout).
     placePortrait(box, preferred) {
-        const g = this.game;
-        const stageRect = (side) => side === 'left' ? { x: 12, w: 176 } : { x: 452, w: 176 };
-        const sprites = [];
-        const cam = g && g.camera;
-        if (cam && g.player) sprites.push({ x: g.player.x - cam.x, y: g.player.y - cam.y });
-        if (cam && g.npcs) {
-            const npc = g.npcs.find(n => n.id === this.currentNPCCharacter);
-            if (npc && npc.position) sprites.push({ x: npc.position.x - cam.x, y: npc.position.y - cam.y });
-        }
-        const covered = (side) => {
-            const r = stageRect(side);
-            // Portrait spans about y 262..466 of the 480px stage.
-            return sprites.filter(s => s.x + 40 > r.x && s.x - 8 < r.x + r.w && s.y + 40 > 262 && s.y - 8 < 466).length;
-        };
-        const other = preferred === 'left' ? 'right' : 'left';
-        const side = covered(preferred) > covered(other) ? other : preferred;
-        box.classList.toggle('side-left', side === 'left');
-        box.classList.toggle('side-right', side === 'right');
-        this.syncBoxPadding();
-    }
-
-    syncBoxPadding() {
-        const dlg = document.getElementById('dialogueBox');
-        if (!dlg) return;
-        const shown = [this.playerPortraitContainer, this.npcPortraitContainer].find(b => b && b.classList.contains('is-shown'));
-        dlg.classList.toggle('portrait-left', !!shown && shown.classList.contains('side-left'));
-        dlg.classList.toggle('portrait-right', !!shown && shown.classList.contains('side-right'));
+        box.classList.toggle('side-left', preferred === 'left');
+        box.classList.toggle('side-right', preferred === 'right');
     }
 
     setEncounterMode(isEncounter) {
@@ -150,13 +124,11 @@ class DialoguePortraitManager {
 
     hidePlayerPortrait() {
         this.playerPortraitContainer.classList.remove('is-shown');
-        this.syncBoxPadding();
         this.isPlayerVisible = false;
     }
 
     hideNPCPortrait() {
         this.npcPortraitContainer.classList.remove('is-shown');
-        this.syncBoxPadding();
         this.isNPCVisible = false;
     }
 

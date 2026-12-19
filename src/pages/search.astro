@@ -1,0 +1,236 @@
+---
+import MSPALayout from '../layouts/MSPALayout.astro';
+import { allPages } from '../utils/pageText';
+
+const canonical = Astro.site ? new URL('/search', Astro.site).toString() : undefined;
+
+// Every page's title and text, serialised for the page script (escaped so it cannot close the script tag)
+const indexJson = JSON.stringify(allPages()).replace(/</g, '\\u003c');
+---
+
+<MSPALayout title="Search" description="Search every page of Bards Quest." canonical={canonical} page={0}>
+  <div class="asrch">
+    <h1 class="asrch-title">SEARCH</h1>
+    <form class="asrch-form" role="search">
+      <label class="sr-only" for="asrch-q">Search Bards Quest</label>
+      <input id="asrch-q" class="asrch-q" type="search" placeholder="Search Bards Quest" autocomplete="off">
+      <label class="asrch-exact"><input type="checkbox" id="asrch-exact"> Exact Match</label>
+      <label class="sr-only" for="asrch-f">Filters</label>
+      <input id="asrch-f" class="asrch-f" type="text" placeholder="books:1 chapters:1-3 pages:1-10" autocomplete="off">
+    </form>
+    <h2 class="asrch-results-title">RESULTS</h2>
+    <p class="asrch-count" aria-live="polite"></p>
+    <ol class="asrch-results"></ol>
+  </div>
+
+  <script type="application/json" id="search-index" set:html={indexJson}></script>
+
+  <script>
+    // Plain-text search over the page index. Results are built with DOM methods, never innerHTML from data.
+    const MAX_RESULTS = 200;
+    const DEBOUNCE_MS = 150;
+
+    const indexEl = document.getElementById('search-index');
+    const pages = indexEl ? JSON.parse(indexEl.textContent || '[]') : [];
+    const qInput = document.getElementById('asrch-q');
+    const exactBox = document.getElementById('asrch-exact');
+    const filterInput = document.getElementById('asrch-f');
+    const form = document.querySelector('.asrch-form');
+    const countEl = document.querySelector('.asrch-count');
+    const resultsEl = document.querySelector('.asrch-results');
+
+    if (qInput && exactBox && filterInput && form && countEl && resultsEl) {
+      const norm = (s) => s.replace(/\s+/g, ' ').trim();
+      const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+      // "3" or "3-5"; returns [from, to] or null
+      function parseRange(part) {
+        const m = /^(\d+)(?:-(\d+))?$/.exec(part);
+        if (!m) return null;
+        let from = Number(m[1]);
+        let to = m[2] !== undefined ? Number(m[2]) : from;
+        if (from > to) [from, to] = [to, from];
+        return [from, to];
+      }
+
+      // "books:1 chapters:1,3-5 pages:10-20" -> { books: [[1,1]], chapters: [[1,1],[3,5]], pages: [[10,20]] }
+      function parseFilters(raw) {
+        const filters = {};
+        for (const token of raw.trim().split(/\s+/)) {
+          const m = /^(books|chapters|pages):(.+)$/i.exec(token);
+          if (!m) continue;
+          const key = m[1].toLowerCase();
+          const ranges = m[2].split(',').map(parseRange).filter(Boolean);
+          if (ranges.length) filters[key] = (filters[key] || []).concat(ranges);
+        }
+        return filters;
+      }
+
+      const inRanges = (value, ranges) => ranges.some(([from, to]) => value >= from && value <= to);
+
+      function passesFilters(page, filters) {
+        if (filters.books && !inRanges(page.bookId, filters.books)) return false;
+        if (filters.chapters && !inRanges(page.chapterId, filters.chapters)) return false;
+        if (filters.pages && !inRanges(page.page, filters.pages)) return false;
+        return true;
+      }
+
+      // Exact: the whole query as one phrase. Otherwise every word must appear somewhere in the title or text.
+      function queryTerms(query, exact) {
+        const q = norm(query).toLowerCase();
+        if (!q) return [];
+        return exact ? [q] : q.split(' ');
+      }
+
+      function search(query, exact, filterRaw) {
+        const words = queryTerms(query, exact);
+        const filters = parseFilters(filterRaw);
+        const hits = [];
+        for (const page of pages) {
+          if (!passesFilters(page, filters)) continue;
+          const title = norm(page.title);
+          const text = norm(page.text);
+          const haystack = (title + ' ' + text).toLowerCase();
+          if (words.length && !words.every((w) => haystack.includes(w))) continue;
+          hits.push({ page, title, text, words });
+        }
+        return hits;
+      }
+
+      // About 120 characters of text around the first match, with ellipses where it was cut; null if no word is in the text
+      function snippetFor(text, words) {
+        const lower = text.toLowerCase();
+        let at = -1;
+        let length = 0;
+        for (const w of words) {
+          const i = lower.indexOf(w);
+          if (i !== -1 && (at === -1 || i < at)) {
+            at = i;
+            length = w.length;
+          }
+        }
+        if (at === -1) return null;
+        const start = Math.max(0, at - 50);
+        const end = Math.min(text.length, at + length + 70);
+        return (start > 0 ? '…' : '') + text.slice(start, end) + (end < text.length ? '…' : '');
+      }
+
+      // Append text to an element, wrapping each matched word in a <mark>
+      function appendHighlighted(parent, text, words) {
+        if (!words.length) {
+          parent.appendChild(document.createTextNode(text));
+          return;
+        }
+        const re = new RegExp(words.slice().sort((a, b) => b.length - a.length).map(escapeRe).join('|'), 'gi');
+        let last = 0;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          if (m[0].length === 0) {
+            re.lastIndex++;
+            continue;
+          }
+          if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+          const mark = document.createElement('mark');
+          mark.textContent = m[0];
+          parent.appendChild(mark);
+          last = m.index + m[0].length;
+        }
+        if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+      }
+
+      function syncUrl(raw, exact, filterRaw) {
+        const params = new URLSearchParams();
+        if (raw.trim()) params.set('q', raw);
+        if (exact) params.set('exact', '1');
+        if (filterRaw.trim()) params.set('f', filterRaw);
+        const qs = params.toString();
+        history.replaceState(null, '', window.location.pathname + (qs ? '?' + qs : ''));
+      }
+
+      function showNone() {
+        const none = document.createElement('p');
+        none.className = 'asrch-none';
+        const em = document.createElement('i');
+        em.textContent = 'No results found.';
+        none.appendChild(em);
+        resultsEl.parentNode.insertBefore(none, resultsEl);
+      }
+
+      function render() {
+        const raw = qInput.value;
+        const filterRaw = filterInput.value;
+        const exact = exactBox.checked;
+        syncUrl(raw, exact, filterRaw);
+
+        document.querySelectorAll('.asrch-none').forEach((el) => el.remove());
+        resultsEl.textContent = '';
+
+        if (!raw.trim() && !filterRaw.trim()) {
+          countEl.textContent = '';
+          return;
+        }
+
+        const hits = search(raw, exact, filterRaw);
+        if (!hits.length) {
+          countEl.textContent = '0 results';
+          showNone();
+          return;
+        }
+
+        countEl.textContent = hits.length > MAX_RESULTS
+          ? `Showing ${MAX_RESULTS} of ${hits.length} results`
+          : `${hits.length} result${hits.length === 1 ? '' : 's'}`;
+
+        for (const hit of hits.slice(0, MAX_RESULTS)) {
+          const li = document.createElement('li');
+          li.className = 'asrch-row';
+
+          const when = document.createElement('span');
+          when.className = 'asrch-when';
+          when.textContent = `Ch.${hit.page.chapterId} p.${hit.page.page}`;
+
+          const link = document.createElement('a');
+          link.className = 'asrch-link';
+          link.href = hit.page.href;
+          link.appendChild(document.createTextNode('"'));
+          appendHighlighted(link, hit.title, hit.words);
+          link.appendChild(document.createTextNode('"'));
+
+          li.append(when, document.createTextNode(' - '), link);
+
+          const snippet = snippetFor(hit.text, hit.words);
+          if (snippet) {
+            const line = document.createElement('div');
+            line.className = 'asrch-snippet';
+            appendHighlighted(line, snippet, hit.words);
+            li.appendChild(line);
+          }
+
+          resultsEl.appendChild(li);
+        }
+      }
+
+      // Start from the URL (?q=, ?exact=1, ?f=) so a search can be linked
+      const initial = new URLSearchParams(window.location.search);
+      qInput.value = initial.get('q') || '';
+      exactBox.checked = initial.get('exact') === '1';
+      filterInput.value = initial.get('f') || '';
+
+      let timer = 0;
+      const later = () => {
+        clearTimeout(timer);
+        timer = setTimeout(render, DEBOUNCE_MS);
+      };
+      qInput.addEventListener('input', later);
+      filterInput.addEventListener('input', later);
+      exactBox.addEventListener('change', render);
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        clearTimeout(timer);
+        render();
+      });
+
+      render();
+    }
+  </script>
+</MSPALayout>

@@ -1,4 +1,4 @@
-/* battleEffects.css: battle keyframes, sprite motion, the #combatUI window, and the stat-wave and status effects. */
+/* battleEffects.css: battle keyframes, sprite motion, the #combatUI window, and the status effects (the stat raise / lower effect is css/switch-battle-statfx.css). */
 @keyframes float {
     0%, 100% {
         transform: translateY(0);
@@ -76,71 +76,6 @@
     display: none;
     box-shadow: 0 0 0 40px var(--sw-panel-deep);
     overflow: hidden;
-}
-
-.stat-wave {
-    position: absolute;
-    width: 800%;
-    height: 32px;
-    left: 0;
-    pointer-events: none;
-    opacity: 0;
-    background-repeat: repeat-x;
-    background-size: 50px 100%;
-}
-
-.stat-wave-up {
-    animation: waveFloatUp 2s ease-in-out forwards;
-}
-
-.stat-wave-down {
-    animation: waveFloatDown 2s ease-in-out forwards;
-}
-
-@keyframes waveFloatUp {
-    0% {
-        opacity: 0;
-        bottom: 0%;
-    }
-    15% {
-        opacity: 0.5;
-    }
-    85% {
-        opacity: 0.5;
-    }
-    100% {
-        opacity: 0;
-        bottom: 100%;
-    }
-}
-
-@keyframes waveFloatDown {
-    0% {
-        opacity: 0;
-        top: 0%;
-    }
-    15% {
-        opacity: 0.6;
-    }
-    85% {
-        opacity: 0.6;
-    }
-    100% {
-        opacity: 0;
-        top: 100%;
-    }
-}
-
-.stat-wave-1 {
-    animation-delay: 0s;
-}
-
-.stat-wave-2 {
-    animation-delay: 0.2s;
-}
-
-.stat-wave-3 {
-    animation-delay: 0.4s;
 }
 
 /* Strife buttons ignore input during the cooldown, so show it. */

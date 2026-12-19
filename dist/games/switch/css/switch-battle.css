@@ -1,0 +1,514 @@
+/* switch-battle.css: static layout for the battle screen markup built by battle/battleUI*.js (field, HP bars, action
+   menu, Fraymotif menu, log, tooltip). Values that change (HP widths, meter fill, backgrounds, aspect colours) are set
+   with CSSOM after render, so no style attribute is ever written from an HTML string (the site CSP is style-src 'self'). */
+
+/* ---- Screen and battlefield ---- */
+.battle-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.battlefield {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px;
+  background-image: url('/games/switch/images/battleUI/derse.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+.battle-sprite-img {
+  width: 128px;
+  height: auto;
+  display: block;
+}
+
+.enemy-sprite-container {
+  position: absolute;
+  right: 20px;
+  bottom: 20px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+
+/* The HEALTH VIALs float over the battlers' heads, the capsule centred on the sprite (a 128 px sprite 20 px in from the edge is
+   centred 84 px in; the 0.8x vial is the capsule, 128 px wide, so its centre is 64 px from either edge). `bottom` is the fallback;
+   placeSoloPanels (battleUIPanels.js) sets it from the sprite's height. The enemy's chips stack above its vial; the player's sit to
+   the right of the vial, since the strife menu is just above the player's head. */
+.enemy-panel {
+  position: absolute;
+  right: 20px;
+  bottom: 200px;
+  z-index: 9;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.enemy-info-box {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.player-sprite-container {
+  position: absolute;
+  left: 20px;
+  bottom: 20px;
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+
+.player-panel {
+  position: absolute;
+  left: 20px;
+  bottom: 200px;
+  z-index: 9;
+}
+.player-panel .battler-badges {
+  position: absolute;
+  left: 100%;
+  top: 6px;
+  width: 230px;
+  margin: 0 0 0 4px;
+  flex-wrap: wrap;
+}
+
+/* ---- HP gauge: the HEALTH VIAL (battle/battleVial.js, css/switch-battle-vial.css) at 0.8x; these only place it ---- */
+.hp-wrap { position: relative; }
+.hp-wrap-enemy, .hp-wrap-player { width: 128px; height: 36px; }
+.hp-wrap-enemy .hp-vial, .hp-wrap-player .hp-vial { transform: scale(0.8); transform-origin: 0 0; }
+
+/* ---- Action menu (strife options as art buttons) ---- */
+.actions {
+  position: absolute;
+  left: 20px;
+  bottom: 236px;   /* clears the player's HEALTH VIAL over the head */
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  z-index: 10;
+}
+
+.action-button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: block;
+}
+
+.action-icon {
+  image-rendering: pixelated;
+  image-rendering: -moz-crisp-edges;
+  image-rendering: crisp-edges;
+  display: block;
+  width: 227px;
+  height: 43px;
+}
+
+/* ANTHEM: a greyed image with the coloured one clipped to the charge on top. */
+.anthem-art {
+  position: relative;
+  width: 227px;
+  height: 43px;
+  overflow: hidden;
+}
+
+.anthem-grey,
+.anthem-color {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.anthem-grey { filter: grayscale(100%) brightness(0.5); }
+.anthem-color { transition: clip-path 0.3s ease-out; }
+
+/* Text fallback when an option image fails to load. The border colour is the aspect colour (set by CSSOM). */
+.action-label {
+  width: 227px;
+  height: 43px;
+  box-sizing: border-box;
+  border: 5px solid #000;
+  background: #fff;
+  color: #000;
+  font: 18px/33px 'Press Start 2P', monospace;
+  text-align: left;
+  padding-left: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+/* ---- Battle log ---- */
+.battle-log {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  background: transparent;
+  padding: 20px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.battle-log-msg {
+  margin-bottom: 8px;
+  line-height: 0;
+}
+
+.battle-log-line {
+  image-rendering: pixelated;
+  display: block;
+}
+
+/* ---- Fraymotif menu ---- */
+.fraymotif-panel {
+  position: absolute;
+  left: 16px;
+  top: 140px;
+  width: 384px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 3px solid #ffd700;
+  z-index: 10;
+}
+
+/* One slot per fraymotif: its button and, just under it, a thin charge bar (fraymotifStyle.js paintChargeBar): one
+   segment per contributor in paying order, each in that character's colour (chargeColor), as their share of the cost.
+   Used by the battle menu and the character window (css/switch-stats-fray.css sizes the slots there). */
+.fraymotif-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.fraymotif-charge {
+  display: flex;
+  flex: none;
+  height: 3px;
+  background: #2a2a2a;
+  overflow: hidden;
+}
+
+.fraymotif-charge-part {
+  height: 100%;
+  flex: none;
+}
+
+.fraymotif-ability-button {
+  background: rgba(255, 255, 255, 0.03);
+  border: 2px solid #555;
+  padding: 4px 10px;
+  min-height: 36px;
+  box-sizing: border-box;
+  width: 100%;
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  opacity: 0.6;
+  transition: all 0.2s;
+}
+
+/* Aspect-coloured buttons (battle/fraymotifStyle.js): the button is transparent and its one layer paints the caster's
+   --fm-bg disc. The border is --fm-fx: the caster's fg, or the partner's for a joint fraymotif, so the pair shows. */
+.fraymotif-ability-button.fm-aspect {
+  position: relative;
+  background: transparent;
+  border: none;
+  opacity: 1;
+  overflow: hidden;
+}
+
+.fm-aspect .fm-layer {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  background: var(--fm-bg);
+  border: 2px solid var(--fm-fx, var(--fm-fg));
+  padding: 4px 10px;
+  display: flex;
+  align-items: center;
+  transition: opacity 0.2s;
+}
+
+/* Not ready (charge short, or a partner missing): dimmed, the name keeps its aspect colour. */
+.fm-aspect.is-dim .fm-layer {
+  opacity: 0.45;
+}
+
+/* Keyboard focus (battleUIInput.js updateButtonFocus adds is-focused). Drawn inside the button, over the layers, because
+   the list scrolls and clips anything outside: a white ring with a black one inside it shows on every palette. */
+.fraymotif-ability-button.fm-aspect.is-focused {
+  box-shadow: none !important;
+}
+.fraymotif-ability-button.fm-aspect.is-focused::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid #fff;
+  box-shadow: inset 0 0 0 2px #000;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.fraymotif-notice {
+  min-height: 12px;
+  font: 9px 'Press Start 2P', monospace;
+  color: #ff6b6b;
+}
+
+.fraymotif-back-button {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  cursor: pointer;
+  display: block;
+  text-align: left;
+}
+
+.fraymotif-background {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* ---- Tooltip and the "Press SPACE" prompt ---- */
+.battle-tooltip {
+  position: absolute;
+  display: none;
+  z-index: 40;
+  pointer-events: none;
+  width: 260px;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  background: #000;
+  border: 2px solid #fff;
+  color: #fff;
+  font: 9px/15px 'Press Start 2P', monospace;
+  white-space: pre-line;
+}
+
+.continue-prompt {
+  position: absolute;
+  bottom: 10px;
+  right: 10px;
+  color: #00ff00;
+  font-size: 12px;
+  animation: pulse 1s ease-in-out infinite;
+}
+
+/* ---- Victory panel (battle/battleUIVictory.js): shown over the battle screen after a won fight ---- */
+.battle-victory {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.6);
+  cursor: pointer;
+}
+
+.battle-victory-box {
+  box-sizing: border-box;
+  min-width: 300px;
+  max-width: 90%;
+  padding: 18px 24px 16px;
+  background: var(--sw-panel-solid, #12101c);
+  border: 3px solid var(--sw-gold, #e8b64c);
+  box-shadow: 0 0 0 2px #000, 0 0 24px rgba(232, 182, 76, 0.35);
+  color: var(--sw-text, #f2ecff);
+  font-family: 'Press Start 2P', monospace;
+  text-align: center;
+  animation: battle-victory-in 0.3s ease-out;
+}
+
+.battle-victory-box p {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+
+.battle-victory-title {
+  font-size: 22px;
+  color: var(--sw-gold, #e8b64c);
+  text-shadow: 2px 2px 0 #000;
+  margin-bottom: 16px !important;
+}
+
+.battle-victory-line,
+.battle-victory-level {
+  font-size: 10px;
+}
+
+.battle-victory-xp {
+  font-size: 12px;
+  color: var(--sw-ok, #6bd68a);
+}
+
+.battle-victory-level {
+  color: var(--sw-gold, #e8b64c);
+}
+
+.battle-victory-prompt {
+  margin-top: 14px !important;
+  margin-bottom: 0 !important;
+  font-size: 9px;
+  color: var(--sw-muted, #b8a9d6);
+  animation: battle-victory-blink 1s steps(2, start) infinite;
+}
+
+@keyframes battle-victory-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes battle-victory-blink {
+  to { visibility: hidden; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-victory-box,
+  .battle-victory-prompt {
+    animation: none;
+  }
+}
+
+/* ---- Potion menu (ALCHEMIZE) and the strife notice ---- */
+.potion-panel,
+.alt-panel {
+  position: absolute;
+  left: 16px;
+  top: 140px;
+  width: 384px;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 3px solid #ffd700;
+  z-index: 10;
+}
+
+.potion-panel-title,
+.alt-panel-title {
+  font: 9px 'Press Start 2P', monospace;
+  color: #ffd700;
+  margin-bottom: 4px;
+}
+
+.potion-button,
+.alt-button {
+  background: rgba(255, 255, 255, 0.03);
+  border: 2px solid #555;
+  padding: 4px 10px;
+  min-height: 30px;
+  box-sizing: border-box;
+  width: 100%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #fff;
+  font: 9px 'Press Start 2P', monospace;
+  text-align: left;
+  transition: all 0.2s;
+}
+
+.potion-button.potion-garnet { border-color: #9b1b30; }
+.potion-button.potion-ruby { border-color: #e0245e; }
+.potion-button.potion-shale { border-color: #9e9e9e; }
+.potion-button.potion-amber { border-color: #ffb300; }
+.potion-button.potion-cobalt { border-color: #2979ff; }
+.potion-button.potion-quartz { border-color: #7fdbff; }
+
+.potion-button.is-empty,
+.potion-button.is-capped {
+  opacity: 0.4;
+}
+
+.potion-name {
+  flex: 1;
+}
+
+.potion-effect {
+  color: #ffd700;
+}
+
+.alt-name {
+  flex: 1;
+}
+
+.alt-detail {
+  color: #ffd700;
+}
+
+.alt-mark {
+  min-width: 52px;
+  text-align: right;
+  color: #7fdbff;
+}
+
+.alt-button.is-current {
+  border-color: #7fdbff;
+  background: rgba(127, 219, 255, 0.12);
+}
+
+.potion-count {
+  min-width: 36px;
+  text-align: right;
+}
+
+.potion-notice,
+.alt-notice {
+  min-height: 12px;
+  font: 9px 'Press Start 2P', monospace;
+  color: #ff6b6b;
+}
+
+.potion-back-button,
+.alt-back-button {
+  background: transparent;
+  border: none;
+  padding: 4px 0;
+  cursor: pointer;
+  display: block;
+  text-align: left;
+  color: #fff;
+  font: 9px 'Press Start 2P', monospace;
+}
+
+.strife-notice {
+  position: absolute;
+  left: 20px;
+  bottom: 180px;
+  max-width: 420px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.85);
+  border: 2px solid #ff6b6b;
+  font: 9px 'Press Start 2P', monospace;
+  color: #ff6b6b;
+  z-index: 10;
+}

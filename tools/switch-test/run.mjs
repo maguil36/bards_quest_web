@@ -39,7 +39,7 @@ async function main() {
     }
     const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
     const outDir = ensureDir(path.join(root, 'tools/switch-test/out', stamp));
-    const needsBrowser = args.suites.some((s) => s !== 'map');
+    const needsBrowser = args.suites.some((s) => s !== 'map' && s !== 'modus');
     let server = null, browser = null;
     const ctx = { root, args, outDir, base: args.url, browser: null, sessions: [], artifacts: [] };
     const report = { startedAt: new Date().toISOString(), args, suites: {} };

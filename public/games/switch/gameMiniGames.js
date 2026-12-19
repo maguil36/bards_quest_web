@@ -1,4 +1,5 @@
 // gameMiniGames.js: miniGames methods of SwitchGame. Mixed into SwitchGame.prototype by game.js; `this` is the game.
+import { CHARACTER_STATS } from './battle/battleCombatData.js';
 
 export const gameMiniGamesMethods = {
     onMiniGameComplete(success) {
@@ -18,7 +19,7 @@ export const gameMiniGamesMethods = {
                 if (!this.gameState.miniGameScores) {
                     this.gameState.miniGameScores = {};
                 }
-                // Bullseyes (0-5), the same unit as the failed-run write in mapMiniGames.js and the quest threshold.
+                // Bullseyes (0-5 needed to win, out of 5 shots), the same unit as the failed-run write in mapTargetGame.js and the quest threshold.
                 this.gameState.miniGameScores.nicholas = this.miniGame.bullseyeHits;
 
                 if (this.questLogic) {
@@ -91,7 +92,8 @@ export const gameMiniGamesMethods = {
     startSwitchMiniGame() {
         this.miniGameForSwitch = true;
         this.inMiniGame = true;
-        this.miniGame.start();
+        const id = this.gameState.getCurrentCharacter()?.id || 'opal';
+        this.miniGame.start(id, CHARACTER_STATS[id]?.speed || 200);
     },
 
     onLogicPuzzleComplete(success) {

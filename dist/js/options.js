@@ -11,6 +11,8 @@
     pageFont: 'mspa:font-ui',
     textSize: 'mspa:text-size',
     contrast: 'mspa:text:contrast',
+    cleanLanguage: 'mspa:clean-language',
+    extraFoul: 'mspa:extra-foul',
   };
 
   // Helpers
@@ -60,6 +62,7 @@
       document.documentElement.setAttribute('data-theme', t);
       set(K.theme, t);
     }
+    applyFoulRows();
   }
   selTheme && selTheme.addEventListener('change', applyTheme);
   // Load stored theme on page load
@@ -86,6 +89,28 @@
   function applyContrast(){ const on = get(K.contrast,'0')==='1'; document.documentElement.setAttribute('data-contrast', on? 'high':'normal'); if (cbContrast) cbContrast.checked = on; }
   cbContrast && cbContrast.addEventListener('change', ()=>{ set(K.contrast, cbContrast.checked?'1':'0'); applyContrast(); });
   applyContrast();
+
+  // Remove foul language (read by cleanLanguage.js on comic pages and in the Switch game)
+  const cbClean = $('#opt-clean-language');
+  function applyClean(){ const on = get(K.cleanLanguage,'0')==='1'; if (cbClean) cbClean.checked = on; }
+  cbClean && cbClean.addEventListener('change', ()=>{ set(K.cleanLanguage, cbClean.checked?'1':'0'); applyClean(); });
+  applyClean();
+
+  // Add extra foul language (only offered while the Rage theme is chosen; replaces the row above then)
+  const cbExtra = $('#opt-extra-foul');
+  function applyExtra(){ const on = get(K.extraFoul,'0')==='1'; if (cbExtra) cbExtra.checked = on; }
+  cbExtra && cbExtra.addEventListener('change', ()=>{ set(K.extraFoul, cbExtra.checked?'1':'0'); applyExtra(); });
+  applyExtra();
+
+  // Show the extra row (and hide the clean row) when the selected theme is Rage; the reverse otherwise.
+  // Called from applyTheme, which runs before the checkbox consts above exist, so it only looks up rows by id.
+  function applyFoulRows(){
+    const rage = (selTheme?.value || get(K.theme,'default')) === 'rage';
+    const rowClean = $('#opt-row-clean');
+    const rowExtra = $('#opt-row-extra');
+    if (rowClean) rowClean.classList.toggle('hidden', rage);
+    if (rowExtra) rowExtra.classList.toggle('hidden', !rage);
+  }
 
   // Data export/import/reset
   const btnExport = $('#opt-export');

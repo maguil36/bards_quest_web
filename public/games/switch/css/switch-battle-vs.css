@@ -1,0 +1,82 @@
+/* switch-battle-vs.css: the boss VS screen (battle/battleVsScreen.js). The canvas paints the two halves, the speed lines,
+   the particles and the seam; the DOM here holds the sprites, the names, the VS mark and the white flashes. The moving
+   values (positions, scale, opacity) are set with CSSOM each frame, so no style attribute is written. */
+
+.vs-root {
+  position: fixed;
+  inset: 0;
+  z-index: 205;
+  background: #000;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: 'Press Start 2P', monospace;
+}
+
+/* The end of the screen: black, until the strife intro's own black covers the battle. */
+.vs-root.vs-cover .vs-stage { visibility: hidden; }
+
+.vs-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.vs-canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+.vs-sprite {
+  position: absolute;
+  opacity: 0;
+}
+
+.vs-sprite-player { left: 6%; bottom: 12%; }
+.vs-sprite-boss { right: 6%; top: 14%; }
+
+.vs-img {
+  display: block;
+  height: min(300px, 38vh);
+  width: auto;
+  image-rendering: pixelated;
+  filter: drop-shadow(4px 0 0 #000) drop-shadow(-4px 0 0 #000) drop-shadow(0 4px 0 #000) drop-shadow(0 -4px 0 #000);
+}
+
+.vs-name {
+  position: absolute;
+  font-size: 22px;
+  line-height: 1.2;
+  color: #fff;
+  white-space: nowrap;
+  opacity: 0;
+  text-shadow: 3px 3px 0 #000, -2px 0 0 #000, 2px 0 0 #000, 0 -2px 0 #000, 0 2px 0 #000;
+}
+
+.vs-name-player { left: 28px; bottom: 26px; }
+.vs-name-boss { right: 28px; top: 26px; text-align: right; }
+
+.vs-mark {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 150px;
+  line-height: 1;
+  color: #fff;
+  opacity: 0;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  text-shadow:
+    8px 8px 0 #d0102a,
+    -6px 0 0 #000, 6px 0 0 #000, 0 -6px 0 #000, 0 6px 0 #000,
+    -6px -6px 0 #000, 6px -6px 0 #000, -6px 6px 0 #000, 6px 6px 0 #000;
+}
+
+.vs-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}

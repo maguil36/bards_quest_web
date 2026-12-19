@@ -9,11 +9,15 @@ import { BattleUI } from './battle/battleUI.js';
 import { BattleAudio } from './battle/BattleAudio.js';
 import { MapInteractions } from './map/mapInteractions.js';
 import { MapSignals } from './map/mapSignals.js';
+import { resetPuzzlesOutOfView } from './map/mapPuzzleReset.js';
 import { MapAI } from './map/mapAI.js';
+import { MapSentries } from './map/mapSentries.js';
 import { MapQuests } from './map/mapQuests.js';
 import { MapCharacterStatsUI } from './map/mapCharacterStatsUI.js';
 import { MapQuestLogUI } from './map/mapQuestLogUI.js';
 import { MapQuestLogic } from './map/mapQuestLogic.js';
+import { MapAlchemizerUI } from './map/mapAlchemizerUI.js';
+import { StrifeBridge } from './map/mapStrifeBridge.js';
 import { GAME_CONSTANTS } from './constants.js';
 import { CHARACTERS, GameState } from './map/mapCharacters.js';
 import { GameOrchestrator } from './orchestration/GameOrchestrator.js';
@@ -25,6 +29,10 @@ import { gameCharactersMethods } from './gameCharacters.js';
 import { gameUIMethods } from './gameUI.js';
 import { gameDialogueMethods } from './gameDialogue.js';
 import { gameMiniGamesMethods } from './gameMiniGames.js';
+import { clearTrail } from './map/mapLine.js';
+import { ensureOpalReachable } from './map/mapOpalLock.js';
+import { refreshGristTorrents } from './map/mapGristTorrent.js';
+import { setupFloorItems } from './map/mapFloorItems.js';
 
 class SwitchGame {
     constructor() {
@@ -81,6 +89,8 @@ class SwitchGame {
             this.characterStatsUI = new MapCharacterStatsUI(this.gameState);
             this.questLogUI = new MapQuestLogUI(this.gameState);
             this.questLogic = new MapQuestLogic(this.gameState);
+            this.alchemizerUI = new MapAlchemizerUI(this);
+            this.strifeBridge = new StrifeBridge(this);
 
             // World size in pixels is set by initializeMap() from the built world.
             this.mapWidth = 0;
@@ -107,6 +117,7 @@ class SwitchGame {
             };
 
             this.keys = {};
+            this.dirOrder = []; // movement directions in press order (gameInput.js)
             this.lastInteractionTime = 0;
             this.lastFrameTime = 0;
 
@@ -163,12 +174,15 @@ class SwitchGame {
             this.gameState.load();
 
             this.initializeMap();
+            setupFloorItems(this);
             this.signals = new MapSignals(this);
             this.signals.sync({ announce: false });
 
             this.mapInteractions = new MapInteractions(this);
 
             this.mapAI = new MapAI({ game: this });
+
+            this.mapSentries = new MapSentries(this);
 
             this.mapQuests = new MapQuests({ game: this });
 
@@ -183,6 +197,8 @@ class SwitchGame {
 
     async init() {
         try {
+            // No save yet (a brand-new game, or after "Start again"): the settings panel opens at the end of init.
+            const newGame = !localStorage.getItem('switchGameState');
 
             if (typeof refreshCharacterColors === 'function') {
                 refreshCharacterColors();
@@ -196,6 +212,7 @@ class SwitchGame {
                 this.player.x = savedPos.x;
                 this.player.y = savedPos.y;
             }
+            clearTrail(this);
             // Direction isn't saved; a fresh load faces the way the character starts.
             this.player.direction = SPAWN_FACING[currentChar.id] || 'down';
 
@@ -219,6 +236,9 @@ class SwitchGame {
             if (this.questLogic.syncAll()) {
                 this.gameState.save();
             }
+
+            // An old save may have settled Opal as left (syncAll above): keep her reachable for Alexis (map/mapOpalLock.js).
+            if (ensureOpalReachable(this)) this.gameState.save();
 
             this.updateCharacterUI();
 
@@ -249,6 +269,12 @@ class SwitchGame {
             this.setCurrentFloor(this.getFloorAt(this.player.x + this.player.width / 2, this.player.y + this.player.height / 2));
             this.gameLoop();
 
+            // A new game opens on the controls list; Esc (or the X) closes it and play starts.
+            if (newGame) {
+                const settingsModal = document.getElementById('settingsModal');
+                if (settingsModal) settingsModal.style.display = 'block';
+            }
+
             const pc = this.gameState.pendingCombat;
             if (pc) {
                 const agent = this.agents.find(a => `${a.spawnX}_${a.spawnY}` === pc.agentKey && !a.defeated);
@@ -277,6 +303,7 @@ class SwitchGame {
         }
         this.gameOrchestrator.update(deltaTime);
         this.signals.sync({ announce: true });
+        resetPuzzlesOutOfView(this);
         this.trackCurrentFloor();
         this.checkStairs();
     }
@@ -326,7 +353,6 @@ class SwitchGame {
             floor: this.currentFloor,
             stairs: this.stairs,
             plates: this.plates,
-            miasma: this.miasma,
             decor: this.decor,
             pads: this.pads,
             transition: this.transition,
@@ -344,6 +370,7 @@ class SwitchGame {
 
         // Movement, patrols and timers are tuned per tick, so run them at a fixed 60Hz.
         const step = 1000 / 60;
+        const elapsed = currentTime - this.lastFrameTime;
         this.accumulator = Math.min((this.accumulator || 0) + currentTime - this.lastFrameTime, step * 5);
         this.lastFrameTime = currentTime;
 
@@ -351,7 +378,10 @@ class SwitchGame {
             this.update(step);
             this.accumulator -= step;
         }
+        // Grist downloads run in real time, also while the windows are closed (map/mapGristTorrent.js shows them).
+        if (this.gameState?.tickGristTransfers?.(elapsed)) refreshGristTorrents();
         this.render();
+        this.strifeBridge?.tick(currentTime);
 
         if (this.isGameRunning) {
             requestAnimationFrame((time) => this.gameLoop(time));

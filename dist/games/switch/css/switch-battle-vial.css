@@ -1,0 +1,171 @@
+/* switch-battle-vial.css: the HEALTH VIAL, the battle HP gauge (battle/battleVial.js). Coordinates are the Homestuck strife flash's
+   own pixels (page 2300, 650x450): the box is the capsule's width (160 px) and runs from the capsule's top to the caption's
+   bottom (44 px). Capsule 160x33 at (0, 2); gel 148 px from x 5 at full HP; rod 156x14 at y 11 with a 3 px black outline, always
+   that long: it fills the capsule at full HP, and setVial (CSSOM) slides it left and sets the gel width. It is drawn twice: white
+   clipped to the capsule's inside (x 2 to 158), grey clipped to the left of the wall (x -158 to 2), so the part that has slid
+   off the capsule sticks out to the left in grey. Caption 55x6 at (51, 37).
+   1 vs 1 draws it at 0.8x (css/switch-battle.css), the squad stage at 0.34x. */
+
+.hp-vial {
+  position: relative;
+  width: 160px;
+  height: 44px;
+  flex: none;
+  pointer-events: none;
+}
+/* The site stylesheet gives every element a 2 s colour transition; the gel flicker and the rod slide must be exact. */
+.hp-vial,
+.hp-vial * { transition: none; }
+
+.vial-capsule {
+  position: absolute;
+  left: 0;
+  top: 2px;
+  width: 160px;
+  height: 33px;
+  background: url('/games/switch/images/battleUI/vial/capsule.png') no-repeat 0 0 / 160px 33px;
+  image-rendering: pixelated;
+  transform-origin: 50% 50%;
+}
+/* The invisible 148 px strip the gel is measured against (gel width / strip width = HP). */
+.vial-track {
+  position: absolute;
+  left: 5px;
+  top: 12px;
+  width: 148px;
+  height: 6px;
+  visibility: hidden;
+}
+/* The rod slides; this box (the capsule's inside) cuts the white rod off at the capsule's left wall. */
+.vial-rodclip {
+  position: absolute;
+  left: 2px;
+  top: 11px;
+  width: 156px;
+  height: 14px;
+  overflow: hidden;
+}
+.hp-vial .vial-rod {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 14px;
+  width: 156px;
+  box-sizing: border-box;
+  border: 3px solid #000;
+  border-radius: 7px;
+  background: #fff;
+  transition: transform 120ms steps(3, end);
+}
+/* The slid-off part: the same rod, grey, in a box from the rod's furthest-out position (end at x 0) to the capsule's left wall. The
+   grey rod sits at x 2 like the white one, so one offset moves both. */
+.vial-rodclip.vial-rodclip-out {
+  left: -158px;
+  width: 160px;
+}
+.hp-vial .vial-rod.vial-rod-out {
+  left: 160px;
+  background: #8c8c8c;
+  box-shadow: inset 0 2px 0 #a9a9a9, inset 0 -2px 0 #6e6e6e;
+}
+/* The gel: the rod's inside from the capsule's left wall (x 5) to two white pixels before the rod's end, so it shrinks from the
+   right in step with the rod's slide (same timing). */
+.hp-vial .vial-gel {
+  position: absolute;
+  left: 5px;
+  top: 15px;
+  height: 6px;
+  width: 148px;
+  transition: width 120ms steps(3, end);
+  background-color: var(--vial-gel, #f10bd2);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0.1));
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.45);
+  animation: vial-gel 440ms step-end infinite;
+}
+.vial-label {
+  position: absolute;
+  left: 51px;
+  top: 37px;
+  width: 55px;
+  height: 6px;
+  background: url('/games/switch/images/battleUI/vial/label.png') no-repeat 0 0 / 55px 6px;
+  image-rendering: pixelated;
+  filter: drop-shadow(1px 1px 0 #000);   /* the reference has none; it keeps the pink caption readable on the purple stage */
+}
+.hp-vial.vial-snap .vial-rod,
+.hp-vial.vial-snap .vial-gel { transition: none; }
+.hp-vial.vial-gone { visibility: hidden; }
+
+/* The gel pulses toward white and back (10 steps of one 25 fps frame, a triangle wave, 440 ms a cycle; the pink of the
+   reference is the default --vial-gel). --vial-gel is the hero's colour in battle and on the stats window, black for enemies. */
+@keyframes vial-gel {
+  0%   { background-color: var(--vial-gel, #f10bd2); }
+  10%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 6%); }
+  20%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 12%); }
+  30%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 18%); }
+  40%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 24%); }
+  50%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 30%); }
+  60%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 24%); }
+  70%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 18%); }
+  80%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 12%); }
+  90%  { background-color: color-mix(in srgb, var(--vial-gel, #f10bd2), #fff 6%); }
+}
+/* Enemies: the gel is plain black, with no pulse. */
+.vial-enemy { --vial-gel: #000; }
+.vial-enemy .vial-gel { animation: none; }
+/* Heroes: the grey glass capsule is tinted with the hero's colour. A masked layer of the gel colour sits over the capsule and
+   blends in colour mode (hue and saturation from the colour, the glass's lightness kept); the mask is the capsule image itself. */
+.vial-hero .vial-capsule { isolation: isolate; }
+.vial-hero .vial-capsule::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--vial-gel, #f10bd2);
+  -webkit-mask: url('/games/switch/images/battleUI/vial/capsule.png') no-repeat 0 0 / 160px 33px;
+  mask: url('/games/switch/images/battleUI/vial/capsule.png') no-repeat 0 0 / 160px 33px;
+  mix-blend-mode: color;
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+/* A faint: the rod is out, then the capsule pops (8 steps of 48 ms: normal, short and tall, fading, taller, stretched wide and thin,
+   tall, narrow and very tall, small) and is gone. */
+.hp-vial.vial-pop .vial-rod,
+.hp-vial.vial-pop .vial-gel,
+.hp-vial.vial-pop .vial-label { visibility: hidden; }
+.hp-vial.vial-pop .vial-capsule { animation: vial-pop 384ms step-end forwards; }
+@keyframes vial-pop {
+  0%     { transform: scale(1, 1); opacity: 1; }
+  12.5%  { transform: scale(0.89, 1.2); }
+  25%    { transform: scale(0.8, 1.48); opacity: 0.55; }
+  37.5%  { transform: scale(0.71, 1.73); opacity: 1; }
+  50%    { transform: scale(1.26, 0.73); }
+  62.5%  { transform: scale(0.73, 1.5); }
+  75%    { transform: scale(0.18, 2.1); }
+  87.5%  { transform: scale(0.36, 1.12); }
+  100%   { transform: scale(0.36, 1.12); opacity: 0; }
+}
+
+/* ---- Squad stage: the same vial at 0.34x (54 px wide), no caption (the battler's name sits under it) ---- */
+.sq-hp {
+  position: relative;
+  width: 54px;
+  height: 13px;
+  pointer-events: none;
+}
+.sq-hp .hp-vial {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  transform: scale(0.34);
+  transform-origin: 0 0;
+}
+.sq-hp .vial-label { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vial-gel { animation: none; }
+  .hp-vial .vial-rod,
+  .hp-vial .vial-gel { transition: none; }
+  .hp-vial.vial-pop .vial-capsule { animation: vial-fade 200ms linear forwards; }
+}
+@keyframes vial-fade { from { opacity: 1; } to { opacity: 0; } }

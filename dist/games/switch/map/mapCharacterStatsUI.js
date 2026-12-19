@@ -1,24 +1,87 @@
-import { CHARACTER_STATS, DEFAULT_WEAPONS, WEAPON_DATABASE, ABILITIES } from '../battle/battleCombatData.js';
+// mapCharacterStatsUI.js: the character window (E): one window with six areas (Stats, Fraymotifs, Strife Options, Sylladex,
+// Strife Portfolio, Grist). This file is the host: the header, the portrait panel, the party toolbar and the area tabs. The
+// area contents and the keys are in map/mapStatsAreas.js (mixed in at the bottom). Colours and bar widths are set with CSSOM.
+import { CHARACTER_STATS } from '../battle/battleCombatData.js';
 import { CHARACTERS, CHARACTER_BASE_HP } from './mapCharacters.js';
+import { vialMarkup, setVial } from '../battle/battleVial.js';
+import { statsAreaMethods, STATS_AREAS, WIDE_AREAS } from './mapStatsAreas.js';
 
-const ABILITY_DESCRIPTIONS = {
-  weaponSteal: 'Can steal and use weapons from other characters',
-  invincibleInCombat: 'Cannot take damage in combat',
-  autoSolvePuzzle: 'Auto-solve any puzzle on click',
-  healOthers: 'Heal other characters by talking to her',
-  healSelf: 'Can heal herself by clicking on herself',
-  gristCreator: 'Has mini grist creator for alchemization',
-  buildStructures: 'Can build and repair structures like bridges',
-  damageBoost: 'Weapon deals 10x damage with no random variance',
-  teleport: 'Can freely teleport around the map',
-  spatialManipulation: 'Can manipulate spatial objects',
-  largeInventory: 'Can hold more items than other characters',
-  gameBreaker: 'Breaks the game at the end'
-};
+// Bars carry their width as data-fill (a percentage). Set with CSSOM after the markup is inserted, so the
+// stylesheet stays CSP-safe (no inline style attributes in innerHTML).
+function applyFillWidths(root) {
+  root.querySelectorAll('[data-fill]').forEach((el) => {
+    el.style.width = `${el.dataset.fill}%`;
+  });
+}
 
 export class MapCharacterStatsUI {
   constructor(gameState) {
     this.gameState = gameState;
+    // The party member the window is showing when browsing with the nav (null = the character you play now).
+    this.viewId = null;
+    // The area shown (one of STATS_AREAS). Kept while the game runs, so each open starts on the last area used.
+    this.area = 'stats';
+    // The strife portfolio's focus ring (mapStatsAreas.js).
+    this.pickNode = null;
+    this.pickWeapon = null;
+    this.pickKeyed = false;
+    document.querySelectorAll('#statsTabs .stats-tab').forEach((t) => {
+      t.addEventListener('click', () => this.setArea(t.dataset.area));
+    });
+  }
+
+  // Party browsing: the roster is the character you play now, then the party members in join order.
+  // Only ids with both CHARACTERS and CHARACTER_STATS entries can be shown.
+  statsRoster() {
+    const ids = [this.gameState.currentCharacter, ...this.gameState.partyIds()];
+    const seen = new Set();
+    return ids.filter((id) => {
+      if (!id || seen.has(id) || !CHARACTERS[id] || !CHARACTER_STATS[id]) return false;
+      seen.add(id);
+      return true;
+    });
+  }
+
+  // The character the window shows: the browsed one if it is still in the roster, else the character you play now.
+  shownId() {
+    const roster = this.statsRoster();
+    return this.viewId && roster.includes(this.viewId) ? this.viewId : this.gameState.currentCharacter;
+  }
+
+  // Steps the window through the roster (dir -1 or +1, wrapping). Returns false when there is nobody to browse to.
+  cycleStats(dir) {
+    const roster = this.statsRoster();
+    const n = roster.length;
+    if (n < 2) return false;
+    const index = roster.indexOf(this.shownId());
+    const next = roster[(index + dir + n) % n];
+    this.viewId = next;
+    this.updateStatsModal();
+    return true;
+  }
+
+  // Called when the window opens: it starts on the character you play now, and on `area` when one is given (else on the
+  // area last used).
+  resetStatsView(area) {
+    this.viewId = null;
+    this.lastShownId = null;
+    this.lastRenderedArea = null;
+    this.pickKeyed = false;
+    if (STATS_AREAS.includes(area)) this.area = area;
+  }
+
+  // The HEALTH VIAL over the portrait's bottom-right corner (#statsVial, css/switch-stats.css). A new vial is built each time:
+  // when the window is opening it snaps to the HP; when it is already open (a character switch, a re-render) it starts from
+  // the fraction it showed before, so the rod slides. 0 HP shows an empty capsule (the stats CSS keeps it visible, no pop).
+  updateVial(frac) {
+    const wrap = document.getElementById('statsVial');
+    if (!wrap) return;
+    const modal = document.getElementById('characterStatsModal');
+    const open = !!modal && modal.style.display === 'block';
+    const prev = open && Number.isFinite(this.vialPrev) ? this.vialPrev : null;
+    wrap.innerHTML = vialMarkup('stats-hp-vial', false);
+    setVial(wrap.firstElementChild, frac, prev);
+    this.vialPrev = Math.max(0, Math.min(1, Number.isFinite(frac) ? frac : 0));
   }
 
   calculateXpForLevel(level) {
@@ -26,50 +89,64 @@ export class MapCharacterStatsUI {
   }
 
   updateStatsModal() {
-    const current = this.gameState.getCurrentCharacter();
-    const characterId = current.id;
+    const characterId = this.shownId();
     const stats = CHARACTER_STATS[characterId];
     const character = CHARACTERS[characterId];
-    const weaponId = DEFAULT_WEAPONS[characterId] || 'fist';
-    const weapon = WEAPON_DATABASE[weaponId];
 
     if (!stats || !character) {
       const container = document.getElementById('statsModalContent');
       if (container) {
-        container.innerHTML = '<div style="color: var(--muted);">No character data available</div>';
+        container.innerHTML = '<div class="stats-empty">No character data available</div>';
       }
       return;
     }
 
+    // A new character (or a fresh open) starts the focus ring on the weapon the character holds.
+    const changed = characterId !== this.lastShownId;
+    if (changed) {
+      this.lastShownId = characterId;
+      this.pickWeapon = this.gameState.getEquippedWeapon(characterId) || null;
+      this.pickNode = null;
+    }
+
+    const modal = document.getElementById('characterStatsModal');
     const portraitImg = document.getElementById('statsPortraitImage');
     const characterNameEl = document.getElementById('statsCharacterName');
-    const characterTitleEl = document.getElementById('statsCharacterTitle');
+    const portraitSrc = `images/characters/${characterId}/talk_1.png`;
 
     if (portraitImg) {
-      portraitImg.src = `sprites/${characterId}_portrait.png`;
+      portraitImg.style.display = '';
+      portraitImg.src = portraitSrc;
       portraitImg.onerror = () => {
         portraitImg.style.display = 'none';
       };
     }
 
+    const tabIcon = document.getElementById('statsTabIcon');
+    if (tabIcon) tabIcon.src = portraitSrc;
+
+    // The header name. The character's colour is an accent (the underline bar, the quest box bar, the vial), set as a custom
+    // property; it is never the text colour, since some colours are very pale or very dark.
     const statsModalTitle = document.getElementById('statsModalTitle');
-    if (statsModalTitle) {
-      statsModalTitle.innerHTML = `<span style="color: ${character.color};">${character.name}:</span> <span style="color: ${character.color};">Character Stats</span>`;
-    }
+    if (statsModalTitle) statsModalTitle.textContent = character.name;
+    if (modal) modal.style.setProperty('--char-colour', character.color || '');
 
-    if (characterNameEl) {
-      characterNameEl.textContent = character.name;
-      characterNameEl.style.color = character.color;
-    }
-
-    if (characterTitleEl) {
-      characterTitleEl.textContent = character.quest?.description || 'Adventurer';
-    }
+    if (characterNameEl) characterNameEl.textContent = character.name;
 
     const mapCharacter = this.gameState.characters[characterId];
     const currentHp = mapCharacter ? mapCharacter.currentHp : CHARACTER_BASE_HP[characterId];
     const maxHp = stats.maxHp;
-    const hpPercent = (currentHp / maxHp) * 100;
+    // The vial's gel and capsule tint take the character's colour (--vial-gel and the vial-hero class; css/switch-battle-vial.css).
+    const vialWrap = document.getElementById('statsVial');
+    if (vialWrap && character.color) {
+      vialWrap.style.setProperty('--vial-gel', character.color);
+      vialWrap.classList.add('vial-hero');
+    }
+    this.updateVial(maxHp > 0 ? currentHp / maxHp : 0);
+
+    // HP numbers sit on top of the vial (#statsHpText); the level badge and XP row sit in the portrait area.
+    const hpTextEl = document.getElementById('statsHpText');
+    if (hpTextEl) hpTextEl.textContent = `${currentHp} / ${maxHp}`;
 
     const currentLevel = this.gameState.levels?.[characterId] || 1;
     const currentXp = this.gameState.xp?.[characterId] || 0;
@@ -79,98 +156,65 @@ export class MapCharacterStatsUI {
     const xpNeeded = xpForNextLevel - xpForCurrentLevel;
     const xpPercent = currentLevel >= 100 ? 100 : (xpProgress / xpNeeded) * 100;
 
-    const statGrowth = mapCharacter?.statGrowth || {
-      hp: 0,
-      attack: 0,
-      defense: 0,
-      specialAttack: 0,
-      specialDefense: 0,
-      speed: 0
-    };
+    const levelBadgeEl = document.getElementById('statsLevelBadge');
+    if (levelBadgeEl) levelBadgeEl.textContent = `LV ${currentLevel}`;
 
-    let html = '';
-
-    html += '<div class="stats-section">';
-    html += '<div class="stats-section-title">Vitality & Experience</div>';
-
-    html += '<div class="stats-vitality-bar-container">';
-    html += '<div class="stats-vitality-label">';
-    html += '<span>Health Vital</span>';
-    html += `<span>${currentHp} / ${maxHp}</span>`;
-    html += '</div>';
-    html += '<div class="stats-vitality-bar">';
-    html += `<div class="stats-vitality-fill" style="width: ${hpPercent}%;"></div>`;
-    html += '</div>';
-    html += '</div>';
-
-    html += '<div class="stats-level-container">';
-    html += '<div class="stats-level-label">';
-    html += '<span>Level</span>';
-    html += `<span>${currentLevel} / 100</span>`;
-    html += '</div>';
-    if (currentLevel < 100) {
-      html += '<div class="stats-xp-bar">';
-      html += `<div class="stats-xp-fill" style="width: ${xpPercent}%;"></div>`;
-      html += '</div>';
-      html += `<div class="stats-xp-text">${xpProgress} / ${xpNeeded} XP to next level</div>`;
-    } else {
-      html += '<div class="stats-xp-bar">';
-      html += `<div class="stats-xp-fill" style="width: 100%;"></div>`;
-      html += '</div>';
-      html += `<div class="stats-xp-text">1 / 1 XP to next level</div>`;
+    const xpFillEl = document.getElementById('statsXpFill');
+    if (xpFillEl) {
+      const fillPercent = currentLevel >= 100 ? 100 : Math.max(0, Math.min(100, xpPercent));
+      xpFillEl.style.width = `${fillPercent}%`;
     }
-    html += '</div>';
+    const xpTextEl = document.getElementById('statsXpText');
+    if (xpTextEl) xpTextEl.textContent = currentLevel >= 100 ? 'MAX' : `${xpProgress}/${xpNeeded}`;
 
-    html += '</div>';
-
-    html += '<div class="stats-section">';
-    html += '<div class="stats-section-title">Battle Stats</div>';
-    html += '<div class="stats-grid">';
-    html += `<div class="stat-item"><span class="stat-label">Attack</span><span class="stat-value">${stats.attack}${statGrowth.attack > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.attack}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Defense</span><span class="stat-value">${stats.defense}${statGrowth.defense > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.defense}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Sp. Atk</span><span class="stat-value">${stats.specialAttack}${statGrowth.specialAttack > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.specialAttack}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Sp. Def</span><span class="stat-value">${stats.specialDefense}${statGrowth.specialDefense > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.specialDefense}</span>` : ''}</span></div>`;
-    html += `<div class="stat-item"><span class="stat-label">Speed</span><span class="stat-value">${stats.speed}${statGrowth.speed > 0 ? `<span style="color: #4ade80; margin-left: 4px;">+${statGrowth.speed}</span>` : ''}</span></div>`;
-    html += '</div>';
-    html += '</div>';
-
-    if (weapon) {
-      html += '<div class="stats-section">';
-      html += '<div class="stats-section-title">Equipment</div>';
-      html += '<div class="stats-weapon-info">';
-      html += `<div class="stats-weapon-name">${weapon.name}</div>`;
-      html += `<div class="stats-weapon-desc">${weapon.description || 'A trusty weapon'}</div>`;
-      html += '</div>';
-      html += '</div>';
-    }
-
-    const combatAbility = ABILITIES[characterId];
-    if (combatAbility) {
-      html += '<div class="stats-section">';
-      html += '<div class="stats-section-title">Combat Ability</div>';
-      html += '<div class="stats-ability-combat">';
-      html += `<div class="stats-ability-name">${combatAbility.name}</div>`;
-      html += '</div>';
-      html += '</div>';
-    }
-
-    if (character.abilities && character.abilities.length > 0) {
-      html += '<div class="stats-section">';
-      html += '<div class="stats-section-title">Map Abilities</div>';
-      html += '<ul class="stats-abilities-list">';
-      character.abilities.forEach(abilityId => {
-        const description = ABILITY_DESCRIPTIONS[abilityId];
-        if (description) {
-          html += `<li class="stats-ability-item">${description}</li>`;
-        }
-      });
-      html += '</ul>';
-      html += '</div>';
-    }
+    this.renderQuestBox(characterId, character);
+    this.renderAreaTabs();
+    const body = document.getElementById('statsModalBody');
+    if (body) body.classList.toggle('is-wide', WIDE_AREAS.has(this.area));
 
     const container = document.getElementById('statsModalContent');
     if (container) {
-      container.innerHTML = html;
+      container.replaceChildren(this.areaContentEl(this.area, characterId));
+      applyFillWidths(container);
     }
+    // A new character or area starts the right panel at the top (after the new content is in place).
+    const info = document.getElementById('statsInfoSection');
+    if (info && (changed || this.area !== this.lastRenderedArea)) info.scrollTop = 0;
+    this.lastRenderedArea = this.area;
+
+    this.restorePickFocus();
+    this.renderToolbar(this.statsRoster(), characterId);
+  }
+
+  // The party toolbar (#statsPartyNav): one tool button per roster member, the shown one marked active. A click shows that
+  // member. #statsPartyPos keeps the position as text (n/total) for screen readers and tests.
+  renderToolbar(roster, shownId) {
+    const nav = document.getElementById('statsPartyNav');
+    if (nav) {
+      nav.textContent = '';
+      roster.forEach((id) => {
+        const member = CHARACTERS[id];
+        const active = id === shownId;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = active ? 'stats-tool is-active' : 'stats-tool';
+        btn.title = member.name;
+        btn.setAttribute('aria-label', member.name);
+        btn.setAttribute('aria-pressed', String(active));
+        const img = document.createElement('img');
+        img.src = `images/characters/${id}/talk_1.png`;
+        img.alt = '';
+        btn.appendChild(img);
+        btn.addEventListener('click', () => {
+          this.viewId = id;
+          this.updateStatsModal();
+        });
+        nav.appendChild(btn);
+      });
+    }
+    const posEl = document.getElementById('statsPartyPos');
+    if (posEl) posEl.textContent = `${Math.max(0, roster.indexOf(shownId)) + 1}/${roster.length}`;
   }
 }
+
+Object.assign(MapCharacterStatsUI.prototype, statsAreaMethods);

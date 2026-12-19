@@ -1,4 +1,11 @@
 // battleFraymotifData.js: Fraymotif ability definitions and the per-character Fraymotif backgrounds.
+// Joint fraymotifs: an ability may carry `partners: ['alexis']`, the other characters who must be in the same strife
+// and alive (hp > 0) for the caster to use it. It is listed under the caster. The cost comes from the pooled charge of
+// the caster and those partners: the caster pays first, then each partner in order (pooledCharge, spendPooledCharge).
+// Twelve are joint (docs/game-switch-battle-fraymotifs.md, "Joint fraymotifs"). Helpers below: fraymotifCast,
+// missingPartners, partnerNames, pooledCharge, chargeShares, spendPooledCharge, getFraymotifPartnerHexes.
+
+import { getCharacterAspect } from '../constants.js';
 const FRAYMOTIF_BACKGROUNDS = {
   opal: 'fraymotifs/fraymotif_space.png',
   isabela: 'fraymotifs/fraymotif_blood.png',
@@ -14,7 +21,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'fury_fugue',
       name: 'Fury Fugue',
-      description: 'Multi-hit attack (2-5 hits based on user HP). Lower HP = more hits.',
+      description: 'Multi-hit attack (2-5 hits based on user HP, +1 hit with a double-hit weapon). Lower HP = more hits. 0.8x weapon power per hit.',
       category: 'physical',
       cost: 1000,
       power: { type: 'weapon', multiplier: 0.8 },
@@ -68,7 +75,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'discordant_crescendo',
       name: 'Discordant Crescendo',
-      description: 'Escalating attack over 3 turns (1x → 2x → 4x power). Locks user into move.',
+      description: 'Escalating attack over 3 turns (1x → 2x → 4x weapon power). Locks the user into repeating it, free of charge, on the next two turns.',
       category: 'physical',
       cost: 1000,
       power: { type: 'weapon', multiplier: 1 },
@@ -84,9 +91,10 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'oblivion_oratorio',
       name: 'Oblivion Oratorio',
-      description: 'Special attack that deals more damage based on missing HP. 1.25x multiplier.',
+      description: 'Special attack. Damage is 1.25x the user\'s missing HP (at least 1), ignoring defense.',
       category: 'special',
       cost: 1000,
+      partners: ['opal'],
       power: { type: 'damageScaling', multiplier: 1.25 },
       effect: { type: 'damageBasedOnMissingHP' }
     },
@@ -106,7 +114,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'final_fugato',
       name: 'Final Fugato',
-      description: 'Fixed 200 damage special attack. Lowers enemy Defense by 1 stage for 4 turns.',
+      description: 'Fixed 200 power special attack. Lowers enemy Defense by 1 stage for 4 turns.',
       category: 'special',
       cost: 1000,
       power: { type: 'fixed', amount: 200 },
@@ -133,9 +141,10 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'crisis_chaconne',
       name: 'Crisis Chaconne',
-      description: 'Multi-hit attack (2 base + 1 per enemy debuff). 0.8x weapon power per hit.',
+      description: 'Multi-hit attack (2 base + 1 per enemy stat stage lowered, max 5 hits). 0.8x weapon power per hit.',
       category: 'physical',
       cost: 1000,
+      partners: ['alexis'],
       power: { type: 'weapon', multiplier: 0.8 },
       effect: {
         type: 'multiHit',
@@ -151,6 +160,7 @@ const FRAYMOTIF_ABILITIES = {
       description: 'Equalizes HP between user and enemy (average of both).',
       category: 'status',
       cost: 1000,
+      partners: ['austine'],
       effect: {
         type: 'hpEqualize',
         description: 'Sum up the remaining hp of both the enemy and the rogue of life. Split it in half, and both go with what remains.'
@@ -173,7 +183,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'rejuvenating_recitative',
       name: 'Rejuvenating Recitative',
-      description: 'Fixed 100 damage special attack. Heals user for 50% of damage dealt.',
+      description: 'Fixed 100 power special attack. Heals user for 50% of damage dealt.',
       category: 'special',
       cost: 1000,
       power: { type: 'fixed', amount: 100 },
@@ -182,9 +192,10 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'breathless_beat',
       name: 'Breathless Beat',
-      description: 'Fixed 200 damage special attack. Damage scales with missing HP (10% minimum).',
+      description: 'Fixed 200 power special attack. Damage scales with the user\'s missing HP (10% of full damage at full health, 100% near death).',
       category: 'special',
       cost: 1000,
+      partners: ['isabela'],
       power: { type: 'fixed', amount: 200 },
       effect: {
         type: 'damageScaledByMissingHP',
@@ -194,9 +205,10 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'resonant_rise',
       name: 'Resonant Rise',
-      description: 'Animal companion attack (3x power). Always hits. Disables companion for 4 turns.',
+      description: 'Animal companion attack (3x the companion\'s 200 power). Always hits. ADJUDGE is disabled for 4 turns.',
       category: 'physical',
       cost: 1000,
+      partners: ['nicholas'],
       power: { type: 'animalCompanion', multiplier: 3 },
       effect: {
         type: 'disableAnimalCompanion',
@@ -209,18 +221,20 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'crimson_cantata',
       name: 'Crimson Cantata',
-      description: 'Fixed 150 damage special attack. Doubles stat stages for damage calculation.',
+      description: 'Fixed 150 power special attack. Doubles stat stages for damage calculation.',
       category: 'special',
       cost: 1000,
+      partners: ['alexis'],
       power: { type: 'fixed', amount: 150 },
       effect: { type: 'doubleStages' }
     },
     {
       id: 'vein_vibrato',
       name: 'Vein Vibrato',
-      description: 'Choose target: Lower Defense/Sp. Def by 2 OR raise Atk/Sp. Atk by 2 + Speed by 1. 4 turns.',
+      description: 'Lowers enemy Defense/Sp. Def by 2 AND raises user Atk/Sp. Atk by 2 and Speed by 1. 4 turns.',
       category: 'status',
       cost: 1000,
+      partners: ['chloe'],
       effect: {
         type: 'complexStatChange',
         targetSelection: true,
@@ -232,9 +246,10 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'pulse_pizzicato',
       name: 'Pulse Pizzicato',
-      description: '3-hit physical attack. 1.2x weapon power. Disables weapon abilities.',
+      description: '3-hit physical attack. 1.2x weapon power. Disables the user\'s weapon abilities for 3 turns.',
       category: 'physical',
       cost: 1000,
+      partners: ['nicholas'],
       power: { type: 'weapon', multiplier: 1.2 },
       effect: {
         type: 'multiHit',
@@ -245,9 +260,10 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'scarlet_serenade',
       name: 'Scarlet Serenade',
-      description: 'Choose target: Heal self or enemy for 50% of their max HP.',
+      description: 'Heals the user for 50% of max HP.',
       category: 'status',
       cost: 1000,
+      partners: ['austine'],
       effect: {
         type: 'heal',
         targetSelection: true,
@@ -257,7 +273,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'bloodborne_ballad',
       name: 'Bloodborne Ballad',
-      description: 'Regeneration: Heals 12.5% HP per turn for 5 turns. Protects from stat changes.',
+      description: 'Regeneration: Heals 12.5% HP per turn for 5 turns. Stat drops are blocked while it lasts.',
       category: 'status',
       cost: 1000,
       effect: {
@@ -272,7 +288,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'celestial_cadenza',
       name: 'Celestial Cadenza',
-      description: 'Fixed 130 damage special attack. Raises Sp. Attack and Sp. Defense by 1 for 4 turns.',
+      description: 'Fixed 130 power special attack. Raises Sp. Attack and Sp. Defense by 1 for 4 turns.',
       category: 'special',
       cost: 1000,
       power: { type: 'fixed', amount: 130 },
@@ -297,7 +313,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'vortex_valse',
       name: 'Vortex Valse',
-      description: 'Fixed 90 damage special attack. Inflicts 6.25% residual damage per turn for 5 turns.',
+      description: 'Fixed 90 power special attack. Inflicts 6.25% residual damage per turn for 5 turns.',
       category: 'special',
       cost: 1000,
       power: { type: 'fixed', amount: 90 },
@@ -324,7 +340,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'cosmic_canon',
       name: 'Cosmic Canon',
-      description: 'Fixed 250 damage physical attack. Lowers enemy Speed by 1 for 4 turns.',
+      description: 'Fixed 250 power physical attack. Lowers enemy Speed by 1 for 4 turns.',
       category: 'physical',
       cost: 1000,
       power: { type: 'fixed', amount: 250 },
@@ -340,7 +356,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'blinding_bolero',
       name: 'Blinding Bolero',
-      description: 'Fixed 30 damage special attack. +3 priority. Lowers enemy Accuracy by 3 and causes flinch for 4 turns.',
+      description: 'Fixed 30 power special attack. +3 priority. Lowers enemy Accuracy by 3 for 4 turns and makes it flinch (it loses its next move).',
       category: 'special',
       cost: 1000,
       power: { type: 'fixed', amount: 30 },
@@ -383,7 +399,7 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'solar_sforzando',
       name: 'Solar Sforzando',
-      description: 'Fixed 300 damage special attack. Always hits.',
+      description: 'Fixed 300 power special attack. Always hits.',
       category: 'special',
       cost: 1000,
       power: { type: 'fixed', amount: 300 },
@@ -407,9 +423,10 @@ const FRAYMOTIF_ABILITIES = {
     {
       id: 'cerebral_coda',
       name: 'Cerebral Coda',
-      description: '1.5x weapon power special attack. Uses Defense stat instead of Sp. Attack for damage.',
+      description: '1.5x weapon power special attack. Uses Sp. Defense stat instead of Sp. Attack for damage.',
       category: 'special',
       cost: 1000,
+      partners: ['isabela'],
       power: { type: 'weapon', multiplier: 1.5 },
       effect: {
         type: 'alternateStatCalculation',
@@ -423,6 +440,7 @@ const FRAYMOTIF_ABILITIES = {
       description: '3-hit physical attack. 0.75x weapon power. Uses Defense stat instead of Attack.',
       category: 'physical',
       cost: 1000,
+      partners: ['nicholas'],
       power: { type: 'weapon', multiplier: 0.75 },
       effect: {
         type: 'multiHitDefensive',
@@ -460,6 +478,7 @@ const FRAYMOTIF_ABILITIES = {
       description: 'Swaps Attack and Sp. Attack stats between user and enemy.',
       category: 'status',
       cost: 1000,
+      partners: ['chloe'],
       effect: {
         type: 'statSwap',
         swapAttackStats: true
@@ -467,6 +486,12 @@ const FRAYMOTIF_ABILITIES = {
     }
   ]
 };
+
+// Menu order: a character's solo fraymotifs first, the joint ones (with partners) after them, each group in the order
+// written above. Every menu and index (data-fraymotif-index, executeFraymotif) reads this order.
+for (const list of Object.values(FRAYMOTIF_ABILITIES)) {
+  list.sort((a, b) => Number(!!a.partners?.length) - Number(!!b.partners?.length));
+}
 
 function getFraymotifAbilities(characterId) {
   return FRAYMOTIF_ABILITIES[characterId] || FRAYMOTIF_ABILITIES.opal;
@@ -476,11 +501,89 @@ function getFraymotifBackground(characterId) {
   return FRAYMOTIF_BACKGROUNDS[characterId] || FRAYMOTIF_BACKGROUNDS.opal;
 }
 
+// The partner hexagons of a character's fraymotif screen: [{ aspect, path }] (path under images/battleUI/), one per
+// aspect of a joint fraymotif's partner. Every background has the same hexagon banner, and hex/<aspect>.png is a
+// full-size transparent image holding only that aspect's coloured hexagon, cut from fraymotif_<aspect>.png, so laid
+// over the background with the same background-size and position it lands exactly on the banner. The screen keeps them
+// hidden and shows one only while a joint fraymotif with that partner is hovered or focused
+// (css/switch-fraymotif-hover.css, .fm-hex). Only aspects with a background have a hexagon file.
+const HEX_ASPECTS = new Set(Object.keys(FRAYMOTIF_BACKGROUNDS).map((id) => getCharacterAspect(id)));
+function getFraymotifPartnerHexes(characterId) {
+  const own = getCharacterAspect(characterId);
+  const aspects = getFraymotifAbilities(characterId)
+    .flatMap((a) => a.partners || [])
+    .map((id) => getCharacterAspect(id))
+    .filter((aspect) => aspect !== own && HEX_ASPECTS.has(aspect));
+  return [...new Set(aspects)].map((aspect) => ({ aspect, path: `fraymotifs/hex/${aspect}.png` }));
+}
+
+// Everyone who takes part in a fraymotif: the caster, then the ability's partners (deduped).
+function fraymotifCast(ability, casterId) {
+  return [...new Set([casterId, ...(ability?.partners || [])])];
+}
+
+// Partner ids that are not present among `allies` (battlers with .id and .hp) or are down (hp <= 0).
+function missingPartners(ability, allies) {
+  const partners = [...new Set(ability?.partners || [])];
+  return partners.filter((id) => !(allies || []).some((b) => b && b.id === id && b.hp > 0));
+}
+
+// The partner battlers who can lend charge: each partner present among `allies` and alive (first match per id).
+function lendingPartners(ability, allies) {
+  return [...new Set(ability?.partners || [])]
+    .map((id) => (allies || []).find((b) => b && b.id === id && b.hp > 0))
+    .filter(Boolean);
+}
+
+// The charge a cast can draw on: the caster's own (`casterCharge`) plus every living partner's in the strife.
+// For a solo fraymotif it is just the caster's.
+function pooledCharge(ability, casterCharge, allies) {
+  return lendingPartners(ability, allies).reduce((sum, b) => sum + (b.fraymotifCharge || 0), casterCharge || 0);
+}
+
+// Who would put how much toward the fraymotif, in paying order: the caster's charge, then each partner in `allies`
+// (alive) with theirs. [{ id, amount }]; a solo fraymotif, or one whose partners are away, has the caster only.
+function chargeShares(ability, casterId, casterCharge, allies) {
+  return [{ id: casterId, amount: casterCharge || 0 }]
+    .concat(lendingPartners(ability, allies).map((b) => ({ id: b.id, amount: b.fraymotifCharge || 0 })));
+}
+
+// Takes `cost` out of the pool: the caster's charge first, then each partner's in order. Returns who paid what,
+// [{ id, paid }] (the caster first, partners only when they paid something). The caller checks the pool covers it.
+function spendPooledCharge(ability, caster, allies, cost = ability?.cost || 0) {
+  const paid = [];
+  let left = cost;
+  for (const b of [caster, ...lendingPartners(ability, allies).filter((p) => p !== caster)]) {
+    const take = Math.max(0, Math.min(left, b.fraymotifCharge || 0));
+    b.fraymotifCharge = (b.fraymotifCharge || 0) - take;
+    left -= take;
+    if (b === caster || take > 0) paid.push({ id: b.id, paid: take });
+    if (left <= 0) break;
+  }
+  return paid;
+}
+
+const capitalise = (id) => (id ? id.charAt(0).toUpperCase() + id.slice(1) : '');
+
+// "Alexis" / "Alexis and Tyson" / "A, B and C".
+function partnerNames(ids) {
+  const names = (ids || []).map(capitalise);
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 export {
   FRAYMOTIF_ABILITIES,
   FRAYMOTIF_BACKGROUNDS,
   getFraymotifAbilities,
-  getFraymotifBackground
+  getFraymotifBackground,
+  getFraymotifPartnerHexes,
+  fraymotifCast,
+  chargeShares,
+  missingPartners,
+  partnerNames,
+  pooledCharge,
+  spendPooledCharge
 };
 
 if (typeof window !== 'undefined') {

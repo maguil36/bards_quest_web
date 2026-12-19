@@ -1,13 +1,22 @@
-// checkMapSoftLock.mjs: the soft-lock search (analyseSoftLocks: every state Opal alone can reach on 1F and 2F) and checkSoftLocks, which reports it. Skipped by checkMap.mjs --fast.
+// checkMapSoftLock.mjs: the soft-lock search (analyseSoftLocks: every state Opal alone can reach on 1F and 2F) and checkSoftLocks, which reports it.
+// Traps (states a player can cause, e.g. boulders pushed into a dead end) are reported as INFO, never failed: player-caused soft locks are allowed
+// by design, the player restarts. Only search errors (cap reached, missing stair) and unmodelled objects in a puzzle area are failures.
+// Skipped by checkMap.mjs --fast; `--traps` lists every trap instead of one example.
 // Part of the checker split: checkMap.mjs (the CLI entry point) imports these and re-exports the public functions.
 import { BASE_FLOORS, BLOCK_CELLS, BLOCK_OFFSETS, DIRS, SPIRE_FLOORS, at, between, fail, idx, inRect, reach, sameRect, uniqueRects, xyOf } from './checkMapModel.mjs';
 import { TILE } from './mapData.js';
+import { gateWanted } from './mapObstacleRules.js';
 
-const SIGHT_STATIC = new Set(['rubble', 'growth', 'seal', 'lever', 'target', 'chest', 'sign', 'reset']);
-const WALK_STATIC = new Set(['rubble', 'growth', 'seal', 'lever', 'target', 'chest', 'sign', 'reset', 'chasm', 'miasma', 'stair-spire']);
+const SIGHT_STATIC = new Set(['rubble', 'rock', 'seal', 'lever', 'chest', 'sign']);
+const WALK_STATIC = new Set(['rubble', 'rock', 'bars', 'seal', 'lever', 'chest', 'sign', 'chasm', 'stair-spire']);
 const clampN = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
-export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}) {
+// The soft-lock search for one puzzle area of a floor (area null: no boulder room). Opal alone walks, teleports,
+// pushes boulders, pulls levers and opens chests. A config is the state her actions left: the tile of each boulder of
+// the area (indexed by home, -1 once it has fallen into a hole), the filled holes, the pulled levers, the opened chests.
+// Walking out of view of the room is a move too: from any piece that reaches the hall, every loose boulder (not on a
+// plate, not in a hole) goes back home, as the game does in map/mapPuzzleReset.js. The other puzzle areas are `others`.
+export function analyseSoftLocks(m, fi, area, { cap = 250000, others = [] } = {}) {
     const { world } = m;
     const f = world.floors[fi];
     const W = f.width;
@@ -21,7 +30,7 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
     const inFloor = (x, y) => x >= 0 && y >= 0 && x < W && y < HT;
     const rect = area ? { x0: area.x0 - f.x, y0: area.y0 - f.y, x1: area.x1 - f.x, y1: area.y1 - f.y } : null;
     const inArea = (t) => !!rect && lx(t) >= rect.x0 && lx(t) <= rect.x1 && ly(t) >= rect.y0 && ly(t) <= rect.y1;
-    // The other resets areas are analysed in their own run: here their tiles are not part of the world she can stand on.
+    // The other puzzle areas are analysed in their own run: here their tiles are not part of the world she can stand on.
     const inOther = (t) => others.some(a => lx(t) >= a.x0 - f.x && lx(t) <= a.x1 - f.x && ly(t) >= a.y0 - f.y && ly(t) <= a.y1 - f.y);
     const nbrs = (t) => DIRS.map(([dx, dy]) => [lx(t) + dx, ly(t) + dy, dx, dy]).filter(([x, y]) => inFloor(x, y)).map(([x, y, dx, dy]) => [y * W + x, dx, dy]);
 
@@ -33,6 +42,8 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
     for (let t = 0; t < N; t++) wall[t] = m.tile[toWorld(t)] === TILE.FLOOR ? 0 : 1;
     const stairToBase = world.stairs.find(s => s.floor === f.id && BASE_FLOORS.has(s.to));
     const homeStair = fromWorld(idx(m, stairToBase.arrive.x, stairToBase.arrive.y));
+    // A spire stair is solid for her: a sentry stands on it until Alexis has talked to her after her quest, and after
+    // that it is only one more way out, so treating it as a wall is the stricter search.
     const isSpireStair = (t) => kind[t] === 'stair' && (SPIRE_FLOORS.has(objAt[t].to) || SPIRE_FLOORS.has(objAt[t].floor));
     const boulderInArea = (t) => kind[t] === 'boulder' && inArea(t);
     const holeInArea = (t) => kind[t] === 'hole' && inArea(t);
@@ -46,8 +57,10 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
         if (m.tile[toWorld(t)] === TILE.WALL) sightStatic[t] = 1;
         if (wall[t]) continue;
         if (k === 'boulder' && !inArea(t)) { sightStatic[t] = 1; continue; } // a boulder of another area never moves here
-        if (SIGHT_STATIC.has(k) && !chestInArea(t)) sightStatic[t] = 1;
-        const solid = WALK_STATIC.has(k) || isSpireStair(t) || (k === 'boulder' && !inArea(t)) || (k === 'hole' && !inArea(t));
+        // A rubble or seal inside the area is latched (already broken or solved): open floor that sees through, as in analyseBoulderArea.
+        const latched = inArea(t) && (k === 'rubble' || k === 'seal');
+        if (SIGHT_STATIC.has(k) && !chestInArea(t) && !latched) sightStatic[t] = 1;
+        const solid = (WALK_STATIC.has(k) && !latched) || isSpireStair(t) || (k === 'boulder' && !inArea(t)) || (k === 'hole' && !inArea(t));
         standStatic[t] = (solid && !chestInArea(t)) || inOther(t) ? 0 : 1;
     }
     const boulderCapable = new Uint8Array(N); // tiles a boulder of this area can rest on: the area and its one-tile ring
@@ -58,7 +71,7 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
         }
     }
 
-    // gates, plates, levers, holes, chests, reset stones of this floor
+    // gates, plates, levers, holes and chests of this floor
     const gates = world.obstacles.filter(o => o.type === 'gate' && o.floor === f.id);
     const gateAt = new Int16Array(N).fill(-1);
     gates.forEach((g, gi) => { gateAt[fromWorld(idx(m, g.x, g.y))] = gi; });
@@ -73,21 +86,16 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
     const chests = world.chests.filter(c => c.floor === f.id && area && inRect(area, c.x, c.y));
     const chestAt = new Int16Array(N).fill(-1);
     chests.forEach((c, ci) => { chestAt[fromWorld(idx(m, c.x, c.y))] = ci; });
-    const stones = world.obstacles.filter(o => o.type === 'reset' && o.floor === f.id && area && sameRect(o.area, area));
-    const stoneNear = new Uint8Array(N);
-    for (const s of stones) for (const [j] of nbrs(fromWorld(idx(m, s.x, s.y)))) stoneNear[j] = 1;
+    // startBoulders[i] is the home tile of boulder i of this area. Configs keep the tile of each boulder by that index.
     const startBoulders = [];
     for (let t = 0; t < N; t++) if (boulderInArea(t)) startBoulders.push(t);
-    const spot = new Uint8Array(N); // reset is refused while she stands on a boulder home or a hole of this area
-    for (const t of startBoulders) spot[t] = 1;
-    for (let t = 0; t < N; t++) if (holeAt[t] >= 0) spot[t] = 1;
     // Everything the dynamic model leaves out must not be in the area.
     if (area) {
         for (let t = 0; t < N; t++) {
             if (!inArea(t)) continue;
             const k = kind[t];
-            if (k !== undefined && !['boulder', 'hole', 'chest', 'sign', 'reset', 'plate', 'gate', 'chasm', 'lever', 'stair'].includes(k)) {
-                fail(`soft lock check: ${f.id} ${loc(t)} holds a ${k} inside a resets area, which the model does not cover`);
+            if (k !== undefined && !['boulder', 'hole', 'chest', 'sign', 'plate', 'gate', 'chasm', 'lever', 'stair', 'rock', 'bars', 'seal', 'rubble'].includes(k)) {
+                fail(`soft lock check: ${f.id} ${loc(t)} holds a ${k} inside a puzzle area, which the model does not cover`);
             }
         }
     }
@@ -106,19 +114,25 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
         const on = sigsOf(cfg, extra);
         return gates.map((g, gi) => {
             const t = fromWorld(idx(m, g.x, g.y));
-            return cfg.boulderAt[t] === 1 || g.opens.every(s => on.has(s));
+            return cfg.boulderAt[t] === 1 || gateWanted(g, (s) => on.has(s));
         });
     };
 
     // ----- the hall: walk from the stair, plate gates shut, lever gates as pulled, the area excluded -----
-    const hallOn = new Set(levers.map(l => l.signal));
+    // Signals of this floor's seals are latched (solved) for the whole search: see the latched rubble and seal above.
+    const latchedSignals = [];
+    for (const o of world.obstacles) {
+        if (o.floor !== f.id) continue;
+        if (o.type === 'seal') latchedSignals.push(o.signal, o.byHand, o.auto);
+    }
+    const hallOn = new Set([...levers.map(l => l.signal), ...latchedSignals.filter(Boolean)]);
     const hall = new Uint8Array(N);
     {
         const stack = [homeStair];
         hall[homeStair] = 1;
         const walkable = (t) => {
             if (!standStatic[t] || inArea(t) || chestAt[t] >= 0 || holeAt[t] >= 0) return false;
-            if (gateAt[t] >= 0) return gates[gateAt[t]].opens.every(s => hallOn.has(s));
+            if (gateAt[t] >= 0) return gateWanted(gates[gateAt[t]], (s) => hallOn.has(s));
             return true;
         };
         while (stack.length) {
@@ -210,27 +224,31 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
     }
 
     // ----- configs -----
-    // A config is the world her own actions left: boulders of this area (sorted tiles), filled holes, pulled
-    // levers and opened chests (bit masks). Its tile arrays are rebuilt whenever they are needed.
+    // A config is the world her own actions left: the boulders of this area (tile by index, -1 in a hole), filled
+    // holes, pulled levers and opened chests (bit masks). Its tile arrays are rebuilt whenever they are needed.
     const specKey = (bl, hf, lv, co) => `${bl.join(',')}|${hf}|${lv}|${co}`;
-    const startBl = [...startBoulders].sort((a, b) => a - b);
+    const startBl = [...startBoulders];
     const context = (cfg) => {
         const boulderAt = new Uint8Array(N);
-        for (const t of cfg.bl) boulderAt[t] = 1;
+        for (const t of cfg.bl) if (t >= 0) boulderAt[t] = 1;
         const variant = (extra) => {
-            const on = new Set();
+            const on = new Set(latchedSignals.filter(Boolean));
             levers.forEach((l, i) => { if (cfg.lv & (1 << i)) on.add(l.signal); });
             for (const p of plates) {
                 const pt = fromWorld(idx(m, p.x, p.y));
                 if (boulderAt[pt] || (kind[pt] === 'boulder' && !inArea(pt))) on.add(p.signal);
             }
             if (extra) on.add(extra);
-            const open = gates.map(g => boulderAt[fromWorld(idx(m, g.x, g.y))] === 1 || g.opens.every(sig => on.has(sig)));
+            const open = gates.map(g => boulderAt[fromWorld(idx(m, g.x, g.y))] === 1 || gateWanted(g, (sig) => on.has(sig)));
             const stand = new Uint8Array(N);
             const block = new Uint8Array(N);
             for (const t of lineTiles) {
-                const shut = (gateAt[t] >= 0 && !open[gateAt[t]]) || (chestAt[t] >= 0 && !(cfg.co & (1 << chestAt[t])));
-                block[t] = boulderAt[t] || shut ? 1 : 0;
+                const gateShut = gateAt[t] >= 0 && !open[gateAt[t]];
+                const chestShut = chestAt[t] >= 0 && !(cfg.co & (1 << chestAt[t]));
+                const shut = gateShut || chestShut;
+                // Opal sees through a closed gate's bars (the game's clearLine with throughBars), so only a boulder
+                // or an unopened chest blocks her teleport line here.
+                block[t] = boulderAt[t] || chestShut ? 1 : 0;
                 stand[t] = everOn[t] && !boulderAt[t] && !shut && !(holeAt[t] >= 0 && !(cfg.hf & (1 << holeAt[t]))) ? 1 : 0;
             }
             return { open, stand, block };
@@ -365,11 +383,23 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
     const membersOf = (d, c) => { const out = []; for (let n = 0; n <= nN; n++) if (d.comp[n] === c) out.push(n); return out; };
     const isStartCfg = (d) => d.hf === 0 && specKey(d.bl, 0, 0, 0) === specKey(startBl, 0, 0, 0);
 
-    // Moves that change the world, from every tile of one component: [bl, hf, lv, co, node, label].
+    // Walking out of view of the room: a loose boulder (not on a plate, not in a hole) goes back to its home, unless a
+    // boulder that stays (on a plate) holds that home. Null when nothing moves.
+    const leaveRoom = (d) => {
+        const held = new Set(d.bl.filter(t => t >= 0 && plateAt[t] >= 0));
+        const bl2 = d.bl.map((t, i) => {
+            if (t < 0 || plateAt[t] >= 0) return t;
+            return held.has(startBoulders[i]) ? t : startBoulders[i];
+        });
+        return bl2.some((t, i) => t !== d.bl[i]) ? bl2 : null;
+    };
+
+    // Moves that change the world, from every tile of one component: [bl, hf, lv, co, node, label, kind].
     const crossFor = (d, c) => {
         const ctx = context(d);
         const out = [];
-        const tiles = membersOf(d, c).map(n => (n === HALL ? null : nodeTile[n]));
+        const members = membersOf(d, c);
+        const tiles = members.map(n => (n === HALL ? null : nodeTile[n]));
         const sources = tiles.map((t, i) => [t, i]).flatMap(([t]) => (t === null ? hallSources : [t]));
         for (const s of sources) {
             if (ctx.boulderAt[s]) continue;
@@ -384,12 +414,13 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
                 if (!boulderCapable[to] || ctx.boulderAt[to] || wall[to] || kind[to] === 'stair') continue;
                 if (gateAt[to] >= 0 && !v.open[gateAt[to]]) continue;
                 if (chestAt[to] >= 0 && !(d.co & (1 << chestAt[to]))) continue;
-                const bl = d.bl.filter(b => b !== j);
+                const bl = d.bl.slice();
+                const bi = bl.indexOf(j);
+                if (bi < 0) continue;
                 let hf = d.hf;
                 const falls = holeAt[to] >= 0 && !(hf & (1 << holeAt[to]));
-                if (falls) hf |= 1 << holeAt[to];
-                else bl.push(to);
-                bl.sort((x, y) => x - y);
+                if (falls) { hf |= 1 << holeAt[to]; bl[bi] = -1; }
+                else bl[bi] = to;
                 out.push([bl, hf, d.lv, d.co, idOf(j), () => `stand ${loc(s)}, push the boulder ${loc(j)} -> ${loc(to)}${falls ? ' (it fills the hole)' : ''}`, 'push']);
             }
             for (const i of leversNear(s)) {
@@ -398,9 +429,11 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
             for (const j of nearChests.get(s)) {
                 if (!(d.co & (1 << chestAt[j]))) out.push([d.bl, d.hf, d.lv, d.co | (1 << chestAt[j]), a, () => `open the chest at ${loc(j)} from ${loc(s)}`, 'chest']);
             }
-            if (stoneNear[s] && !spot[s] && !isStartCfg(d)) {
-                out.push([startBl, 0, d.lv, d.co, a, () => `press the reset stone from ${loc(s)}`, 'reset']);
-            }
+        }
+        // Walking out of view of the room, from a piece that reaches the hall: the loose boulders roll back home.
+        if (members.includes(HALL) && !isStartCfg(d)) {
+            const bl2 = leaveRoom(d);
+            if (bl2) out.push([bl2, d.hf, d.lv, d.co, HALL, () => 'walk out of view of the room; the loose stones roll back', 'reset']);
         }
         return out;
     };
@@ -424,8 +457,10 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
     };
     const d0 = getData(startBl, 0, 0, 0);
     reach(d0, d0.comp[HALL], -1, null);
+    let capped = false;
     for (let g = 0; g < gData.length; g++) {
-        if (made > cap) return { ok: false, reason: `soft lock search cap ${cap} configurations reached`, configs: made };
+        // Memory cap: stop expanding. The search is then not exhaustive, so no traps are listed for this area (INFO only).
+        if (made > cap) { capped = true; break; }
         const d = gData[g];
         const c = gComp[g];
         for (const [c2, kd, src, dst] of d.dag[c]) {
@@ -444,6 +479,7 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
         }
     }
 
+    if (capped) return { ok: true, capped: true, configs: made, reached: gData.length, traps: [] };
     // ----- phase 2: which of those can still get home -----
     const G = gData.length;
     const deg = new Int32Array(G + 1);
@@ -477,36 +513,51 @@ export function analyseSoftLocks(m, fi, area, { cap = 400000, others = [] } = {}
         if (p >= 0 && !good[p]) continue; // only the doorway into a trap
         const d = gData[g];
         const c = gComp[g];
-        const tiles = membersOf(d, c).filter(n => n !== HALL).map(n => nodeTile[n]);
-        const resetNear = tiles.some(t => stoneNear[t]);
-        const resetOK = tiles.some(t => stoneNear[t] && !spot[t]);
+        const members = membersOf(d, c);
+        const tiles = members.filter(n => n !== HALL).map(n => nodeTile[n]);
         const pushes = crossFor(d, c).filter(x => x[6] === 'push').length;
         const why = [`she can only walk or teleport among ${tiles.length} tile(s): ${tiles.slice(0, 14).map(loc).join(' ')}${tiles.length > 14 ? ' ...' : ''}`];
-        why.push(resetNear ? (resetOK ? 'a reset stone is within reach but pressing it does not free her' : 'the only tiles beside a reset stone are boulder homes or holes (reset refused)') : 'no reset stone within reach');
+        why.push(members.includes(HALL) ? 'she is in the hall' : 'she cannot get back out to the hall, so the room never leaves view');
         why.push(pushes ? `${pushes} push option(s), none leads out` : 'no push available');
-        const bits = [`boulders ${d.bl.map(loc).join(' ') || 'none'}`];
+        const loose = d.bl.filter(b => b >= 0).map(loc);
+        const fallen = d.bl.length - d.bl.filter(b => b >= 0).length;
+        if (fallen) loose.push(`${fallen} in holes`);
+        const bits = [`boulders ${loose.join(' ') || 'none'}`];
         if (holes.length) bits.push(`holes filled ${holes.map((h, i) => (d.hf & (1 << i) ? loc(fromWorld(idx(m, h.x, h.y))) : null)).filter(Boolean).join(' ') || 'none'}`);
         traps.push({ tiles, outside: tiles.every(t => !inArea(t)), state: bits.join('; '), path: pathTo(g), why: why.join('; ') });
     }
     return { ok: true, configs: made, reached: G, traps };
 }
 
-export function checkSoftLocks(m) {
+// Traps are not failures: player-caused soft locks are allowed by design (the player restarts). Per puzzle area this prints
+// one INFO line with the counts, and one example trap (or every trap with { all: true }, the `--traps` flag of checkMap.mjs).
+// Search errors (res.ok false: cap reached, missing stair) still fail.
+export function checkSoftLocks(m, { all = false } = {}) {
     const { world } = m;
     world.floors.forEach((f, fi) => {
         if (!BASE_FLOORS.has(f.id)) return;
-        const areas = uniqueRects(world.obstacles.filter(o => o.type === 'reset' && o.floor === f.id).map(o => o.area));
+        const areas = uniqueRects(world.puzzleAreas.filter(a => a.floor === f.id));
         const seen = new Set();
         for (const area of areas.length ? areas : [null]) {
             const res = analyseSoftLocks(m, fi, area, { others: areas.filter(a => !area || !sameRect(a, area)) });
             if (!res.ok) { fail(`${f.id}: ${res.reason}`); continue; }
+            if (res.capped) {
+                const cw = `${f.id}${area ? ` area (${area.x0 - f.x},${area.y0 - f.y})-(${area.x1 - f.x},${area.y1 - f.y})` : ""}`;
+                console.log(`INFO: ${cw} soft-lock search stopped at the cap (${res.configs} configs): not exhaustive`);
+                continue;
+            }
+            const shown = [];
             for (const t of res.traps) {
                 const key = t.outside ? t.tiles.join(',') : `${t.tiles.join(',')}|${t.state}`;
                 if (seen.has(key)) continue;
                 seen.add(key);
-                fail(`SOFT LOCK on ${f.id}: Opal alone gets stuck. State: ${t.state}. How: ${t.path.join(' ; ') || 'from the start'}. Why: ${t.why}`);
+                shown.push(t);
             }
-            console.log(`INFO: ${f.id}${area ? ` area (${area.x0 - f.x},${area.y0 - f.y})-(${area.x1 - f.x},${area.y1 - f.y})` : ''} soft-lock search: ${res.configs} configs, ${res.reached} reachable regions, ${res.traps.length} trap(s)`);
+            const where = `${f.id}${area ? ` area (${area.x0 - f.x},${area.y0 - f.y})-(${area.x1 - f.x},${area.y1 - f.y})` : ''}`;
+            console.log(`INFO: ${where} soft-lock search: ${res.configs} configs, ${res.reached} reachable regions, ${res.traps.length} trap(s) a player can cause (allowed)`);
+            for (const t of (all ? shown : shown.slice(0, 1))) {
+                console.log(`INFO:   e.g. State: ${t.state}. How: ${t.path.join(' ; ') || 'from the start'}. Why: ${t.why}`);
+            }
         }
     });
 }

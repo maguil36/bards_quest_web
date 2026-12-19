@@ -1,17 +1,18 @@
 // Shared follower movement. The lost pet and the party members (teammates who trail the player, see
 // map/mapParty.js) both walk the same way: tile by tile, along a 4-way BFS over tiles they can cross,
-// stepping in straight lines. They never cross gaps, holes, miasma, boulders, closed gates, chests,
+// stepping in straight lines. They never cross gaps, holes, boulders, closed gates, chests,
 // signs, stairs or undefeated agents. Characters don't block them and they don't block characters.
 // Docs: docs/game-switch-map-towers.md ("The party", "The lost pet").
 
 import { TILE } from './mapData.js';
 import { centreTile } from './mapSignals.js';
+import { GAME_CONSTANTS } from '../constants.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const RUN_BEYOND_TILES = 2;   // farther than this, a follower runs
 const RUN_FACTOR = 1.5;
 const SAVE_EVERY_MS = 1000;   // position is saved at most this often while it walks
-export const STAIR_FOLLOW_TILES = 4; // a follower this close to the leader on a stair comes along
+export const STAIR_FOLLOW_TILES = 6; // a follower this close to the leader on a stair comes along (the line is up to 3 behind, and forms slowly after a warp)
 
 const key = (col, row) => `${col},${row}`;
 
@@ -21,16 +22,15 @@ export function playerBox(game) {
     return { x: player.x, y: player.y, w: player.width, h: player.height };
 }
 
-// Tiles a follower cannot enter: boulders, unfilled gaps and holes, miasma, closed gates and other
+// Tiles a follower cannot enter: boulders, unfilled gaps and holes, closed gates and other
 // solid obstacles, unopened chests, signs, stairs and undefeated agents.
-function blockedTiles(game) {
-    const { tileSize: t, boulders, fillableChasms, miasma, obstacles, chests, signs, stairs, agents } = game;
+export function blockedTiles(game) {
+    const { tileSize: t, boulders, fillableChasms, obstacles, chests, signs, stairs, agents } = game;
     const blocked = new Set();
     const add = (o) => blocked.add(key(Math.round(o.x / t), Math.round(o.y / t)));
     boulders.forEach(add);
     fillableChasms.forEach(c => { if (!c.filled) add(c); });
     (game.holes || []).forEach(h => { if (!h.filled) add(h); });
-    miasma.forEach(add);
     obstacles.forEach(o => { if (game.mapInteractions.isSolidObstacle(o)) add(o); });
     chests.forEach(c => { if (!c.opened) add(c); });
     signs.forEach(add);
@@ -40,16 +40,18 @@ function blockedTiles(game) {
 }
 
 // Can a character-sized follower stand on this tile of this floor?
-function canStand(game, floor, blocked, col, row) {
+export function canStand(game, floor, blocked, col, row) {
     if (col < floor.x || row < floor.y || col >= floor.x + floor.width || row >= floor.y + floor.height) return false;
     if (game.mapTiles[row]?.[col] !== TILE.FLOOR) return false;
     return !blocked.has(key(col, row));
 }
 
-// BFS from one tile to a tile next to `goal`. Returns the tiles to walk (empty when already next to
-// it), or null when there is no way (behind a gap, a closed gate, another floor...).
-function findPath(game, floor, blocked, from, goal) {
-    const near = (c) => Math.abs(c.col - goal.col) + Math.abs(c.row - goal.row) === 1;
+// BFS from one tile to a tile next to `goal` (or onto `goal` itself when `exact`). Returns the tiles to walk (empty
+// when already there), or null when there is no way (behind a gap, a closed gate, another floor...).
+function findPath(game, floor, blocked, from, goal, exact = false) {
+    const near = exact
+        ? (c) => c.col === goal.col && c.row === goal.row
+        : (c) => Math.abs(c.col - goal.col) + Math.abs(c.row - goal.row) === 1;
     if (near(from)) return [];
     const prev = new Map([[key(from.col, from.row), null]]);
     const queue = [from];
@@ -98,7 +100,10 @@ function moveToward(game, npc, walk, persist) {
     const dx = to.x - npc.position.x;
     const dy = to.y - npc.position.y;
     const remaining = Math.abs(dx) + Math.abs(dy);
-    const speed = player.speed * (walk.run ? RUN_FACTOR : 1);
+    // The base is the same as moveSpeed (map/mapGridMove.js): doubled while the player runs. mapGridMove imports this
+    // module (through mapLine.js), so the expression is repeated here rather than imported.
+    const base = player.speed * (player.running ? GAME_CONSTANTS.PLAYER_RUN_MULTIPLIER : 1);
+    const speed = base * (walk.run ? RUN_FACTOR : 1);
 
     if (remaining <= speed) {
         npc.position.x = to.x;
@@ -117,7 +122,9 @@ function moveToward(game, npc, walk, persist) {
 
 // One frame of following. `target` is the pixel box to trail (null stands still). `persist(moved)`
 // saves the position. A follower mid-step finishes its step first, even when its target is null.
-export function followStep(game, npc, target, persist) {
+// `exactTile` ({col,row}, optional) is the tile to stand on (the follower's place in the line, map/mapLine.js).
+// Without it, or when that tile cannot be reached, the follower walks to a tile next to the target.
+export function followStep(game, npc, target, persist, { exactTile = null } = {}) {
     if (!npc.walk) npc.walk = newWalk();
     const walk = npc.walk;
 
@@ -144,8 +151,14 @@ export function followStep(game, npc, target, persist) {
         return persist(false);
     }
 
-    const goal = centreTile(target, t);
-    const path = findPath(game, floor, blockedTiles(game), here, goal);
+    const blocked = blockedTiles(game);
+    let goal = exactTile || centreTile(target, t);
+    let path = findPath(game, floor, blocked, here, goal, !!exactTile);
+    if (!path && exactTile) {
+        // The line's tile is unreachable: walk next to the target instead.
+        goal = centreTile(target, t);
+        path = findPath(game, floor, blocked, here, goal, false);
+    }
     if (!path || path.length === 0) {
         npc.isMoving = false;
         return persist(false);
@@ -160,7 +173,9 @@ export function followStep(game, npc, target, persist) {
 
 // Puts a following NPC on a walkable tile next to the landing `arrive` of a stair the leader took.
 // `from` is that stair. Tries the tiles nearest the stair first, up to 3 steps from the landing.
-export function placeNearLanding(game, npc, from, arrive) {
+// `placed` (a Set of tile keys, shared by all followers of one warp) holds the tiles already taken: each
+// placed follower is added, so no two share a tile.
+export function placeNearLanding(game, npc, from, arrive, placed = new Set()) {
     const { tileSize: t } = game;
     const landFloor = game.getFloorAt(arrive.x + t / 2, arrive.y + t / 2);
     if (!landFloor) return;
@@ -183,7 +198,8 @@ export function placeNearLanding(game, npc, from, arrive) {
                 const k = key(opt.col, opt.row);
                 if (seen.has(k)) continue;
                 seen.add(k);
-                if (canStand(game, landFloor, blocked, opt.col, opt.row)) {
+                if (!placed.has(k) && canStand(game, landFloor, blocked, opt.col, opt.row)) {
+                    placed.add(k);
                     npc.position = { x: opt.col * t, y: opt.row * t };
                     npc.walk = newWalk();
                     npc.isMoving = false;

@@ -16,11 +16,13 @@ export class BattleState {
         this.battleStartTime = null;
     }
     
-    startBattle(playerData, enemyData, agent) {
+    // `squad` (optional): { allyIds, enemies } of a party / squad battle, reported back in the summary.
+    startBattle(playerData, enemyData, agent, squad = null) {
         this.inCombat = true;
         this.currentAgent = agent;
         this.playerCharacter = { ...playerData };
         this.enemy = { ...enemyData };
+        this.squad = squad ? { allyIds: [...(squad.allyIds || [])], enemies: (squad.enemies || []).map(e => ({ ...e })) } : null;
         this.turnCount = 0;
         this.damageDealt = 0;
         this.damageTaken = 0;
@@ -37,13 +39,15 @@ export class BattleState {
             duration: battleDuration,
             escaped: result.escaped || false,
             enemy: this.enemy,
-            playerCharacter: this.playerCharacter
+            playerCharacter: this.playerCharacter,
+            squad: this.squad
         };
         
         this.inCombat = false;
         this.currentAgent = null;
         this.playerCharacter = null;
         this.enemy = null;
+        this.squad = null;
         this.turnCount = 0;
         this.damageDealt = 0;
         this.damageTaken = 0;

@@ -36,8 +36,8 @@ const DIALOGUES = {
     },
     alexis: {
         name: 'Alexis',
-        dialogues: {
-            opal: [
+        dialogues: { 
+            opal: [ 
                 { speaker: 'npc', text: "Well well well, looks like its the coward of my team who wants to run from the big fight instead of being useful and lending a hand." },
                 { speaker: 'npc', text: "First you degrade yourself to licking Austine's boots but this is just another level of pathetic. Next time try to at least pretend to have some dignity." },
                 { speaker: 'player', text: "Alexis, it has to be done this way and Austine's right, if a large enough metoer hits skia or any of the other planets it could end the entire session." },
@@ -276,15 +276,6 @@ const DIALOGUES = {
                 { speaker: 'npc', text: "Doom trapped you in one moment. Time forces me to witness all moments decay." },
                 { speaker: 'player', text: "Two different prisons. Both terrible in their own way." }
             ],
-        }
-    },
-    pet: {
-        name: 'Lost Pet',
-        dialogues: {
-            default: [
-                { speaker: 'player', text: "Oh, here is the animal!" },
-                { speaker: 'player', text: "Follow me." }
-            ]
         }
     }
 

@@ -1,0 +1,98 @@
+/* switch-battle-motion.css: how the fighters move in a strife, matched to the Homestuck strife flash (pages 2293 and 2300, 25 fps).
+   The idle is stepped, not a sine bob: a pose is held, then jumps. The imp loops 14 poses of 48 ms (a captured frame): small
+   sideways shifts of up to 3 px and a short squash and drop at the end. The kids hold nearly still (16 steps of 96 ms: a 1 px
+   shift each way and one small dip). --k scales the shifts (1 for the 1 vs 1 sprites, 0.56 for the squad stage's 72 px ones).
+   Attacks and the impact flash are driven by battle/battleAnimations.js (the flash class is here). */
+
+.player-sprite,
+.enemy-sprite,
+.sq-sprite {
+  transform-origin: 50% 100%;
+  transition: none;
+}
+.enemy-sprite { animation: strife-twitch 672ms step-end infinite; }
+.player-sprite,
+.sq-sprite { animation: strife-hold 1536ms step-end infinite; }
+.battle-screen.squad .sq-sprite,
+.battle-screen.squad .player-sprite,
+.battle-screen.squad .enemy-sprite { --k: 0.56; }
+.battle-screen.squad .enemy-sprite { animation: strife-twitch 672ms step-end infinite; }
+.battle-screen.squad .sq-sprite,
+.battle-screen.squad .player-sprite { animation: strife-hold 1536ms step-end infinite; }
+.sq-e1 .sq-sprite, .sq-e1 .enemy-sprite { animation-delay: -192ms; }
+.sq-e2 .sq-sprite, .sq-e2 .enemy-sprite { animation-delay: -384ms; }
+.sq-e3 .sq-sprite, .sq-e3 .enemy-sprite { animation-delay: -576ms; }
+.sq-a1 .sq-sprite, .sq-a1 .player-sprite { animation-delay: -384ms; }
+.sq-a2 .sq-sprite, .sq-a2 .player-sprite { animation-delay: -768ms; }
+.sq-a3 .sq-sprite, .sq-a3 .player-sprite { animation-delay: -1152ms; }
+/* An enemy-side squad member that is not the acting enemy is a .sq-sprite: it twitches like the imp. */
+.sq-enemy .sq-sprite { animation-name: strife-twitch; animation-duration: 672ms; }
+.sq-slot.sq-down .sq-sprite,
+.sq-slot.sq-down .player-sprite,
+.sq-slot.sq-down .enemy-sprite { animation: none; }
+
+@keyframes strife-twitch {
+  0% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  7.143% { transform: translate(calc(var(--k, 1) * -1px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  14.286% { transform: translate(calc(var(--k, 1) * -2px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  21.429% { transform: translate(calc(var(--k, 1) * -3px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  28.571% { transform: translate(calc(var(--k, 1) * -3px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  35.714% { transform: translate(calc(var(--k, 1) * -2px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  42.857% { transform: translate(calc(var(--k, 1) * -1px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  50% { transform: translate(calc(var(--k, 1) * -2px), calc(var(--k, 1) * 1px)) scaleY(1); }
+  57.143% { transform: translate(calc(var(--k, 1) * -2px), calc(var(--k, 1) * 1px)) scaleY(1); }
+  64.286% { transform: translate(calc(var(--k, 1) * -3px), calc(var(--k, 1) * 1px)) scaleY(1); }
+  71.429% { transform: translate(calc(var(--k, 1) * -2px), calc(var(--k, 1) * 1px)) scaleY(1); }
+  78.571% { transform: translate(calc(var(--k, 1) * 2px), calc(var(--k, 1) * 2px)) scaleY(0.97); }
+  85.714% { transform: translate(calc(var(--k, 1) * 2px), calc(var(--k, 1) * 2px)) scaleY(0.97); }
+  92.857% { transform: translate(calc(var(--k, 1) * 1px), calc(var(--k, 1) * 3px)) scaleY(0.95); }
+  100% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+}
+
+@keyframes strife-hold {
+  0% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  6.25% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  12.5% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  18.75% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  25% { transform: translate(calc(var(--k, 1) * -1px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  31.25% { transform: translate(calc(var(--k, 1) * -1px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  37.5% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  43.75% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  50% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  56.25% { transform: translate(calc(var(--k, 1) * 1px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  62.5% { transform: translate(calc(var(--k, 1) * 1px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  68.75% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  75% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  81.25% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 1px)) scaleY(0.98); }
+  87.5% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 1px)) scaleY(0.98); }
+  93.75% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+  100% { transform: translate(calc(var(--k, 1) * 0px), calc(var(--k, 1) * 0px)) scaleY(1); }
+}
+
+
+/* The impact: the whole frame washes toward white for one 25 fps frame, a clean frame, then a weaker wash (measured on page 2293:
+   0.54 then 0.32 of white; page 2300: 0.66, 0.40, 0.40). */
+.battle-hit-flash {
+  position: fixed;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  z-index: 9998;
+  pointer-events: none;
+  animation: battle-hit-flash 160ms step-end forwards;
+}
+@keyframes battle-hit-flash {
+  0%   { opacity: 0.55; }
+  25%  { opacity: 0; }
+  50%  { opacity: 0.32; }
+  75%  { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player-sprite, .enemy-sprite, .sq-sprite,
+  .battle-screen.squad .sq-sprite,
+  .battle-screen.squad .player-sprite,
+  .battle-screen.squad .enemy-sprite { animation: none; }
+  .battle-hit-flash { animation: battle-hit-flash-soft 120ms linear forwards; }
+}
+@keyframes battle-hit-flash-soft { 0% { opacity: 0.12; } 100% { opacity: 0; } }

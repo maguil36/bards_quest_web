@@ -2,15 +2,26 @@
 // Strife, move, damage, end-of-turn and turn-resolution methods live in battleCombat*.js helper modules and are
 // mixed into the prototype below, so every method keeps its original name and `this` binding.
 
-import { CHARACTER_STATS, WEAPON_DATABASE, DEFAULT_WEAPONS, STRIFE_OPTIONS, ENEMY_MOVES, ABILITIES } from './battleCombatData.js';
+import { CHARACTER_STATS, DEFAULT_WEAPONS, STRIFE_OPTIONS, ABILITIES } from './battleCombatData.js';
 import { createFraymotifExecutor } from './battleCombatFrayMotif.js';
-import { pickEnemyMoveIndex } from './battleAI.js';
+import { pickEnemyMoveIndex, takePlannedMoveIndex } from './battleAI.js';
 import { damageMethods } from './battleCombatDamage.js';
 import { movesMethods } from './battleCombatMoves.js';
 import { strifeMethods } from './battleCombatStrife.js';
 import { strifeStatusMethods } from './battleCombatStrifeStatus.js';
 import { endTurnMethods } from './battleCombatEndTurn.js';
 import { turnMethods } from './battleCombatTurns.js';
+import { blockMethods } from './battleCombatBlocks.js';
+import { confusionMethods } from './battleCombatConfusion.js';
+import { windUpMethods } from './battleCombatWindUp.js';
+import { enemyItemMethods } from './battleCombatEnemyItems.js';
+import { bossMethods } from './battleCombatBoss.js';
+import { ddMethods } from './battleBossDD.js';
+import { jackMethods } from './battleBossJack.js';
+import { enemyKitMoves } from './battleEnemyItems.js';
+import { getActionPriority, resolveTurnOrder } from './battleTurnOrder.js';
+import { squadMethods } from './battleCombatSquad.js';
+import { battlerName } from './battleNames.js';
 
 class PokemonCombatSystem {
   constructor(gameState) {
@@ -18,8 +29,11 @@ class PokemonCombatSystem {
     this.inCombat = false;
     this.playerTurn = true;
 
+    // The acting / targeted pair. In a squad battle (battleCombatSquad.js) they are swapped before every action.
     this.player = null;
     this.enemy = null;
+    this.allies = [];
+    this.enemies = [];
 
     this.battleLog = [];
     this.turnCount = 0;
@@ -28,19 +42,15 @@ class PokemonCombatSystem {
     this.playerMoveUsageCount = {};
 
     this.delayedMoves = [];
+    this.blockStreak = 0;
 
     this.playerWeapon = null;
     this.playerWeaponDeck = [];
-    this.playerBombsRemaining = 10;
-    this.playerAbstainCharged = false;
-    this.playerThrownBombs = [];
     this.playerFragmotifCharge = 0;
     this.playerStageModifiers = [];
 
     this.enemyStageModifiers = [];
 
-    this.pendingActions = [];
-    this.currentTurnData = null;
 
     this.fraymotifExecutor = createFraymotifExecutor(this);
   }
@@ -73,15 +83,19 @@ class PokemonCombatSystem {
       const savedCharge = this.gameState.characters[characterId]?.fraymotifCharge;
       const fraymotifCharge = savedCharge !== undefined ? Math.min(1000, savedCharge) : 0;
 
+      // The equipped weapon and strife deck come from the GameState (Isabela's axe, Alexis's axe swap). A resumed
+      // fight (pendingCombat) rebuilds them the same way, so the weapon is not stored in the snapshot.
+      const weapon = this.gameState.getEquippedWeapon?.(characterId) || DEFAULT_WEAPONS[characterId] || 'fist';
       return {
         id: characterId,
         ...baseStats,
         hp: currentHp,
         stages: { ...stages },
-        ability: ABILITIES[characterId] || ABILITIES.opal,
+        // Victor has no combat ability (no entry in ABILITIES); he must not inherit Opal's Teleport.
+        ability: ABILITIES[characterId] || { name: 'None', effect: 'none' },
         moves: STRIFE_OPTIONS[characterId] || STRIFE_OPTIONS.opal,
-        weapon: DEFAULT_WEAPONS[characterId] || 'fist',
-        weaponDeck: [DEFAULT_WEAPONS[characterId]],
+        weapon: weapon,
+        weaponDeck: this.gameState.getWeaponDeck?.(characterId) || [weapon],
         stageModifiers: [],
         fraymotifCharge: fraymotifCharge,
         critStage: 0,
@@ -107,7 +121,7 @@ class PokemonCombatSystem {
           critStage: 0,
           weapon: DEFAULT_WEAPONS[customEnemy.id] || null,
           ability: { name: 'None', effect: 'none' },
-          moves: ENEMY_MOVES[customEnemy.id] || ENEMY_MOVES.derseAgent,
+          moves: enemyKitMoves(customEnemy.id) || enemyKitMoves('derseAgent'),
           statusEffects: {},
           isPlayer: false
         };
@@ -123,60 +137,40 @@ class PokemonCombatSystem {
         stageModifiers: [],
         critStage: 0,
         ability: { name: 'None', effect: 'none' },
-        moves: ENEMY_MOVES.derseAgent,
+        moves: enemyKitMoves('derseAgent'),
         statusEffects: {},
         isPlayer: false
       };
     }
   }
 
+  // Priority of one action (see battleTurnOrder.js). actionType is a strife id, 'move' or 'fraymotif' (or a full action
+  // object); opponentAction is the action it faces (the Polearm's +1 depends on it).
   getPriority(battler, actionType, opponentAction = null) {
-    let priority = 0;
-
-    if (actionType === 'abjure' || actionType === 'apparate') {
-      priority = 4;
-    }
-
-    if (battler.weapon) {
-      const weapon = WEAPON_DATABASE[battler.weapon];
-      if (weapon && weapon.ability === 'priority') {
-        if (opponentAction && opponentAction.move) {
-          if (opponentAction.move.type === 'physical') {
-            priority += 1;
-          }
-        } else {
-          priority += 1;
-        }
-      }
-    }
-
-    return priority;
+    const action = typeof actionType === 'string' ? { type: actionType } : actionType;
+    return getActionPriority(battler, action, opponentAction, this.turnOrderContext());
   }
 
+  turnOrderContext() {
+    return { getWeapon: (b) => this.getWeapon(b), getSpeed: (b) => this.getEffectiveSpeed(b) };
+  }
+
+  // The acting order for the chosen actions: ['player', 'enemy'] or ['enemy', 'player']. Priority first, then effective
+  // speed, exact ties random. Actions are { type, move?, priority? } (battleTurnOrder.js).
+  planTurnOrder(playerAction, enemyAction, rng = Math.random) {
+    return resolveTurnOrder([
+      { id: 'player', side: 'player', battler: this.player, action: playerAction },
+      { id: 'enemy', side: 'enemy', battler: this.enemy, action: enemyAction }
+    ], this.turnOrderContext(), rng).map(e => e.side);
+  }
+
+  // Who acts first: 'player' or 'enemy'.
   determineActionOrder(playerAction, enemyAction) {
-    const playerPriority = this.getPriority(this.player, playerAction.type, enemyAction);
-    const enemyPriority = this.getPriority(this.enemy, enemyAction.type, playerAction);
-
-    if (playerPriority !== enemyPriority) {
-      return playerPriority > enemyPriority ? 'player' : 'enemy';
-    }
-
-    const playerSpeed = this.player.speed * this.getStatStageMultiplier(this.player.stages.speed);
-    const enemySpeed = this.enemy.speed * this.getStatStageMultiplier(this.enemy.stages.speed);
-
-    if (playerAction.type === 'adjudge') {
-      const halvedPlayerSpeed = Math.floor(playerSpeed / 2);
-      return halvedPlayerSpeed >= enemySpeed ? 'player' : 'enemy';
-    }
-
-    if (playerSpeed !== enemySpeed) {
-      return playerSpeed > enemySpeed ? 'player' : 'enemy';
-    }
-
-    return Math.random() < 0.5 ? 'player' : 'enemy';
+    return this.planTurnOrder(playerAction, enemyAction)[0];
   }
 
-  startCombat(enemy = null, player = null) {
+  // `squad` (optional) makes it a party / squad battle: { allyIds: [extra ally character ids], enemies: [extra enemy data] }.
+  startCombat(enemy = null, player = null, squad = null) {
     this.inCombat = true;
     this.playerTurn = true;
     this.turnCount = 0;
@@ -184,10 +178,20 @@ class PokemonCombatSystem {
     this.playerLastMove = null;
     this.playerMoveUsageCount = {};
     this.delayedMoves = [];
+    this.blockStreak = 0;
+    // Squad rounds (the Dignitary's reinforcements, the guards' shield rotation) and the round's physical and called-shot flags.
+    this.squadRound = 0;
+    this.ladyRound = false;
+    this.calledTarget = null;
 
     const currentChar = player || this.gameState.getCurrentCharacter();
     this.player = this.initBattler(true, currentChar.id);
     this.enemy = this.initBattler(false, null, enemy);
+    this.allies = [this.player];
+    this.enemies = [this.enemy];
+    this.attachEnemyGroup(this.enemy);
+    this.isSquad = false;
+    if (squad) this.addSquad(squad);
 
     this.applyAbilityOnStart();
     this.addLog(`Battle started against ${this.enemy.name}!`);
@@ -198,30 +202,37 @@ class PokemonCombatSystem {
     };
   }
 
+  // Each ally's battle-start ability: the enemy effects reach every enemy, the self effect applies once.
   applyAbilityOnStart() {
-    if (this.player.ability.effect === 'enemyAccuracy') {
-      this.enemy.stages.accuracy += (this.player.ability.value / 10);
-      this.addLog(`${this.player.id}'s ${this.player.ability.name} lowered enemy accuracy!`);
-    }
+    for (const ally of this.allies) {
+      if (ally.ability.effect === 'enemyAccuracy') {
+        this.enemies.forEach(foe => { foe.stages.accuracy += (ally.ability.value / 10); });
+        this.addLog(`${battlerName(ally)}'s ${ally.ability.name} lowered enemy accuracy!`);
+      }
 
-    if (this.player.ability.effect === 'evasionBoost') {
-      this.player.stages.evasion += this.player.ability.value;
-      this.addLog(`${this.player.id}'s ${this.player.ability.name} raised evasion!`);
-    }
+      if (ally.ability.effect === 'evasionBoost') {
+        ally.stages.evasion += ally.ability.value;
+        this.addLog(`${battlerName(ally)}'s ${ally.ability.name} raised evasion!`);
+      }
 
-    if (this.player.ability.effect === 'startCombatLowerAttack') {
-      this.enemy.stages.attack -= 1;
-      this.addLog(`${this.player.id}'s ${this.player.ability.name} lowered enemy attack!`);
+      if (ally.ability.effect === 'startCombatLowerAttack') {
+        this.enemies.forEach(foe => { foe.stages.attack -= 1; });
+        this.addLog(`${battlerName(ally)}'s ${ally.ability.name} lowered enemy attack!`);
+      }
     }
   }
 
   getEffectiveSpeed(battler) {
     const speedMultiplier = this.getStatStageMultiplier(battler.stages.speed);
-    return battler.speed * speedMultiplier;
+    // A boss's phase can slow it (Hegemonic Brute's armor phase: flags.speedMult).
+    const phaseMultiplier = this.isBossBattler(battler) ? (this.bossPhaseDef(battler).flags.speedMult || 1) : 1;
+    return battler.speed * speedMultiplier * phaseMultiplier;
   }
 
+  // Uses the move planned at the start of the player's turn (see BattleAI.planEnemyMove) when there is one.
   chooseEnemyMoveIndex() {
-    return pickEnemyMoveIndex(this.enemy, this.player);
+    const planned = takePlannedMoveIndex(this.enemy);
+    return planned !== null ? planned : pickEnemyMoveIndex(this.enemy, this.player);
   }
 
   endCombat(playerWon, finalMessages = []) {
@@ -232,7 +243,7 @@ class PokemonCombatSystem {
     if (playerWon) {
       this.addLog(`Victory! ${this.enemy.name} was defeated!`);
     } else {
-      this.addLog(`${this.player.id} fainted!`);
+      this.addLog(`${battlerName(this.player)} fainted!`);
       this.player.hp = 0;
     }
 
@@ -264,15 +275,8 @@ class PokemonCombatSystem {
     return false;
   }
 
-  getNextAction() {
-    if (this.pendingActions.length === 0) {
-      return null;
-    }
-    return this.pendingActions.shift();
-  }
-
 }
 
-Object.assign(PokemonCombatSystem.prototype, damageMethods, movesMethods, strifeMethods, strifeStatusMethods, endTurnMethods, turnMethods);
+Object.assign(PokemonCombatSystem.prototype, bossMethods, ddMethods, jackMethods, damageMethods, movesMethods, strifeMethods, strifeStatusMethods, endTurnMethods, turnMethods, blockMethods, confusionMethods, windUpMethods, enemyItemMethods, squadMethods);
 
 export { PokemonCombatSystem };

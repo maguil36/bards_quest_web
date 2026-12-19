@@ -1,3 +1,5 @@
+// battleTextRenderer.js: classic script. BattleTextRenderer: the battle log message list, the typewriter, log line
+// wrapping, the "Press SPACE" input wait and the multi-hit text. Text is drawn with BitmapFontRenderer.
 class BattleTextRenderer {
   constructor() {
     this.config = {
@@ -44,8 +46,16 @@ class BattleTextRenderer {
     });
 
     this.battleMessages = [];
-    
+
     this.waitTimeout = 5000;
+
+    // Typewriter state (see addLogMessage / typeTick)
+    this.charactersPerSecond = 40;
+    this.logFontSize = 14;
+    this.typeTimer = null;
+    this.typeAccum = 0;
+    this.lastTypeTime = 0;
+    this.onTypeUpdate = null; // (index | null) => void, set by BattleUI to redraw the log
   }
 
   createPixelatedText(text, presetOrConfig = 'command') {
@@ -78,7 +88,9 @@ class BattleTextRenderer {
   }
 
   addLogMessage(message, color = '#0f0', onRender = null) {
-    this.battleMessages.push({ text: `> ${message}`, color: color });
+    // typed = how many characters of text are on screen so far (see typeTick)
+    this.battleMessages.push({ text: `> ${message}`, color: color, typed: 0 });
+    this.startTyping();
 
     if (onRender) {
       onRender();
@@ -92,28 +104,126 @@ class BattleTextRenderer {
     }, 10);
   }
 
+  // ---- Typewriter ----
+  // Same pace as the map dialogue crawl (dialogueLogic.js charactersPerSecond = 40).
+  // Messages type one after another; SPACE or a click finishes the line instantly.
+
+  getTypingMessageIndex() {
+    return this.battleMessages.findIndex(msg => typeof msg !== 'string' && msg.typed < msg.text.length);
+  }
+
+  isTyping() {
+    return this.getTypingMessageIndex() !== -1;
+  }
+
+  startTyping() {
+    if (this.typeTimer) return;
+    this.typeAccum = 0;
+    this.lastTypeTime = performance.now();
+    this.typeTimer = setInterval(() => this.typeTick(), 30);
+  }
+
+  stopTyping() {
+    clearInterval(this.typeTimer);
+    this.typeTimer = null;
+  }
+
+  typeTick() {
+    const now = performance.now();
+    const dt = Math.min(now - this.lastTypeTime, 100);
+    this.lastTypeTime = now;
+
+    const index = this.getTypingMessageIndex();
+    if (index === -1) {
+      this.stopTyping();
+      return;
+    }
+
+    const msg = this.battleMessages[index];
+    this.typeAccum += this.charactersPerSecond * (dt / 1000);
+    const step = Math.floor(this.typeAccum);
+    if (step > 0) {
+      this.typeAccum -= step;
+      msg.typed = Math.min(msg.text.length, msg.typed + step);
+    }
+
+    if (this.onTypeUpdate) this.onTypeUpdate(index);
+  }
+
+  finishTyping() {
+    let changed = false;
+    this.battleMessages.forEach(msg => {
+      if (typeof msg !== 'string' && msg.typed < msg.text.length) {
+        msg.typed = msg.text.length;
+        changed = true;
+      }
+    });
+    this.typeAccum = 0;
+    this.stopTyping();
+    if (changed && this.onTypeUpdate) this.onTypeUpdate(null);
+  }
+
+  // Splits text into lines no wider than maxWidth (pixels at the log font size).
+  // Lines are slices of text, so joining them gives back the original string and
+  // typed counts map straight onto lines.
+  wrapLogText(text, maxWidth) {
+    const lines = [];
+    let start = 0;
+
+    while (start < text.length) {
+      let end = start;
+      let width = 0;
+      let lastBreak = -1;
+
+      while (end < text.length) {
+        const charWidth = this.measureChar(text[end]);
+        if (width + charWidth > maxWidth && end > start) break;
+        width += charWidth;
+        if (text[end] === ' ') lastBreak = end + 1;
+        end++;
+      }
+
+      if (end < text.length && lastBreak > start) end = lastBreak;
+      lines.push(text.slice(start, end));
+      start = end;
+    }
+
+    return lines.length ? lines : [''];
+  }
+
+  measureChar(char) {
+    const font = this.bitmapFont.generateBitmapFont(false, this.logFontSize);
+    const glyph = font[char.toUpperCase()] || font[' '];
+    return glyph ? glyph.width : 0;
+  }
+
+  // Wrapped lines for a message, cached per width.
+  getLogLines(msg, maxWidth) {
+    if (!msg._wrap || msg._wrap.maxWidth !== maxWidth) {
+      msg._wrap = { maxWidth, lines: this.wrapLogText(msg.text, maxWidth) };
+    }
+    return msg._wrap.lines;
+  }
+
+  // Shows the "Press SPACE" prompt in `container` and calls `callback` on Space (once the line has finished
+  // typing) or after `timeout` ms, which also finishes the typing.
   waitForInput(callback, container, timeout = null) {
     const waitTime = timeout || this.waitTimeout;
     let resolved = false;
 
     const continuePrompt = document.createElement('div');
     continuePrompt.id = 'continuePrompt';
-    continuePrompt.style.cssText = `
-      position: absolute;
-      bottom: 10px;
-      right: 10px;
-      color: #00ff00;
-      font-size: 12px;
-      animation: pulse 1s ease-in-out infinite;
-    `;
+    continuePrompt.className = 'continue-prompt';
     continuePrompt.textContent = 'Press SPACE to continue...';
-    
+
     if (container) {
       container.appendChild(continuePrompt);
     }
 
     const handleInput = (e) => {
       if (e.key === ' ' || e.key === 'Spacebar') {
+        // A line still typing is finished by the skip handler (BattleUI), not by this press.
+        if (this.isTyping()) return;
         if (!resolved) {
           resolved = true;
           cleanup();
@@ -134,6 +244,8 @@ class BattleTextRenderer {
 
     const timeoutId = setTimeout(() => {
       if (!resolved) {
+        // Auto-advance only after the line is fully on screen.
+        this.finishTyping();
         resolved = true;
         cleanup();
         if (callback) callback();
@@ -141,10 +253,10 @@ class BattleTextRenderer {
     }, waitTime);
   }
 
+  // Prints each hit of a multi-hit move with a wait between hits, then a summary line, then calls finalCallback.
+  // context: { onRender, container, onUpdateHpSnapshot(hp) }.
   showMultiHitMessages(attackerName, moveName, hitData, finalCallback, context) {
-    console.log('showMultiHitMessages called with:', attackerName, moveName, hitData);
     if (!hitData || hitData.length === 0) {
-      console.log('No hitData, calling finalCallback immediately');
       if (finalCallback) finalCallback();
       return;
     }
@@ -153,14 +265,12 @@ class BattleTextRenderer {
     let totalDamage = 0;
 
     const showNextHit = () => {
-      console.log('showNextHit called, currentHitIndex:', currentHitIndex, 'hitData.length:', hitData.length);
       if (currentHitIndex >= hitData.length) {
-        const summaryMessage = `${attackerName}'s ${moveName} hit ${hitData.length} time${hitData.length > 1 ? 's' : ''} for ${totalDamage} damage`;
-        console.log('All hits done, showing summary:', summaryMessage);
-        this.addLogMessage(summaryMessage, '#0f0', context.onRender, context.container);
+        const times = hitData.length;
+        const summaryMessage = `${moveName} hit ${times} time${times > 1 ? 's' : ''} for ${totalDamage} damage!`;
+        this.addLogMessage(summaryMessage, '#0f0', context.onRender);
 
         this.waitForInput(() => {
-          console.log('Summary wait complete, calling finalCallback');
           if (finalCallback) finalCallback();
         }, context.container, this.waitTimeout);
         return;
@@ -169,18 +279,16 @@ class BattleTextRenderer {
       const hit = hitData[currentHitIndex];
       totalDamage += hit.damage;
 
-      const hitMessage = `${attackerName} hit ${hit.hitNumber} time for ${hit.damage} damage`;
-      console.log('Showing hit message:', hitMessage);
-      this.addLogMessage(hitMessage, '#0f0', context.onRender, context.container);
+      const hitMessage = `Hit for ${hit.damage} damage!`;
+      this.addLogMessage(hitMessage, '#fff', context.onRender);
 
-      if (context.onUpdateCombatData) {
-        context.onUpdateCombatData();
+      if (context.onUpdateHpSnapshot) {
+        context.onUpdateHpSnapshot(hit.defenderHp);
       }
 
       currentHitIndex++;
 
       this.waitForInput(() => {
-        console.log('Hit wait complete, showing next hit');
         showNextHit();
       }, context.container, this.waitTimeout);
     };
@@ -198,17 +306,5 @@ class BattleTextRenderer {
 
   setMessages(messages) {
     this.battleMessages = messages;
-  }
-
-  getConfig() {
-    return this.config;
-  }
-
-  getPreset(presetName) {
-    return this.config.presets[presetName];
-  }
-
-  setWaitTimeout(timeout) {
-    this.waitTimeout = timeout;
   }
 }

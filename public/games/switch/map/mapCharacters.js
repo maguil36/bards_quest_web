@@ -1,17 +1,33 @@
 // mapCharacters.js: character and NPC definitions, colours from the stylesheet, and GameState (save and load).
 
 import { SPAWNS, MAP_VERSION } from './mapData.js';
+import { startingGrist, startingPotions, normalizeGrist, normalizePotions, gristMethods, gristType, formatGristAmount, ZILLION, ALCHEMIST } from './mapGrist.js';
+import { gristTransferMethods, normalizeGristTransfers } from './mapGristTransfers.js';
+import { partyTeamMethods } from './mapTeams.js';
+import { startingAlchemy, normalizeAlchemy, alchemyMethods } from './mapAlchemy.js';
+import { pairDeckMethods } from './pairDeck.js';
+import { sylladexMethods } from './sylladex/sylladexState.js';
+import { SYLLADEX_CAPACITY } from './sylladex/modi.js';
+import { encodeSeen, decodeSeen } from './mapSeen.js';
 
 // Character definitions now use site CSS variables for colors
 // The 8 characters map 1:1 to CSS variables defined in public/styles.css
 // --alexis, --austine, --chloe, --isabela, --nicholas, --opal, --tyson, --victor
 
+// The same colours as public/styles/01-theme.css, used until the stylesheet is there, so every name tag has its
+// character's colour from the first frame.
+const FALLBACK_COLORS = {
+  '--alexis': '#6600ff', '--austine': '#5db473', '--chloe': '#9cff86', '--isabela': '#d85221',
+  '--nicholas': '#fa8e00', '--opal': '#d5ffe6', '--tyson': '#434c00', '--victor': '#ff8eb4'
+};
+
 function getCSSVar(name) {
    const v = getComputedStyle(document.documentElement).getPropertyValue(name);
-   return (v && v.trim()) || '#888';
+   return (v && v.trim()) || FALLBACK_COLORS[name] || '#888';
  }
 
 import { CHARACTER_QUESTS } from './mapQuestData.js';
+import { GAME_CONSTANTS } from '../constants.js';
 
 
  const CHAR_COLORS = {
@@ -154,6 +170,9 @@ function refreshCharacterColors() {
   for (const id of Object.keys(CHARACTERS)) {
     CHARACTERS[id].color = CHAR_COLORS[id] || CHARACTERS[id].color;
   }
+  for (const npc of NPCS) {
+    if (CHAR_COLORS[npc.id]) npc.color = CHAR_COLORS[npc.id];
+  }
 }
 
 
@@ -224,6 +243,32 @@ const HISTORY_KEYS = [
 ];
 
 // Game state management
+// The Necessary Item was the placeholder quest item; it is the Ability Amulet now (Courtyard Droll carries it). An older save
+// renames every use: a string (a card, an inventory entry, a floor item) and a hand-over key (`tyson_necessary_item_austine`).
+// The step ids did not change, so a completed step stays completed.
+const RENAMED_ITEMS = { necessary_item: 'ability_amulet' };
+export function renameRetiredItems(node) {
+  if (Array.isArray(node)) {
+    node.forEach((v, i) => {
+      if (typeof v === 'string' && RENAMED_ITEMS[v]) node[i] = RENAMED_ITEMS[v];
+      else renameRetiredItems(v);
+    });
+    return node;
+  }
+  if (node && typeof node === 'object') {
+    for (const key of Object.keys(node)) {
+      const value = node[key];
+      if (typeof value === 'string' && RENAMED_ITEMS[value]) node[key] = RENAMED_ITEMS[value];
+      else renameRetiredItems(value);
+      if (key.includes('necessary_item')) {
+        node[key.replace('necessary_item', 'ability_amulet')] = node[key];
+        delete node[key];
+      }
+    }
+  }
+  return node;
+}
+
 class GameState {
   constructor() {
     this.currentCharacter = 'opal';
@@ -247,10 +292,6 @@ class GameState {
       tyson: [],
       victor: []
     };
-    this.inventoryCapacity = {
-      default: 5,
-      tyson: 10
-    };
     this.combatStats = {
       agentsDefeated: 0,
       weaponsCollected: [],
@@ -265,7 +306,18 @@ class GameState {
     this.buildProgress = {
       bridgesBuilt: []
     };
-    this.grist = 50;
+    // Typed grist (see mapGrist.js) and brewed potions (POTIONS, usePotion).
+    this.grist = startingGrist();
+    // Downloads between players (map/mapGristTransfers.js). The seq numbers them.
+    this.gristTransfers = [];
+    this.gristTransferSeq = 0;
+    this.potions = startingPotions();
+    // Isabela's alchemy: blank and punched cards, her axes, the axe she gave Alexis (see mapAlchemy.js).
+    this.alchemy = startingAlchemy();
+    // Card decks (map/sylladex/sylladexState.js): the starting items of each character. Isabela's start after the others
+    // (pairDeck.js startSylladex). Floor items (gs.floorItems) stay undefined until mapFloorItems.js seeds them.
+    this.startSylladexCards();
+    this.startSylladex();
     this.chestStates = [];
     this.defeatedAgents = [];
     this.alertedAgents = [];
@@ -277,6 +329,14 @@ class GameState {
     };
     this.petFollowing = false;
     this.petGivenToChloe = false;
+    // The pet pocket the pet is in (map/mapPetFlaps.js), or null: it sits on that pocket's plate.
+    this.petPocket = null;
+    // Alexis (played) has talked to Opal since her quest was completed: the spire sentries are gone (map/mapSentries.js).
+    this.alexisMetOpalAfterQuest = false;
+    // Seen tiles (map/mapSeen.js): a bitset over the world grid, null until the first tile is seen.
+    this.seenTiles = null;
+    // Opal's part is done and she has been left (story switch or TAB). She can't be played until Alexis talks to her.
+    this.opalLeftAfterPart = false;
     // Party members (map/mapParty.js): character id -> 'follow' | 'wait'. Join order is TAB order.
     this.party = {};
 
@@ -325,7 +385,15 @@ class GameState {
           hadAmulet = true;
         } else if (RETIRED_TO_GRIST.includes(items[i])) {
           items.splice(i, 1);
-          this.grist = Math.min(this.grist + 15, 100);
+          this.addGrist('build', 15, ALCHEMIST);
+        } else if (items[i] === 'zillian_zillium') {
+          // Zillium is grist now: the old item becomes the zillion Zillium the Axe of Zillyhoo costs.
+          items.splice(i, 1);
+          this.addGrist('zillium', ZILLION, ALCHEMIST);
+        } else if (items[i] === 'finalWeapon') {
+          // Isabela's weapon upgrade is alchemized now (the Axe of Zillyhoo); the old item is retired.
+          items.splice(i, 1);
+          this.addGrist('build', 1500, ALCHEMIST);
         }
       }
     }
@@ -381,7 +449,7 @@ class GameState {
     const character = CHARACTERS[characterId];
     if (!character) return false;
 
-    if (characterId === 'opal') return true;
+    if (characterId === 'opal') return !this.opalWaitsForAlexis();
 
     const questData = CHARACTER_QUESTS[characterId];
     if (!questData) return this.unlockedCharacters.has(characterId);
@@ -398,34 +466,10 @@ class GameState {
     return hasCompletedUnlockStep;
   }
 
-  addToInventory(characterId, item) {
-    if (!this.inventory[characterId]) {
-      this.inventory[characterId] = [];
-    }
-    const capacity = this.inventoryCapacity[characterId] || this.inventoryCapacity.default;
-    if (this.inventory[characterId].length >= capacity) {
-      return false;
-    }
-    this.inventory[characterId].push(item);
-
-    if (item === 'finalWeapon' && characterId === 'isabela') {
-      if (!this.weaponUpgrades) {
-        this.weaponUpgrades = {};
-      }
-      this.weaponUpgrades['isabela'] = true;
-    }
-
-    return true;
-  }
-
-  removeFromInventory(characterId, item) {
-    if (!this.inventory[characterId]) return false;
-    const index = this.inventory[characterId].indexOf(item);
-    if (index > -1) {
-      this.inventory[characterId].splice(index, 1);
-      return true;
-    }
-    return false;
+  // The most cards each character's sylladex holds (the one table is SYLLADEX_CAPACITY in map/sylladex/modi.js).
+  // Kept for the old callers; addToInventory, removeFromInventory and the decks are in sylladexState.js.
+  get inventoryCapacity() {
+    return { ...SYLLADEX_CAPACITY, default: 5 };
   }
 
   hasInInventory(characterId, item) {
@@ -448,7 +492,7 @@ class GameState {
         return this.combatStats.level >= 10;
 
       case 'upgradeWeapon':
-        return this.hasInInventory(characterId, 'finalWeapon');
+        return this.weaponUpgrades?.[characterId] === true;
 
       case 'collect10Weapons':
         return this.combatStats.weaponsCollected.length >= 10;
@@ -468,18 +512,53 @@ class GameState {
     this.save();
   }
 
-  defeatAgent(agentX = null, agentY = null) {
+  // Courtyard Droll's drop (the guard's `drops`, map/mapData.js agentAt): the item lands on the guard's tile as a floor item
+  // (gs.floorItems, saved) and is picked up with SPACE like any other. `lastDrop` tells GameOrchestrator to show the line.
+  dropGuardItem(agent) {
+    const t = GAME_CONSTANTS.TILE_SIZE;
+    if (!Array.isArray(this.floorItems)) return;
+    const col = Math.round(agent.x / t);
+    const row = Math.round(agent.y / t);
+    this.floorItems.push({ id: `drop:${agent.floor}:${col}:${row}`, floor: agent.floor, x: col, y: row, item: agent.drops });
+    this.lastDrop = { item: agent.drops, boss: agent.type, px: agent.x, py: agent.y };
+  }
+
+  defeatAgent(agentX = null, agentY = null, agent = null) {
     this.combatStats.agentsDefeated++;
     if (agentX !== null && agentY !== null) {
       const agentKey = `${agentX}_${agentY}`;
       if (!this.defeatedAgents.includes(agentKey)) {
         this.defeatedAgents.push(agentKey);
+        // The first win only: a guard with a drop (Courtyard Droll) drops it once (dropGuardItem).
+        if (agent && agent.drops) this.dropGuardItem(agent);
       }
       this.alertedAgents = (this.alertedAgents || []).filter(k => k !== agentKey);
       this.chasingAgents = (this.chasingAgents || []).filter(k => k !== agentKey);
       this.pendingCombat = null;
       this.save();
     }
+  }
+
+  // Grist from a won battle (Homestuck): a guard gives 200 Build and 150 of one random type; a boss gives 1,000 Build
+  // and 500 each of two different types. It pays into the current character's cache. What does not fit is lost and
+  // its part is marked "(cache full)". Returns the floating-label text. Does not save.
+  battleGristDrop(isBoss) {
+    const types = ['garnet', 'ruby', 'shale', 'amber', 'cobalt', 'quartz', 'rust', 'sulfur', 'diamond'];
+    const charId = this.currentCharacter;
+    const build = isBoss ? 1000 : 200;
+    const each = isBoss ? 500 : 150;
+    // Adds one part and says how much of it fitted in the cache.
+    const part = (type, offered, label) => {
+      const before = this.getGrist(type, charId);
+      const added = this.addGrist(type, offered, charId) - before;
+      return `+${formatGristAmount(added)} ${label}${added < offered ? ' (cache full)' : ''}`;
+    };
+    const parts = [part('build', build, 'Build')];
+    for (let n = isBoss ? 2 : 1; n > 0; n--) {
+      const id = types.splice(Math.floor(Math.random() * types.length), 1)[0];
+      parts.push(part(id, each, `${gristType(id).name} grist`));
+    }
+    return parts.join(', ');
   }
 
   addWeapon(weaponId) {
@@ -592,12 +671,6 @@ class GameState {
     return Object.keys(this.party || {});
   }
 
-  // F beside a teammate: may this character join? Only teammates you could switch to, never Victor.
-  canJoinParty(characterId) {
-    if (!CHARACTERS[characterId] || CHARACTERS[characterId].isFinalCharacter) return false;
-    return this.canSwitchToCharacter(characterId);
-  }
-
   // Joins at the back of the TAB order (re-joining moves a member to the back).
   joinParty(characterId, mode = 'follow') {
     if (!this.party) this.party = {};
@@ -616,30 +689,64 @@ class GameState {
     return mode;
   }
 
-  // Drops anything the party must never hold: the current character, Victor, unknown ids, bad modes.
-  sanitizeParty() {
-    const clean = {};
-    for (const [id, mode] of Object.entries(this.party || {})) {
-      if (!CHARACTERS[id] || id === this.currentCharacter || CHARACTERS[id].isFinalCharacter) continue;
-      if (mode !== 'follow' && mode !== 'wait') continue;
-      clean[id] = mode;
-    }
-    this.party = clean;
-  }
+  // canJoinParty, partyJoinStatus and sanitizeParty live in map/mapTeams.js (the team rule).
 
   // Has this character finished every quest step? (questProgress is kept per character.)
   hasFinishedQuest(characterId) {
     return this.questProgress?.[characterId]?.completed === true;
   }
 
-  // Save game state
+  // Is this quest step done? A step is done once the quest has moved past it (or the quest is complete).
+  stepDone(characterId, stepId) {
+    const steps = CHARACTER_QUESTS[characterId]?.steps || [];
+    const index = steps.findIndex(step => step.id === stepId);
+    const progress = this.questProgress?.[characterId];
+    if (index < 0 || !progress) return false;
+    return progress.completed === true || progress.currentStep > index;
+  }
+
+  // "Opal's part" is done: her first three steps (opal_3, the fraymotifs). Her quest goes on to opal_4 and opal_5.
+  // Spires, walkers, guards and Tyson's unlock all mean this, not hasFinishedQuest('opal').
+  opalPartDone() {
+    return this.stepDone('opal', 'opal_3');
+  }
+
+  // Called when `characterId` stops being the player (story switch or TAB). Opal leaving after her part sets the flag.
+  noteCharacterLeft(characterId) {
+    if (characterId === 'opal' && this.opalPartDone()) this.lockOpal();
+  }
+
+  // Opal is left after her part: the flag is set and, if she was a party member, she drops out of the party (she stays where she is).
+  lockOpal() {
+    this.opalLeftAfterPart = true;
+    this.leaveParty('opal');
+  }
+
+  // The step check for opal_4 (switched_away). Also settles old saves: after her part, Opal counts as left once someone
+  // else is playing or Alexis has talked to her.
+  settleOpalLeft() {
+    if (!this.opalLeftAfterPart && this.opalPartDone() && (this.currentCharacter !== 'opal' || this.alexisMetOpalAfterQuest)) {
+      this.lockOpal();
+    }
+    return this.opalLeftAfterPart === true;
+  }
+
+  // Opal cannot be played from the time she is left after her part until Alexis has talked to her (opal_5).
+  opalWaitsForAlexis() {
+    return this.opalLeftAfterPart === true && !this.alexisMetOpalAfterQuest;
+  }
+
+  // Save game state (never after wipeSave: the page is about to reload into a fresh game)
   save() {
+    if (this.saveLocked) return;
     const data = {
       currentCharacter: this.currentCharacter,
       completedDialogues: Array.from(this.completedDialogues),
       unlockedCharacters: Array.from(this.unlockedCharacters),
       characterPositions: this.characterPositions,
       formerSwapPartnerByCharacter: this.formerSwapPartnerByCharacter,
+      sylladexMeta: this.sylladexMeta,
+      ...(Array.isArray(this.floorItems) ? { floorItems: this.floorItems } : {}),
       switchDialogueShown: this.switchDialogueShown,
       questProgress: this.questProgress,
       completedQuests: Array.from(this.completedQuests),
@@ -649,6 +756,10 @@ class GameState {
       miniGameScores: this.miniGameScores,
       buildProgress: this.buildProgress,
       grist: this.grist,
+      gristTransfers: this.gristTransfers,
+      gristTransferSeq: this.gristTransferSeq,
+      potions: this.potions,
+      alchemy: this.alchemy,
       chestStates: this.chestStates,
       defeatedAgents: this.defeatedAgents,
       alertedAgents: this.alertedAgents,
@@ -657,6 +768,10 @@ class GameState {
       characters: this.characters,
       petFollowing: this.petFollowing,
       petGivenToChloe: this.petGivenToChloe,
+      petPocket: this.petPocket,
+      alexisMetOpalAfterQuest: this.alexisMetOpalAfterQuest,
+      seenTiles: encodeSeen(this.seenTiles),
+      opalLeftAfterPart: this.opalLeftAfterPart,
       party: this.party,
       mapVersion: MAP_VERSION,
       fraymotifsUsed: Object.fromEntries(
@@ -669,12 +784,14 @@ class GameState {
     } catch (e) {
       console.warn('Failed to save game state:', e);
     }
+    this.broadcastGrist();
   }
 
   // Load game state
   load() {
     try {
       const data = JSON.parse(localStorage.getItem('switchGameState') || '{}');
+      renameRetiredItems(data);
       if (data.currentCharacter && CHARACTERS[data.currentCharacter]) {
         this.currentCharacter = data.currentCharacter;
       }
@@ -702,11 +819,17 @@ class GameState {
       if (data.questProgress) this.questProgress = data.questProgress;
       this.completedQuests = new Set(data.completedQuests || []);
       if (data.inventory) this.inventory = data.inventory;
+      if (Array.isArray(data.floorItems)) this.floorItems = data.floorItems;
       if (data.combatStats) this.combatStats = data.combatStats;
       this.playedCharacters = new Set(data.playedCharacters || ['opal']);
       if (data.miniGameScores) this.miniGameScores = data.miniGameScores;
       if (data.buildProgress) this.buildProgress = data.buildProgress;
-      this.grist = data.grist ?? 50;
+      this.grist = normalizeGrist(data.grist);
+      const transfers = normalizeGristTransfers(data.gristTransfers, data.gristTransferSeq);
+      this.gristTransfers = transfers.transfers;
+      this.gristTransferSeq = transfers.seq;
+      this.potions = normalizePotions(data.potions);
+      this.alchemy = normalizeAlchemy(data.alchemy, data.sylladexMeta?.isabela);
       if (data.chestStates) this.chestStates = data.chestStates;
       if (data.defeatedAgents) this.defeatedAgents = data.defeatedAgents;
       this.alertedAgents = data.alertedAgents || [];
@@ -719,6 +842,13 @@ class GameState {
       }
       this.petFollowing = data.petFollowing || false;
       this.petGivenToChloe = data.petGivenToChloe || false;
+      this.petPocket = data.petPocket || null;
+      // Older saves have no flag: Alexis has not talked to Opal yet.
+      this.alexisMetOpalAfterQuest = data.alexisMetOpalAfterQuest === true;
+      // Older saves have no field: nothing is seen yet (map/mapSeen.js).
+      this.seenTiles = decodeSeen(data.seenTiles);
+      // Older saves have no flag; GameState.settleOpalLeft and the quest sync set it when they need it.
+      this.opalLeftAfterPart = data.opalLeftAfterPart === true;
       this.party = data.party && typeof data.party === 'object' ? { ...data.party } : {};
       this.sanitizeParty();
 
@@ -728,6 +858,8 @@ class GameState {
       );
 
       this.migrateItemIds();
+      // The card decks come after migrateItemIds, which edits the inventory lists they follow.
+      this.loadSylladexCards(data);
       this.migrateDefeatedAgents();
 
       // A save from an older layout keeps its progress but not its positions on the map.
@@ -744,10 +876,12 @@ class GameState {
         this.chasingAgents = [];
         this.pendingCombat = null;
         this.mapState = undefined;
+        this.seenTiles = null;
       }
     } catch (e) {
       console.warn('Failed to load game state:', e);
     }
+    this.broadcastGrist();
   }
 
   // True when a saved battle has the player at 0 HP (in the combat snapshot or the character's saved HP).
@@ -758,8 +892,18 @@ class GameState {
   }
 
   // Reset game state
+  // Restarting the game: deletes the save and stops all saving until the page reloads. The game keeps running for
+  // a few frames before the reload and writes the player's position every frame (mapInteractions.js), so without
+  // the lock a save in those frames would put the old position (and floor) back and the restart would not start
+  // at the spawn.
+  wipeSave() {
+    this.saveLocked = true;
+    try { localStorage.removeItem('switchGameState'); } catch (e) { /* storage blocked: nothing to wipe */ }
+  }
+
   reset() {
     this.currentCharacter = 'opal';
+    this.seenTiles = null;
     this.completedDialogues.clear();
     this.unlockedCharacters = new Set(['opal']);
     this.formerSwapPartnerByCharacter = {};
@@ -790,11 +934,20 @@ class GameState {
     this.buildProgress = {
       bridgesBuilt: []
     };
-    this.grist = 50;
+    this.grist = startingGrist();
+    this.gristTransfers = [];
+    this.gristTransferSeq = 0;
+    this.potions = startingPotions();
+    this.alchemy = startingAlchemy();
+    this.startSylladexCards();
+    this.startSylladex();
+    this.floorItems = undefined;
     this.defeatedAgents = [];
     this.party = {};
     this.pendingCombat = null;
     this.switchDialogueShown = {};
+    this.alexisMetOpalAfterQuest = false;
+    this.opalLeftAfterPart = false;
     const fresh = new GameState();
     HISTORY_KEYS.forEach((key) => { this[key] = fresh[key]; });
     this.fraymotifsUsed = {};
@@ -823,6 +976,8 @@ class GameState {
   }
 }
 
+
+Object.assign(GameState.prototype, gristMethods, gristTransferMethods, alchemyMethods, pairDeckMethods, partyTeamMethods, sylladexMethods);
 
 export { CHARACTERS, NPCS, GameState, CHAR_COLORS, CHARACTER_BASE_HP, refreshCharacterColors };
 

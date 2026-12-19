@@ -1,3 +1,4 @@
+// mapQuestData.js: quest chains per character (steps, checks and rewards).
 export const CHARACTER_QUESTS = {
   austine: {
     name: "Austine's Quest",
@@ -83,17 +84,17 @@ export const CHARACTER_QUESTS = {
       },
       {
         id: 'isabela_4',
-        name: 'Obtain a zillian zillium',
-        description: 'Isabela must collect zillian zillium',
+        name: 'Collect a zillion Zillium',
+        description: 'Isabela must collect a zillion Zillium grist',
         characterRequired: 'isabela',
-        checkType: 'item',
-        checkData: { item: 'zillian_zillium' },
+        checkType: 'grist',
+        checkData: { type: 'zillium', amount: 1000000000 },
         unlockPlayable: null
       },
       {
         id: 'isabela_5',
         name: 'Upgrade weapon',
-        description: 'Isabela must upgrade her weapon',
+        description: 'Isabela must alchemize the Axe of Zillyhoo (Axe + Zillium Santa Statue)',
         characterRequired: 'isabela',
         checkType: 'weapon_upgrade',
         checkData: {},
@@ -182,6 +183,9 @@ export const CHARACTER_QUESTS = {
         description: 'Complete the mini game successfully',
         characterRequired: null,
         checkType: 'minigame',
+        // Stored as bullseyes in the last run (0-5 possible). 5 is the mini game's own pass bar (TG.REQUIRED in
+        // map/mapTargetGame.js: 5 bullseyes in 5 shots), so the quest can't be passed by a run the game itself
+        // calls a failure.
         checkData: { score: 5 },
         unlockPlayable: 'nicholas'
       },
@@ -230,11 +234,11 @@ export const CHARACTER_QUESTS = {
       },
       {
         id: 'tyson_3',
-        name: "Complete Opal's quests",
-        description: 'Opal must complete all her quests',
+        name: "Finish Opal's part",
+        description: "Opal must finish her part (her first three steps)",
         characterRequired: 'opal',
-        checkType: 'quest_complete',
-        checkData: { quest: 'opal' },
+        checkType: 'step_done',
+        checkData: { quest: 'opal', step: 'opal_3' },
         unlockPlayable: 'tyson'
       },
       {
@@ -282,11 +286,11 @@ export const CHARACTER_QUESTS = {
       },
       {
         id: 'chloe_3',
-        name: 'Retrieve lost pet',
-        description: 'Find and rescue the lost pet',
+        name: 'Rescue the lost pet',
+        description: 'Free the lost pet on 2F and bring it to Chloe',
         characterRequired: null,
-        checkType: 'item',
-        checkData: { item: 'lost_pet' },
+        checkType: 'pet_delivered',
+        checkData: {},
         unlockPlayable: 'chloe'
       },
       {
@@ -335,27 +339,29 @@ export const CHARACTER_QUESTS = {
       {
         id: 'opal_3',
         name: 'Use all 5 fraymotifs',
-        description: 'Opal must use each of the 5 fraymotifs in battle',
+        description: 'Opal must use each of her 5 fraymotifs in battle (ANTHEM opens the fraymotif menu)',
         characterRequired: 'opal',
         checkType: 'fraymotifs',
         checkData: { count: 5 },
-        unlockPlayable: null
+        unlockPlayable: null,
+        // Opal's part is done here (see GameState.opalPartDone). Shown as a floating message when this step is done.
+        notice: ["Opal's part is done.", 'Talk to another dreamer to switch to them.']
       },
       {
         id: 'opal_4',
-        name: 'Talk again to Austine',
-        description: 'Opal must return to talk to Austine',
-        characterRequired: 'opal',
-        checkType: 'interaction_count',
-        checkData: { character: 'austine', count: 2 },
+        name: 'Switch to another dreamer',
+        description: 'Talk to another dreamer and switch to them',
+        characterRequired: null,
+        checkType: 'switched_away',
+        checkData: {},
         unlockPlayable: null
       },
       {
         id: 'opal_5',
-        name: 'Switch to a new character',
-        description: 'Opal must switch to another character',
-        characterRequired: 'opal',
-        checkType: 'character_switch',
+        name: 'Alexis talks to Opal',
+        description: 'Play as Alexis and talk to Opal so she can be played again',
+        characterRequired: 'alexis',
+        checkType: 'alexis_met_opal',
         checkData: {},
         unlockPlayable: null,
         completes: true

@@ -2,9 +2,8 @@
 import { carryPetThroughStair } from './map/mapPet.js';
 import { carryPartyThroughStair, swapControlTo } from './map/mapParty.js';
 import { GAME_CONSTANTS } from './constants.js';
-
-// Floors above the 2F concourse. Opal can't take their stairs.
-const SPIRE_FLOORS = new Set(['west3', 'west4', 'west5', 'east3', 'east4', 'skia']);
+import { spireStairRefused } from './map/mapSentries.js';
+import { clearTrail } from './map/mapLine.js';
 
 export const gameStairsMethods = {
     // ---- Stairs ----
@@ -25,19 +24,18 @@ export const gameStairsMethods = {
         }
         if (stair === this.refusedStair) return; // still standing on the stair she was refused
         if (this.stairRefusedFor(stair)) {
-            this.refusedStair = stair;
-            this.showFloatingText(cx, player.y - 8, "Opal can't climb the spires.", '#f7e27a');
+            this.refusedStair = stair; // backstop: a sentry (map/mapSentries.js) normally keeps the player off the stair
             return;
         }
         this.startFloorTransition(stair);
     },
 
-    // Opal stays on 1F and 2F: every stair above the concourse refuses her. `characterId` defaults to
-    // the player; party followers are checked with their own id (see carryPartyThroughStair).
+    // The spire stairs refuse, silently, whoever is barred from the spires (a sentry guards the 2F ones): everyone going up
+    // until Opal's quest is complete, then Opal alone until Alexis has talked to her (spireStairRefused in
+    // map/mapSentries.js). `characterId` defaults to the player; party followers are checked with their own id
+    // (see carryPartyThroughStair).
     stairRefusedFor(stair, characterId = this.gameState.currentCharacter) {
-        if (characterId !== 'opal') return false;
-        const spire = (floor) => SPIRE_FLOORS.has(floor);
-        return spire(stair.floor) || spire(stair.to);
+        return spireStairRefused(this.gameState, stair, characterId);
     },
 
     startFloorTransition(stair) {
@@ -66,6 +64,7 @@ export const gameStairsMethods = {
         const dx = arrive.x - partner.x;
         const dy = arrive.y - partner.y;
         const oldPlayer = { x: player.x, y: player.y };
+        clearTrail(this);
 
         player.x = arrive.x;
         player.y = arrive.y;
@@ -75,8 +74,10 @@ export const gameStairsMethods = {
         player.direction = dy > 0 ? 'down' : dy < 0 ? 'up' : dx > 0 ? 'right' : 'left';
 
         if (from) {
-            carryPetThroughStair(this, from, oldPlayer, arrive);
-            carryPartyThroughStair(this, from, oldPlayer, arrive);
+            // Followers placed by this warp (and the player's landing) share one set: no two on one tile.
+            const placed = new Set([`${Math.round(arrive.x / t)},${Math.round(arrive.y / t)}`]);
+            carryPetThroughStair(this, from, oldPlayer, arrive, placed);
+            carryPartyThroughStair(this, from, oldPlayer, arrive, placed);
         }
 
         const currentChar = gameState.getCurrentCharacter();
@@ -85,7 +86,7 @@ export const gameStairsMethods = {
 
         const floor = this.getFloorAt(arrive.x + t / 2, arrive.y + t / 2);
         this.setCurrentFloor(floor);
-        this.floorBanner = { label: floor.label, name: floor.name, t: 0, duration: GAME_CONSTANTS.FLOOR_BANNER_MS };
+        this.floorBanner = { name: floor.name, t: 0, duration: GAME_CONSTANTS.FLOOR_BANNER_MS };
     },
 
     updateFloorBanner(deltaTime) {

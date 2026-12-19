@@ -2,6 +2,7 @@
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 import { repairQuestProgress } from './mapQuestLogic.js';
 import { itemName } from './mapItems.js';
+import { gristType, formatGristAmount } from './mapGrist.js';
 
 export class MapQuests {
     constructor(config) {
@@ -74,6 +75,15 @@ export class MapQuests {
             case 'quest_complete':
                 return this.checkQuestComplete(step.checkData, currentChar);
 
+            case 'step_done':
+                return this.checkStepDone(step.checkData);
+
+            case 'switched_away':
+                return this.checkSwitchedAway();
+
+            case 'alexis_met_opal':
+                return this.checkAlexisMetOpal();
+
             case 'enter_boss_combat':
                 return this.checkEnterBossCombat(step.checkData, currentChar);
 
@@ -100,6 +110,9 @@ export class MapQuests {
 
             case 'weapon_upgrade':
                 return this.checkWeaponUpgrade(step.checkData, currentChar);
+
+            case 'grist':
+                return this.checkGrist(step.checkData);
 
             case 'pet_delivered':
                 return { met: !!this.gameState.petGivenToChloe, reason: this.gameState.petGivenToChloe ? '' : 'Bring the lost pet to Chloe' };
@@ -175,6 +188,24 @@ export class MapQuests {
         return { met, reason: met ? '' : `Complete ${data.quest}'s quest` };
     }
 
+    // Another quest's step is done: the reason names that step.
+    checkStepDone(data) {
+        const met = this.gameState.stepDone(data.quest, data.step);
+        const questData = CHARACTER_QUESTS[data.quest];
+        const stepName = questData?.steps.find(s => s.id === data.step)?.name || data.step;
+        return { met, reason: met ? '' : `Finish ${data.quest}'s step: ${stepName}` };
+    }
+
+    checkSwitchedAway() {
+        const met = this.gameState.settleOpalLeft();
+        return { met, reason: met ? '' : 'Switch to another dreamer' };
+    }
+
+    checkAlexisMetOpal() {
+        const met = this.gameState.alexisMetOpalAfterQuest === true;
+        return { met, reason: met ? '' : 'Play as Alexis and talk to Opal' };
+    }
+
     checkEnterBossCombat(data, character) {
         if (!this.gameState.bossesEntered) this.gameState.bossesEntered = {};
         const entered = data.bosses.some(boss =>
@@ -244,6 +275,13 @@ export class MapQuests {
         if (!this.gameState.weaponUpgrades) this.gameState.weaponUpgrades = {};
         const upgraded = this.gameState.weaponUpgrades[character] === true;
         return { met: upgraded, reason: upgraded ? '' : `Upgrade weapon` };
+    }
+
+    // Holding at least the amount of one grist type across the party (the zillion Zillium for the Axe of Zillyhoo).
+    checkGrist(data) {
+        const met = this.gameState.totalGrist(data.type) >= data.amount;
+        const name = gristType(data.type)?.name || data.type;
+        return { met, reason: met ? '' : `Collect ${formatGristAmount(data.amount)} ${name} grist` };
     }
 
     getQuestProgressText(characterId) {

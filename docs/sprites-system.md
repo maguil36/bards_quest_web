@@ -46,9 +46,9 @@ Value: an object with a `pov` field plus one entry per aspect.
 | `heart` | `HeartQuadrantConfig` | no | Quadrant card suit sprite (heart aspect). `await` is required. Falls back to `defaultPageConfig.heart`. |
 | `mind` | `MindTooltipConfig` | no | Mental state tooltip (mind aspect). Falls back to `defaultPageConfig.mind`. |
 | `hope` | `HopeGodTierConfig` | no | God tier symbol (hope aspect). Falls back to `defaultPageConfig.hope`. |
-| `rage` | `RageSpecibusConfig` | no | Weapon specibus sprite (rage aspect). Falls back to `defaultPageConfig.rage`. |
-| `life` | `LifeHealthConfig` | no | Health bar sprite (life aspect). Falls back to `defaultPageConfig.life`. |
-| `doom` | `DoomInventoryConfig` | no | Inventory/captchalogue sprite (doom aspect). Falls back to `defaultPageConfig.doom`. |
+| `rage` | `RageStrifeConfig` | no | Strife portfolio sprite (rage aspect, `StrifeSprite.astro`; see `docs/sprites-data.md`). Without one the page uses `{ type: 'strife' }`. |
+| `life` | `LifeHealthConfig` | no | Health sprite (life aspect): the game's HEALTH VIAL. On the game page and later pages it shows the game's last HP (localStorage `mspa:switch-health`); earlier pages use this config. Falls back to `defaultPageConfig.life`. |
+| `doom` | `DoomInventoryConfig` | no | The sylladex: captchalogue deck under a fetch modus, or a binary deck under a logic `gate` with `bits` (`SylladexSprite.astro`; live from the game on game pages). Falls back to `defaultPageConfig.doom`, else an empty 8-card deck. |
 | `blood` | `BloodGristConfig` | no | Grist counter sprite (blood aspect). Falls back to `defaultPageConfig.blood`. |
 | `void` | `VoidMetadataConfig` | no | Hidden metadata (void aspect). Not rendered visibly. Falls back to `defaultPageConfig.void`. |
 
@@ -128,6 +128,14 @@ Renders a 72×72 SVG with two `<circle>` elements forming a circular progress ri
 4. If none: sets `container.innerHTML = ''` and returns.
 5. Otherwise renders: `<div class="grist-counter"><div class="grist-list">` with one `<div class="grist-item">` per active grist type, each containing an `<img class="grist-icon">` and `<span class="grist-amount">`.
 6. Calls `initGristCounter(count)` after the next animation frame.
+
+**Amount format:** `formatAmount` (inside the function) shows values under 10,000 with comma separators (`1,600`), then one decimal below 100 (`12.5k`), whole numbers above (`340k`), and `M` from 999,950 (`4.2M`). 1,000,000,000 or more shows `ZILLION`. Amounts longer than 6 characters get the `grist-amount-wide` class (smaller font, in `public/styles/02-base-layout.css` next to `.grist-amount`).
+
+**Live totals on the game page:** MSPALayout passes `() => window.__switchGameGrist` instead of `getCharacterGristAtPage` while `window.__switchGameGrist` is set. So the grist sprite shows the game's totals (all 21 types, zeros hidden). `GameGristBridge.astro` sets this and re-renders the sprite when the theme is `blood`. `updateLeftSprite` is exposed as `window.updateLeftSprite` for this.
+
+#### `SWITCH_GRIST` message
+
+The Switch game (`map/mapGrist.js` `broadcastGrist`) posts `{ type: 'SWITCH_GRIST', grist }` to its parent with targetOrigin = the page origin. `grist` has all 21 names (`Build`, `Amber`, ... `Zillium`) as numbers. `GameGristBridge.astro` accepts it only when `event.origin` equals `window.location.origin` and `type` and `grist` have the right shape. Non-numeric values are dropped and negative values clamp to 0.
 
 ---
 

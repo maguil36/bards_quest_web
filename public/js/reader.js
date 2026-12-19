@@ -9,6 +9,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const overruleTheme = root.getAttribute('data-overrule-theme') === '1';
   const transitionType = root.getAttribute('data-transition') || 'smooth';
 
+  // Options > Remove foul language (cleanLanguage.js): mask swear words in the page text and chat logs.
+  if (window.BQClean) window.BQClean.cleanTree(root);
+
   // Record every page the reader has actually opened (e.g. "2/1"). The Switch
   // game reads this to pick its ending. Lives under the progress: prefix so
   // Options export/reset handle it.

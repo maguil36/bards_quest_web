@@ -13,7 +13,7 @@
  * - 'tooltip': Shows aspect icon with hover tooltip (mind, light aspects)
  * - 'level': Character level/rank indicator (breath aspect)
  * - 'quadrant': Relationship quadrant display (blood aspect)
- * - 'specibus': Weapon type display (rage aspect)
+ * - 'strife': Strife portfolio, drag a weapon onto PRIMARY (rage aspect)
  * - 'inventory': Captchalogue system (doom aspect)
  * - 'health': Health bar (life aspect)
  * - 'emotion': Mood/emotion indicator (heart aspect)
@@ -88,13 +88,13 @@
  *   heart: await createHeartConfig('heart')
  *   heart: await createHeartConfig('diamond', 'Rose')  // With target name
  *
- * ===== RAGE ASPECT (Specibus) =====
- * Strife specibus (weapon type) display from external icons
- * Uses POV character's weapon automatically
+ * ===== RAGE ASPECT (Strife portfolio) =====
+ * The POV character's strife cards (one per weapon kind) and weapons, from characterStrife in src/sprites/rage.ts.
+ * On pages with the Switch game it shows the game's live portfolio instead (GameStrifeBridge.astro).
  *
  * Examples:
- *   rage: createRageConfig()  // Uses POV character's weapon
- *   rage: createRageConfig('Zillyhoo')  // With custom weapon name
+ *   rage: createRageConfig()  // The POV character's portfolio
+ *   rage: createRageConfig([{ kind: 'axe', weapons: [{ id: 'axe', name: 'Axe' }, { id: 'flameAxe', name: 'Flame Axe' }] }], 'flameAxe')
  *
  * ===== DOOM ASPECT (Inventory) =====
  * Inventory/captchalogue system display

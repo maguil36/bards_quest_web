@@ -3,10 +3,12 @@ import BaseLayout from './BaseLayout.astro';
 import { pageConfigs, defaultPageConfig } from '../components/SpriteConfig.astro';
 import { getDefaultTheme } from '../components/ThemeConfig.astro';
 import { getCharacterGristAtPage, gristOrder, gristIconPaths, setPageGrist } from '../sprites/blood';
-import { characterWeapons, rageWeaponPaths } from '../sprites/rage';
+import { characterStrife, kindIconPaths } from '../sprites/rage';
 import { lightCharacterPaths } from '../sprites/light';
 import { getLevelName, getCharacterLevel, characterLevelNames, setCharacterLevel } from '../sprites/breath';
 import SpriteRenderers from '../components/SpriteRenderers.astro';
+import StrifeSprite from '../components/StrifeSprite.astro';
+import SylladexSprite from '../components/SylladexSprite.astro';
 
 const { title = 'Bards Quest', description = 'Portable archives.', canonical, page = 1 } = Astro.props;
 
@@ -25,25 +27,41 @@ for (const [pageNum, pageConfig] of Object.entries(pageConfigs)) {
 }
 
 // Server-side: Import sprite data to pass to client script
-const characterWeaponsData = characterWeapons;
-const rageWeaponPathsData = rageWeaponPaths;
 const lightCharacterPathsData = lightCharacterPaths;
 const characterLevelNamesData = characterLevelNames;
 
 // Get theme config for this page (assuming chapter 1)
 const themeConfig = getDefaultTheme(1, typeof page === 'number' ? page : 1);
 
-const navItems = [
-  { label: 'BARDS QUEST', href: '/' },
-  { label: 'XTWITTER', href: 'https://x.com', external: true },
-  { label: 'NEWS', href: '/news' },
-  { label: 'GITHUB', href: 'https://github.com/maguil36/bards_quest_web', external: true },
-  { label: 'MAP', href: '/map' },
-  { label: 'PATREON', href: 'https://patreon.com', external: true },
-  { label: 'MUSIC', href: '#' },
-  { label: 'OPTIONS', href: '/options' },
-  { label: 'WIKI', href: '#', external: true },  // placeholder link removed actual mspaintadventures wiki link
-  { label: 'CREDITS', href: '#' },
+// Top nav, in colour groups (tone 1 to 5). Groups are separated by a pencil icon, links inside a group by " | ".
+// An item with `dropdown` is a button that opens a small menu of links (see .mspa-nav-drop in the CSS).
+const navGroups = [
+  { tone: 1, items: [
+    { label: 'BARDS QUEST', href: '/' },
+  ] },
+  { tone: 2, items: [
+    { label: 'NEWS', href: '/news' },
+    { label: 'WIKI', href: '#', external: true },  // placeholder link removed actual mspaintadventures wiki link
+    { label: 'OPTIONS', href: '/options' },
+  ] },
+  { tone: 3, items: [
+    { label: 'MAP', href: '/map' },
+    { label: 'LOG', href: '/log' },
+    { label: 'SEARCH', href: '/search' },
+  ] },
+  { tone: 4, items: [
+    { label: 'MUSIC', href: '#' },
+    { label: 'GITHUB', href: 'https://github.com/maguil36/bards_quest_web', external: true },
+  ] },
+  { tone: 5, items: [
+    { label: 'FORUM', dropdown: 'forum', menu: [
+      { label: 'DISCORD', href: '#', external: true },
+      { label: 'XTWITTER', href: 'https://x.com', external: true },
+      { label: 'FORUM', href: '#', external: true },
+    ] },
+    { label: 'PATREON', href: 'https://patreon.com', external: true },
+    { label: 'CREDITS', href: '#' },
+  ] },
 ];
 ---
 <BaseLayout title={title} description={description} canonical={canonical} showHeader={false} showFooter={false} bodyClass="mspa">
@@ -72,20 +90,97 @@ const navItems = [
       }
     })();
   </script>
+  <link rel="stylesheet" href="/games/switch/css/switch-battle-vial.css" slot="head" />
   <slot name="head" slot="head" />
   <main class="wrap">
     <nav class="mspa-nav">
-      {navItems.map((item, i) => (
-        <span class="mspa-nav-item">
-          {i !== 0 && <span class="dot">•</span>}
-          {item.external ? (
-            <a href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>
-          ) : (
-            <a href={item.href}>{item.label}</a>
+      {navGroups.map((group, g) => (
+        <>
+          <span class={`mspa-nav-group tone-${group.tone}`}>
+            {group.items.map((item, i) => (
+              <>
+                {i !== 0 && <span class="sep" aria-hidden="true">|</span>}
+                {item.dropdown ? (
+                  <span class="mspa-nav-drop">
+                    <button type="button" class="mspa-nav-drop-btn" aria-haspopup="true" aria-expanded="false" aria-controls={`mspa-nav-${item.dropdown}`}>
+                      {item.label}<span class="mspa-nav-caret" aria-hidden="true">▾</span>
+                    </button>
+                    <ul class="mspa-nav-drop-menu" role="menu" id={`mspa-nav-${item.dropdown}`}>
+                      {item.menu.map((sub) => (
+                        <li role="none">
+                          {sub.external ? (
+                            <a role="menuitem" href={sub.href} target="_blank" rel="noopener noreferrer">{sub.label}</a>
+                          ) : (
+                            <a role="menuitem" href={sub.href}>{sub.label}</a>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </span>
+                ) : item.external ? (
+                  <a href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>
+                ) : (
+                  <a href={item.href}>{item.label}</a>
+                )}
+              </>
+            ))}
+          </span>
+          {g !== navGroups.length - 1 && (
+            <span class="mspa-nav-pencil" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 12 12" focusable="false">
+                <g transform="rotate(-45 6 6)">
+                  <path d="M0.6 6 L3 3.5 L3 8.5 Z" fill="#e0b97f" />
+                  <path d="M0.6 6 L1.5 5.2 L1.5 6.8 Z" fill="#333333" />
+                  <rect x="3" y="3.5" width="5.5" height="5" fill="#f5b82e" />
+                  <rect x="8.5" y="3.5" width="1.2" height="5" fill="#9a9a9a" />
+                  <rect x="9.7" y="3.5" width="1.8" height="5" rx="0.8" fill="#f07ab0" />
+                </g>
+              </svg>
+            </span>
           )}
-        </span>
+        </>
       ))}
     </nav>
+    <script>
+      // Dropdown in the top nav (FORUM). Hover and focus open it in CSS; this script handles click, Escape, outside clicks and touch.
+      // .is-open = opened by click; .is-closed = closed on purpose, so hover/focus do not reopen it until the pointer re-enters or focus moves in.
+      (function () {
+        const drops = Array.from(document.querySelectorAll('.mspa-nav-drop'));
+        const isShown = (drop) => getComputedStyle(drop.querySelector('.mspa-nav-drop-menu')).display !== 'none';
+        const openDrop = (drop) => {
+          drop.classList.remove('is-closed');
+          drop.classList.add('is-open');
+          drop.querySelector('.mspa-nav-drop-btn').setAttribute('aria-expanded', 'true');
+        };
+        const closeDrop = (drop) => {
+          drop.classList.remove('is-open');
+          drop.classList.add('is-closed');
+          drop.querySelector('.mspa-nav-drop-btn').setAttribute('aria-expanded', 'false');
+        };
+        drops.forEach((drop) => {
+          const btn = drop.querySelector('.mspa-nav-drop-btn');
+          btn.addEventListener('click', () => (drop.classList.contains('is-open') ? closeDrop(drop) : openDrop(drop)));
+          drop.addEventListener('pointerenter', () => drop.classList.remove('is-closed'));
+          drop.addEventListener('focusin', () => drop.classList.remove('is-closed'));
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key !== 'Escape') return;
+          drops.forEach((drop) => {
+            if (!isShown(drop)) return;
+            // Move focus back to the trigger first: focusin clears .is-closed, so closing must come after it.
+            if (drop.contains(document.activeElement)) drop.querySelector('.mspa-nav-drop-btn').focus();
+            closeDrop(drop);
+          });
+        });
+        document.addEventListener('pointerdown', (e) => {
+          drops.forEach((drop) => {
+            if (drop.contains(e.target) || !drop.classList.contains('is-open')) return;
+            drop.classList.remove('is-open');
+            drop.querySelector('.mspa-nav-drop-btn').setAttribute('aria-expanded', 'false');
+          });
+        });
+      })();
+    </script>
 
     <section class="mspa-card">
       <div class="panel">
@@ -103,16 +198,19 @@ const navItems = [
   </main>
 
   <SpriteRenderers />
+  <StrifeSprite />
+  <SylladexSprite />
 
-  <script define:vars={{ pageConfigs: JSON.stringify(pageConfigs), defaultPageConfig: JSON.stringify(defaultPageConfig), currentPage: page, themeConfig: JSON.stringify(themeConfig), gristOrderData: JSON.stringify(gristOrder), gristIconPathsData: JSON.stringify(gristIconPaths), characterWeaponsData: JSON.stringify(characterWeapons), rageWeaponPathsData: JSON.stringify(rageWeaponPaths), lightCharacterPathsData: JSON.stringify(lightCharacterPaths), characterLevelNamesData: JSON.stringify(characterLevelNamesData) }}>
+  <script define:vars={{ pageConfigs: JSON.stringify(pageConfigs), defaultPageConfig: JSON.stringify(defaultPageConfig), currentPage: page, themeConfig: JSON.stringify(themeConfig), gristOrderData: JSON.stringify(gristOrder), gristIconPathsData: JSON.stringify(gristIconPaths), characterStrifeData: JSON.stringify(characterStrife), kindIconPathsData: JSON.stringify(kindIconPaths), lightCharacterPathsData: JSON.stringify(lightCharacterPaths), characterLevelNamesData: JSON.stringify(characterLevelNamesData) }}>
+    window.__mspaCurrentPage = currentPage;
     const parsedPageConfigs = JSON.parse(pageConfigs);
     const parsedDefaultConfig = JSON.parse(defaultPageConfig);
     const configs = parsedPageConfigs[currentPage] || parsedDefaultConfig || {};
     const pageThemeConfig = themeConfig ? JSON.parse(themeConfig) : null;
     const gristOrder = JSON.parse(gristOrderData);
     const gristIconPaths = JSON.parse(gristIconPathsData);
-    const characterWeapons = JSON.parse(characterWeaponsData);
-    const rageWeaponPaths = JSON.parse(rageWeaponPathsData);
+    const characterStrife = JSON.parse(characterStrifeData);
+    const kindIconPaths = JSON.parse(kindIconPathsData);
     const lightCharacterPaths = JSON.parse(lightCharacterPathsData);
     const characterLevelNames = JSON.parse(characterLevelNamesData);
 
@@ -121,7 +219,7 @@ const navItems = [
       return names[level - 1] || `Level ${level}`;
     }
 
-    const { renderClockSprite, renderStaticSprite, renderBreathSprite, renderGodTierSprite, renderHealthBarSprite, renderGristSprite } = window.SpriteRenderers;
+    const { renderClockSprite, renderStaticSprite, renderBreathSprite, renderGodTierSprite, renderHealthBarSprite, renderGristSprite, renderStrifeSprite, renderSylladexSprite } = window.SpriteRenderers;
 
     console.log('Current page:', currentPage);
     console.log('Loaded configs:', configs);
@@ -226,10 +324,34 @@ const navItems = [
 
     let voidMessageLogged = false;
 
+    // The HP the player last had in the Switch game (SWITCH_HEALTH, GameStrifeBridge.astro), or null.
+    function getGameHealth() {
+      var h = window.__switchGameHealth;
+      if (!h) {
+        try { h = JSON.parse(localStorage.getItem('mspa:switch-health') || 'null'); } catch (e) { h = null; }
+      }
+      return h && typeof h.hp === 'number' && typeof h.maxHp === 'number' && h.maxHp > 0 ? h : null;
+    }
+
     async function updateLeftSprite() {
       const theme = document.documentElement.getAttribute('data-theme') || 'space';
       let config = configs[theme];
       const pov = configs.pov || 'alexis';
+
+      // Life: the game page and every page after it show the game's HP; earlier pages keep their own life config.
+      if (theme === 'life') {
+        const gameHealth = getGameHealth();
+        if (gameHealth && currentPage >= (Number(gameHealth.page) || 0)) {
+          config = {
+            type: 'healthbar',
+            currentHealth: gameHealth.hp,
+            maxHealth: gameHealth.maxHp,
+            showNumbers: true,
+            color: gameHealth.color,
+            name: gameHealth.name
+          };
+        }
+      }
       const container = document.getElementById('left-sprite-container');
 
       console.log('Current theme:', theme);
@@ -249,6 +371,10 @@ const navItems = [
             pov: pov
           };
           console.log('Created default breath config with remembered level:', level);
+        } else if (theme === 'rage') {
+          config = { type: 'strife' };
+        } else if (theme === 'doom') {
+          config = { type: 'inventory', items: [], maxSlots: 8 };
         } else {
           console.log('No config found for theme:', theme);
           container.innerHTML = '';
@@ -791,12 +917,17 @@ const navItems = [
 
           counter.style.cursor = 'pointer';
         };
-        renderGristSprite(container, config, pov, gristOrder, gristIconPaths, setPageGrist, getCharacterGristAtPage, initGristCounter);
+        renderGristSprite(container, config, pov, gristOrder, gristIconPaths, setPageGrist, window.__switchGameGrist ? () => window.__switchGameGrist : getCharacterGristAtPage, initGristCounter);
+      } else if (config.type === 'strife') {
+        renderStrifeSprite(container, config, pov, characterStrife, kindIconPaths);
+      } else if (config.type === 'inventory') {
+        renderSylladexSprite(container, config);
       } else if (config.type === 'hidden') {
         container.innerHTML = '';
       }
     }
 
+    window.updateLeftSprite = updateLeftSprite;
     updateLeftSprite();
 
     window.addEventListener('theme-changed', () => {

@@ -1,0 +1,132 @@
+/* Touch controls (touchControls.js) and the stage room they leave (stageFit.js). Everything here is scoped to html.sw-touch,
+   so a desktop page is not affected. Panel sizes match stageFit.js: portrait panel 190px, landscape columns 150px. */
+
+html.sw-touch { overscroll-behavior: none; }
+html.sw-touch body { touch-action: manipulation; }
+
+/* The stage's window (#gameContainer) gives the controls their room. */
+html.sw-touch.sw-portrait #gameContainer { bottom: calc(190px + env(safe-area-inset-bottom, 0px)); }
+html.sw-touch.sw-landscape #gameContainer {
+   left: calc(150px + env(safe-area-inset-left, 0px));
+   right: calc(150px + env(safe-area-inset-right, 0px));
+}
+
+/* The layer: covers the window, passes taps through, only the controls take them. */
+html.sw-touch #touchControls {
+   position: fixed;
+   inset: 0;
+   z-index: 2000;
+   pointer-events: none;
+   touch-action: none;
+   user-select: none;
+   -webkit-user-select: none;
+   -webkit-touch-callout: none;
+   -webkit-tap-highlight-color: transparent;
+}
+html.sw-touch.sw-portrait #touchControls {
+   inset: auto 0 0 0;
+   height: calc(190px + env(safe-area-inset-bottom, 0px));
+}
+
+.sw-touch-btn {
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   margin: 0;
+   padding: 0;
+   font: 700 12px/1 var(--sw-font, sans-serif);
+   color: #fff;
+   background: rgba(20, 20, 28, 0.72);
+   border: 2px solid #d8d0ea;
+   box-sizing: border-box;
+   cursor: pointer;
+   pointer-events: auto;
+   touch-action: none;
+   user-select: none;
+   -webkit-user-select: none;
+   -webkit-touch-callout: none;
+   -webkit-tap-highlight-color: transparent;
+}
+.sw-touch-btn.is-down { background: rgba(120, 100, 170, 0.92); }
+.sw-touch-btn[hidden] { display: none; }
+
+/* Pills: Stats, Quests, Switch, Alchemy, Run (and Back to comic). Portrait: one row across the top. Landscape: the
+   right column, two to a row. */
+.sw-touch-pills {
+   position: absolute;
+   top: 4px;
+   left: 0;
+   right: 0;
+   display: flex;
+   flex-wrap: wrap;
+   justify-content: center;
+   gap: 4px;
+   padding: 0 6px;
+   pointer-events: none;
+}
+.sw-touch-pill {
+   height: 30px;
+   padding: 0 9px;
+   border-radius: 15px;
+   font-size: 10px;
+   white-space: nowrap;
+}
+.sw-touch-pill.is-on { background: var(--sw-purple, #6a4c9c); border-color: #fff; }
+html.sw-touch.sw-landscape .sw-touch-pills {
+   top: 8px;
+   left: auto;
+   right: calc(env(safe-area-inset-right, 0px));
+   width: 150px;
+   padding: 0 4px;
+}
+
+/* D-pad: 3x3 grid, arrows in the outer cells. */
+.sw-touch-pad {
+   position: absolute;
+   left: 10px;
+   bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+   width: 144px;
+   height: 144px;
+   display: grid;
+   grid-template-columns: 46px 46px 46px;
+   grid-template-rows: 46px 46px 46px;
+   gap: 3px;
+   pointer-events: auto;
+   touch-action: none;
+}
+html.sw-touch.sw-landscape .sw-touch-pad {
+   left: calc(3px + env(safe-area-inset-left, 0px));
+   bottom: 24px;
+}
+.sw-touch-arrow {
+   display: flex;
+   align-items: center;
+   justify-content: center;
+   font-size: 14px;
+   color: #fff;
+   background: rgba(20, 20, 28, 0.72);
+   border: 2px solid #d8d0ea;
+   border-radius: 8px;
+   box-sizing: border-box;
+   user-select: none;
+   -webkit-user-select: none;
+   -webkit-tap-highlight-color: transparent;
+}
+.sw-touch-arrow.is-down { background: rgba(120, 100, 170, 0.92); }
+.sw-touch-up { grid-column: 2; grid-row: 1; }
+.sw-touch-left { grid-column: 1; grid-row: 2; }
+.sw-touch-right { grid-column: 3; grid-row: 2; }
+.sw-touch-down { grid-column: 2; grid-row: 3; }
+
+/* Action buttons: B beside A, bottom right. */
+.sw-touch-actions {
+   position: absolute;
+   right: 12px;
+   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+   display: flex;
+   align-items: flex-end;
+   gap: 10px;
+}
+html.sw-touch.sw-landscape .sw-touch-actions { bottom: 24px; }
+.sw-touch-a { width: 64px; height: 64px; border-radius: 50%; font-size: 20px; }
+.sw-touch-b { width: 52px; height: 52px; border-radius: 50%; font-size: 16px; }

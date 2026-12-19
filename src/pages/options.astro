@@ -92,6 +92,30 @@ const canonical = Astro.site ? new URL('/options', Astro.site).toString() : unde
       </div>
     </div>
 
+    <!-- Remove foul language -->
+    <div class="opt-row" id="opt-row-clean">
+      <div class="opt-label"></div>
+      <div class="opt-control">
+        <div class="check-line">
+          <input id="opt-clean-language" type="checkbox" />
+          <label for="opt-clean-language" class="opt-title">Remove foul language</label>
+        </div>
+        <div class="opt-desc">Swear words in the comic and in the game are blanked out (f***).</div>
+      </div>
+    </div>
+
+    <!-- Add extra foul language (shown instead of the row above while the Rage theme is chosen) -->
+    <div class="opt-row hidden" id="opt-row-extra">
+      <div class="opt-label"></div>
+      <div class="opt-control">
+        <div class="check-line">
+          <input id="opt-extra-foul" type="checkbox" />
+          <label for="opt-extra-foul" class="opt-title">Add extra foul language</label>
+        </div>
+        <div class="opt-desc">Swear words get added to the comic and the game. Only while the Rage theme is chosen.</div>
+      </div>
+    </div>
+
     <!-- High contrast text colors -->
     <div class="opt-row">
       <div class="opt-label"></div>
