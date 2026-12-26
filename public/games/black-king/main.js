@@ -109,12 +109,14 @@ async function boot() {
   const debugFlags = { hitboxes: false };
 
   const pauseBtn = document.getElementById('pause-btn');
+  const startBtn = document.getElementById('start-btn');
 
   function setPaused(flag) {
     paused = !!flag;
     pauseBtn.textContent = paused ? 'Resume' : 'Pause';
     if (hud) hud.setPaused(paused);
-    if (!paused) last = performance.now();
+    if (!paused) { last = performance.now(); startBtn.hidden = true; }
+    if (audio && audio.setPaused) audio.setPaused(paused);
   }
 
   // Pause press: pause during play, resume when paused (except a late press from a lost pointer lock).
@@ -343,6 +345,12 @@ async function boot() {
   window.addEventListener('resize', () => view.resize(window.innerWidth, window.innerHeight));
   view.resize(window.innerWidth, window.innerHeight);
   if (hud) hud.setProjector(projectPoint);
+  // Inside the comic page the fight waits for a click, so nothing hits her while the reader is still reading.
+  if (window.parent !== window && !params.get('scene')) {
+    paused = true;
+    startBtn.hidden = false;
+    startBtn.addEventListener('click', () => { setPaused(false); if (input) input.requestLock(); });
+  }
   if (debug && mods.debug && mods.debug.createDebug) mods.debug.createDebug(game);
   if (debug && !(mods.debug && mods.debug.createDebug)) console.warn('[black-king] debug panel module is missing');
 

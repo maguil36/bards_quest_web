@@ -1,10 +1,13 @@
-// waves.js: the demo's pawn waves. Each wave is a list of { type, count }.
+// waves.js: the demo's waves. Each wave is a list of { type, count }. Each new enemy type arrives on its own first.
 export const WAVES = [
   [{ type: 'pawn', count: 3 }],
   [{ type: 'pawn', count: 5 }],
   [{ type: 'pawn', count: 8 }],
-  [{ type: 'pawn', count: 10 }],
-  [{ type: 'pawn', count: 12 }]
+  [{ type: 'shieldPawn', count: 2 }, { type: 'pawn', count: 4 }],
+  [{ type: 'rangedPawn', count: 2 }, { type: 'pawn', count: 5 }],
+  [{ type: 'rook', count: 1 }, { type: 'pawn', count: 5 }],
+  [{ type: 'bishop', count: 1 }, { type: 'shieldPawn', count: 2 }, { type: 'pawn', count: 5 }],
+  [{ type: 'rook', count: 1 }, { type: 'bishop', count: 1 }, { type: 'shieldPawn', count: 2 }, { type: 'rangedPawn', count: 2 }, { type: 'pawn', count: 6 }]
 ];
 
 export const WAVE_TIMING = {

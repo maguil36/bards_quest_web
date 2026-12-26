@@ -10,9 +10,18 @@ import { v } from '../sim/vec.js';
 const total = (wave) => wave.reduce((s, g) => s + g.count, 0);
 const killAll = (w) => { for (const e of w.enemies) e.hp = 0; };
 
-test('the waves are 3, 5, 8, 10 and 12 pawns', () => {
-  eq(JSON.stringify(WAVES.map(total)), JSON.stringify([3, 5, 8, 10, 12]));
-  ok(WAVES.every((wave) => wave.every((g) => g.type === 'pawn')), 'all pawns');
+const LAST = WAVES.length;
+test('the first three waves are 3, 5 and 8 pawns; every enemy type appears later, at most one new type a wave', () => {
+  eq(JSON.stringify(WAVES.slice(0, 3).map(total)), JSON.stringify([3, 5, 8]));
+  const seen = new Set();
+  WAVES.forEach((wave, i) => {
+    const fresh = wave.filter((g) => !seen.has(g.type));
+    ok(fresh.length <= 1, `wave ${i + 1} brings one new type at most`);
+    if (i < 3) ok(wave.every((g) => g.type === 'pawn'), `wave ${i + 1} is all pawns`);
+    ok(total(wave) <= WAVE_TIMING.maxActive, `wave ${i + 1} fits on the field`);
+    for (const g of wave) seen.add(g.type);
+  });
+  eq([...seen].sort().join(), 'bishop,pawn,rangedPawn,rook,shieldPawn');
 });
 
 test('demo starts wave 1 with 3 pawns', () => {
@@ -51,7 +60,7 @@ test('the first spawn of a wave is at least 12 m from her', () => {
 });
 
 test('never more than 12 pawns alive at once, the rest wait in the queue', () => {
-  const w = createWorld({ seed: 4, scenario: 'wave-5' });
+  const w = createWorld({ seed: 4, scenario: `wave-${LAST}` });
   for (let i = 0; i < 5; i++) w.wave.queue.push('pawn');
   let most = 0;
   run(w, 20, (i, world) => {
@@ -65,12 +74,12 @@ test('never more than 12 pawns alive at once, the rest wait in the queue', () =>
 });
 
 test('after the last wave is cleared: gameWon, and nothing else spawns', () => {
-  const w = createWorld({ seed: 6, scenario: 'wave-5' });
+  const w = createWorld({ seed: 6, scenario: `wave-${LAST}` });
   run(w, 6);
   eq(w.enemies.length, 12, 'all 12 spawned');
   killAll(w);
   const events = run(w, 0.1);
-  ok(events.some((x) => x.type === 'waveClear' && x.n === 5), 'waveClear 5');
+  ok(events.some((x) => x.type === 'waveClear' && x.n === LAST), 'waveClear of the last wave');
   ok(events.some((x) => x.type === 'gameWon'), 'gameWon');
   const later = run(w, 10);
   eq(later.filter((x) => x.type === 'waveStart').length, 0, 'no more waves');
@@ -93,8 +102,8 @@ test('after her death the wave restarts 2.5 s later with full health', () => {
 test('startWave rejects a wave that does not exist', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   let threw = false;
-  try { startWave(w, 6); } catch (err) { threw = err.message.includes('6'); }
-  ok(threw, 'throws for wave 6');
+  try { startWave(w, LAST + 1); } catch (err) { threw = err.message.includes(String(LAST + 1)); }
+  ok(threw, 'throws past the last wave');
 });
 
 test('an unknown scenario throws an error that lists the names', () => {

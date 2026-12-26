@@ -1,6 +1,6 @@
 # Fight the Black King: game spec
 
-Status: **in progress on branch `black-king`.** A 3D third-person hack and slash played as Alexis on Skaia. Feel target: Bayonetta, Devil May Cry and Metal Gear Rising. This demo is a series of pawn waves; the map, its encounters and the Black King come later.
+Status: **in progress on branch `black-king`.** A 3D third-person hack and slash played as Alexis on Skaia. Feel target: Bayonetta, Devil May Cry and Metal Gear Rising. This demo is eight waves of enemies on comic page 1-15; the map, its encounters and the Black King come later.
 
 All numbers here are starting values. They live in `data/`, and the user tunes them. "Default" marks a choice the user has not made explicitly.
 
@@ -115,7 +115,7 @@ Halo grunt behavior comes from **morale** (0 to 100):
 - Antagonized pawns ignore morale.
 - Pawns cannot reach her on walls or ceilings: they scatter, take cover and regroup.
 
-Demo waves start with 3, 5 and 8 sword pawns, then mix in the enemies below. No more than 12 are active at once.
+Demo waves start with 3, 5 and 8 sword pawns, then mix in the enemies below: shield pawns (wave 4), ranged pawns (5), a rook (6), a bishop (7) and all of them (8). The list is `data/waves.js`. No more than 12 are active at once. In the comic page the fight waits for a click (`#start-btn`).
 
 ### Other enemies (after the pawn feels right; stick figures too)
 

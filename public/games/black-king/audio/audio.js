@@ -202,6 +202,11 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     stopMusic,
     playSfx,
     // Starts loading every sound now, so the first hit is not late.
+    // Holds all sound while the game is paused.
+    setPaused(on) {
+      if (ctx && ctx.state !== 'closed') (on ? ctx.suspend() : ctx.resume()).catch(() => {});
+      if (music) { if (on) music.pause(); else Promise.resolve(music.play()).catch(() => {}); }
+    },
     preload() { for (const n of SFX_NAMES) loadBuffer(n); },
     get unlocked() { return unlocked; },
     get voices() { return voices.length; },

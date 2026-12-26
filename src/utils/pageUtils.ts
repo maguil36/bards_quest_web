@@ -93,13 +93,13 @@ export function getGameConfig(chapter: any, page: number): GameConfig | null {
       height: 600,
     },
 
-    // Example additional game entry (commented out)
-    // '1-15': {
-    //   gameType: 'puzzle-game',
-    //   seed: 123,
-    //   width: 600,
-    //   height: 400,
-    // },
+    // Chapter 1, Page 15 - Fight the Black King
+    '1-15': {
+      gameType: 'black-king',
+      seed: 15,
+      width: 960,
+      height: 600,
+    },
   };
 
   const chapterId = typeof chapter?.id === 'number' ? chapter.id : null;

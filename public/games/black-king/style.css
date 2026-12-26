@@ -99,3 +99,22 @@ html, body {
   padding: 24px;
   justify-content: flex-start;
 }
+
+/* Start screen inside the comic page: the whole view is one button. */
+.overlay.start {
+  width: 100%;
+  border: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.overlay.start strong {
+  font-size: 34px;
+  text-shadow: 0 0 12px #201830, 0 2px 0 #201830;
+}
+
+.overlay.start span {
+  max-width: 30em;
+  font-size: 14px;
+  line-height: 1.5;
+}

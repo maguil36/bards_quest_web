@@ -2,7 +2,7 @@
 // applyScenario(world, name) sets up the world in place. Unknown names throw an Error that lists them all.
 import { TUNING } from '../data/tuning.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
-import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP } from '../data/waves.js';
+import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP, WAVES } from '../data/waves.js';
 import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
 import { startMotif, arm, beginEnding } from './motifs/index.js';
@@ -31,7 +31,7 @@ function completeCrescendo(w) {
 }
 
 export const SCENARIOS = {
-  demo: plain('All five pawn waves in order, then gameWon.', (w) => startWave(w, 1)),
+  demo: plain('All waves in order, then gameWon.', (w) => startWave(w, 1)),
   sandbox: plain('One pawn six metres in front of her. No waves.', (w) => { spawnEnemy(w, 'pawn', v(0, 0, -SCENARIO_GROUP.distance)); }),
   empty: plain('Empty arena. Nothing spawns.', () => {}),
   gravity: plain('She starts 6 m up in an empty arena, to test falling and landing.', (w) => { w.player.pos = v(0, 6, 0); }),
@@ -125,7 +125,7 @@ export const SCENARIOS = {
   })
 };
 
-for (let n = 1; n <= 5; n++) {
+for (let n = 1; n <= WAVES.length; n++) {
   SCENARIOS[`wave-${n}`] = plain(`Wave ${n} only. Clearing it does not start the next wave.`, (w) => { startWave(w, n); w.wave.single = true; });
 }
 
