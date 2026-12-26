@@ -2,7 +2,6 @@
 // at the goal the next Abuse press becomes a whip Abuse on every enemy in the radius (the mass Abuse). Pawns die at
 // the end, a rook or bishop loses half its health (or dies if broken). Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md section 7.
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
-import { ABUSES } from '../../data/abuses.js';
 import { TUNING } from '../../data/tuning.js';
 import { v, dist } from '../vec.js';
 import { setState } from '../player.js';
@@ -38,7 +37,6 @@ function reward(world, e) {
 function startMass(world, m, targets) {
   const p = world.player;
   disarm(world);
-  const clip = world.rng.pick(ABUSES.whip);
   m.data.held = targets.map((e) => e.id);
   for (const e of targets) {
     e.state = 'abused';
@@ -55,7 +53,7 @@ function startMass(world, m, targets) {
   p.motifHold = m.id;
   setState(p, 'abuse');
   world.stats.abuses++;
-  emit(world, 'abuseStart', { enemyId: null, clip: clip.clip, duration: F.abuseTime });
+  emit(world, 'abuseStart', { enemyId: null, clip: 'motif_carousel', duration: F.abuseTime });
   beginEnding(world, F.abuseTime);
 }
 

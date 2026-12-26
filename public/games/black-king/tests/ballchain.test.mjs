@@ -37,7 +37,7 @@ test('the ball and chain abuses are paired clips with the same name, duration an
     const c = CLIPS[a.clip];
     ok(c && isPair(c), `${a.clip} is a pair`);
     eq(c.duration, a.duration, `${a.clip} duration`);
-    eq(JSON.stringify(c.hits), JSON.stringify(a.hits), `${a.clip} hits`);
+    eq(JSON.stringify(c.hits), JSON.stringify(a.hits.map((t) => t / a.duration)), `${a.clip} hits`);
     ok(c.attacker.keys.length > 2 && c.victim.keys.length > 2, `${a.clip} has keys`);
   }
 });

@@ -351,7 +351,7 @@ test('every ranged move has a clip and the abuse pairs match data/abuses.js', ()
       const pair = clips[a.clip];
       ok(pair, `${id} missing pair ${a.clip}`);
       eq(pair.duration, a.duration, `${a.clip} duration`);
-      eq(JSON.stringify(pair.hits), JSON.stringify(a.hits), `${a.clip} hits`);
+      eq(JSON.stringify(pair.hits), JSON.stringify(a.hits.map((t) => t / a.duration)), `${a.clip} hits`);
     }
   }
   ok(BOW_CLIPS.bow_H1 && RPG_CLIPS.rpg_H1, 'named clips exist');

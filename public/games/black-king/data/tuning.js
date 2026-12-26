@@ -27,7 +27,10 @@ export const TUNING = {
   },
   ninja: { speed: 1.9, accel: 1.5, turnRate: 30, arc: 240 },
   dodge: { time: 0.35, speed: 16, perfectWindow: 0.18, counterTime: 1, recover: 0.15 },
-  abuse: { brokenAt: 0.2, range: 3, heal: 3, rage: 12, antagonizedFactor: 2 },
+  // loops: how often mashing may repeat the middle of an Abuse. loopRage: Rage for each repeat. motifRate: how much faster
+  // an Abuse plays while a fraymotif counts down. overkill: the number on the screen, for show.
+  abuse: { brokenAt: 0.2, range: 3, heal: 3, rage: 12, antagonizedFactor: 2, loops: 4, loopRage: 1, motifRate: 1.6, lastHitstop: 0.12,
+    overkill: { hit: 180, grow: 0.35, mash: 37, last: 2400, lastPerLoop: 0.6 } },
   rage: {
     max: 100, damageMax: 1.5, attackSpeedMax: 1.3, swapSpeedMax: 2, idleBefore: 6, idleDrain: 1,
     invincibleDrain: 15, healPerSecond: 50, healPerRage: 0.5

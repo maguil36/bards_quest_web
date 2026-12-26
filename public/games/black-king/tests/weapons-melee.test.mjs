@@ -59,8 +59,8 @@ test('each weapon has three abuses, each a pair whose duration and hit times mat
       ok(clip && isPair(clip), `${a.clip} is a pair`);
       eq(clip.duration, a.duration, `${a.clip} duration`);
       eq(clip.hits.length, a.hits.length, `${a.clip} hit count`);
-      a.hits.forEach((t, i) => near(clip.hits[i], t, 1e-9, `${a.clip} hit ${i}`));
-      ok(a.hits.every((t, i) => t > 0 && t < 1 && (i === 0 || t > a.hits[i - 1])), `${a.clip} hits ascending in (0,1)`);
+      a.hits.forEach((t, i) => near(clip.hits[i], t / a.duration, 1e-9, `${a.clip} hit ${i}`));
+      ok(a.hits.every((t, i) => t > 0 && t < a.duration && (i === 0 || t > a.hits[i - 1])), `${a.clip} hits ascending in the clip`);
       ok(clip.attacker && clip.victim && clip.offset.length === 3, `${a.clip} has both rigs and an offset`);
     }
   }

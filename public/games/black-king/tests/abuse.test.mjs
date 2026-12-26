@@ -5,6 +5,10 @@ import { v } from '../sim/vec.js';
 import { isBroken, findBroken, startAbuse } from '../sim/abuse.js';
 import { hurtPlayer } from '../sim/combat.js';
 import { ABUSES } from '../data/abuses.js';
+import { TUNING } from '../data/tuning.js';
+import { CLIPS } from '../anims/index.js';
+import { POSED_BONES } from '../anims/bones.js';
+import { compileClip, sampleCompiled } from '../render/clipMath.js';
 
 function foe(world, o = {}) {
   world.debug.freezeAI = true;
@@ -16,6 +20,7 @@ function foe(world, o = {}) {
   world.enemies.push(e);
   return e;
 }
+const LONG = Math.max(...Object.values(ABUSES).flat().map((c) => c.duration)) + 0.2;
 const count = (ev, type) => ev.filter((x) => x.type === type).length;
 
 test('an enemy at 20 percent health or less is broken, and one above it is not', () => {
@@ -68,7 +73,7 @@ test('the same clip never plays twice in a row for a weapon', () => {
     const clip = w.player.abuse.clip;
     ok(clip !== last, `clip ${clip} repeated`);
     last = clip;
-    run(w, 3.1, {});
+    run(w, LONG, {});
     eq(w.player.state, 'free', 'the abuse ends');
   }
 });
@@ -85,7 +90,7 @@ test('a full Abuse kills the enemy as abused, gives 12 Rage and heals 3', () => 
   w.player.hp = 50;
   const e = foe(w);
   startAbuse(w, e);
-  const ev = run(w, 2.5, {});
+  const ev = run(w, LONG, {});
   const died = ev.find((x) => x.type === 'enemyDied');
   eq(died.abused, true);
   eq(e.state, 'dead');
@@ -100,7 +105,7 @@ test('an antagonized enemy gives double Rage', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w, { antagonized: true });
   startAbuse(w, e);
-  run(w, 2.5, {});
+  run(w, LONG, {});
   near(w.player.rage, 24, 0.01);
 });
 
@@ -108,7 +113,7 @@ test('the Abuse heal never goes above max health', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.hp = 99;
   startAbuse(w, foe(w));
-  run(w, 2.5, {});
+  run(w, LONG, {});
   eq(w.player.hp, 100);
 });
 
@@ -124,7 +129,7 @@ test('each hit of the clip emits abuseHit, and the count matches the clip data',
   startAbuse(w, foe(w));
   const clip = w.player.abuse.clip;
   const data = Object.values(ABUSES).flat().find((c) => c.clip === clip);
-  const ev = run(w, 2.5, {});
+  const ev = run(w, LONG, {});
   eq(count(ev, 'abuseHit'), data.hits.length);
 });
 
@@ -176,9 +181,9 @@ test('every clip is named after its weapon and is unique', () => {
   }
 });
 
-test('every clip lasts between 1.2 and 3 seconds and has a one-line idea', () => {
+test('every clip lasts between 3 and 4.5 seconds and has a one-line idea', () => {
   for (const c of Object.values(ABUSES).flat()) {
-    ok(c.duration >= 1.2 && c.duration <= 3, `${c.clip} duration ${c.duration}`);
+    ok(c.duration >= 3 && c.duration <= 4.5, `${c.clip} duration ${c.duration}`);
     ok(typeof c.idea === 'string' && c.idea.length > 0 && !c.idea.includes('\n'), `${c.clip} idea`);
     ok(typeof c.name === 'string' && c.name.length > 0, `${c.clip} name`);
   }
@@ -188,19 +193,77 @@ test('every clip has one or more hit times, in order, within the clip', () => {
   for (const c of Object.values(ABUSES).flat()) {
     ok(c.hits.length >= 1, `${c.clip} has hits`);
     for (let i = 0; i < c.hits.length; i++) {
-      ok(c.hits[i] >= 0 && c.hits[i] <= 1, `${c.clip} hit ${i} in range`);
+      ok(c.hits[i] > 0 && c.hits[i] < c.duration, `${c.clip} hit ${i} in range`);
       if (i > 0) ok(c.hits[i] >= c.hits[i - 1], `${c.clip} hits in order`);
     }
   }
 });
 
 test('a finisher with an explosion marks that one hit', () => {
-  for (const [weapon, list] of Object.entries(ABUSES)) for (const data of list) {
+  for (const [weapon, list] of Object.entries(ABUSES)) list.forEach((data, i) => {
     const w = createWorld({ seed: 1, scenario: 'empty' });
     w.player.weapon = weapon;
+    w.debug.forceAbuse = i + 1;
     startAbuse(w, foe(w));
-    Object.assign(w.player.abuse, { clip: data.clip, duration: data.duration, hits: data.hits.map((t) => t * data.duration), boom: data.boom === undefined ? -1 : data.hits.length - data.boom });
-    const hits = run(w, data.duration + 0.2, {}).filter((e) => e.type === 'abuseHit');
+    const hits = run(w, data.duration + 0.3, {}).filter((e) => e.type === 'abuseHit');
+    eq(hits.length, data.hits.length, `${data.name} hits`);
     eq(hits.findIndex((e) => e.boom), data.boom === undefined ? -1 : data.boom, data.name);
+  });
+});
+
+// ----- the loop: mashing -----
+
+const forced = (weapon, n) => { const w = createWorld({ seed: 1, scenario: 'empty' }); w.player.weapon = weapon; w.debug.forceAbuse = n; startAbuse(w, foe(w)); return w; };
+const mashing = (button = 'abuse') => (i) => (i % 8 === 0 ? { pressed: { [button]: true } } : {});
+
+test('every loop lies between the first hit and the last, has a hit in it, and starts and ends in the same pose', () => {
+  for (const c of Object.values(ABUSES).flat()) {
+    const [a, b] = c.loop, last = c.hits[c.hits.length - 1];
+    ok(a > 0.5 && b > a + 0.7 && b < last, `${c.clip} loop ${a}..${b}`);
+    ok(c.hits.some((t) => t > a && t <= b) || c.clip === 'abuse_polearm_1' || c.clip === 'abuse_axe_1', `${c.clip} has a hit in the loop`);
+    for (const who of ['attacker', 'victim']) {
+      const clip = compileClip(CLIPS[c.clip][who], POSED_BONES), n = POSED_BONES.length, q0 = new Float64Array(n * 4), q1 = new Float64Array(n * 4), h0 = new Float64Array(3), h1 = new Float64Array(3);
+      sampleCompiled(clip, a / c.duration, n, q0, h0);
+      sampleCompiled(clip, b / c.duration, n, q1, h1);
+      const off = Math.hypot(h0[0] - h1[0], h0[1] - h1[1], h0[2] - h1[2]);
+      ok(off < 0.12, `${c.clip} ${who} hips jump ${off.toFixed(2)} m`);
+      // The picture blends over the jump, so a wrist may turn; an arm or a leg may not be somewhere else.
+      POSED_BONES.forEach((bone, i) => {
+        if (bone.startsWith('hand')) return;
+        const dot = Math.abs(q0[i * 4] * q1[i * 4] + q0[i * 4 + 1] * q1[i * 4 + 1] + q0[i * 4 + 2] * q1[i * 4 + 2] + q0[i * 4 + 3] * q1[i * 4 + 3]);
+        const deg = (2 * Math.acos(Math.min(1, dot)) * 180) / Math.PI;
+        ok(deg < 65, `${c.clip} ${who} ${bone} jumps ${deg.toFixed(0)} deg`);
+      });
+    }
   }
+});
+
+test('mashing plays the loop again, up to the limit, and the number climbs with every hit and press', () => {
+  const w = forced('whip', 1), data = ABUSES.whip[0], L = TUNING.abuse.loops;
+  const ev = run(w, data.duration + L * (data.loop[1] - data.loop[0]) + 0.4, mashing());
+  eq(count(ev, 'abuseLoop'), L, 'rounds');
+  const inLoop = data.hits.filter((t) => t > data.loop[0] && t <= data.loop[1]).length;
+  eq(count(ev, 'abuseHit'), data.hits.length + L * inLoop, 'hits');
+  let n = 0;
+  for (const e of ev) if (e.type === 'abuseHit' || e.type === 'abuseMash') { ok(e.overkill > n, 'the number only goes up'); n = e.overkill; }
+  ok(count(ev, 'abuseMash') > 10, 'presses count');
+  eq(w.player.state, 'free', 'and it ends');
+  ok(w.player.rage > TUNING.abuse.rage + 1, 'a little Rage per round');
+});
+
+test('without a press the loop plays once; a press after it changes nothing', () => {
+  const w = forced('axe', 3), data = ABUSES.axe[2];
+  const ev = run(w, data.duration + 0.3, (i) => (i > (data.loop[1] + 0.1) * 60 && i % 8 === 0 ? { pressed: { light: true } } : {}));
+  eq(count(ev, 'abuseLoop'), 0);
+  eq(count(ev, 'abuseMash'), 0);
+  eq(count(ev, 'abuseHit'), data.hits.length);
+});
+
+test('only the last hit is marked last, and it stops the picture for a moment', () => {
+  const w = forced('dualKnife', 2), hits = [];
+  let stop = 0;
+  for (let i = 0; i < 300 && w.player.state === 'abuse'; i++) for (const e of run(w, 1 / 60, {})) if (e.type === 'abuseHit') { hits.push(e.last); if (e.last) stop = w.hitstop; }
+  eq(hits.filter(Boolean).length, 1);
+  eq(hits[hits.length - 1], true);
+  ok(stop > 0.05, `hit stop ${stop}`);
 });

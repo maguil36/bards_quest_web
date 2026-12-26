@@ -660,7 +660,7 @@ function updateRope(rig, dt, anim) {
 
 // ---- the bow's string and the arrow on it ----
 // A clip's `nock` lists the [from, to] times when the right hand holds the string. Then the string bends to the hand
-// and an arrow lies on it. Outside those times the string snaps back and hums for a moment.
+// and an arrow lies on it ([from, to, true]: the string alone, no arrow). Outside those times the string snaps back and hums for a moment.
 const STRING_TIP = [-0.24 * (1 - Math.cos(Math.PI * 0.42)), 0.68 * Math.sin(Math.PI * 0.42)];
 function makeString(rig, hold) {
   const mat = new THREE.MeshBasicMaterial({ color: 0xf4efe2 });
@@ -686,7 +686,7 @@ function stretch(mesh, y, to) {
 }
 function updateString(rig, st, dt, anim) {
   const clip = anim && (anim.track || anim.current), t = anim ? anim.trackT ?? anim.t : 0;
-  const held = !!clip && !!clip.nock && clip.nock.some((r) => t >= r[0] && t <= r[1]);
+  const span = clip && clip.nock && clip.nock.find((r) => t >= r[0] && t <= r[1]), held = !!span;
   if (held) {
     rig.root.updateMatrixWorld(true);
     rig.bones['weapon.R'].getWorldPosition(st.nock);
@@ -700,7 +700,7 @@ function updateString(rig, st, dt, anim) {
   st.held = held;
   stretch(st.top, STRING_TIP[1], st.nock);
   stretch(st.low, -STRING_TIP[1], st.nock);
-  st.arrow.visible = held;
+  st.arrow.visible = held && !span[2];
   if (held) {
     st.arrow.position.copy(st.nock);
     _s.set(-st.nock.x, 0.03 - st.nock.y, -st.nock.z).normalize();

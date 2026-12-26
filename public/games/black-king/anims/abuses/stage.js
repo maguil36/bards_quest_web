@@ -3,6 +3,7 @@
 // from her), so both halves are written on one stage. toVictim / toHer change space; S is a pawn's size next to hers.
 import { choreo as cycle, BASE } from '../choreo.js';
 import { pointAt } from '../fk.js';
+import { ABUSES } from '../../data/abuses.js';
 
 export const GAP = 1.1;
 const S = 0.94;
@@ -20,6 +21,10 @@ export const FLAT = { flip: -88, Y: -0.72, hy: 0.9, lean: 0, head: 0, side: 0, r
 export const PRONE = { ...FLAT, flip: 88, Y: -0.72, el: 20, el2: 20 };
 export const HANDS_KNEES = { flip: 82, Y: -0.4, hy: 0.9, lean: 0, head: -30, feet: [[0.14, 0.47, 0.4], [-0.14, 0.47, 0.4]], az: -18, el: 2, ext: 0.52, az2: 18, el2: 2, ext2: 0.52 };
 export const CURL = { feet: 'ball', lean: 54, head: 30, hy: 0.9, Y: -0.56, az: -14, el: -30, ext: 0.4, az2: 14, el2: -30, ext2: 0.4 };
+
+// Upright on its knees. Sitting on the floor with its legs out.
+export const KNEEL = { hy: 0.5, lean: 4, head: 0, side: 0, flip: 0, roll: 0, Y: 0, feet: [[0.16, 0.09, -0.4], [-0.16, 0.09, -0.4]] };
+export const SIT = { hy: 0.17, lean: -6, head: 0, side: 0, flip: 0, roll: 0, Y: 0, feet: [[0.17, 0.08, 0.74], [-0.17, 0.08, 0.74]] };
 
 const place = (f) => {
   const { X, Y, Z, ...rest } = f;
@@ -61,3 +66,21 @@ export const tie = (fn, t0, t1, n = 40) => Array.from({ length: n + 1 }, (_, i) 
 export const pts = (list) => list.map(([t, x, y, z]) => ({ t, ball: [x, y, z] }));
 
 export const pair = (duration, hits, attacker, victimClip) => ({ duration, attacker, victim: victimClip, offset: [0, 0, GAP], hits });
+
+// One Abuse, written in seconds. The length, the hits and the loop come from data/abuses.js.
+// her / it: keys [seconds, pose] of Alexis and the victim (order does not matter). grab, ride, prop: as in choreo.js, with
+// from / to / soft in seconds. balls: (rope) => [...]: the whip's end or the ball, from rope.pts and rope.tie.
+// The pose of both at the start of the loop must be the pose at its end: `again(keys, loop)` copies it.
+export function scene(weapon, n, kit, make) {
+  const D = ABUSES[weapon][n - 1], u = D.duration, S = {};
+  const sort = (keys) => keys.map(([t, k]) => [t / u, k]).sort((a, b) => a[0] - b[0]);
+  const span = (g) => ({ ...g, from: g.from / u, to: g.to / u, soft: (g.soft ?? 0.12) / u });
+  const rope = { pts: (list) => pts(list.map(([t, ...p]) => [t / u, ...p])), tie: (fn, t0, t1, m) => tie(fn, t0 / u, t1 / u, m) };
+  const d = make(S, D);
+  S.it = victim(u, sort(d.it), { samples: Math.round(u * 24), ...(d.ride ? { ride: span(d.ride) } : {}), ...(d.prop ? { prop: [].concat(d.prop).map((p) => ({ ...p, from: p.from / u, to: p.to / u })) } : {}), ...(d.sinks ? { sinks: true } : {}) });
+  S.her = choreo(kit, u, sort(d.her), {
+    samples: Math.round(u * 26), taut: !!d.balls && weapon === 'whip', ...(d.grab ? { grab: d.grab.map(span) } : {}), ...(d.herRide ? { ride: span(d.herRide) } : {}),
+    ...(d.balls ? { balls: () => d.balls(rope) } : {}), ...(d.nock ? { nock: d.nock.map(([a, b, bare]) => [a / u, b / u, !!bare]) } : {}), ...(d.empty !== undefined ? { empty: d.empty / u } : {})
+  });
+  return pair(u, D.hits.map((t) => t / u), S.her, S.it);
+}

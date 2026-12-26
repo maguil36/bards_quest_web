@@ -1,30 +1,44 @@
-// abuses/ballAndChain.js: weight jokes. A tent peg, a plus-one, and a good look at the sky.
+// abuses/ballAndChain.js: a tent peg, its toes, and a bouncy castle. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
 import { curve } from '../choreo.js';
-import { choreo, victim, pair, on, toVictim, FLAT, FLAIL, LIMP, PINNED } from './stage.js';
-const K = KITS.ballAndChain, D = Math.PI / 180;
-const track = (list, n = 90) => { const c = [1, 2, 3].map((i) => curve(list.map((p) => [p[0], p[i]]))), a = list[0][0], b = list[list.length - 1][0]; return Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return { t, ball: c.map((f) => f(t)) }; }); };
+import { scene, FLAT, PINNED, LIMP, FLAIL } from './stage.js';
+const K = KITS.ballAndChain;
+// The ball's way through [seconds, x, y, z] points as one smooth curve.
+const track = (list, n = 110) => (rope) => { const c = [1, 2, 3].map((i) => curve(list.map((p) => [p[0], p[i]]))), a = list[0][0], b = list[list.length - 1][0]; return rope.pts(Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [t, ...c.map((f) => f(t))]; })); };
 
-// 1. Tent Peg: three blows, and it is a little shorter after each.
-const v1 = victim(2.8, [[0.1, { head: -20, lean: 0 }], [0.25, { head: -30 }], [0.285, { ...PINNED, head: 10, hy: 0.9, Y: -0.42, lean: 0 }], [0.33, { side: 6 }], [0.4, { side: -4 }], [0.51, { Y: -0.42 }], [0.535, { Y: -0.84, side: 0 }], [0.6, { side: 5 }], [0.77, { Y: -0.84, side: 0, head: -20 }], [0.795, { Y: -1.24, head: 10 }], [0.9, { limp: 14 }]], { sinks: true });
-const lift = { az: 0, el: 96, ext: 0.5, wz: 0, we: 20, lean: -26, hy: 0.95, yaw: 0, feet: 'square' }, drop = { az: 0, el: -14, ext: 0.48, wz: 0, we: 10, lean: 34, hy: 0.68, feet: 'deepL' };
-const a1 = choreo(K, 2.8, [[0.1, { az: -80, el: -30, ext: 0.44, wz: -20, we: 0, lean: 20, hy: 0.68, yaw: -20 }], [0.2, lift], [0.28, drop], [0.35, { ...drop, hy: 0.74 }], [0.46, lift], [0.53, { ...drop, hy: 0.6 }], [0.6, { ...drop, hy: 0.7 }], [0.72, { ...lift, hy: 1.2, feet: 'tuck' }], [0.79, { ...drop, hy: 0.5, lean: 48, feet: 'wide' }], [0.9, { ...drop, hy: 0.7, lean: 14 }]],
-  { samples: 64, balls: track([[0.02, -0.6, 0.6, 0.8], [0.12, -0.8, 1.8, -1.4], [0.21, 0, 4, 0.2], [0.285, 0, 1.46, 1.1], [0.36, 0, 1.5, 1.1], [0.47, 0, 4.2, 0.4], [0.535, 0, 1.06, 1.1], [0.61, 0, 1.1, 1.1], [0.73, 0, 5, 0.6], [0.795, 0, 0.68, 1.1], [0.96, 0, 0.66, 1.1]]) });
+// 1. Tent Peg: bonk. It wriggles back up a little, so she does it again.
+const LIFT = { az: 0, el: 96, ext: 0.5, wz: 0, we: 20, lean: -22, hy: 0.94, yaw: 0, side: 0, feet: 'square', head: 0 }, DROP = { az: 0, el: -14, ext: 0.48, wz: 0, we: 10, lean: 34, hy: 0.68, feet: 'deepL' };
+const peg = scene('ballAndChain', 1, K, () => ({
+  it: [[0.3, { head: -24, lean: 0 }], [0.48, { head: -34 }], [0.56, { ...PINNED, head: 12, hy: 0.9, Y: -0.4, lean: 0 }], [0.7, { side: 8 }], [0.85, { side: -8 }], [1, { side: 0, Y: -0.4, head: -10 }], [1.36, { side: 0, Y: -0.4, head: -30 }], [1.41, { Y: -0.74, head: 14 }], [1.52, { side: 10, Y: -0.68 }], [1.62, { side: -10, Y: -0.56 }], [1.72, { side: 8, Y: -0.46 }], [1.8, { side: 0, Y: -0.4, head: -10 }],
+    [2.15, { head: -30, Y: -0.4 }], [2.21, { Y: -0.9, head: 14 }], [2.35, { side: 6 }], [2.5, { side: -4 }], [2.62, { side: 0, head: 0 }], [2.8, { headYaw: 0, head: -20 }], [3, { head: -34, Y: -0.9 }], [3.06, { Y: -1.26, head: 12 }], [3.4, { limp: 14 }]],
+  her: [[0.28, { az: -80, el: -30, ext: 0.44, wz: -20, we: 0, lean: 20, hy: 0.68, yaw: -20 }], [0.42, LIFT], [0.55, DROP], [0.75, { ...DROP, hy: 0.74 }], [1, { ...DROP, hy: 0.78, el: 0, lean: 16, head: 14 }], [1.24, LIFT], [1.4, { ...DROP, hy: 0.6, lean: 40 }], [1.56, { ...DROP, hy: 0.66 }], [1.8, { ...DROP, hy: 0.78, el: 0, lean: 16, head: 14 }],
+    [2.04, LIFT], [2.2, { ...DROP, hy: 0.56, lean: 44 }], [2.4, { ...DROP, hy: 0.7, lean: 20 }], [2.6, { az: -20, el: -20, lean: 40, hy: 0.6, head: 10, side: 6, feet: 'lungeL' }], [2.86, { ...LIFT, hy: 1.24, feet: 'tuck', lean: -30 }], [3.05, { ...DROP, hy: 0.46, lean: 50, feet: 'wide' }], [3.3, { ...DROP, hy: 0.6 }], [3.65, { az: -30, el: -20, hy: 0.86, lean: 0, feet: 'square', side: 5 }]],
+  balls: track([[0.06, -0.6, 0.6, 0.8], [0.28, -0.8, 1.7, -1.4], [0.44, 0, 3.9, 0.2], [0.56, 0, 1.38, 1.1], [0.75, 0, 1.4, 1.1], [1, 0.1, 1.42, 1.06], [1.24, 0, 3.9, 0.2], [1.41, 0, 1.05, 1.1], [1.55, 0, 1.13, 1.1], [1.8, 0.1, 1.42, 1.06], [2.04, 0, 4, 0.3], [2.21, 0, 0.89, 1.1], [2.45, 0, 0.89, 1.1], [2.62, -0.7, 0.4, 0.8], [2.86, 0, 4.7, 0.4], [3.06, 0, 0.52, 1.1], [3.5, 0, 0.5, 1.1], [3.94, -0.3, 0.4, 0.9]]),
+  sinks: true
+}));
 
-// 2. Plus One: chained to the ball, taken for a spin, and sent wherever the ball is going.
-const ang = (t) => 1080 * Math.pow(Math.max(0, Math.min(1, (t - 0.34) / 0.42)), 1.5);
-const orbit = (t) => { const a = ang(t) * D, r = 1.1 + 1.1 * Math.min(1, Math.max(0, (t - 0.34) / 0.16)); return [Math.sin(a) * r, 1.15 + 0.35 * Math.min(1, Math.max(0, (t - 0.36) / 0.2)), Math.cos(a) * r]; };
-const v2 = victim(2.6, [[0.12, { lean: 0 }], [0.22, { ...PINNED, hy: 0.88 }], [0.34, { turn: 0, flip: 0, lean: 6 }], [0.42, { flip: -50, feet: 'hang' }], ...Array.from({ length: 13 }, (_, i) => { const t = 0.44 + i * 0.0265; return [t, { turn: ang(t), flip: -84 }]; }), [0.79, { turn: 1080, flip: -84, Z: 4, Y: 0.6 }], [0.9, { Z: 14, Y: 1.8, flip: -300, ...FLAIL }], [0.98, { ...FLAT, Z: 20, flip: -448 }]],
-  { ride: { bone: 'foot.L', at: (t) => toVictim(orbit(t)), from: 0.4, to: 0.76, soft: 0.04 }, prop: { id: 'chain', from: 0.2, to: 0.98 } });
-const a2 = choreo(K, 2.6, [[0.08, { az: -100, el: 10, ext: 0.46, wz: -20, we: 0, lean: 0 }], [0.16, { az: 20, el: 6, ext: 0.52, wz: 0, lean: 10, feet: 'lungeL' }], [0.3, { az: -10, el: 0, ext: 0.4, lean: -10, feet: 'wide', yaw: 0 }], [0.36, { az: 0, el: 6, ext: 0.52, wz: 0, we: 0, lean: -18, hy: 0.76, turn: 0 }],
-  ...Array.from({ length: 13 }, (_, i) => { const t = 0.38 + i * 0.0315; return [t, { turn: ang(t), feet: i % 2 ? 'crossL' : 'crossR' }]; }), [0.79, { turn: 1080, az: 10, el: 20, ext: 0.54, lean: 14, hz: 0.1, feet: 'deepL' }], [0.9, { az: 20, el: 30, lean: -4, head: -8, hz: 0, feet: 'square' }]],
-{ samples: 80, balls: () => [...Array.from({ length: 19 }, (_, i) => { const u = i / 18, a = u * 720 * D, r = 1.3 - 0.95 * u; return { t: 0.1 + u * 0.22, ball: [Math.sin(a) * r, 1.3 - 0.4 * u, 1.1 + Math.cos(a) * r] }; }), ...Array.from({ length: 41 }, (_, i) => { const t = 0.34 + i * 0.0105; return { t, ball: orbit(t) }; }), { t: 0.8, ball: [0, 1.9, 4.6] }, { t: 0.84, ball: [0, 2.2, 7] }, { t: 0.93, ball: [0, 0.3, 6.4] }] });
+// 2. Mind Your Toes: left, right, left, right. So it watches its feet, which is the wrong place to look.
+const HOPL = { feet: [[0.26, 0.56, 0.34], [-0.14, 0.07, 0]], az: 20, el: -40, az2: 30, el2: -34, ext: 0.48, ext2: 0.44, lean: 22, head: 10, Y: 0.14, side: -6 };
+const HOPR = { feet: [[0.14, 0.07, 0], [-0.26, 0.56, 0.34]], az: -30, el: -34, az2: -20, el2: -40, ext: 0.44, ext2: 0.48, lean: 22, head: 10, Y: 0.14, side: 6 };
+const dip = (x, up) => ({ az: x * 26, el: up ? 36 : -20, ext: up ? 0.42 : 0.52, wz: 0, we: up ? 30 : -10, lean: up ? -4 : 26, hy: up ? 0.88 : 0.72, yaw: x * 12, side: 0, feet: 'wide' });
+const toes = scene('ballAndChain', 2, K, () => ({
+  it: [[0.4, { lean: 0 }], [0.55, { ...HOPL, Y: 0 }], [0.66, { Y: 0.2 }], [0.8, { ...HOPL, Y: 0 }], [0.92, { Y: 0.12 }], [1.04, { feet: 'square', lean: 14, Y: 0, side: 0 }], [1.14, HOPR], [1.28, { Y: 0 }], [1.4, { Y: 0.12 }], [1.54, { feet: 'square', lean: 14, Y: 0, side: 0 }], [1.64, HOPL], [1.8, { ...HOPL, Y: 0 }],
+    [2, { feet: 'wide', side: 0, lean: 34, head: 26, hy: 0.76, ...LIMP }], [2.2, { headYaw: 24, X: -0.06 }], [2.45, { headYaw: -24, X: 0.06 }], [2.7, { headYaw: 0, X: 0 }], [2.88, { head: 10, lean: 20 }], [2.98, { head: -34, lean: 0 }], [3.05, { hy: 0.4, lean: 30, head: 30, ...FLAIL }], [3.2, { flip: -40, lean: 0, hy: 0.7, Y: -0.14 }], [3.4, { ...FLAT, Z: 1.3 }]],
+  her: [[0.3, dip(-1, true)], [0.54, dip(-0.6, false)], [0.8, { ...dip(0, true), el: 20 }], [0.94, dip(0.3, true)], [1.05, dip(0.6, false)], [1.28, { ...dip(0, true), el: 24 }], [1.42, dip(-0.3, true)], [1.55, dip(-0.6, false)], [1.8, { ...dip(0, true), el: 20 }],
+    [2.05, { az: -110, el: -10, ext: 0.46, wz: -20, we: 0, lean: 6, hy: 0.8, yaw: -20, feet: 'lungeL' }], [2.3, { az: -180, el: 20, wz: -30, hy: 0.76 }], [2.55, { az: -250, el: 30, wz: -30, yaw: 10 }], [2.82, { az: -360, el: 86, wz: 0, we: 20, lean: -20, hy: 0.98, yaw: 0, feet: 'square' }], [3.04, { az: -360, el: -16, ext: 0.5, we: 0, lean: 40, hy: 0.6, feet: 'deepL' }], [3.25, { hy: 0.66 }], [3.6, { az: -394, el: -30, ext: 0.36, wz: 20, we: 24, lean: -4, hy: 0.88, feet: 'square', side: 6 }]],
+  balls: track([[0.06, -0.6, 0.4, 0.8], [0.3, -0.5, 2.2, 0.5], [0.55, -0.22, 0.34, 1.0], [0.68, -0.14, 0.44, 0.9], [0.8, 0, 1.3, 0.85], [0.92, 0.16, 1.5, 0.85], [1.05, 0.22, 0.34, 1.0], [1.16, 0.14, 0.44, 0.9], [1.28, 0, 1.3, 0.85], [1.42, -0.16, 1.5, 0.85], [1.55, -0.22, 0.34, 1.0], [1.67, -0.14, 0.44, 0.9], [1.8, 0, 1.3, 0.85],
+    [2.05, -1.6, 1, 0.5], [2.3, -0.6, 1.5, -2], [2.55, 1.9, 1.8, -0.7], [2.82, 0.2, 4.2, 0.3], [3.05, 0, 1.0, 1.1], [3.2, 0, 0.32, 0.8], [3.6, -0.2, 0.3, 0.75], [4, -0.4, 0.3, 0.7]])
+}));
 
-// 3. Look Up: she throws the ball away, tidies herself, moves it one step to the left, and points.
-const v3 = victim(3, [[0.1, { lean: 0 }], [0.2, { head: 0, headYaw: 30 }], [0.34, { headYaw: 0, limp: 14 }], [0.42, { X: 0, lean: 10 }], [0.5, { X: 0.3, Z: 1.15, lean: 0, hy: 0.9, feet: 'together' }], [0.62, { head: 0, limp: 0 }], [0.7, { head: -60, lean: -10 }], [0.755, { az: -20, el: 70, az2: 20, el2: 70 }], [0.775, { ...FLAT, X: 0.3, Z: 1.5, Y: -0.78, ...LIMP }], [0.8, { feet: [[0.3, 0.3, 0.5], [-0.3, 0.3, 0.5]] }], [0.9, { feet: FLAT.feet }]]);
-const a3 = choreo({ ...K, mode: 'one', guard: { ...K.guard, az2: 50, el2: -50, ext2: 0.4 } }, 3, [[0.08, { az: -60, el: -60, ext: 0.46, lean: 26, hy: 0.6, yaw: 0, feet: 'wide' }], [0.15, { az: 0, el: 92, ext: 0.52, we: 0, wz: 0, lean: -16, hy: 1.0, feet: 'hang' }], [0.24, { az: -50, el: -40, ext: 0.4, lean: 0, hy: 0.86, side: 0, feet: 'square', az2: 30, el2: -20, ext2: 0.34 }],
-  [0.3, { az2: 10, el2: -26 }], [0.34, { az2: 30, el2: -18 }], [0.42, { az2: 0, el2: 6, ext2: 0.56, lean: 12, feet: 'lungeL' }], [0.5, { az2: 24, el2: 6, side: -8 }], [0.58, { az2: 40, el2: -20, ext2: 0.36, lean: -6, side: 0, feet: 'readyR' }], [0.66, { az2: 20, el2: 78, ext2: 0.54, head: 0, side: 6 }], [0.76, { az2: 20, el2: 80 }], [0.79, { hy: 0.8, az2: 60, el2: 0, lean: -10 }], [0.9, { az2: 70, el2: -40, ext2: 0.3, side: 8, hy: 0.88 }]],
-{ samples: 72, grab: [{ part: 'hand.L', at: on(() => v3, 'chest', [0.12, 0.06, -0.14]), from: 0.42, to: 0.5, soft: 0.04 }],
-  balls: track([[0.02, -0.6, 0.4, 0.8], [0.09, -0.5, 0.5, -0.5], [0.16, 0, 4.2, 0.6], [0.24, 0.2, 7.2, 1.2], [0.7, 0.3, 7.3, 1.2], [0.775, 0.3, 0.52, 1.2], [0.81, 0.3, 0.72, 1.2], [0.84, 0.3, 0.52, 1.2], [0.98, 0.3, 0.52, 1.2]]) });
+// 3. Bouncy Castle: on its belly, three times for luck. For the last one she brings the ball.
+const LAND = { py: 0.22, pz: 1.32, hy: 0.62, lean: 24, feet: 'square', head: 10 }, AIR = { py: 1, pz: 1.3, hy: 0.92, lean: 0, feet: 'ball', head: 16 };
+const FOLD = { lean: 44, head: 16, Y: -0.76, feet: [[0.2, 0.66, 0.6], [-0.2, 0.66, 0.6]], az: -40, el: 40, az2: 40, el2: 40 }, REST = { ...FLAT, Z: 1.35 };
+const castle = scene('ballAndChain', 3, K, () => ({
+  it: [[0.36, { lean: 0 }], [0.5, { lean: 30, ...FLAIL, Z: 1.2, feet: 'split' }], [0.72, REST], [1.15, { ...REST, head: 24 }], [1.24, FOLD], [1.42, REST], [1.56, { ...REST, head: 24 }], [1.64, FOLD], [1.82, REST], [1.96, { ...REST, head: 24 }], [2.04, FOLD], [2.24, REST],
+    [2.6, { head: 34 }], [2.85, { head: 20, az: -30, el: 60, az2: 30, el2: 60 }], [3.1, { head: 20 }], [3.17, { ...FOLD, lean: 60, Y: -0.8, feet: [[0.2, 0.9, 0.5], [-0.2, 0.9, 0.5]], ...FLAIL }], [3.5, REST]],
+  her: [[0.28, { feet: 'stompR', lean: -14, hy: 0.88, az: -60, el: -30 }], [0.5, { feet: 'kickR', lean: -14 }], [0.7, { feet: 'square', lean: 24, hy: 0.62, py: 0, pz: 0, head: 0 }], [0.95, { ...AIR, py: 1.1, pz: 0.8, az: -30, el: 0, ext: 0.4, wz: 0, we: 0 }], [1.2, { ...LAND, az: -40, el: -20, ext: 0.4 }], [1.4, { ...AIR, el: 10 }], [1.6, { ...LAND, el: -20 }], [1.8, { ...AIR, el: 10 }], [2, { ...LAND, az: -40, el: -20, ext: 0.4 }],
+    [2.24, { hy: 0.56, lean: 30 }], [2.5, { py: 1.1, pz: 1.3, hy: 0.94, feet: 'ball', lean: 0, az: -20, el: 40 }], [2.82, { py: 2.1, az: 0, el: 96, ext: 0.5, we: 20, lean: -26, feet: 'tuck' }], [3, { py: 1.5, el: 40, we: 0, lean: 10 }], [3.15, { py: 0.3, pz: 0.72, hy: 0.5, lean: 50, az: 0, el: -20, ext: 0.5, we: 0, feet: 'wide' }], [3.3, { py: 0, pz: 0.5, hy: 0.6 }], [3.55, { py: 0.3, pz: 0.2, hy: 0.9, lean: 10, az: -20 }], [3.72, { py: 0, pz: 0, hy: 0.84, lean: -4, feet: 'square', head: 0, az: -34, el: -30, ext: 0.36, wz: 20, we: 24, side: 6 }]],
+  balls: track([[0.06, -0.6, 0.3, 0.8], [0.7, -0.7, 0.3, 0.7], [1.2, -0.8, 0.3, 0.8], [2, -0.8, 0.3, 0.8], [2.3, -0.8, 0.4, 0.8], [2.55, -0.9, 2.6, 0.2], [2.84, 0, 5, 0.5], [3.02, 0, 3.4, 1.4], [3.15, 0, 0.62, 1.36], [3.3, 0, 0.66, 1.36], [3.45, 0, 0.62, 1.36], [3.6, -0.1, 0.8, 1.1], [3.8, -0.4, 0.3, 0.8], [4, -0.5, 0.3, 0.8]])
+}));
 
-export const ABUSES_BALL_AND_CHAIN = { abuse_ballAndChain_1: pair(2.8, [0.285, 0.535, 0.795], a1, v1), abuse_ballAndChain_2: pair(2.6, [0.3, 0.55, 0.78], a2, v2), abuse_ballAndChain_3: pair(3, [0.775], a3, v3) };
+export const ABUSES_BALL_AND_CHAIN = { abuse_ballAndChain_1: peg, abuse_ballAndChain_2: toes, abuse_ballAndChain_3: castle };

@@ -1,40 +1,42 @@
-// abuses.js: the Abuse pools, 3 clips per weapon. `hits` are times as a fraction (0..1) of the clip, in order.
-// `boom`: which of the hits (0-based) is an explosion, for the picture, the camera and the sound. It does no damage.
-// The clip name is the animation key in anims/abuses/. Adding one means adding an entry here and a clip file.
+// abuses.js: the Abuse pools, 3 per weapon. No magic and no props out of nowhere: hands, boots and the weapon she holds.
+// Each has three parts: she gets hold of it, she makes a fool of it (`loop`: this stretch plays again for as long as the
+// player mashes, up to TUNING.abuse.loops times), and an overkill finish. All times are seconds.
+// `hits` in order; `boom`: which of them (0-based) is an explosion for the picture, the camera and the sound.
+// The clip name is the animation key in anims/abuses/, which reads its times from here.
 export const ABUSES = {
   whip: [
-    { clip: 'abuse_whip_1', name: 'Lash Carousel', duration: 2.4, hits: [0.2, 0.42, 0.62, 0.86], idea: 'Ropes an ankle, swings it round over her head twice, and slams it down.' },
-    { clip: 'abuse_whip_2', name: 'Walkies', duration: 2.4, hits: [0.32, 0.6, 0.74, 0.92], idea: 'Leashes its neck, pulls it down on all fours, stands on its back and smacks it.' },
-    { clip: 'abuse_whip_3', name: 'Spinning Top', duration: 2.8, hits: [0.16, 0.38, 0.87], idea: 'Winds the whip round it, pulls, lets it spin, and pushes it over with one finger.' }
+    { clip: 'abuse_whip_1', name: 'Giddy Up', duration: 4.2, loop: [1.4, 2.2], hits: [0.6, 1.6, 2, 2.85, 3.62], idea: 'Reins round its neck, down on all fours, and she rides it. Then she jumps off and takes the reins with her.' },
+    { clip: 'abuse_whip_2', name: 'Bad Dog', duration: 3.9, loop: [1.2, 2], hits: [0.55, 1.4, 1.8, 2.95, 3.3], idea: 'On the leash and on its knees. A slap from the left, a slap from the right, and a pull into her boot.' },
+    { clip: 'abuse_whip_3', name: 'Spinning Top', duration: 4, loop: [1.3, 2.1], hits: [0.45, 1.05, 1.5, 1.9, 3.35], idea: 'Winds it up, sets it spinning, keeps it going with the whip, and pushes it over with one finger.' }
   ],
   polearm: [
-    { clip: 'abuse_polearm_1', name: 'Catapult', duration: 2.6, hits: [0.33, 0.74], idea: 'Digs under its feet, heaves it into the sky, and holds the pole up for the way down.' },
-    { clip: 'abuse_polearm_2', name: 'Flag Day', duration: 2.4, hits: [0.17, 0.78], idea: 'Runs it through, waves it over her head like a flag, and flicks it off the end.' },
-    { clip: 'abuse_polearm_3', name: 'Spring Cleaning', duration: 2.4, hits: [0.18, 0.48, 0.63, 0.82], idea: 'Sweeps it off its feet, then beats it like a rug.' }
+    { clip: 'abuse_polearm_1', name: 'Skipping Rope', duration: 4.2, loop: [0.9, 1.9], hits: [0.35, 2.35, 3.35], idea: 'Sweeps the pole under its feet and back. It has to jump, and jump, and then it does not jump.' },
+    { clip: 'abuse_polearm_2', name: 'Drum Major', duration: 4, loop: [1.2, 2], hits: [0.55, 1.4, 1.8, 3.2], idea: 'Hooks it on the pole and twirls it like a baton. Up it goes, and the floor catches it.' },
+    { clip: 'abuse_polearm_3', name: 'Spring Cleaning', duration: 4.2, loop: [1.4, 2.2], hits: [0.5, 1.6, 2, 3.05], idea: 'Off its feet, then she mops the floor with it, and sweeps it out.' }
   ],
   dualKnife: [
-    { clip: 'abuse_dualKnife_1', name: 'Already Dead', duration: 2.6, hits: [0.1, 0.17, 0.24, 0.31, 0.38, 0.45, 0.855], idea: 'A dozen stabs. She turns her back and puts the blades together. Then it falls.' },
-    { clip: 'abuse_dualKnife_2', name: 'Backstab Ballet', duration: 2.4, hits: [0.44, 0.6, 0.93], idea: 'Slides through its legs, stabs it back to back without looking, and leaps home over its head.' },
-    { clip: 'abuse_dualKnife_3', name: 'Piggyback', duration: 2.6, hits: [0.42, 0.55, 0.68], idea: 'Sits on its shoulders while it runs about, and does not stop stabbing.' }
+    { clip: 'abuse_dualKnife_1', name: 'Haircut', duration: 4, loop: [1.1, 1.9], hits: [0.45, 1.3, 1.7, 3.1], idea: 'Sits it down, trims it all round, shows it the back in the blade, and sends it out of the chair.' },
+    { clip: 'abuse_dualKnife_2', name: 'Hold Still', duration: 4, loop: [1.2, 2], hits: [0.5, 1.4, 1.6, 1.8, 3.1], idea: 'Flat on its back with her boot on it. She stabs the floor all round its head. Then she stops missing.' },
+    { clip: 'abuse_dualKnife_3', name: 'Piggyback', duration: 4.1, loop: [1.2, 2.2], hits: [0.7, 1.45, 1.95, 3.15], idea: 'Rides on its shoulders, steers it by the ears, and throws it with her legs.' }
   ],
   rpg: [
-    { clip: 'abuse_rpg_1', name: 'Lift-off', duration: 2.6, hits: [0.17, 0.455, 0.88], boom: 1, idea: 'Hoists it on the end of the tube and fires. It comes back down.' },
-    { clip: 'abuse_rpg_2', name: 'Hold This', duration: 3.0, hits: [0.67], boom: 0, idea: 'Hands it the rocket, pats its head, and walks away with her fingers in her ears.' },
-    { clip: 'abuse_rpg_3', name: 'Fore', duration: 2.6, hits: [0.525], idea: 'It curls up in a ball. She takes a golf swing with the tube.' }
+    { clip: 'abuse_rpg_1', name: 'Human Cannonball', duration: 4, loop: [1.2, 2], hits: [0.5, 1.4, 1.8, 3], boom: 3, idea: 'Head first into the tube, bumped on the floor to pack it down, and fired.' },
+    { clip: 'abuse_rpg_2', name: 'Hold This', duration: 4.4, loop: [1.3, 2.1], hits: [1.5, 1.9, 3.5], boom: 2, idea: 'Hands it the rocket, pats it on the head, and walks away with her fingers in her ears.' },
+    { clip: 'abuse_rpg_3', name: 'Whack-a-Mole', duration: 3.9, loop: [1, 1.8], hits: [0.45, 1.2, 1.6, 3], idea: 'Every time it lifts its head, the tube is there. Then a proper swing.' }
   ],
   bow: [
-    { clip: 'abuse_bow_1', name: 'Fencing Lesson', duration: 2.2, hits: [0.26, 0.46, 0.67], idea: 'Two jabs with the tip of the bow, one across the face, and a salute.' },
-    { clip: 'abuse_bow_2', name: 'Express Delivery', duration: 2.6, hits: [0.74], idea: 'Puts it on the bowstring and fires it.' },
-    { clip: 'abuse_bow_3', name: 'Clay Pigeon', duration: 2.6, hits: [0.13, 0.36, 0.56, 0.78], idea: 'Kicks it into the air and keeps it there, arrow by arrow.' }
+    { clip: 'abuse_bow_1', name: 'Slap Happy', duration: 4, loop: [1.1, 1.9], hits: [0.5, 1.3, 1.7, 3.05], idea: 'Its face, her bowstring, again and again. Then all of it goes on the string.' },
+    { clip: 'abuse_bow_2', name: 'Dance', duration: 4, loop: [0.8, 1.6], hits: [0.45, 1, 1.4, 2.35, 3.2], idea: 'Pokes at one foot, then the other, faster than it can lift them. Then a boot, and an arrow.' },
+    { clip: 'abuse_bow_3', name: 'Take a Seat', duration: 4.2, loop: [1.5, 2.3], hits: [0.5, 1.7, 2.1, 3.3], idea: 'Sits down on it, crosses her legs, and drums her heels on its head. The arrow is for when she gets up.' }
   ],
   ballAndChain: [
-    { clip: 'abuse_ballAndChain_1', name: 'Tent Peg', duration: 2.8, hits: [0.285, 0.535, 0.795], idea: 'Three blows on the head. It is a little shorter after each.' },
-    { clip: 'abuse_ballAndChain_2', name: 'Plus One', duration: 2.6, hits: [0.3, 0.55, 0.78], idea: 'Chains it to the ball, spins it round, and lets go of both.' },
-    { clip: 'abuse_ballAndChain_3', name: 'Look Up', duration: 3.0, hits: [0.775], idea: 'Throws the ball straight up, moves it one step to the left, and points.' }
+    { clip: 'abuse_ballAndChain_1', name: 'Tent Peg', duration: 4, loop: [1, 1.8], hits: [0.55, 1.4, 2.2, 3.05], idea: 'Bonk. It is a little shorter after each one.' },
+    { clip: 'abuse_ballAndChain_2', name: 'Mind Your Toes', duration: 4.1, loop: [0.8, 1.8], hits: [0.55, 1.05, 1.55, 3.05], idea: 'The ball on its left foot. The ball on its right foot. Then it is nowhere near its feet.' },
+    { clip: 'abuse_ballAndChain_3', name: 'Bouncy Castle', duration: 4.1, loop: [1.2, 2], hits: [0.5, 1.2, 1.6, 2, 3.15], idea: 'Hops up and down on its belly. The last time she brings the ball.' }
   ],
   axe: [
-    { clip: 'abuse_axe_1', name: 'Stuck', duration: 2.8, hits: [0.225, 0.755], idea: 'The axe goes in and will not come out. She puts a boot on its chest.' },
-    { clip: 'abuse_axe_2', name: 'Timber', duration: 3.0, hits: [0.18, 0.34, 0.875], idea: 'A cut from each side, one finger, and a shout to warn the others.' },
-    { clip: 'abuse_axe_3', name: 'Grindstone', duration: 2.8, hits: [0.17, 0.35, 0.5, 0.91], idea: 'Hooks it on the axe, spins four times, throws it up, and meets it on the way down.' }
+    { clip: 'abuse_axe_1', name: 'Stuck', duration: 4, loop: [1, 1.9], hits: [0.55, 3], idea: 'The axe goes in and will not come out. She pulls, and pulls, and puts a boot on its chest.' },
+    { clip: 'abuse_axe_2', name: 'Chopping Block', duration: 4.2, loop: [1.3, 2.3], hits: [0.5, 1.8, 3.35], idea: 'On its knees, neck out. She takes aim, and misses on purpose. And again.' },
+    { clip: 'abuse_axe_3', name: 'Slap Fight', duration: 3.9, loop: [0.9, 1.7], hits: [0.5, 1.1, 1.5, 2.95], idea: 'The flat of the axe, left cheek, right cheek, left cheek. Then from underneath.' }
   ]
 };

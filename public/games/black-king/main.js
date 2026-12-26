@@ -28,6 +28,7 @@ const OPTIONAL = [
   ['hud', './ui/hud.js'],
   ['deckWindow', './ui/deckWindow.js'],
   ['chargeRing', './ui/chargeRing.js'],
+  ['overkill', './ui/overkill.js'],
   ['crosshair', './ui/crosshair.js'],
   ['debug', './ui/debug.js'],
   ['audio', './audio/audio.js'],
@@ -94,6 +95,7 @@ async function boot() {
   const audio = mods.audio && mods.audio.createAudio ? mods.audio.createAudio() : null;
   const hudRoot = document.getElementById('hud');
   const deckWin = mods.deckWindow && mods.deckWindow.createDeckWindow ? mods.deckWindow.createDeckWindow(hudRoot, { onClose: (byClick) => closeDeck(byClick) }) : null;
+  const overkill = mods.overkill && mods.overkill.createOverkill ? mods.overkill.createOverkill(hudRoot) : null;
   const chargeRing = mods.chargeRing && mods.chargeRing.createChargeRing ? mods.chargeRing.createChargeRing(hudRoot) : null;
 
   // Countdown length of each fraymotif: the track's length, read from the audio module.
@@ -204,6 +206,7 @@ async function boot() {
     if (audio) audio.handle(events, world);
     if (hud) hud.update(world, events, DT);
     if (crosshair) crosshair.handle(events);
+    if (overkill) overkill.handle(events, world);
     for (const e of events) {
       if (e.type === 'motifStart') motifActive = true;
       if (e.type === 'motifEnd') { motifActive = false; resumeMusic(); }
@@ -286,6 +289,7 @@ async function boot() {
     camera.update(world, realDt, alpha);
     if (crosshair) crosshair.update(world, realDt);
     if (chargeRing) chargeRing.update(world);
+    if (overkill) overkill.update(realDt, world);
     if (deckOpen) deckWin.setHeld(world.player.weapon);
     skaia.update(realDt, view.camera.position);
     const animDt = frozen() || world.hitstop > 0 ? 0 : realDt * speed * world.timeScale;
@@ -312,6 +316,7 @@ async function boot() {
     victoryShown = false;
     document.getElementById('victory').hidden = true;
     actors.reset();
+    if (overkill) overkill.reset();
     effects.reset();
     trails.reset();
     tempestFx.reset();

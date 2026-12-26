@@ -143,7 +143,7 @@ test('fury: an unarmed Abuse press on a broken pawn in reach does a normal Abuse
 
 // ---------- Fury Fugue: the mass Abuse ----------
 
-test('fury: armed, the next Abuse press holds every living enemy in the radius and plays a whip Abuse', () => {
+test('fury: armed, the next Abuse press holds every living enemy in the radius and plays the whip carousel', () => {
   const w = fugue({ armed: true });
   const a = pawn(w, [0, 0, -3]);
   const b = pawn(w, [4, 0, 2]);
@@ -156,7 +156,7 @@ test('fury: armed, the next Abuse press holds every living enemy in the radius a
   eq(outside.state, 'idle', 'enemy at 13 m is not held');
   eq(w.player.state, 'abuse', 'she is in the Abuse');
   eq(count(events, 'abuseStart'), 1, 'one whip Abuse played');
-  eq(events.find((e) => e.type === 'abuseStart').clip.startsWith('abuse_whip_'), true, 'a whip clip');
+  eq(events.find((e) => e.type === 'abuseStart').clip, 'motif_carousel', 'the whip carousel');
   near(events.find((e) => e.type === 'abuseStart').duration, 2, 1e-9, 'about two seconds');
 });
 

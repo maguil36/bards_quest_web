@@ -1,4 +1,5 @@
 // abuse.js: the paired finisher on a broken enemy. Picks a clip for the held weapon, plays it, then kills the enemy.
+// While the player mashes during the clip's `loop`, that part plays again and the OVERKILL number climbs (ui/overkill.js).
 import { v, sub, add, scale, dot, len, flat, dist } from './vec.js';
 import { TUNING } from '../data/tuning.js';
 import { ABUSES } from '../data/abuses.js';
@@ -74,14 +75,17 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   enemy.stateTime = 0;
   enemy.hasToken = false;
 
+  // A fraymotif is running against the clock: everything goes faster.
+  const k = world.motif && !world.motif.ending ? 1 / TUNING.abuse.motifRate : 1;
   p.abuse = {
-    enemyId: enemy.id, clip: clip.clip, name: clip.name, time: 0, duration: clip.duration,
-    hits: clip.hits.map((t) => t * clip.duration), boom: clip.boom === undefined ? -1 : clip.hits.length - clip.boom   // how many hits are left when the explosion comes
+    enemyId: enemy.id, clip: clip.clip, name: clip.name, time: 0, duration: clip.duration * k,
+    hits: clip.hits.map((t) => t * k), next: 0, boom: clip.boom ?? -1,
+    loop: clip.loop ? clip.loop.map((t) => t * k) : null, loops: 0, mashed: false, overkill: 0, hitCount: 0, last: false
   };
   p.idleTime = 0;
   setState(p, 'abuse');
   world.stats.abuses++;
-  emit(world, 'abuseStart', { enemyId: enemy.id, clip: clip.clip, duration: clip.duration });
+  emit(world, 'abuseStart', { enemyId: enemy.id, clip: clip.clip, name: clip.name, duration: p.abuse.duration });
   return true;
 }
 
@@ -109,6 +113,24 @@ function finishAbuse(world, enemy) {
   p.idleTime = 0;
   emit(world, 'abuseEnd', { enemyId: id });
   motifHook(world, 'abuse', { enemy });
+}
+
+// Presses during the first half raise the number, and one press in each round of the loop buys another round.
+function mash(world, a, input) {
+  if (!a.loop) return;
+  const pr = input.pressed;
+  if ((pr.abuse || pr.light || pr.heavy) && a.time <= a.loop[1]) {
+    a.mashed = a.mashed || a.time >= a.loop[0] - 0.4;
+    a.overkill += TUNING.abuse.overkill.mash;
+    emit(world, 'abuseMash', { overkill: a.overkill });
+  }
+  if (a.time < a.loop[1] || !a.mashed || a.loops >= TUNING.abuse.loops) return;
+  a.time -= a.loop[1] - a.loop[0];
+  a.loops++;
+  a.mashed = false;
+  a.next = a.hits.findIndex((t) => t > a.time);
+  addRage(world, TUNING.abuse.loopRage);
+  emit(world, 'abuseLoop', { enemyId: a.enemyId, time: a.time, back: a.loop[1] - a.loop[0] });
 }
 
 const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && (p.attack.charging || p.attack.phase !== 'startup'));
@@ -139,10 +161,15 @@ export function updateAbuse(world, input, dt) {
   const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
   enemy.pos = add(p.pos, scale(fwd, FACE_DIST));
   enemy.vel = v();
-  while (a.hits.length && a.hits[0] <= a.time) {
-    const boom = a.hits.length === a.boom;
-    a.hits.shift();
-    emit(world, 'abuseHit', { enemyId: enemy.id, pos: v(enemy.pos.x, enemy.pos.y, enemy.pos.z), boom });
+  mash(world, a, input);
+  while (a.next < a.hits.length && a.hits[a.next] <= a.time) {
+    const last = a.next === a.hits.length - 1, O = TUNING.abuse.overkill;
+    a.hitCount++;
+    a.last = last;
+    a.overkill += last ? Math.round(O.last * (1 + a.loops * O.lastPerLoop)) : Math.round(O.hit * (1 + a.hitCount * O.grow));
+    emit(world, 'abuseHit', { enemyId: enemy.id, pos: v(enemy.pos.x, enemy.pos.y, enemy.pos.z), boom: a.next === a.boom, last, overkill: a.overkill });
+    if (last) world.hitstop = Math.max(world.hitstop, TUNING.abuse.lastHitstop);
+    a.next++;
   }
   if (a.time >= a.duration) finishAbuse(world, enemy);
 }

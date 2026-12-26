@@ -27,12 +27,12 @@ test('the tally runs up in 0.15 s with ease-out and lands exactly', () => {
   let last = -1;
   for (let i = 0; i <= 10; i++) { const v = tallyValue(40, 90, (TALLY_S * i) / 10); ok(v >= last, 'never goes back'); last = v; }
 });
-test('the title is 8vh, and a long name is smaller so it fits 90vw', () => {
-  eq(titleFontSize('Wheel of Misfortune'), 'min(8vh, 7.63vw)');
+test('the title is 7.5vh, and a long name is smaller so it fits 48vw', () => {
+  eq(titleFontSize('Wheel of Misfortune'), 'min(7.5vh, 4.05vw)');
   const long = titleFontSize('Nothing Up My Sleeve Forever And Ever Again');
   const vw = Number(/([\d.]+)vw/.exec(long)[1]);
   ok(vw < 4, `a 43-character name must be narrower, got ${long}`);
-  ok(vw * 0.62 * 43 <= 90, 'fits 90vw');
+  ok(vw * 0.62 * 43 <= 48, 'fits 48vw');
 });
 test('the MASH hint stops at the final hit and after three mashes', () => {
   eq(MASH_HINT_LIMIT, 3);

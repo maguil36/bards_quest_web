@@ -247,6 +247,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         if (vic && pair) playPair(vic, pair.victim, e.duration);
         break;
       }
+      // Mashed: the middle of the clip again. Its first and last pose are the same, so this is a jump nobody sees.
+      case 'abuseLoop': for (const vis of [player, live.get(e.enemyId)]) if (vis && vis.overrideName === '__pair') { vis.animator.jump(e.time); vis.overrideUntil += e.back; } break;
       case 'abuseEnd': { const vic = live.get(e.enemyId); if (vic) clearOverride(vic); break; }
       case 'windup': {
         const vis = live.get(e.enemyId);

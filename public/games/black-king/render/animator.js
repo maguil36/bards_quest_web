@@ -122,6 +122,8 @@ export function createAnimator(rig) {
       if (!keepFade) A.fadeT = A.fadeDur;
       return A;
     },
+    // Goes to another time of the same clip and blends there from the pose on screen (a clip that plays a part again).
+    jump(seconds, fade = 0.12) { A.seek(seconds); fromQ.set(lastQ); fromH.set(lastH); A.fadeDur = fade; A.fadeT = 0; return A; },
     seekOver(seconds) { over.elapsed = seconds; return A; },
 
     update(dt) {

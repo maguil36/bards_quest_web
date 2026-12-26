@@ -1,4 +1,4 @@
-/* overkill.css: the OVERKILL counter (right side, 38% down, tilted) and the finisher's title card (lower third, centred).
+/* overkill.css: the OVERKILL counter (right side, 38% down, tilted) and the finisher's title card (low on the right, clear of her and of the deck).
    Comic look like hud.css: ink outlines, slanted caps, gold. Only transform and opacity animate. Never takes the mouse. */
 .bk-ok-stack {
   position: absolute; right: 1.2em; top: 38%; pointer-events: none;
@@ -15,7 +15,7 @@
 }
 .bk-ok.bk-on { opacity: 1; }
 .bk-ok.bk-leave { opacity: 0; transform: translateX(3vw); }
-.bk-ok-label { font-size: 0.28em; letter-spacing: 0.14em; }
+.bk-ok-label { font-size: 0.3em; letter-spacing: 0.14em; margin-bottom: 0.75em; -webkit-text-stroke: 0.03em #120a1c; }
 .bk-ok-num { font-size: 0.72em; transform-origin: right center; }
 
 /* The tiers: white, yellow, orange, hot purple */
@@ -38,10 +38,10 @@
 
 /* The title card: a slanted dark brush bar with gold caps */
 .bk-ok-title {
-  position: absolute; left: 50%; top: 70%; pointer-events: none; display: none;
-  transform: translate(-50%, -50%) rotate(-4deg); max-width: 90vw; white-space: nowrap;
+  position: absolute; left: 73%; top: 80%; pointer-events: none; display: none;
+  transform: translate(-50%, -50%) rotate(-4deg); max-width: 48vw; white-space: nowrap;
   font-family: Impact, "Arial Narrow", "Trebuchet MS", sans-serif; text-transform: uppercase;
-  font-size: 8vh; line-height: 1; letter-spacing: 0.03em;
+  font-size: 7.5vh; line-height: 1; letter-spacing: 0.03em;
   transition: transform 0.25s ease-in, opacity 0.25s ease-in;
 }
 .bk-ok-title.bk-on { display: block; }

@@ -15,7 +15,8 @@ const cols = (q.get('cols') || '0.02,0.16,0.3,0.4,0.45,0.5,0.56,0.66,0.8,0.95').
 const W = Number(q.get('w') || 150), H = Number(q.get('h') || 150), yaw = Number(q.get('yaw') || 0.9), dist = Number(q.get('dist') || 5.2), pitch = Number(q.get('pitch') || 0.12), cz = Number(q.get('cz') || 0), look = Number(q.get('cy') || 1.05);
 const canvas = document.getElementById('c');
 const R = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-R.setSize(W * cols.length, H * names.length, false);
+const FOLD = Number(q.get('fold') || cols.length), ROWS = Math.ceil(cols.length / FOLD);   // &fold=10: a long clip goes on in the next row
+R.setSize(W * FOLD, H * names.length * ROWS, false);
 R.setScissorTest(true);
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0xe8edf5);
 scene.add(new THREE.HemisphereLight(0xffffff, 0x99907f, 2)); const s = new THREE.DirectionalLight(0xffffff, 1.6); s.position.set(3, 6, 4); scene.add(s);
@@ -37,10 +38,10 @@ names.forEach((n, row) => {
   cols.forEach((at, i) => {
     while (t < at * dur - 1e-6) { const d = Math.min(step, at * dur - t); an.update(d); A.update(d, an); if (bn) { bn.update(d); B.update(d, bn); } t += d; }
     const cy = look; cam.position.set(Math.sin(yaw) * Math.cos(pitch) * dist, cy + Math.sin(pitch) * dist, cz + Math.cos(yaw) * Math.cos(pitch) * dist); cam.lookAt(0, cy, cz || 0.1);
-    const x = i * W, y = (names.length - 1 - row) * H; R.setViewport(x, y, W, H); R.setScissor(x, y, W - 1, H - 1); R.render(scene, cam);
+    const x = (i % FOLD) * W, y = (names.length * ROWS - 1 - row * ROWS - Math.floor(i / FOLD)) * H; R.setViewport(x, y, W, H); R.setScissor(x, y, W - 1, H - 1); R.render(scene, cam);
   });
   scene.remove(A.root); if (B) scene.remove(B.root);
-  const d = document.createElement('div'); d.textContent = n; d.style.cssText = `position:absolute;left:4px;top:${row * H + 2}px;font-weight:bold`; document.body.append(d);
+  const d = document.createElement('div'); d.textContent = n; d.style.cssText = `position:absolute;left:4px;top:${row * ROWS * H + 2}px;font-weight:bold`; document.body.append(d);
 });
 // &wrap=1: the rows flow down the window and then on to the next block, so many short clips fit one screen.
 if (q.get('wrap')) {

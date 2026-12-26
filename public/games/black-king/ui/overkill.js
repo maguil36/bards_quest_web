@@ -43,10 +43,10 @@ export function tallyValue(from, to, t) {
   return Math.round(from + (to - from) * e);
 }
 
-// The title's font size as a CSS value: 8vh, or smaller so a long name fits 90vw on one line (caps about 0.62em wide).
+// The title's font size as a CSS value: 7.5vh, or smaller so a long name fits 48vw on one line (caps about 0.62em wide).
 export function titleFontSize(name) {
   const n = Math.max(1, String(name || '').length);
-  return `min(8vh, ${(145 / n).toFixed(2)}vw)`;
+  return `min(7.5vh, ${(77 / n).toFixed(2)}vw)`;
 }
 
 // The MASH hint shows until the final hit has landed and the player has mashed MASH_HINT_LIMIT times.

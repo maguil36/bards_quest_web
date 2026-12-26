@@ -3,7 +3,6 @@
 // the goal. At the goal the next Abuse becomes the special: the victim is swung through a circle and hits the others.
 // Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md section 7.
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
-import { ABUSES } from '../../data/abuses.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
 import { v, sub, scale, dot, len, flat, cross, dist } from '../vec.js';
@@ -39,7 +38,6 @@ function startSpecial(world, m, victim) {
   const p = world.player;
   if (m.ending || p.state === 'abuse' || p.state === 'dead') return false;
   disarm(world);
-  const clip = world.rng.pick(ABUSES.whip);
   const f = planeDir(p.facing, p.up) || v(0, 0, -1);
   const b = cross(p.up, f);
   const rel = sub(victim.pos, p.pos);
@@ -63,7 +61,7 @@ function startSpecial(world, m, victim) {
   p.tetherId = victim.id;
   setState(p, 'abuse');
   world.stats.abuses++;
-  emit(world, 'abuseStart', { enemyId: victim.id, clip: clip.clip, duration: F.swingTime });
+  emit(world, 'abuseStart', { enemyId: victim.id, clip: 'motif_carousel', duration: F.swingTime });
   beginEnding(world, F.swingTime);
   return true;
 }

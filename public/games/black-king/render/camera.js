@@ -8,7 +8,8 @@ import { AIM_CAM } from '../data/ranged.js';
 const Y = new THREE.Vector3(0, 1, 0);
 const ABUSE_SIDE = 1.15;  // rad: how far round to her side the view swings for an Abuse, so her back does not hide it
 const ABUSE_CLOSE = 0.3;  // share of the distance the view moves in
-const ABUSE_FAR = 9;      // m: a body thrown further than this is let go of
+const ABUSE_FAR = 9;      // m: a body thrown this far is let go of (from ABUSE_NEAR on, little by little), and the view is hers again
+const ABUSE_NEAR = 5;
 const AIM_BLEND = 10; // 1/s: how fast the over-the-shoulder view comes in and out
 
 export function createCamera(threeCamera) {
@@ -151,8 +152,9 @@ export function createCamera(threeCamera) {
     let reach = 0, high = 0;
     if (abusing && st.body) {
       bodyTo.copy(st.body).sub(st.target);
-      reach = Math.min(ABUSE_FAR, bodyTo.length());
-      high = Math.min(ABUSE_FAR, Math.abs(bodyTo.dot(up)));
+      const far = bodyTo.length(), hold = Math.min(1, Math.max(0, (ABUSE_FAR - far) / (ABUSE_FAR - ABUSE_NEAR)));
+      reach = far * hold;
+      high = Math.abs(bodyTo.dot(up)) * hold;
       bodyTo.setLength(reach * 0.5);
     } else bodyTo.set(0, 0, 0);
     const back = Math.max(0, reach - 1.6) * 0.75 + Math.max(0, high - 1.2) * 0.55;

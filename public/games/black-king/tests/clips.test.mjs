@@ -28,7 +28,9 @@ test('no clip pushes a weapon or a foot through the floor, and no joint snaps', 
   const bad = [], lim = { weapon: 0.7, body: 0.2, turn: 80 };   // looser than the tool: a slam may bite into the floor
   for (const [name, c] of Object.entries(CLIPS)) {
     const id = weaponOf(name);
-    const list = isPair(c) ? [...faults(name, c.attacker, id, false, lim), ...faults(name, c.victim, null, true, lim)] : faults(name, c, id, false, lim);
+    // The limit is a turning speed: a clip of 4 s turns further in 1/120 of its length than one of 2.6 s.
+    const l2 = { ...lim, turn: lim.turn * Math.max(1, c.duration / 2.6) };
+    const list = isPair(c) ? [...faults(name, c.attacker, id, false, l2), ...faults(name, c.victim, null, true, l2)] : faults(name, c, id, false, lim);
     if (list.length) bad.push(`${name}: ${list.join('; ')}`);
   }
   eq(bad.join(' | '), '', 'faults (node tools/checkClips.mjs lists them)');
