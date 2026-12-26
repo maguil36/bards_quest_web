@@ -9,18 +9,18 @@ function stride({ front = 0.34, back = -0.3, lift = 0.07, hipY = 0.86, lean = 14
   return S({
     hips: hipsAt(hipY),
     torso: { hips: [lean * 0.4, 0, 0], spine: [lean, 0, 0], chest: [lean + 2, 0, 0], neck: [-6, 0, 0], head: [-8, 0, 0] },
-    hands: { 'hand.R': [-0.28, 1.0, -0.2 - arm * 0.2], 'hand.L': [0.26, 1.12, 0.36] },
+    hands: { 'hand.R': [-0.3, 1.04, -0.2 - arm * 0.9], 'hand.L': [0.3, 1.12, 0.2 + arm * 0.9] },
     feet: { 'foot.R': [-0.1, lift, front], 'foot.L': [0.1, 0.07, back] },
   });
 }
 
 // Left and right halves of a running cycle, mirrored so the cycle matches.
-function runCycle({ stride: st = 0.34, back = -0.3, lift = 0.16, hipY = 0.86, lean = 14, arm = 0.3 } = {}) {
-  const a = stride({ front: st, back, hipY, lean, arm });
+function runCycle({ stride: st = 0.42, back = -0.4, lift = 0.24, hipY = 0.84, lean = 18, arm = 0.45 } = {}) {
+  const a = stride({ front: st, back, lift, hipY, lean, arm });
   const passing = S({
-    hips: hipsAt(0.92),
+    hips: hipsAt(0.95),
     torso: { hips: [lean * 0.4, 0, 0], spine: [lean, 0, 0], chest: [lean + 2, 0, 0], neck: [-6, 0, 0], head: [-8, 0, 0] },
-    hands: { 'hand.R': [-0.22, 1.1, 0.1], 'hand.L': [0.22, 1.1, 0.12] },
+    hands: { 'hand.R': [-0.24, 1.1, 0.02], 'hand.L': [0.24, 1.1, 0.04] },
     feet: { 'foot.R': [-0.1, 0.07, 0.02], 'foot.L': [0.1, lift, 0.0] },
   });
   const b = mirror(a);
@@ -47,12 +47,12 @@ const idle = clip(2.0, idleKeys(), true);
 
 const run = clip(0.6, runCycle(), true);
 
-const wallRun = clip(0.5, runCycle({ stride: 0.26, back: -0.2, lift: 0.14, hipY: 0.88, lean: 6, arm: 0.2 }), true);
+const wallRun = clip(0.5, runCycle({ stride: 0.3, back: -0.2, lift: 0.18, hipY: 0.88, lean: 6, arm: 0.25 }), true);
 
 // Jump: crouch, launch with arms up, tuck at the top.
 const jump = clip(0.6, [
-  key(0, S({ hips: hipsAt(0.7), torso: { spine: [24, 0, 0], chest: [28, 0, 0] },
-    hands: { 'hand.L': [0.22, 0.82, 0.25], 'hand.R': [-0.22, 0.82, 0.25] }, feet: { 'foot.L': [0.12, 0.07, 0.12], 'foot.R': [-0.12, 0.07, 0.12] } }), 'out'),
+  key(0, S({ hips: hipsAt(0.66), torso: { spine: [30, 0, 0], chest: [34, 0, 0] },
+    hands: { 'hand.L': [0.26, 0.78, -0.25], 'hand.R': [-0.26, 0.78, -0.25] }, feet: { 'foot.L': [0.12, 0.07, 0.12], 'foot.R': [-0.12, 0.07, 0.12] } }), 'out'),
   key(0.3, S({ hips: hipsAt(1.0), torso: { spine: [-4, 0, 0], chest: [-6, 0, 0], head: [-14, 0, 0] },
     hands: { 'hand.L': [0.3, 1.9, 0.02], 'hand.R': [-0.3, 1.9, 0.02] }, feet: { 'foot.L': [0.12, 0.6, 0.15], 'foot.R': [-0.12, 0.5, 0.2] } }), 'out'),
   key(0.7, S({ hips: hipsAt(1.05), torso: { spine: [6, 0, 0], chest: [8, 0, 0] },
@@ -71,14 +71,11 @@ const airJump = clip(0.45, [
 ]);
 
 // Fall: arms out and sway, legs apart. Loops.
-const fall = clip(0.7, [
-  key(0, S({ hips: hipsAt(1.0), torso: { spine: [-6, 0, 0], chest: [-4, 0, 0] },
-    hands: { 'hand.L': [0.8, 1.2, 0.1], 'hand.R': [-0.8, 1.2, 0.1] }, feet: { 'foot.L': [0.2, 0.5, 0.2], 'foot.R': [-0.25, 0.6, -0.1] } })),
-  key(0.5, S({ hips: hipsAt(1.02), torso: { spine: [-2, 0, 8], chest: [-2, 0, 10] },
-    hands: { 'hand.L': [0.7, 1.35, 0.25], 'hand.R': [-0.85, 1.05, -0.1] }, feet: { 'foot.L': [0.25, 0.55, 0.05], 'foot.R': [-0.2, 0.7, 0.15] } })),
-  key(1, S({ hips: hipsAt(1.0), torso: { spine: [-6, 0, 0], chest: [-4, 0, 0] },
-    hands: { 'hand.L': [0.8, 1.2, 0.1], 'hand.R': [-0.8, 1.2, 0.1] }, feet: { 'foot.L': [0.2, 0.5, 0.2], 'foot.R': [-0.25, 0.6, -0.1] } })),
-], true);
+const FALL_A = S({ hips: hipsAt(0.98), torso: { spine: [-8, 0, 0], chest: [-6, 0, 0], head: [-10, 0, 0] },
+  hands: { 'hand.L': [0.8, 1.22, 0.1], 'hand.R': [-0.8, 1.22, 0.1] }, feet: { 'foot.L': [0.22, 0.78, 0.22], 'foot.R': [-0.24, 0.62, -0.12] } });
+const FALL_B = S({ hips: hipsAt(1.02), torso: { spine: [-4, 0, 8], chest: [-4, 0, 10], head: [-10, 0, 0] },
+  hands: { 'hand.L': [0.7, 1.4, 0.3], 'hand.R': [-0.85, 1.12, -0.12] }, feet: { 'foot.L': [0.26, 0.6, 0.12], 'foot.R': [-0.22, 0.82, 0.2] } });
+const fall = clip(0.7, [key(0, FALL_A), key(0.5, FALL_B), key(1, FALL_A)], true);
 
 // Land: hard touchdown, then back up.
 const land = clip(0.4, [

@@ -27,6 +27,13 @@ export const PAWN_AI = {
   unreachUp: 0.9           // her up.y below this counts as a wall or ceiling
 };
 
+// Ranged pawn movement. Spacing uses the enemy's own standoff (data/enemies.js).
+export const RANGED_AI = {
+  strafeOffset: 2,         // m of sideways drift in front of its spacing point, so it circles her
+  strafeSpeed: 0.7,        // speed factor while strafing
+  retreatSpeed: 1.25       // speed factor while backing off from a close target
+};
+
 export const PROJECTILE = {
   radius: 0.15,            // default shot radius, m
   life: 3,                 // default seconds of flight

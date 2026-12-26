@@ -86,7 +86,7 @@ test('abuse pairs: distinct, hits sorted, victim and attacker both sampled', () 
     for (let i = 1; i < p.hits.length; i++) ok(p.hits[i] > p.hits[i - 1], `${n} hits not ascending`);
     sampleAt(p.attacker, 0.5); sampleAt(p.victim, 0.5);
   }
-  eq(new Set(Object.values(ABUSES).map((p) => p.attacker)).size, 6, 'distinct attackers');
+  eq(new Set(Object.values(ABUSES).map((p) => p.attacker)).size, Object.keys(ABUSES).length, 'distinct attackers');
 });
 
 test('euler to quaternion and back round-trips', () => {

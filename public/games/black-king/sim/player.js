@@ -2,6 +2,7 @@
 import * as combat from './combat.js';
 import { TUNING } from '../data/tuning.js';
 import { v, dot, flat, norm } from './vec.js';
+import { statusFactor } from './statusEffects.js';
 import { integrate, pressGravity, reprojectFacing, setPerpendicular, setUpSpeed } from './gravity.js';
 
 const AXES = ['x', 'y', 'z'];
@@ -102,7 +103,8 @@ function steer(world, p, dir, mag, dt) {
   else if (p.state === 'block') mult = WALK_IN_BLOCK;
   else if (p.state === 'attack' || p.state === 'abuse') mult = 0;   // friction
   else return;                                                      // hurt and dodge keep their own velocity
-  const target = v(dir.x * T.runSpeed * mult * mag, dir.y * T.runSpeed * mult * mag, dir.z * T.runSpeed * mult * mag);
+  const run = T.runSpeed * mult * mag * statusFactor(p, 'speed');
+  const target = v(dir.x * run, dir.y * run, dir.z * run);
   approach(p.vel, target, p.grounded ? T.accel : T.airAccel, dt, p.up, false);
 }
 
@@ -125,7 +127,8 @@ function turnFacing(p, dir, dt) {
 function flyStep(p, input, dir, mag, dt) {
   const T = TUNING.player;
   const vert = (input.held.jump ? 1 : 0) - (input.held.gravity ? 1 : 0);
-  const target = v(dir.x * T.flySpeed * mag, vert * T.flySpeed, dir.z * T.flySpeed * mag);
+  const fly = T.flySpeed * statusFactor(p, 'speed');
+  const target = v(dir.x * fly * mag, vert * fly, dir.z * fly * mag);
   approach(p.vel, target, T.airAccel, dt, p.up, true);
 }
 

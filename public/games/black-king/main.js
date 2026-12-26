@@ -18,6 +18,7 @@ import('./sim/enemies/index.js').then((m) => { enemySim = m; }, (err) => console
 const OPTIONAL = [
   ['input', './input/input.js'],
   ['hud', './ui/hud.js'],
+  ['crosshair', './ui/crosshair.js'],
   ['debug', './ui/debug.js'],
   ['audio', './audio/audio.js'],
   ['rig', './render/rig.js'],
@@ -72,6 +73,7 @@ async function boot() {
   });
   const input = mods.input && mods.input.createInput ? mods.input.createInput(canvas) : null;
   const hud = mods.hud && mods.hud.createHud ? mods.hud.createHud(document.getElementById('hud')) : null;
+  const crosshair = mods.crosshair && mods.crosshair.createCrosshair ? mods.crosshair.createCrosshair() : null;
   const audio = mods.audio && mods.audio.createAudio ? mods.audio.createAudio() : null;
 
   let world = createWorld({ seed, scenario: sceneName });
@@ -135,6 +137,7 @@ async function boot() {
     actors.step(world, events);
     if (audio) audio.handle(events, world);
     if (hud) hud.update(world, events, DT);
+    if (crosshair) crosshair.handle(events);
     for (const e of events) {
       if (e.type === 'motifStart') motifActive = true;
       if (e.type === 'motifEnd') { motifActive = false; resumeMusic(); }
@@ -210,6 +213,7 @@ async function boot() {
     }
     const alpha = paused ? 1 : Math.min(1, acc / DT);
     camera.update(world, realDt, alpha);
+    if (crosshair) crosshair.update(world, realDt);
     skaia.update(realDt, view.camera.position);
     const animDt = paused || world.hitstop > 0 ? 0 : realDt * speed * world.timeScale;
     actors.render(alpha, realDt, now / 1000, animDt);

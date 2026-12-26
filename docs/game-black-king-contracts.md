@@ -48,6 +48,7 @@ Damage dealt = move damage x rage factor. It charges `player.anthem` (`100 * dam
 - Bones (T-pose, facing +Z, left hand on +X): `hips spine chest neck head shoulder.L/R upperArm.L/R foreArm.L/R hand.L/R thigh.L/R shin.L/R foot.L/R weapon.L/R`.
 - Clip: `{ duration, loop, keys: [{ t, ease, hips: [x, y, z], pose: { bone: [rx, ry, rz] } }] }`. `t` is 0..1. Angles are degrees, XYZ order, in character space relative to the T-pose. `hips` is an offset in metres. A bone missing from a key keeps its last value.
 - Playback on any skeleton: `local = inverse(parentRestWorld) * delta * restWorld`, rest rotations measured in character space.
+- Optional tip track for the whip and the ball and chain: `ball: [x, y, z]` on pose keys, or a separate `balls: [{ t, ball }]` list on the clip. Character space, metres. `rig.update(dt, animator)` flies the end of the chain along it; without a track the end falls and drags.
 - Attack clips stretch to `startup + active + recovery`; `t` 0.35 is the start of contact and 0.5 its end, and the animator maps the real phases onto those marks. Actors play the contact part over the last 28% of the start-up, so the blade meets the enemy on the first active step, where damage and hit-stop land.
 - Abuse clips are pairs: `{ duration, attacker, victim, offset: [x, y, z], hits: [t, ...] }`.
 - `render/animator.js`: `createAnimator(rig)` -> `{ play(clip, { duration, fade, phases }), update(dt), current }`. `anims/index.js` exports `CLIPS` (name -> clip).

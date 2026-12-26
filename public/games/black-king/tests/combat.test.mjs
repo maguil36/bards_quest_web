@@ -1,5 +1,6 @@
 // Combat: moves, buffering, the lock, swaps, damage in both directions.
 import { test, eq, ok, near, run } from './kit.mjs';
+import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { startMove, swapWeapon, damageEnemy, hurtPlayer, playerDamageFactor, attackSpeed } from '../sim/combat.js';
@@ -158,21 +159,15 @@ test('weapon7 swaps to the axe and emits weaponSwap', () => {
   eq(s.to, 'axe');
 });
 
-test('a slot with no weapon yet does nothing', () => {
+test('weaponNext and weaponPrev cycle through every weapon in slot order', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
-  const ev = run(w, 0.02, { pressed: { weapon2: true } });
-  eq(w.player.weapon, 'whip');
-  ok(!ev.some((x) => x.type === 'weaponSwap'), 'no swap event');
-});
-
-test('weaponNext and weaponPrev cycle through the weapons that exist', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  run(w, 0.02, { pressed: { weaponNext: true } });
-  eq(w.player.weapon, 'axe');
-  run(w, 0.02, { pressed: { weaponNext: true } });
-  eq(w.player.weapon, 'whip', 'wraps around');
+  const order = WEAPON_ORDER.filter((id) => WEAPONS[id]);
+  for (let i = 1; i <= order.length; i++) {
+    run(w, 0.02, { pressed: { weaponNext: true } });
+    eq(w.player.weapon, order[i % order.length]);
+  }
   run(w, 0.02, { pressed: { weaponPrev: true } });
-  eq(w.player.weapon, 'axe', 'previous wraps too');
+  eq(w.player.weapon, order[order.length - 1], 'previous wraps too');
 });
 
 test('a swap pressed during startup waits for recovery, then plays the new swap move', () => {

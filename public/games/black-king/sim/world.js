@@ -7,6 +7,7 @@ import { updatePlayer } from './player.js';
 import { updateCombat } from './combat.js';
 import { updateAvenge } from './avenge.js';
 import { updateAbuse } from './abuse.js';
+import { updateStatus } from './statusEffects.js';
 import { updateRage } from './rage.js';
 import { updateEnemies } from './enemies/index.js';
 import { updateSquad } from './squad.js';
@@ -66,6 +67,7 @@ export function step(world, input) {
   updateRage(world, input, dt);
   updateAvenge(world, input, dt);
   updateAbuse(world, input, dt);
+  updateStatus(world, dt);
   updateCombat(world, input, dt);
   updatePlayer(world, input, dt);
   updateSquad(world, enemyDt);

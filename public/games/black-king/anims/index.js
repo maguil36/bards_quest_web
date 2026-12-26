@@ -17,6 +17,7 @@ import { BALL_AND_CHAIN_CLIPS } from './weapons/ballAndChain.js';
 import { ABUSES_BALL_AND_CHAIN } from './abuses/ballAndChain.js';
 import { LOCOMOTION } from './locomotion.js';
 import { PAWN_CLIPS } from './pawn.js';
+import { HEAVY_CLIPS } from './heavy.js';
 import { WHIP_CLIPS } from './weapons/whip.js';
 import { AXE_CLIPS } from './weapons/axe.js';
 import { ABUSES_WHIP } from './abuses/whip.js';
@@ -24,12 +25,13 @@ import { ABUSES_AXE } from './abuses/axe.js';
 
 export const ABUSES = { ...ABUSES_WHIP, ...ABUSES_AXE, ...ABUSES_POLEARM, ...ABUSES_DUAL_KNIFE, ...ABUSES_RPG, ...ABUSES_BOW, ...ABUSES_BALL_AND_CHAIN };
 
-export const CLIPS = { ...LOCOMOTION, ...PAWN_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ABUSES };
+export const CLIPS = { ...LOCOMOTION, ...PAWN_CLIPS, ...HEAVY_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ABUSES };
 
 // Clip groups for the preview tool and tests.
 export const GROUPS = {
   locomotion: Object.keys(LOCOMOTION),
   pawn: Object.keys(PAWN_CLIPS),
+  heavy: Object.keys(HEAVY_CLIPS),
   whip: Object.keys(WHIP_CLIPS),
   axe: Object.keys(AXE_CLIPS),
   abuse: Object.keys(ABUSES),

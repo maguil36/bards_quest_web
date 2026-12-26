@@ -1,7 +1,7 @@
 // toon.js: cel materials (3-step ramp and rim light), inverted-hull ink outlines, blob shadows and the scene lights.
 // Outlines are a BackSide copy pushed out along the normal in the vertex shader, so they also work on skinned meshes.
 import * as THREE from '../vendor/three.module.js';
-import { COLORS } from '../data/visuals.js';
+import { COLORS, SKY } from '../data/visuals.js';
 
 let ramp = null;
 let blobTex = null;
@@ -77,7 +77,7 @@ export function blobShadowTexture() {
 export function addLights(scene) {
   const hemi = new THREE.HemisphereLight(0xdcecff, 0xc9b38a, 1.35);
   const sun = new THREE.DirectionalLight(COLORS.sun, 2.1);
-  sun.position.set(-0.45, 1, 0.6).multiplyScalar(60);
+  sun.position.set(...SKY.sunDir).multiplyScalar(60);
   scene.add(hemi, sun);
   return { hemi, sun };
 }

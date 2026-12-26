@@ -1,0 +1,61 @@
+// enemies-heavy.js: the rook and the bishop. Health, radius and height in metres or points; timings in seconds.
+// Read at use time, so the debug panel can edit these objects live. data/enemies.js merges HEAVY_ENEMIES in.
+export const HEAVY_ENEMIES = {
+  rook: { hp: 400, radius: 0.9, height: 2.8, speed: 2, large: true, parry: 'counter', damage: 30 },
+  bishop: { hp: 120, radius: 0.4, height: 2.0, speed: 6, parry: 'reflect', damage: 12 },
+};
+
+// Rook: large and slow. No morale, never panics. Heavy hits build stagger; a parry staggers it outright.
+export const ROOK_AI = {
+  walkSpeed: 2,            // m/s
+  runSpeed: 5.5,           // m/s when enraged
+  accel: 6,                // m/s² toward the wanted velocity
+  runAccel: 14,            // m/s² when enraged
+  turnRate: 1.2,           // rad/s facing turn
+  runTurnRate: 3.5,        // rad/s facing turn when enraged
+  windupTurnRate: 0.8,     // rad/s she may still turn while winding up
+  strikeHeight: 3.2,       // m above or below its feet that a slam or sweep still reaches
+  attackRange: 3.4,        // m: close enough to start a slam or sweep
+  chargeMin: 7,            // m: a charge only starts beyond this distance
+  chargeCooldown: [4, 6],  // s between charges
+  slam: {
+    windup: 1.0, strike: 0.15, recover: 0.8, damage: 30, reach: 2.4, arc: 120,
+    shock: { radius: 2.5, damage: 10, time: 0.25, height: 0.9 }   // ground ring; she is safe above `height`
+  },
+  sweep: { windup: 0.8, strike: 0.2, recover: 0.7, damage: 22, reach: 2.6, arc: 140 },
+  charge: { windup: 0.9, speed: 9, time: 0.5, damage: 24, reach: 0.8, recover: 1.0 },
+  chainWindup: 0.6,        // enraged: the slam that follows a sweep winds up this fast
+  kneel: 2,                // s kneeling at full stagger
+  staggerMax: 100,
+  staggerPerHeavy: 25,     // stagger per heavy hit
+  staggerDecay: 15,        // stagger lost per second once quiet
+  staggerQuiet: 2,         // s without a heavy hit before stagger drains
+  courage: { range: 6, rate: 8 }   // pawns within range gain this much morale per second
+};
+
+// Bishop: stays in the backfield, floats, buffs allies and fires spells. Spells: bless, hex, bolt.
+export const BISHOP_AI = {
+  stationMin: 18,          // m from her, behind its allies
+  stationMax: 24,
+  behind: 3,               // m beyond the farthest ally
+  hoverY: 1.8,             // m, height of the feet above the floor
+  bobAmp: 0.12,            // m
+  bobSpeed: 1.6,           // rad/s
+  hoverGain: 6,            // per second: how fast it corrects its height
+  moveAccel: 8,            // m/s²
+  moveSpeed: 6,            // m/s back to its station
+  bearingRate: 0.5,        // rad/s the station bearing turns
+  blinkRange: 5,           // m: she this close makes it blink away
+  blinkTelegraph: 0.4,     // s
+  blinkCooldown: 6,        // s
+  blinkJitter: 0.4,        // rad: random change of bearing on a blink
+  castGap: [1.6, 2.4],     // s between spells
+  enragedRange: 8,         // m: an enraged bishop walks in to this distance
+  enragedSpeed: 5,         // m/s
+  enragedBoltGap: 0.9,     // s between bolts when enraged
+  spells: {
+    bless: { windup: 0.9, range: 12, count: 3, duration: 8, damage: 1.3, morale: 30 },
+    hex: { windup: 0.7, speed: 7, turn: 2.0, life: 6, damage: 8, radius: 0.3, duration: 5, slow: 0.65, damageFactor: 0.75 },
+    bolt: { windup: 0.6, enragedWindup: 0.4, speed: 16, damage: 12, life: 3, radius: 0.2 }
+  }
+};

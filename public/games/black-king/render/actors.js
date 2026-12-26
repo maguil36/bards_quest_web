@@ -4,8 +4,11 @@
 import * as THREE from '../vendor/three.module.js';
 import { toonMaterial, outlineMaterial, blobShadowTexture } from './toon.js';
 import { orientQuat } from './trails.js';
-import { ENEMY_COLORS, ENEMY_WEAPONS, PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS } from '../data/visuals.js';
+import { PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS } from '../data/visuals.js';
 import { ENEMIES } from '../data/enemies.js';
+import { ENEMY_LOOK } from '../data/enemyLook.js';
+
+const INTERRUPTED = new Set(['flinch', 'launched', 'stagger', 'broken']);
 
 const INK = new THREE.Color(COLORS.inkOutline);
 const PURPLE = new THREE.Color(COLORS.brokenOutline);
@@ -63,7 +66,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     const def = isPlayer ? null : ENEMIES[type];
     const vis = {
       key: isPlayer ? 'player' : `enemy:${type}`, kind, type, root, body: null, rig: null, animator: null,
-      outlineMats: [], mats: [], color: isPlayer ? PLAYER_COLOR : (ENEMY_COLORS[type] ?? 0xffffff),
+      outlineMats: [], mats: [], color: isPlayer ? PLAYER_COLOR : (ENEMY_LOOK[type]?.color ?? 0xffffff),
       height: isPlayer ? 1.7 : (def ? def.height : 1.6), radius: isPlayer ? 0.4 : (def ? def.radius : 0.4),
       quat: new THREE.Quaternion(), snap: true, dying: 0, overrideName: null, overrideUntil: 0,
       clip: null, token: 0, prevPos: new THREE.Vector3(), curPos: new THREE.Vector3(),
@@ -88,7 +91,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     try {
       if (vis.kind === 'player') p = rigApi.loadCharacter && rigApi.loadCharacter('alexis');
       else if (vis.type === 'pawn' && rigApi.loadCharacter) p = rigApi.loadCharacter('pawn');
-      else if (rigApi.createStickFigure) p = rigApi.createStickFigure({ color: vis.color, scale: 1, height: vis.height });
+      else if (rigApi.createStickFigure) p = rigApi.createStickFigure({ color: vis.color, scale: 1, height: vis.height, build: ENEMY_LOOK[vis.type]?.build });
     } catch (err) {
       console.warn('[black-king] rig failed for', vis.key, err);
       return;
@@ -201,7 +204,15 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         break;
       }
       case 'abuseEnd': { const vic = live.get(e.enemyId); if (vic) clearOverride(vic); break; }
-      case 'windup': { const vis = live.get(e.enemyId); if (vis) setOverride(vis, ENEMY_CLIPS.windup.clip, e.duration); break; }
+      case 'windup': {
+        const vis = live.get(e.enemyId);
+        if (!vis) break;
+        const look = ENEMY_LOOK[vis.type];
+        const whole = look?.attacks?.[e.attack || e.spell];
+        if (whole) setOverride(vis, whole.clip, e.duration / whole.contact);
+        else setOverride(vis, (look?.clips?.windup || ENEMY_CLIPS.windup).clip, e.duration);
+        break;
+      }
       case 'playerHurt': if (player) setOverride(player, CLIP_NAMES.hurt, 0.35); break;
       case 'jump': if (player && e.air) setOverride(player, CLIP_NAMES.airJump, 0.35); break;
       case 'parry': if (player && world.player.state !== 'abuse') setOverride(player, CLIP_NAMES.parry, 0.3); break;
@@ -217,7 +228,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     vis.dying = 0.9;
     vis.overrideName = null;
     vis.clip = null;
-    const death = clips[vis.kind === 'player' ? CLIP_NAMES.dead : ENEMY_CLIPS.dead.clip];
+    const death = clips[vis.kind === 'player' ? CLIP_NAMES.dead : (ENEMY_LOOK[vis.type]?.clips?.dead || ENEMY_CLIPS.dead).clip];
     if (vis.animator && death) vis.animator.play(death, { duration: 0.6, fade: 0.05 });
   }
 
@@ -271,14 +282,18 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         case 'hurt': return CLIP_NAMES.hurt;
         case 'block': return CLIP_NAMES.block;
         case 'dodge': return CLIP_NAMES.dodge;
-        case 'attack': case 'abuse': return CLIP_NAMES.idle;
+        case 'attack': if (ent.attack?.aiming && clips[`${ent.weapon}_aim`]) return `${ent.weapon}_aim`; return CLIP_NAMES.idle;
+        case 'abuse': return CLIP_NAMES.idle;
         default: break;
       }
       if (!ent.grounded) return dotUp(ent) > 0 ? CLIP_NAMES.jump : CLIP_NAMES.fall;
       return horizSpeed(ent) > 0.6 ? CLIP_NAMES.run : CLIP_NAMES.idle;
     }
-    const entry = ENEMY_CLIPS[ent.state] || ENEMY_CLIPS.idle;
-    return entry.move && horizSpeed(ent) > 0.5 ? entry.move : entry.clip;
+    const look = ENEMY_LOOK[ent.type] || {};
+    const own = (ent.ai?.shieldBroken && look.brokenClips) || look.clips;
+    const entry = (own && own[ent.state]) || ENEMY_CLIPS[ent.state] || ENEMY_CLIPS.idle;
+    if (!entry.move || horizSpeed(ent) <= 0.5) return entry.clip;
+    return (ent.antagonized && entry.enraged) || entry.move;
   }
 
   function dotUp(ent) { return ent.vel.x * ent.up.x + ent.vel.y * ent.up.y + ent.vel.z * ent.up.z; }
@@ -340,6 +355,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     }
     vis.root.quaternion.copy(vis.quat);
     if (vis.overrideName && worldTime >= vis.overrideUntil) vis.overrideName = null;
+    // An attack that was interrupted stops animating at once.
+    if (vis.kind === 'enemy' && vis.overrideName !== '__pair' && INTERRUPTED.has(ent.state)) vis.overrideName = null;
     if (vis.dying <= 0 && !vis.overrideName) {
       const name = clipFor(vis);
       if (vis.clip !== name) {
@@ -348,11 +365,12 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         if (clip && vis.animator) vis.animator.play(clip, { fade: 0.12 });
       }
     }
-    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : ENEMY_WEAPONS[vis.type] || null);
+    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : ENEMY_LOOK[vis.type]?.weapon || null);
+    if (vis.rig && vis.rig.setOffhand) vis.rig.setOffhand(vis.kind === 'enemy' && !ent.ai?.shieldBroken ? ENEMY_LOOK[vis.type]?.offhand || null : null);
     if (vis.animator && vis.animator.update) {
       const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
       vis.animator.update(poseDt);
-      if (vis.rig.update) vis.rig.update(poseDt); // the whip's rope
+      if (vis.rig.update) vis.rig.update(poseDt, vis.animator); // the whip's rope, the ball's chain
     }
     updateTints(vis, ent, now);
   }

@@ -1,6 +1,6 @@
 // squad.js: morale, attack tokens and squad rules for pawn-like enemies (any type with a `morale` entry in data/enemies.js).
 // Runs before enemies each step. Her reach state (world.squad.unreachable) is computed here too.
-import { ENEMIES, MAX_ATTACKERS } from '../data/enemies.js';
+import { ENEMIES, MAX_ATTACKERS, MAX_SHOOTERS } from '../data/enemies.js';
 import { PAWN_AI } from '../data/enemyAI.js';
 
 // A token is held through the whole attack. Leaving these states (flinch, flee, death...) releases it.
@@ -64,21 +64,27 @@ export function noteDeath(world, dead, abused = false) {
   dropAround(dead, world.enemies.filter(isSquadMember), amount, m.nearRadius * 2);
 }
 
+// Melee and ranged attackers hold separate token pools: a shooter never takes a melee slot.
+export function tokenClass(e) {
+  return ENEMIES[e.type]?.attack === 'ranged' ? 'ranged' : 'melee';
+}
+
 function updateTokens(world, list) {
   for (const e of list) if (e.hasToken && !TOKEN_STATES.has(e.state)) e.hasToken = false;
-  let holders = 0;
-  for (const e of list) if (e.hasToken) holders++;
+  const holders = { melee: 0, ranged: 0 };
+  for (const e of list) if (e.hasToken) holders[tokenClass(e)]++;
   const p = world.player.pos;
   const wanting = list
     .filter((e) => e.wantsToken && !e.hasToken)
     .sort((a, b) => ((a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2) - ((b.pos.x - p.x) ** 2 + (b.pos.z - p.z) ** 2));
   for (const e of wanting) {
-    // An antagonized pawn may take the token past the limit by one.
-    const limit = MAX_ATTACKERS + (e.antagonized ? 1 : 0);
-    if (holders < limit) {
+    const cls = tokenClass(e);
+    // An antagonized melee pawn may take the token past the limit by one.
+    const limit = cls === 'ranged' ? MAX_SHOOTERS : MAX_ATTACKERS + (e.antagonized ? 1 : 0);
+    if (holders[cls] < limit) {
       e.hasToken = true;
       e.wantsToken = false;
-      holders++;
+      holders[cls]++;
     }
   }
 }

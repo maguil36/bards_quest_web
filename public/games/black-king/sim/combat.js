@@ -7,7 +7,9 @@ import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { setState } from './player.js';
 import { judgeHit } from './avenge.js';
 import { rageFactor } from './rage.js';
+import { statusFactor } from './statusEffects.js';
 import * as squad from './squad.js';
+import { storeLook, updateAim, updateHeavyHold, fireOnActive } from './ranged.js';
 
 // Gameplay numbers that have no home in data/tuning.js yet. Move them there when the main agent next edits it.
 const HIT_HEIGHT = 2.5;   // m above or below her, along her up, that a hit still reaches
@@ -50,7 +52,7 @@ export function swapSpeed(world) {
 // Multiplier on damage she deals: Rage, times the counter window after a parry.
 export function playerDamageFactor(world) {
   const p = world.player;
-  return rageFactor(p, TUNING.rage.damageMax) * (p.counter > 0 ? TUNING.avenge.counterFactor : 1);
+  return rageFactor(p, TUNING.rage.damageMax) * (p.counter > 0 ? TUNING.avenge.counterFactor : 1) * statusFactor(p, 'damage');
 }
 
 export function cancelAttack(p) {
@@ -157,7 +159,7 @@ function pickTarget(world, reach, dir) {
   return best;
 }
 
-function beginMove(world, key, weapon, { heavy = false, aim = null } = {}) {
+function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = false, aimDir = null, charge = 0 } = {}) {
   const p = world.player;
   const w = WEAPONS[weapon];
   const def = w && w.moves[key];
@@ -179,7 +181,7 @@ function beginMove(world, key, weapon, { heavy = false, aim = null } = {}) {
     weapon, key, def, heavy, air: !p.grounded, time: 0, phase: 'startup',
     startup, active, recovery, hitIds: [], hitTimes: {},
     target: target ? target.id : null, lungeLeft: def.lunge || 0,
-    queued: null, pendingSwap: null
+    queued: null, pendingSwap: null, aimed, aimDir, charge, shot: false
   };
   p.idleTime = 0;
   setState(p, 'attack');
@@ -219,6 +221,9 @@ export function updateCombat(world, input, dt) {
   updateThrown(world);
   updateLock(world, input);
   updateWeaponInput(world, input);
+  storeLook(world, input);
+  if (p.attack && p.attack.aiming) { updateAim(world, input, dt); return; }
+  if (updateHeavyHold(world, input, dt)) return;
   if (p.attack) updateAttack(world, dt);
   else startBuffered(world);
 }
@@ -238,7 +243,7 @@ function updateAttack(world, dt) {
   if (a.time >= a.startup + a.active + a.recovery) { finishAttack(world); return; }
   a.phase = a.time < a.startup ? 'startup' : a.time < a.startup + a.active ? 'active' : 'recovery';
   if (a.phase === 'startup') lunge(world, a, dt);
-  else if (a.phase === 'active') hitActive(world, a);
+  else if (a.phase === 'active') { fireOnActive(world, a); hitActive(world, a); }
   if (a.air && !p.grounded) holdAir(p, a);
   if (a.phase === 'recovery' && a.queued) {
     // The next move in the chain starts as soon as the active phase is over.
@@ -312,6 +317,7 @@ export function inReach(p, e, def) {
 function hitActive(world, a) {
   const p = world.player;
   const def = a.def;
+  if (!(def.reach > 0)) return;   // shot-only moves fire through ranged.js
   const maxHits = def.hits || 1;
   for (const e of world.enemies) {
     if (!alive(e) || e.state === 'abused' || !inReach(p, e, def)) continue;
@@ -420,7 +426,7 @@ export function damageEnemy(world, e, opts = {}) {
     // An upward hit sets the rising speed, so a falling enemy is caught again and juggles hold.
     if (lift) e.vel = add(e.vel, scale(e.up, lift > 0 ? lift - dot(e.vel, e.up) : lift));
   }
-  emit(world, 'hit', { enemyId: e.id, amount: dealt, pos: copyV(e.pos), weapon, heavy, hitstop });
+  emit(world, 'hit', { enemyId: e.id, amount: dealt, pos: copyV(e.pos), weapon, heavy, hitstop, kind });
   addHitstop(world, hitstop);
   if (dealt > 0) {
     const before = p.anthem;
@@ -433,7 +439,9 @@ export function damageEnemy(world, e, opts = {}) {
     killEnemy(world, e, false);
     return dealt;
   }
-  e.morale = clamp(e.morale + ((ENEMIES[e.type] || ENEMIES.pawn).morale.hurt), 0, 100);
+  // Types without a morale table (rook, bishop) do not react to morale.
+  const morale = (ENEMIES[e.type] || ENEMIES.pawn).morale;
+  if (morale) e.morale = clamp(e.morale + morale.hurt, 0, 100);
   if (e.state !== 'abused') {
     e.state = lift > 3 ? 'launched' : 'flinch';
     e.stateTime = 0;

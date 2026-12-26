@@ -1,12 +1,16 @@
-// effects.js: pooled sparks, dust, rings, burst spheres, projectile meshes and optional damage numbers.
-// Particles live in one Points object per kind, so each kind costs one draw call.
+// effects.js: hit stars and slashes, rings, ink splats, comic explosions, projectile shapes, smoke, sparks and dust,
+// plus the optional damage numbers and the hitbox overlay. Particles live in one Points object per kind, and every
+// star, slash, ring and ink splat lives in an InstancedMesh, so each kind costs one draw call.
 import * as THREE from '../vendor/three.module.js';
-import { EFFECTS, WEAPON_VISUALS, COLORS } from '../data/visuals.js';
+import { EFFECTS, WEAPON_VISUALS, COLORS, PROJECTILE_VISUALS, SPELL_COLORS, STATUS_VISUALS } from '../data/visuals.js';
 import { WEAPONS } from '../data/weapons.js';
 import { ENEMIES } from '../data/enemies.js';
 import { orientQuat } from './trails.js';
+import { wallFocus } from './skaia.js';
 
 const PURPLE = 0xb35cff, GOLD = 0xffd34d, RED = 0xff4a4a, GREEN = 0x7dff9a, CYAN = 0x7de8ff, WHITE = 0xffffff;
+const INK_PURPLE = 0x2b0f40, FIRE_DARK = 0x2a1410, FIRE_MID = 0xff6a1a, FIRE_HOT = 0xffe070;
+const Z = new THREE.Vector3(0, 0, 1);
 
 let dotTex = null;
 // A round dot with a soft rim, shared by every particle set.
@@ -25,6 +29,7 @@ function dotTexture() {
   return dotTex;
 }
 
+// Points set with a fixed capacity: emit() takes the next slot, update() moves and fades every live particle.
 function particleSet(capacity, { additive, size, gravity, drag }) {
   const pos = new Float32Array(capacity * 3);
   const col = new Float32Array(capacity * 4); // rgb and alpha
@@ -43,7 +48,6 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
   points.frustumCulled = false;
   let next = 0;
   const color = new THREE.Color();
-  // Spawn one particle; the colour is `hex`.
   function emit(x, y, z, vx, vy, vz, t, hex) {
     const i = next;
     next = (next + 1) % capacity;
@@ -83,83 +87,278 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
   return { points, emit, update, reset };
 }
 
-function burstAt(list, x, y, z, hex, radius) {
-  list.push({ x, y, z, hex, radius, t: 0.45, total: 0.45 });
+// Merge simple pieces (any index state) into one non-indexed geometry with position and normal only.
+function mergeSimple(list) {
+  const parts = list.map((g) => {
+    const n = g.index ? g.toNonIndexed() : g.clone();
+    for (const name of Object.keys(n.attributes)) if (name !== 'position' && name !== 'normal') n.deleteAttribute(name);
+    if (!n.attributes.normal) n.computeVertexNormals();
+    return n;
+  });
+  const total = parts.reduce((a, g) => a + g.attributes.position.count, 0);
+  const pos = new Float32Array(total * 3), nrm = new Float32Array(total * 3);
+  let o = 0;
+  for (const g of parts) {
+    pos.set(g.attributes.position.array, o * 3);
+    nrm.set(g.attributes.normal.array, o * 3);
+    o += g.attributes.position.count;
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
+  return out;
 }
+
+// Six-point star and a long four-point slash, both flat in XY and facing +Z.
+function starGeometry(points = 6, inner = 0.35) {
+  const pos = [];
+  for (let i = 0; i < points * 2; i++) {
+    const a = (i / (points * 2)) * Math.PI * 2, r = i % 2 ? inner : 1;
+    pos.push(0, 0, 0, Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(a + Math.PI / points) * r, Math.sin(a + Math.PI / points) * r, 0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function slashGeometry() {
+  // Long thin diamond with a little bow: reads as a cut, not a dot.
+  const pos = [-1, 0, 0, 0, 0.12, 0, 1, 0, 0, -1, 0, 0, 1, 0, 0, 0, -0.12, 0];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function ringGeometry() {
+  return new THREE.RingGeometry(0.42, 0.5, 28);
+}
+// Ink splat: an irregular blob with a few spikes.
+function splatGeometry() {
+  const pos = [];
+  const n = 9;
+  const r = (i) => (i % 2 ? 0.55 : 0.85) + ((i * 37) % 7) / 40;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, b = ((i + 1) / n) * Math.PI * 2;
+    pos.push(0, 0, 0, Math.cos(a) * r(i), Math.sin(a) * r(i), 0, Math.cos(b) * r(i + 1), Math.sin(b) * r(i + 1), 0);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+// Spiky sphere for explosions: every other vertex pushed out.
+function spikyGeometry() {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const seen = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const key = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`;
+    if (!seen.has(key)) seen.set(key, ((seen.size * 2654435761) >>> 0) % 3 === 0 ? 1.45 : 1.0);
+    const k = seen.get(key);
+    p.setXYZ(i, x * k, y * k, z * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+// A pool of instanced flat shapes. Every slot is always in the draw (inactive slots are scaled to zero).
+// Slots are spawned with a colour; the colour and size fade over the life.
+function instancedPool(geo, { capacity, additive, face = true }) {
+  const mat = new THREE.MeshBasicMaterial({
+    color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
+  });
+  const mesh = new THREE.InstancedMesh(geo, mat, capacity);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 6;
+  const slots = [];
+  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  const white = new THREE.Color(1, 1, 1);
+  for (let i = 0; i < capacity; i++) {
+    mesh.setMatrixAt(i, hidden);
+    mesh.setColorAt(i, white);
+    slots.push({ active: false, t: 0, total: 0.3, pos: new THREE.Vector3(), size: 1, spin: 0, spinRate: 0, base: new THREE.Color(1, 1, 1), grow: 0.5 });
+  }
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor.needsUpdate = true;
+  const tmpS = new THREE.Vector3(), tmpP = new THREE.Vector3(), tmpQ = new THREE.Quaternion(), tmpR = new THREE.Quaternion(), tmpM = new THREE.Matrix4(), tmpColor = new THREE.Color();
+  let cursor = 0;
+  return {
+    mesh,
+    spawn(pos, hex, size, time, { spin = 0, spinRate = 0, grow = 0.5 } = {}) {
+      let idx = -1;
+      for (let k = 0; k < capacity; k++) {
+        const j = (cursor + k) % capacity;
+        if (!slots[j].active) { idx = j; break; }
+      }
+      if (idx < 0) idx = cursor; // all busy: take the next one
+      cursor = (idx + 1) % capacity;
+      const s = slots[idx];
+      s.active = true; s.t = 0; s.total = time; s.size = size;
+      s.pos.set(pos.x, pos.y, pos.z);
+      s.spin = spin; s.spinRate = spinRate; s.grow = grow;
+      s.base.setHex(hex);
+      mesh.setColorAt(idx, s.base);
+      mesh.instanceColor.needsUpdate = true;
+    },
+    update(dt, camQuat) {
+      let touched = false;
+      for (let i = 0; i < capacity; i++) {
+        const s = slots[i];
+        if (!s.active) continue;
+        s.t += dt;
+        const k = s.t / s.total;
+        if (k >= 1) {
+          s.active = false;
+          mesh.setMatrixAt(i, hidden);
+          touched = true;
+          continue;
+        }
+        // Pop out quickly, then shrink and fade (the fade is colour, since additive cannot take alpha per instance).
+        const pop = Math.min(1, k / s.grow);
+        const scale = s.size * (0.3 + 0.7 * Math.sin(pop * Math.PI * 0.5)) * (1 - 0.35 * k * k);
+        tmpS.set(scale, scale, scale);
+        tmpP.copy(s.pos);
+        if (face && camQuat) tmpQ.copy(camQuat); else tmpQ.identity();
+        tmpR.setFromAxisAngle(Z, s.spin + s.spinRate * s.t);
+        tmpQ.multiply(tmpR);
+        tmpM.compose(tmpP, tmpQ, tmpS);
+        mesh.setMatrixAt(i, tmpM);
+        const fade = additive ? 1 - k : 1;
+        tmpColor.copy(s.base).multiplyScalar(fade);
+        mesh.setColorAt(i, tmpColor);
+        touched = true;
+      }
+      if (touched) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+    },
+    reset() {
+      for (let i = 0; i < capacity; i++) { slots[i].active = false; mesh.setMatrixAt(i, hidden); }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+}
+
+// Projectile shapes, one instanced pool per type. The shape points along the velocity (+Z).
+function projectileGeometry(type) {
+  switch (type) {
+    case 'arrow': return mergeSimple([
+      new THREE.CylinderGeometry(0.03, 0.03, 1.1, 4).rotateX(Math.PI / 2),
+      new THREE.ConeGeometry(0.09, 0.26, 4).rotateX(Math.PI / 2).translate(0, 0, 0.66),
+      new THREE.BoxGeometry(0.16, 0.02, 0.1).translate(0, 0, -0.5)
+    ]);
+    case 'rocket': return mergeSimple([
+      new THREE.CapsuleGeometry(0.11, 0.5, 3, 8).rotateX(Math.PI / 2),
+      new THREE.ConeGeometry(0.11, 0.24, 8).rotateX(Math.PI / 2).translate(0, 0, 0.6),
+      new THREE.BoxGeometry(0.02, 0.2, 0.14).translate(0, 0, -0.34),
+      new THREE.BoxGeometry(0.2, 0.02, 0.14).translate(0, 0, -0.34)
+    ]);
+    case 'blaster': return new THREE.SphereGeometry(0.12, 8, 6).scale(1, 1, 3.2);
+    case 'spell': return new THREE.IcosahedronGeometry(0.22, 1);
+    case 'hex': return new THREE.TorusGeometry(0.28, 0.09, 6, 6);
+    default: return new THREE.SphereGeometry(0.2, 8, 6);
+  }
+}
+
+const PROJ_TYPES = ['arrow', 'rocket', 'blaster', 'spell', 'hex', 'shot'];
+// Additive light washes out to white on the pale floor, so the hex orb keeps its own colour.
+const ADDITIVE_PROJ = { blaster: true, spell: true };
 
 export function createEffects(scene, camera, { numbers = false, domLayer = null } = {}) {
   const sparks = particleSet(EFFECTS.sparkCapacity, { additive: false, size: 0.2, gravity: 9, drag: 1.5 });
   const dust = particleSet(EFFECTS.dustCapacity, { additive: false, size: 0.55, gravity: -0.6, drag: 2.2 });
-  scene.add(sparks.points, dust.points);
+  const smoke = particleSet(EFFECTS.smokeCapacity, { additive: false, size: 0.9, gravity: -0.4, drag: 1.8 });
+  scene.add(sparks.points, dust.points, smoke.points);
 
-  // Rings: flat discs that face the camera and grow.
-  const ringGeo = new THREE.RingGeometry(0.4, 0.5, 28);
-  const rings = [];
-  for (let i = 0; i < EFFECTS.ringPool; i++) {
-    const mesh = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  // Stars and slashes: the hit shapes. Rings: shockwaves and auras. Ink: abuse splats.
+  const stars = instancedPool(starGeometry(), { capacity: EFFECTS.starPool, additive: true });
+  const slashes = instancedPool(slashGeometry(), { capacity: EFFECTS.starPool / 2, additive: true });
+  const rings = instancedPool(ringGeometry(), { capacity: EFFECTS.ringPool, additive: true });
+  const ink = instancedPool(splatGeometry(), { capacity: EFFECTS.inkPool, additive: false });
+  scene.add(stars.mesh, slashes.mesh, rings.mesh, ink.mesh);
+
+  // Shock rings: flat thick gold rings on the floor that grow to the event's radius (the rook's slam).
+  const shockGeo = new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2);
+  const shocks = [];
+  for (let i = 0; i < 2; i++) {
+    const mesh = new THREE.Mesh(shockGeo, new THREE.MeshBasicMaterial({ color: 0xd63a1e, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     mesh.visible = false;
+    mesh.renderOrder = 6;
     scene.add(mesh);
-    rings.push({ mesh, t: 0, total: 0.3, max: 1, active: false });
+    shocks.push({ mesh, t: 0, total: 0.25, radius: 2.5, active: false });
   }
-  function ring(pos, hex, size, time) {
-    let r = rings.find((s) => !s.active) || rings[0];
-    r.active = true; r.t = 0; r.total = time; r.max = size;
-    r.mesh.position.set(pos.x, pos.y, pos.z);
-    r.mesh.material.color.setHex(hex);
-    r.mesh.visible = true;
+  function shockRing(pos, radius) {
+    const s = shocks.find((x) => !x.active) || shocks[0];
+    s.active = true; s.t = 0; s.radius = radius;
+    s.mesh.position.set(pos.x, pos.y + 0.06, pos.z);
+    s.mesh.visible = true;
   }
 
-  // Burst spheres for explosions.
-  const sphereGeo = new THREE.SphereGeometry(1, 16, 12);
+  // Comic explosions: a spiky ball whose colour ramps from dark, through orange, to a hot yellow.
+  const spiky = spikyGeometry();
   const bursts = [];
   for (let i = 0; i < EFFECTS.burstPool; i++) {
-    const mesh = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
+    const mesh = new THREE.Mesh(spiky, new THREE.MeshBasicMaterial({ color: FIRE_MID, transparent: true, depthWrite: false }));
     mesh.visible = false;
+    mesh.renderOrder = 7;
     scene.add(mesh);
-    bursts.push({ mesh, t: 0, total: 0.5, radius: 1, active: false });
+    bursts.push({ mesh, t: 0, total: 0.55, radius: 1, active: false });
   }
+  const rampA = new THREE.Color(FIRE_DARK), rampB = new THREE.Color(FIRE_MID), rampC = new THREE.Color(FIRE_HOT), tmpRamp = new THREE.Color();
   function burst(pos, hex, radius) {
     let b = bursts.find((s) => !s.active) || bursts[0];
-    b.active = true; b.t = 0; b.total = 0.5; b.radius = radius;
+    b.active = true; b.t = 0; b.total = 0.55; b.radius = radius;
     b.mesh.position.set(pos.x, pos.y, pos.z);
-    b.mesh.material.color.setHex(hex);
     b.mesh.visible = true;
   }
 
-  // Projectiles: one mesh per live projectile object, shared material per type.
-  const projGeo = new THREE.SphereGeometry(0.25, 8, 6);
-  const projMats = new Map();
-  const projMeshes = new Map();
-  const projFree = [];
-  let stamp = 0;
-  function projMat(type) {
-    if (!projMats.has(type)) {
-      const hex = type === 'rocket' ? 0xff8a3d : type === 'spell' ? 0xb35cff : 0xf2f2f2;
-      projMats.set(type, new THREE.MeshBasicMaterial({ color: hex }));
-    }
-    return projMats.get(type);
+  // Projectiles: an instanced pool per shape.
+  const projPools = {};
+  for (const type of PROJ_TYPES) {
+    const vis = PROJECTILE_VISUALS[type] || PROJECTILE_VISUALS.shot;
+    const mat = new THREE.MeshBasicMaterial({ color: vis.color, blending: ADDITIVE_PROJ[type] ? THREE.AdditiveBlending : THREE.NormalBlending, transparent: !!ADDITIVE_PROJ[type], depthWrite: !ADDITIVE_PROJ[type] });
+    const mesh = new THREE.InstancedMesh(projectileGeometry(type), mat, EFFECTS.projCapacity);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.count = 0;
+    scene.add(mesh);
+    projPools[type] = { mesh, n: 0 };
   }
-  function syncProjectiles(world) {
-    stamp++;
+  const rocketAcc = new WeakMap();
+  const projQ = new THREE.Quaternion(), projSpin = new THREE.Quaternion(), projM = new THREE.Matrix4(), projS = new THREE.Vector3(1, 1, 1), projP = new THREE.Vector3(), projDir = new THREE.Vector3();
+  function syncProjectiles(world, dt, now) {
+    for (const type of PROJ_TYPES) projPools[type].n = 0;
     for (const p of world.projectiles || []) {
-      let m = projMeshes.get(p);
-      if (!m) {
-        m = projFree.pop() || new THREE.Mesh(projGeo, null);
-        m.material = projMat(p.type || 'bolt');
-        m.visible = true;
-        scene.add(m);
-        projMeshes.set(p, m);
+      const type = PROJ_TYPES.includes(p.type) ? p.type : 'shot';
+      const pool = projPools[type];
+      if (pool.n >= EFFECTS.projCapacity) continue;
+      projP.set(p.pos.x, p.pos.y, p.pos.z);
+      projDir.set(p.vel.x, p.vel.y, p.vel.z);
+      if (projDir.lengthSq() > 1e-6) projQ.setFromUnitVectors(Z, projDir.normalize());
+      else projQ.identity();
+      if (type === 'hex') { projSpin.setFromAxisAngle(Z, now * 6 + p.id); projQ.multiply(projSpin); }
+      projM.compose(projP, projQ, projS);
+      pool.mesh.setMatrixAt(pool.n, projM);
+      pool.n++;
+      if (type === 'rocket') {
+        // Smoke trail: one puff every 35 ms behind each rocket.
+        const acc = (rocketAcc.get(p) || 0) + dt;
+        if (acc > 0.035) {
+          smoke.emit(p.pos.x, p.pos.y, p.pos.z, (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.4, (Math.random() - 0.5) * 0.6, 0.9, COLORS.smoke);
+          rocketAcc.set(p, 0);
+        } else rocketAcc.set(p, acc);
       }
-      m.position.set(p.pos.x, p.pos.y, p.pos.z);
-      m.userData.stamp = stamp;
     }
-    for (const [p, m] of projMeshes) {
-      if (m.userData.stamp !== stamp) {
-        scene.remove(m);
-        m.visible = false;
-        projMeshes.delete(p);
-        projFree.push(m);
-      }
+    for (const type of PROJ_TYPES) {
+      const pool = projPools[type];
+      pool.mesh.count = pool.n;
+      pool.mesh.visible = pool.n > 0;
+      if (pool.n) pool.mesh.instanceMatrix.needsUpdate = true;
     }
   }
 
@@ -193,11 +392,35 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     }
     return playerPos(world);
   }
+  // Actor by id: 'player' or an enemy id. Falls back to her.
+  function actorPos(id, world) {
+    if (id === 'player' || id == null) return playerPos(world);
+    const en = world.enemies.find((x) => x.id === id);
+    return en ? en.pos : playerPos(world);
+  }
 
   // Chest height above an event's position, along her up (events carry the feet position).
   function chest(e, world) {
     const p = at(e, world), up = world.player.up;
     return { x: p.x + up.x * 0.95, y: p.y + up.y * 0.95, z: p.z + up.z * 0.95 };
+  }
+
+  // Shapes in one place, so each event reads as a short recipe.
+  function starBurst(pos, hex, size, { time = 0.32, spin = true } = {}) {
+    stars.spawn(pos, hex, size, time, { spin: Math.random() * 6, spinRate: spin ? (Math.random() < 0.5 ? 5 : -5) : 0, grow: 0.25 });
+  }
+  function slashBurst(pos, hex, size, time = 0.28) {
+    slashes.spawn(pos, hex, size, time, { spin: Math.random() * Math.PI, spinRate: 0, grow: 0.2 });
+    slashes.spawn(pos, hex, size * 0.7, time, { spin: Math.random() * Math.PI + Math.PI / 2, spinRate: 0, grow: 0.2 });
+  }
+  function ring(pos, hex, size, time) {
+    rings.spawn(pos, hex, size, time, { grow: 0.6 });
+  }
+  function inkSplat(pos, hex, size) {
+    for (let i = 0; i < 2; i++) {
+      const p = { x: pos.x + (Math.random() - 0.5) * 0.6, y: pos.y + (Math.random() - 0.5) * 0.6, z: pos.z + (Math.random() - 0.5) * 0.6 };
+      ink.spawn(p, hex, size * (0.7 + Math.random() * 0.5), 0.6, { spin: Math.random() * 6, grow: 0.15 });
+    }
   }
 
   // Debug hitboxes: the current attack's reach and arc, and every actor's radius. One LineSegments, updated in place.
@@ -261,6 +484,10 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     hbGeo.attributes.position.needsUpdate = true;
   }
 
+  // Status auras: each active status puts sparks on its actor every 0.12 s (up for good, down for bad).
+  const auras = new Map();
+  let clock = 0;
+
   return {
     handle(events, world) {
       for (const e of events) {
@@ -272,6 +499,8 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
             for (let i = 0; i < n; i++) {
               sparks.emit(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 7, Math.random() * 6, (Math.random() - 0.5) * 7, 0.25 + Math.random() * 0.2, hex);
             }
+            starBurst(pos, hex, e.heavy ? 1.5 : 0.85);
+            slashBurst(pos, hex, e.heavy ? 1.6 : 0.9);
             if (e.heavy) ring(pos, hex, 1.4, 0.22);
             if (numbers && e.amount) damageNumber(pos, e.amount);
             break;
@@ -279,10 +508,14 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           case 'blocked': {
             const pos = e.pos || playerPos(world);
             for (let i = 0; i < 6; i++) sparks.emit(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 4, Math.random() * 4, (Math.random() - 0.5) * 4, 0.2, COLORS.edgeGlow);
+            starBurst(pos, 0xfff3c0, 0.6, { time: 0.22 });
             break;
           }
           case 'parry': {
+            // A crisp flash: white-gold slash and star, one ring, a few sparks.
             const pos = chest(e, world);
+            slashBurst(pos, 0xfffbe0, 2.4, 0.2);
+            starBurst(pos, GOLD, 1.8, { time: 0.24 });
             ring(pos, GOLD, 2.2, 0.28);
             for (let i = 0; i < 18; i++) sparks.emit(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 9, Math.random() * 7, (Math.random() - 0.5) * 9, 0.35, GOLD);
             break;
@@ -290,7 +523,10 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           case 'enemyDied': {
             const pos = e.pos || playerPos(world);
             for (let i = 0; i < 10; i++) dust.emit(pos.x, pos.y + 0.5, pos.z, (Math.random() - 0.5) * 3, Math.random() * 2, (Math.random() - 0.5) * 3, 0.7, 0xd8d0c4);
-            if (e.abused) for (let i = 0; i < 20; i++) sparks.emit(pos.x, pos.y + 0.8, pos.z, (Math.random() - 0.5) * 8, Math.random() * 7, (Math.random() - 0.5) * 8, 0.4, PURPLE);
+            if (e.abused) {
+              for (let i = 0; i < 20; i++) sparks.emit(pos.x, pos.y + 0.8, pos.z, (Math.random() - 0.5) * 8, Math.random() * 7, (Math.random() - 0.5) * 8, 0.4, PURPLE);
+              inkSplat({ x: pos.x, y: pos.y + 0.8, z: pos.z }, INK_PURPLE, 1.6);
+            }
             break;
           }
           case 'enemyBroken': ring(at(e, world), PURPLE, 1.2, 0.3); break;
@@ -298,6 +534,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           case 'playerHurt': {
             const p = playerPos(world);
             for (let i = 0; i < 8; i++) sparks.emit(p.x, p.y + 1, p.z, (Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6, 0.3, RED);
+            starBurst({ x: p.x, y: p.y + 1, z: p.z }, RED, 0.8, { time: 0.25 });
             break;
           }
           case 'land': {
@@ -308,21 +545,85 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
             break;
           }
           case 'jump': {
-            if (!e.air) { const p = playerPos(world); for (let i = 0; i < 4; i++) dust.emit(p.x, p.y, p.z, (Math.random() - 0.5) * 3, 0.5, (Math.random() - 0.5) * 3, 0.4, 0xe8dcc0); }
+            const p = playerPos(world);
+            if (!e.air) { for (let i = 0; i < 4; i++) dust.emit(p.x, p.y, p.z, (Math.random() - 0.5) * 3, 0.5, (Math.random() - 0.5) * 3, 0.4, 0xe8dcc0); }
+            else ring({ x: p.x, y: p.y + 0.05, z: p.z }, 0xf4fbff, 0.7, 0.22);
             break;
           }
           case 'dodge': { const p = playerPos(world); for (let i = 0; i < 6; i++) dust.emit(p.x, p.y, p.z, (Math.random() - 0.5) * 5, 0.8, (Math.random() - 0.5) * 5, 0.5, 0xe8dcc0); break; }
           case 'abuseHit': {
+            // Purple: a star, a slash, ink splashes, sparks and a ring. No blood.
             const pos = e.pos || playerPos(world);
-            for (let i = 0; i < 22; i++) sparks.emit(pos.x, pos.y + 0.8, pos.z, (Math.random() - 0.5) * 9, Math.random() * 8, (Math.random() - 0.5) * 9, 0.45, PURPLE);
+            const c = { x: pos.x, y: pos.y + 0.8, z: pos.z };
+            for (let i = 0; i < 22; i++) sparks.emit(c.x, c.y, c.z, (Math.random() - 0.5) * 9, Math.random() * 8, (Math.random() - 0.5) * 9, 0.45, PURPLE);
+            starBurst(c, PURPLE, 2.2, { time: 0.4 });
+            slashBurst(c, 0xe0a8ff, 2.6, 0.3);
+            inkSplat(c, INK_PURPLE, 1.9);
             ring(pos, PURPLE, 2.5, 0.35);
             break;
           }
           case 'explosion': {
+            // Dark core to orange to yellow, with smoke and a spray of sparks.
             const pos = e.pos || playerPos(world);
             burst(pos, 0xffa040, e.radius || 4);
             for (let i = 0; i < 30; i++) sparks.emit(pos.x, pos.y + 0.5, pos.z, (Math.random() - 0.5) * 14, Math.random() * 10, (Math.random() - 0.5) * 14, 0.6, 0xffa040);
             for (let i = 0; i < 16; i++) dust.emit(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 6, Math.random() * 4, (Math.random() - 0.5) * 6, 0.8, 0x9a8f80);
+            for (let i = 0; i < 8; i++) smoke.emit(pos.x, pos.y + 0.6, pos.z, (Math.random() - 0.5) * 5, 1 + Math.random() * 2, (Math.random() - 0.5) * 5, 1.1, 0x4a4040);
+            starBurst(pos, FIRE_HOT, (e.radius || 4) * 0.5, { time: 0.45 });
+            break;
+          }
+          case 'weakspot': {
+            const pos = e.pos || playerPos(world);
+            starBurst(pos, 0xfff6c8, 1.6, { time: 0.36 });
+            slashBurst(pos, GOLD, 1.8, 0.24);
+            ring(pos, GOLD, 1.6, 0.3);
+            for (let i = 0; i < 10; i++) sparks.emit(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6, 0.3, GOLD);
+            break;
+          }
+          case 'shieldBroken': {
+            // Glass-like shards of light, a white ring and dust.
+            const pos = e.pos || playerPos(world);
+            starBurst(pos, 0xffffff, 2.6, { time: 0.4 });
+            ring(pos, 0xe8f8ff, 3.2, 0.42);
+            for (let i = 0; i < 26; i++) sparks.emit(pos.x, pos.y + 1, pos.z, (Math.random() - 0.5) * 10, Math.random() * 7, (Math.random() - 0.5) * 10, 0.5, 0xd8f0ff);
+            for (let i = 0; i < 10; i++) dust.emit(pos.x, pos.y + 1, pos.z, (Math.random() - 0.5) * 4, Math.random() * 2, (Math.random() - 0.5) * 4, 0.6, 0xf2f6ff);
+            break;
+          }
+          case 'cast': {
+            // A spell glyph ring at the caster's chest, sparks in the spell's colour.
+            const pos = actorPos(e.enemyId, world);
+            const hex = SPELL_COLORS[e.spell] ?? SPELL_COLORS.default;
+            const c = { x: pos.x, y: pos.y + 1.1, z: pos.z };
+            ring(c, hex, 1.8, 0.35);
+            starBurst(c, hex, 0.9, { time: 0.3 });
+            for (let i = 0; i < 8; i++) sparks.emit(c.x, c.y, c.z, (Math.random() - 0.5) * 2, 2 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.45, hex);
+            break;
+          }
+          case 'status': {
+            const key = `${e.actorId}|${e.id}`;
+            if (e.on) {
+              const vis = STATUS_VISUALS[e.id] || STATUS_VISUALS.default;
+              auras.set(key, { actorId: e.actorId, id: e.id, color: vis.color, good: vis.good, timer: 0 });
+            } else {
+              auras.delete(key);
+            }
+            break;
+          }
+          case 'shot': {
+            const pos = e.pos || playerPos(world);
+            const vis = PROJECTILE_VISUALS[e.shotType] || PROJECTILE_VISUALS.shot;
+            starBurst(pos, vis.color, 0.55, { time: 0.18 });
+            break;
+          }
+          case 'shock': {
+            // The rook's slam: a fast gold ring on the floor, a dust burst and a few sparks.
+            const pos = e.pos || at(e, world);
+            shockRing(pos, e.radius || 2.5);
+            for (let i = 0; i < 16; i++) {
+              const a = (i / 16) * Math.PI * 2, sp = 3 + Math.random() * 2;
+              dust.emit(pos.x, pos.y + 0.2, pos.z, Math.cos(a) * sp, 0.6 + Math.random(), Math.sin(a) * sp, 0.6, 0xd8c8a8);
+            }
+            for (let i = 0; i < 8; i++) sparks.emit(pos.x, pos.y + 0.3, pos.z, (Math.random() - 0.5) * 6, 2 + Math.random() * 3, (Math.random() - 0.5) * 6, 0.35, GOLD);
             break;
           }
           case 'heal': ring(playerPos(world), GREEN, 2, 0.4); break;
@@ -335,24 +636,34 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       }
     },
     update(dt, world, camRef = camera, view = { w: 1, h: 1 }, hitboxes = false) {
+      clock += dt;
+      if (world) wallFocus.copy(world.player.pos);
       sparks.update(dt);
       dust.update(dt);
-      for (const r of rings) {
-        if (!r.active) continue;
-        r.t += dt;
-        const k = r.t / r.total;
-        if (k >= 1) { r.active = false; r.mesh.visible = false; continue; }
-        r.mesh.scale.setScalar(0.3 + k * r.max);
-        r.mesh.material.opacity = 1 - k;
-        r.mesh.quaternion.copy(camRef.quaternion);
+      smoke.update(dt);
+      stars.update(dt, camRef.quaternion);
+      slashes.update(dt, camRef.quaternion);
+      rings.update(dt, camRef.quaternion);
+      ink.update(dt, camRef.quaternion);
+      for (const s of shocks) {
+        if (!s.active) continue;
+        s.t += dt;
+        const k = s.t / s.total;
+        if (k >= 1) { s.active = false; s.mesh.visible = false; continue; }
+        s.mesh.scale.setScalar(s.radius * (0.25 + 0.75 * k));
+        s.mesh.material.opacity = 1 - k * k;
       }
       for (const b of bursts) {
         if (!b.active) continue;
         b.t += dt;
         const k = b.t / b.total;
         if (k >= 1) { b.active = false; b.mesh.visible = false; continue; }
-        b.mesh.scale.setScalar(0.2 + k * b.radius);
-        b.mesh.material.opacity = 0.5 * (1 - k);
+        // Scale: a fast swell that settles. Colour: dark, then orange, then a hot yellow, then gone.
+        b.mesh.scale.setScalar(b.radius * (0.25 + 0.75 * Math.sqrt(k)));
+        if (k < 0.3) tmpRamp.copy(rampA).lerp(rampB, k / 0.3);
+        else tmpRamp.copy(rampB).lerp(rampC, (k - 0.3) / 0.7);
+        b.mesh.material.color.copy(tmpRamp);
+        b.mesh.material.opacity = 1 - k * k;
       }
       for (const d of dmgPool) {
         if (!d.active) continue;
@@ -362,17 +673,33 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
         d.el.style.transform = `translate(${((proj.x + 1) / 2) * view.w}px, ${((1 - proj.y) / 2) * view.h}px)`;
         d.el.style.opacity = String(1 - d.t / 0.9);
       }
-      if (world) syncProjectiles(world);
+      if (world) {
+        syncProjectiles(world, dt, clock);
+        // Auras: drop finished ones (their actor is gone) and sparkle the rest.
+        for (const a of auras.values()) {
+          a.timer -= dt;
+          if (a.timer > 0) continue;
+          a.timer = 0.12;
+          const p = actorPos(a.actorId, world);
+          const up = a.good ? 1 : -1;
+          const hex = a.color;
+          const x = p.x + (Math.random() - 0.5) * 0.8, y = p.y + 0.3 + Math.random() * 1.4, z = p.z + (Math.random() - 0.5) * 0.8;
+          sparks.emit(x, y, z, 0, up * (0.8 + Math.random() * 0.8), 0, 0.5, hex);
+        }
+      }
       if (world && hitboxes) { hbLines.visible = true; drawHitboxes(world); }
       else hbLines.visible = false;
     },
     burst,
     damageNumber,
     reset() {
-      sparks.reset(); dust.reset();
-      for (const r of rings) { r.active = false; r.mesh.visible = false; }
+      sparks.reset(); dust.reset(); smoke.reset();
+      stars.reset(); slashes.reset(); rings.reset(); ink.reset();
       for (const b of bursts) { b.active = false; b.mesh.visible = false; }
+      for (const s of shocks) { s.active = false; s.mesh.visible = false; }
       for (const d of dmgPool) { d.active = false; d.el.hidden = true; }
+      for (const type of PROJ_TYPES) { projPools[type].mesh.visible = false; projPools[type].n = 0; }
+      auras.clear();
     }
   };
 }

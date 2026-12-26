@@ -6,10 +6,14 @@ import { ENEMY_STUN } from '../../data/enemyAI.js';
 import * as gravity from '../gravity.js';
 import { noteDeath } from '../squad.js';
 import { pawnBrain } from './pawn.js';
+import { shieldBrain } from './shieldPawn.js';
+import { rangedBrain } from './rangedPawn.js';
+import { rookBrain } from './rook.js';
+import { bishopBrain } from './bishop.js';
 import { v, norm } from '../vec.js';
 
 // type -> { init?(world, enemy), update(world, enemy, dt) }. Add a type here and in data/enemies.js.
-export const BRAINS = { pawn: pawnBrain };
+export const BRAINS = { pawn: pawnBrain, shieldPawn: shieldBrain, rangedPawn: rangedBrain, rook: rookBrain, bishop: bishopBrain };
 
 const STUN = new Set(['flinch', 'launched', 'broken']);
 
@@ -63,6 +67,8 @@ function tick(world, e, dt) {
     e.broken = true;
     world.events.push({ type: 'enemyBroken', time: world.time, enemyId: e.id });
   }
+  // Heavies shrug off a flinch, until they are nearly dead: then they stagger open for an Abuse like the rest.
+  if (e.state === 'flinch' && !e.broken) BRAINS[e.type]?.absorbFlinch?.(world, e);
   settleStun(world, e, dt);
   if (STUN.has(e.state) || world.debug.freezeAI) {
     // Stunned or frozen: no thinking, and friction stops her sliding.

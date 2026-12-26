@@ -1,6 +1,7 @@
 // whip.js: the 13 whip attack clips, named by the `clip` field in data/weapons/whip.js.
-// Paths are where the handle goes (the rope follows by physics). Frames: [head, direction, body options].
+// Paths are where the handle goes. The rope's tip follows TIPS during the lash and physics otherwise. Frames: [head, direction, body options].
 import { attack, mirrorAttack } from './frames.js';
+import { whip } from '../../data/weapons/whip.js';
 
 const W = { two: false };
 const LUNGE = { 'foot.R': [-0.12, 0.07, 0.5], 'foot.L': [0.12, 0.07, -0.05] };
@@ -42,4 +43,31 @@ const SW = { w: [[0.6, 1.6, -0.2], [0.4, 0.2, 0.85], { yaw: 18 }],
 const spec = { whip_L1: L1, whip_L2: mirrorAttack(L1), whip_L3: L3, whip_L4: L4, whip_H1: H1, whip_H2: H2,
   whip_E1: E1, whip_E2: E2, whip_LA: LA, whip_A1: A1, whip_A2: mirrorAttack(A1), whip_AS: AS, whip_SW: SW };
 
-export const WHIP_CLIPS = Object.fromEntries(Object.entries(spec).map(([k, f]) => [k, attack(W, f)]));
+// Where the tip flies: [from angle, to angle, height at the start, height at the end]. Degrees, 0 ahead, positive to
+// her left. The distance is the move's own reach, so the lash you see is the lash that hits.
+const TIPS = {
+  L1: [-35, 35, 1.4, 1.0], L2: [35, -35, 1.4, 1.0], L3: [-180, 180, 1.1, 1.1], L4: [-12, 12, 3.2, 0.1],
+  H1: [-6, 0, 1.4, 1.1], H2: [-30, 30, 2.6, 0.8], E1: [60, -60, 1.1, 0.9], E2: [-180, 180, 1.4, 1.0],
+  LA: [-10, 5, 0.1, 3.6], A1: [-45, 45, 1.6, 0.6], A2: [180, -180, 0.9, 0.9], AS: [-10, 10, 2.8, -0.6], SW: [90, -90, 1.2, 1.0]
+};
+const tipAt = (deg, r, y) => [r * Math.sin((deg * Math.PI) / 180), y, r * Math.cos((deg * Math.PI) / 180)];
+
+function tipTrack(move, [a0, a1, y0, y1]) {
+  const reach = whip.moves[move].reach;
+  const wide = Math.abs(a1 - a0) > 90;
+  // Coil behind her, unroll, sweep at full reach, then start to fall back in.
+  const out = [{ t: 0.12, ball: tipAt(a0 + 180, reach * 0.35, 1.6) }];
+  if (!wide) out.push({ t: 0.28, ball: tipAt(a0, reach * 0.45, y0 + 0.5) });
+  const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 30) + 1);
+  for (let i = 0; i < n; i++) {
+    const f = i / (n - 1);
+    out.push({ t: 0.35 + 0.15 * f, ball: tipAt(a0 + (a1 - a0) * f, reach * (wide ? 1 : 0.8 + 0.2 * f), y0 + (y1 - y0) * f) });
+  }
+  out.push({ t: 0.62, ball: tipAt(a1, reach * 0.6, 0.4) });
+  return out;
+}
+
+export const WHIP_CLIPS = Object.fromEntries(Object.entries(spec).map(([k, f]) => {
+  const move = k.slice('whip_'.length);
+  return [k, { ...attack(W, f), balls: tipTrack(move, TIPS[move]) }];
+}));

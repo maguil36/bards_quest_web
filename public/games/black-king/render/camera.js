@@ -3,8 +3,10 @@
 import * as THREE from '../vendor/three.module.js';
 import { CAMERA, SHAKE } from '../data/visuals.js';
 import { TUNING } from '../data/tuning.js';
+import { AIM_CAM } from '../data/ranged.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
+const AIM_BLEND = 10; // 1/s: how fast the over-the-shoulder view comes in and out
 
 export function createCamera(threeCamera) {
   const cam = threeCamera;
@@ -13,12 +15,14 @@ export function createCamera(threeCamera) {
     frame: new THREE.Quaternion(), // maps local Y to the player's up
     goal: new THREE.Quaternion(), goalUp: new THREE.Vector3(0, 1, 0), // where the frame is rolling to
     target: new THREE.Vector3(), ready: false, shake: 0, shakeT: 0, lockYaw: null,
+    aim: 0, // 0 normal view, 1 over-the-shoulder aim view
   };
   const tmpA = new THREE.Vector3();
   const tmpB = new THREE.Vector3();
   const tmpQ = new THREE.Quaternion();
   const offset = new THREE.Vector3();
   const upW = new THREE.Vector3(0, 1, 0);
+  const aimLook = new THREE.Vector3();
 
   // Local offset (camera relative to the target) in the frame of the player's up.
   function localToWorld(out, x, y, z) {
@@ -50,6 +54,7 @@ export function createCamera(threeCamera) {
       else if (e.type === 'abuseHit') amt = SHAKE.abuseHit;
       else if (e.type === 'land' && e.speed > 10) amt = SHAKE.land;
       else if (e.type === 'parry') amt = SHAKE.parry;
+      else if (e.type === 'shock') amt = SHAKE.shock;
       if (amt > 0) st.shake = Math.min(1, Math.max(st.shake, amt));
     }
   }
@@ -83,6 +88,10 @@ export function createCamera(threeCamera) {
       extraWanted = Math.min(4, Math.max(0, tmpB.length() - 6) * 0.5);
     }
 
+    // Aim view: closer, over the right shoulder, narrower lens. Eases in and out.
+    const aiming = !!(p.attack && p.attack.aiming);
+    st.aim += ((aiming ? 1 : 0) - st.aim) * (1 - Math.exp(-dt * AIM_BLEND));
+
     // Pull back when many enemies are near.
     let near = 0;
     for (const e of world.enemies) {
@@ -96,11 +105,16 @@ export function createCamera(threeCamera) {
     if (!st.ready) { st.target.copy(tmpB); st.ready = true; }
     st.target.lerp(tmpB, 1 - Math.exp(-dt * CAMERA.lag));
 
-    // Offset in the local frame, then to world.
-    const dist = CAMERA.distance + st.extraDist;
-    const cosP = Math.cos(st.pitch);
-    localToWorld(offset, Math.sin(st.yaw) * cosP * dist, Math.sin(st.pitch) * dist, Math.cos(st.yaw) * cosP * dist);
+    // Offset in the local frame, then to world. The aim view moves the camera to her right by `side`.
+    const a = st.aim;
+    const dist = CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a;
+    const side = AIM_CAM.side * a;
+    const cosP = Math.cos(st.pitch), sinY = Math.sin(st.yaw), cosY = Math.cos(st.yaw);
+    localToWorld(offset, sinY * cosP * dist + cosY * side, Math.sin(st.pitch) * dist, cosY * cosP * dist - sinY * side);
     cam.position.copy(st.target).add(offset);
+    // Narrower lens while aiming.
+    const fov = CAMERA.fov + (AIM_CAM.fov - CAMERA.fov) * a;
+    if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
 
     // Keep inside the arena.
     const h = TUNING.arena.half - 0.6;
@@ -118,9 +132,11 @@ export function createCamera(threeCamera) {
     }
 
     // Look at the target with the player's up as the camera's up.
+    // While aiming the look point slides to her right, so the view runs along the look direction the sim aims with.
     upW.set(0, 1, 0).applyQuaternion(st.frame);
     cam.up.copy(upW);
-    cam.lookAt(st.target);
+    aimLook.copy(st.target).add(localToWorld(tmpB, cosY * side, 0, -sinY * side));
+    cam.lookAt(aimLook);
     cam.updateMatrixWorld();
     return alpha;
   }

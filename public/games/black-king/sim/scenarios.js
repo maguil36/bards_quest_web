@@ -47,6 +47,20 @@ for (let n = 1; n <= 5; n++) {
   SCENARIOS[`wave-${n}`] = plain(`Wave ${n} only. Clearing it does not start the next wave.`, (w) => { startWave(w, n); w.wave.single = true; });
 }
 
+// One enemy of each new type, alone, six metres in front of her (ranged: 13 m, outside its spacing ring).
+for (const [type, dist] of [['shieldPawn', 6], ['rangedPawn', 13], ['rook', 6], ['bishop', 10]]) {
+  SCENARIOS[`spawn-${type}`] = plain(`One ${type}, ${dist} m in front of her. No waves.`, (w) => {
+    spawnEnemy(w, type, v(0, 0, -dist));
+  });
+}
+
+SCENARIOS.mixed = plain('Three pawns, one shield pawn and one ranged pawn, all at once. No waves.', (w) => {
+  const spots = [['pawn', 6, 0], ['pawn', 6, 2.1], ['pawn', 6, -2.1], ['shieldPawn', 6, 0.5], ['rangedPawn', 13, -0.5]];
+  for (const [type, dist, a] of spots) {
+    spawnEnemy(w, type, v(Math.sin(a) * dist, 0, -Math.cos(a) * dist));
+  }
+});
+
 for (const id of WEAPON_ORDER) {
   SCENARIOS[`weapon-${id}`] = plain(`Three pawns, held weapon ${id}.`, (w) => {
     w.player.weapon = id;

@@ -24,19 +24,27 @@ export function orientQuat(out, up, facing) {
 }
 
 const geoCache = new Map();
-// Crescent in the XZ plane, facing +Z, spanning `deg` degrees. Radius 1 (scaled per swing).
+// Tapered crescent in the XZ plane, facing +Z, spanning `deg` degrees. Radius 1 (scaled per swing).
+// The tail is a point, the lead is thick. Vertex colour is a hued body (the material colour) with a bright leading edge,
+// and alpha rises toward the lead, so the arc never reads as a flat slab.
 function arcGeometry(deg) {
   const key = Math.round(deg);
   if (geoCache.has(key)) return geoCache.get(key);
   const seg = 18, half = (key * Math.PI) / 360;
   const pos = [], idx = [], col = [];
   for (let i = 0; i <= seg; i++) {
+    const t = i / seg;
     const a = -half + (2 * half * i) / seg;
-    pos.push(Math.sin(a) * 0.62, 0, Math.cos(a) * 0.62);
-    pos.push(Math.sin(a), 0, Math.cos(a));
-    // Clear at the tail and the inner edge, solid at the leading outer edge.
-    const lead = (i / seg) ** 1.6;
-    col.push(1, 1, 1, 0, 1, 1, 1, lead);
+    const thick = 0.34 * Math.pow(t, 1.4);
+    const inner = 1 - thick;
+    const sx = Math.sin(a), sz = Math.cos(a);
+    pos.push(sx * inner, 0, sz * inner);
+    pos.push(sx, 0, sz);
+    const alpha = Math.pow(t, 1.3);
+    // Inner edge: the hued body. Outer edge: brighter toward the lead, reaching white only at the tip.
+    col.push(0.5 + 0.2 * t, 0.5 + 0.2 * t, 0.5 + 0.2 * t, alpha * 0.8);
+    const lead = Math.pow(t, 4);
+    col.push(0.6 + 1.6 * lead, 0.6 + 1.6 * lead, 0.6 + 1.6 * lead, alpha);
     if (i < seg) {
       const b = i * 2;
       idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
@@ -57,7 +65,7 @@ function weaponMove(weapon, move) {
 export function createTrails(scene) {
   const pool = [];
   for (let i = 0; i < EFFECTS.arcPool; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, vertexColors: true, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
     const mesh = new THREE.Mesh(arcGeometry(120), mat);
     mesh.visible = false;
     mesh.renderOrder = 5;
@@ -66,6 +74,7 @@ export function createTrails(scene) {
   }
   const q = new THREE.Quaternion();
   const sweep = new THREE.Quaternion();
+  const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.3); // the arc leans out of the horizontal
 
   function spawn(e, player) {
     // Oldest entry if the pool is full.
@@ -117,7 +126,7 @@ export function createTrails(scene) {
         if (orientQuat(q, up, p.facing)) {
           // The crescent sweeps across during its life.
           sweep.setFromAxisAngle(Y, (k - 0.5) * 1.2);
-          s.mesh.quaternion.copy(q).multiply(sweep);
+          s.mesh.quaternion.copy(q).multiply(tilt).multiply(sweep);
         }
         s.mesh.material.opacity = 0.85 * (1 - k * k);
         const grow = 1 + k * 0.12;

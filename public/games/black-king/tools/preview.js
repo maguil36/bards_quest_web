@@ -108,8 +108,8 @@ function frameLoop(last) {
   } else {
     aAnim.update(0); pAnim.update(0);
   }
-  alexis.update(dt);
-  pawn.update(dt);
+  alexis.update(dt, aAnim);
+  pawn.update(dt, pAnim);
   if (state.name) {
     const clip = CLIPS[state.name];
     const dur = clip.duration;

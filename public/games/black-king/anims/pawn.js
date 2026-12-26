@@ -155,9 +155,81 @@ const death = clip(1.2, [
     hands: { 'hand.R': [-0.6, 0.1, -0.2], 'hand.L': [0.6, 0.1, -0.2] }, feet: { 'foot.L': [0.12, 0.07, 0.95], 'foot.R': [-0.12, 0.07, 0.9] } }), 'in'),
 ]);
 
+// Shield pawn: the shield arm (hand.L) carries the shield; the sword hand stays low.
+const SHIELD_UP = { 'hand.L': [0.22, 1.32, 0.5], 'hand.R': [-0.12, 1.02, 0.5] };
+const shieldBlock = clip(1.6, [
+  key(0, S({ hands: SHIELD_UP, dirs: { 'hand.R': [0, 0.3, 0.95] }, hips: hipsAt(0.9) })),
+  key(0.5, S({ hands: { 'hand.L': [0.26, 1.34, 0.52], 'hand.R': [-0.1, 1.04, 0.52] }, dirs: { 'hand.R': [0, 0.3, 0.95] }, hips: hipsAt(0.92) })),
+  key(1, S({ hands: SHIELD_UP, dirs: { 'hand.R': [0, 0.3, 0.95] }, hips: hipsAt(0.9) })),
+], true);
+
+const shieldWalk = clip(1.0, [
+  key(0, S({ hips: hipsAt(0.88), hands: SHIELD_UP, feet: LEG, torso: { spine: [6, 0, 0], chest: [8, 0, 0] } })),
+  key(0.25, S({ hips: hipsAt(0.92), hands: SHIELD_UP, feet: { 'foot.L': [0.1, 0.1, 0.05], 'foot.R': [-0.1, 0.07, -0.12] }, torso: { spine: [6, 0, 0], chest: [8, 0, 0] } })),
+  key(0.5, S({ hips: hipsAt(0.88), hands: SHIELD_UP, feet: LEG2, torso: { spine: [6, 0, 0], chest: [8, 0, 0] } })),
+  key(0.75, S({ hips: hipsAt(0.92), hands: SHIELD_UP, feet: { 'foot.R': [-0.1, 0.1, 0.05], 'foot.L': [0.1, 0.07, -0.12] }, torso: { spine: [6, 0, 0], chest: [8, 0, 0] } })),
+  key(1, S({ hips: hipsAt(0.88), hands: SHIELD_UP, feet: LEG, torso: { spine: [6, 0, 0], chest: [8, 0, 0] } })),
+], true);
+
+// Bash: the shield arm pulls back (the shield is down), then drives forward into the contact at t 0.6.
+const shieldBash = clip(0.7, [
+  key(0, S({ hips: hipsAt(0.88), torso: { spine: [-4, 0, 0], chest: [-6, 0, 0] },
+    hands: { 'hand.L': [0.34, 1.0, -0.3], 'hand.R': [-0.3, 1.0, -0.2] }, dirs: { 'hand.L': [0, 0, -1] } }), 'in'),
+  key(0.6, S({ hips: hipsAt(0.84, 0.14), torso: { spine: [14, 0, 0], chest: [18, 0, 0] },
+    hands: { 'hand.L': [0.14, 1.1, 0.95], 'hand.R': [-0.12, 0.95, 0.6] }, dirs: { 'hand.L': [0, 0, 1] },
+    feet: { 'foot.L': [0.1, 0.07, 0.3], 'foot.R': [-0.1, 0.07, -0.1] } }), 'out'),
+  key(1, S({ hips: hipsAt(0.88, 0.05), torso: { spine: [8, 0, 0], chest: [10, 0, 0] },
+    hands: { 'hand.L': [0.22, 1.2, 0.7], 'hand.R': [-0.2, 1.0, 0.4] }, dirs: { 'hand.L': [0, 0, 1] } }), 'inOut'),
+]);
+
+// Shield broken: the shield arm is flung out, knees dip, head snaps back. Held for the 1 s stagger.
+const shieldBreak = clip(1.0, [
+  key(0, S({ hips: [0, 0.8, -0.1], torso: { spine: [-16, 0, 0], chest: [-20, 0, 0], head: [-24, 0, 0] },
+    hands: { 'hand.L': [0.7, 1.5, -0.1], 'hand.R': [-0.5, 1.1, 0.1] }, feet: { 'foot.L': [0.12, 0.07, 0.1], 'foot.R': [-0.12, 0.07, 0.1] } }), 'out'),
+  key(0.35, S({ hips: [0, 0.76, -0.12], torso: { spine: [-22, 0, 0], chest: [-26, 0, 0], head: [-30, 0, 0] },
+    hands: { 'hand.L': [0.8, 1.7, -0.2], 'hand.R': [-0.6, 1.0, 0.1] }, feet: { 'foot.L': [0.12, 0.07, 0.1], 'foot.R': [-0.12, 0.07, 0.1] } }), 'inOut'),
+  key(1, S({ hips: [0, 0.8, -0.1], torso: { spine: [-16, 0, 0], chest: [-20, 0, 0], head: [-24, 0, 0] },
+    hands: { 'hand.L': [0.7, 1.5, -0.1], 'hand.R': [-0.5, 1.1, 0.1] }, feet: { 'foot.L': [0.12, 0.07, 0.1], 'foot.R': [-0.12, 0.07, 0.1] } }), 'inOut'),
+]);
+
+// Ranged pawn: a blaster held at the chest. Aim raises it toward her during the windup.
+const BLASTER = { 'hand.R': [-0.2, 1.3, 0.42], 'hand.L': [0.12, 1.28, 0.6] };
+const rangedAim = clip(0.6, [
+  key(0, S({ hands: { 'hand.R': [-0.22, 1.16, 0.46], 'hand.L': [0.22, 1.16, 0.46] } }), 'out'),
+  key(1, S({ hips: hipsAt(0.88), torso: { spine: [4, 0, 0], chest: [6, 0, 0], head: [-8, 0, 0] },
+    hands: BLASTER, dirs: { 'hand.R': [0, 0.05, 1] } }), 'in'),
+]);
+
+// Shooting: the blaster kicks back on each shot of the burst (three kicks over the clip).
+const rangedShoot = clip(0.6, [
+  key(0, S({ hips: hipsAt(0.88), hands: BLASTER, dirs: { 'hand.R': [0, 0.05, 1] } }), 'out'),
+  key(0.12, S({ hips: hipsAt(0.86, -0.06), torso: { spine: [-4, 0, 0], chest: [-4, 0, 0] },
+    hands: { 'hand.R': [-0.2, 1.3, 0.2], 'hand.L': [0.12, 1.28, 0.4] }, dirs: { 'hand.R': [0, 0.1, 1] } }), 'out'),
+  key(0.3, S({ hips: hipsAt(0.88), hands: BLASTER, dirs: { 'hand.R': [0, 0.05, 1] } }), 'inOut'),
+  key(0.42, S({ hips: hipsAt(0.86, -0.06), torso: { spine: [-4, 0, 0], chest: [-4, 0, 0] },
+    hands: { 'hand.R': [-0.2, 1.3, 0.2], 'hand.L': [0.12, 1.28, 0.4] }, dirs: { 'hand.R': [0, 0.1, 1] } }), 'out'),
+  key(1, S({ hips: hipsAt(0.88), hands: BLASTER, dirs: { 'hand.R': [0, 0.05, 1] } }), 'inOut'),
+]);
+
+// Backing away: a quick run with the blaster held in both hands, looking back at her.
+const rangedRun = clip(0.5, [
+  key(0, S({ hips: hipsAt(0.84), torso: { spine: [14, 0, 0], chest: [16, 0, 0], head: [-6, 20, 0] }, hands: BLASTER,
+    feet: { 'foot.L': [0.12, 0.07, 0.4], 'foot.R': [-0.1, 0.07, -0.3] } })),
+  key(0.25, S({ hips: hipsAt(0.9), torso: { spine: [14, 0, 0], chest: [16, 0, 0], head: [-6, 20, 0] }, hands: BLASTER,
+    feet: { 'foot.L': [0.12, 0.25, 0.05], 'foot.R': [-0.1, 0.07, -0.12] } })),
+  key(0.5, S({ hips: hipsAt(0.84), torso: { spine: [14, 0, 0], chest: [16, 0, 0], head: [-6, 20, 0] }, hands: BLASTER,
+    feet: { 'foot.R': [-0.12, 0.07, 0.4], 'foot.L': [0.1, 0.07, -0.3] } })),
+  key(0.75, S({ hips: hipsAt(0.9), torso: { spine: [14, 0, 0], chest: [16, 0, 0], head: [-6, 20, 0] }, hands: BLASTER,
+    feet: { 'foot.R': [-0.12, 0.25, 0.05], 'foot.L': [0.1, 0.07, -0.12] } })),
+  key(1, S({ hips: hipsAt(0.84), torso: { spine: [14, 0, 0], chest: [16, 0, 0], head: [-6, 20, 0] }, hands: BLASTER,
+    feet: { 'foot.L': [0.12, 0.07, 0.4], 'foot.R': [-0.1, 0.07, -0.3] } })),
+], true);
+
 export const PAWN_CLIPS = {
   pawn_idle: idle, pawn_walk: walk, pawn_run: run, pawn_circle: circle,
   pawn_windup: windup, pawn_strike: strike, pawn_recover: recover, pawn_flinch: flinch,
   pawn_launched: launched, pawn_getUp: getUp, pawn_scaredHop: scaredHop, pawn_flee: flee,
   pawn_regroup: regroup, pawn_rally: rally, pawn_broken: broken, pawn_death: death,
+  shield_block: shieldBlock, shield_walk: shieldWalk, shield_bash: shieldBash, shield_break: shieldBreak,
+  ranged_aim: rangedAim, ranged_shoot: rangedShoot, ranged_run: rangedRun,
 };
