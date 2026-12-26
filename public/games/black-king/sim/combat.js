@@ -11,7 +11,7 @@ import { judgeHit } from './avenge.js';
 import { rageFactor } from './rage.js';
 import { statusFactor } from './statusEffects.js';
 import * as squad from './squad.js';
-import { storeLook, aimSteer, aimedDir, fireOnActive, planeDir } from './ranged.js';
+import { storeLook, aimSteer, aimedDir, airTarget, fireOnActive, planeDir } from './ranged.js';
 import { linkFor, cashLink, openEnemy, stateExempt } from './links.js';
 import { reprojectFacing } from './gravity.js';
 import { motifHook, endMotif } from './motifs/index.js';
@@ -258,10 +258,11 @@ function beginCharge(world, key, weapon, { heavy = false, button = null } = {}) 
   p.weapon = weapon;
   p.attack = {
     weapon, key, def, heavy, button, air: !p.grounded, charging: true, aiming: !!def.charge.aim,
-    phase: 'charge', time: 0, charge: 0, ready: false, full: false, startup: 0, active: 0, recovery: 0,
+    phase: 'charge', focusId: null, time: 0, charge: 0, ready: false, full: false, startup: 0, active: 0, recovery: 0,
     hitIds: [], hitTimes: {}, victims: [], target: null, lungeLeft: 0, queued: null, pendingSwap: null,
     aimed: false, aimDir: null, chargeMult: 1, shot: false, hopped: false, comboDone: false, activeEndAt: null, beatDone: false
   };
+  if (def.charge.assist) p.attack.focusId = airTarget(world, p, p.facing, def.charge.assist)?.id ?? null;   // where she faces, not where the view does
   p.idleTime = 0;
   setState(p, 'attack');
   emit(world, 'chargeStart', { weapon, move: key });
@@ -348,6 +349,8 @@ function updateCharge(world, input, dt) {
   if (!a.full && a.charge >= 1) { a.full = true; emit(world, 'chargeFull', { weapon: a.weapon }); }
   const look = p.look || v(0, 0, -1);
   if (a.aiming) {
+    // She keeps to the enemy she tossed; if it has landed, to another one in the air near the view.
+    if (C.assist) { const f = findEnemy(world, a.focusId); if (!f || f.grounded || f.hp <= 0) a.focusId = airTarget(world, p, look, C.assist)?.id ?? null; }
     const f = planeDir(look, p.up);
     if (f) { p.facing = f; reprojectFacing(p); }
   } else {
@@ -389,7 +392,7 @@ function releaseCharge(world) {
   const a = p.attack;
   const used = (p.heldUsed ||= {});
   used[a.button] = true;
-  const aim = a.aiming ? aimedDir(world, p, p.look || v(0, 0, -1)) : null;
+  const aim = a.aiming ? aimedDir(world, p, p.look || v(0, 0, -1), a.focusId) : null;
   p.attack = null;
   setState(p, 'free');
   if (!a.ready) { emit(world, 'chargeCancel', { weapon: a.weapon }); return; }

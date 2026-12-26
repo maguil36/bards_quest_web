@@ -62,10 +62,13 @@ const B1 = a([
   [0.35, { yaw: 60, lean: 24, hz: -0.18, hy: 0.6 }],
   [0.48, { az: -70, el: -14, ext: 0.28, yaw: 78, lean: 14, side: 26, hy: 0.7, hz: 0.24, feet: 'deepR' }],
   [0.64, { yaw: 74, side: 24, hz: 0.24 }], [0.84, { yaw: 10, side: 0, hz: 0, feet: 'lungeR' }]]);
+// Swung like a mallet: back past her hip, down along the floor, and up through the target.
 const LA = a([
-  [0.18, { az: 10, el: -66, ext: 0.46, wz: 0, we: -20, lean: 44, hy: 0.5, hz: -0.1, feet: 'wide' }],
-  [0.35, { az: 6, el: -74, we: -40, lean: 48, hy: 0.46 }],
-  [0.49, { az: 0, el: 24, ext: 0.56, we: 8, lean: -4, hy: 0.94, feet: 'square' }],
+  [0.12, { az: -30, el: -34, ext: 0.46, wz: 0, we: -56, lean: 14, hy: 0.86 }],
+  [0.24, { az: -52, el: -24, ext: 0.46, wz: 30, we: -140, yaw: -24, lean: 20, hy: 0.76, hz: -0.1, feet: 'wide' }],
+  [0.35, { az: -58, el: -16, we: -176, yaw: -32, lean: 22, hy: 0.7, hz: -0.14 }],
+  [0.43, { az: -20, el: -38, ext: 0.52, wz: 10, we: -54, yaw: -8, lean: 12, hy: 0.88, hz: 0 }],
+  [0.5, { az: 0, el: 26, ext: 0.56, wz: 0, we: 12, yaw: 0, lean: -6, hy: 0.96, feet: 'square' }],
   [0.6, { az: -6, el: 98, ext: 0.54, we: 50, lean: -30, hy: 1.08, feet: 'hang' }],
   [0.8, { el: 90, lean: -18, hy: 0.9, feet: 'square' }]]);
 const AIR = { hy: 0.98, feet: 'tuck' };

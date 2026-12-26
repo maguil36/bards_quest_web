@@ -85,7 +85,7 @@ export const COLORS = {
 };
 
 export const CAMERA = {
-  distance: 6.5, height: 1.4, pitch: 0.28, minPitch: -0.2, maxPitch: 0.9,
+  distance: 6.5, height: 1.4, pitch: 0.28, minPitch: -1.1, maxPitch: 0.9, floor: 0.35,   // floor: m the view stays above the ground, by moving in
   fov: 55, near: 0.1, far: 900, lag: 9,
   pullMaxExtra: 3.5, pullEnemies: 12, pullRadius: 12,
   lockYawRate: 6, shakeMax: 0.45, shakeDecay: 2.6

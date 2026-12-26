@@ -4,6 +4,7 @@ export const AIM = {
   cone: 8,          // degrees either side of the look that a quick shot picks a target in
   reach: 45,        // m: quick shots lock on or pick targets up to this far
   maxRange: 80,     // m the camera ray is traced when nothing is under the crosshair
+  assistReach: 14,  // m a follow-up shot looks for an enemy in the air (`assist` in data/weapons/bow.js)
   muzzleUp: 1.3,    // m above her feet where shots start (chest height)
   largeBlast: 1.5   // blast factor on enemies with `large: true` in data/enemies.js
 };

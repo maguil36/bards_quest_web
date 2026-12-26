@@ -1,6 +1,7 @@
 // actors.js: visuals for Alexis and every enemy id. Positions interpolate between sim steps, orientation follows
 // up and facing with quaternions, clips come from state and events, and finished visuals go back into a pool.
 // Characters use the rig (models/<name>.glb or the stick figure) when render/rig.js exists, else a capsule.
+import { keepOffFloor } from './floorGuard.js';
 import * as THREE from '../vendor/three.module.js';
 import { toonMaterial, outlineMaterial, blobShadowTexture } from './toon.js';
 import { orientQuat } from './trails.js';
@@ -161,9 +162,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.state = '';
       vis.downUntil = 0;
       vis.fallDead = null;
-      if (vis.animator) { vis.animator.stopOver(0); vis.animator.legYaw = 0; }
       vis.root.scale.setScalar(1);
-      if (vis.animator && vis.animator.reset) vis.animator.reset();
+      if (vis.animator) vis.animator.reset();
     } else {
       vis = buildVisual(kind, type);
     }
@@ -479,6 +479,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     if (vis.animator && vis.animator.update) {
       const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
       vis.animator.update(poseDt);
+      keepOffFloor(vis.rig, vis.curUp, vis.overrideName === '__pair' ? null : ent.grounded ? vis.root.position.dot(vis.curUp) : vis.curUp.y > 0.9 ? 0 : null);
       if (vis.rig.setLoaded) vis.rig.setLoaded(!(vis.kind === 'player' && ent.attack && ent.attack.shot));   // no rocket on the tube once it has been fired
       // Her whip is tied to the enemy she swings (Vengeful Vibrato).
       if (vis.kind === 'player') vis.rig.tether = ent.tetherId != null ? live.get(ent.tetherId)?.root.position || null : null;

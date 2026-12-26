@@ -54,4 +54,6 @@ await strips([{ scene: 'weapon-axe', keys: [[0.2, 'tap', 'Mouse0'], [0.8, 'tap',
 
 - **Her:** `render/poser.js` picks a clip for the whole body, and one for the upper body on top when she does two things at once (guarding or charging while walking). `render/actors.js` plays attacks and reactions over that.
 - **Enemies:** `render/actors.js`. Each new hit draws another flinch. A launched pawn tumbles until it lands, then rolls to its feet. A death plays to the end, the body lies there for a moment, then goes.
+- **Weapons and the floor:** `render/floorGuard.js` tips a weapon up in the hand when a blend between two clips would push its point through the ground. A new long weapon needs its length in the `TIP` list there.
+- **Bodies are reused:** `animator.reset()` clears the old pose, so a new enemy does not get up out of the last one's death.
 - **Loading:** clips are worked out on first use. `warmClips` does the rest a little each frame, so nothing is left for the middle of a fight.

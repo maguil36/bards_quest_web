@@ -5,6 +5,7 @@ import { spawnEnemy } from '../sim/enemies/index.js';
 import { spawnProjectile } from '../sim/projectiles.js';
 import { startMove, damageEnemy } from '../sim/combat.js';
 import { v, len, norm, dot } from '../sim/vec.js';
+import { aimedDir } from '../sim/ranged.js';
 import { ENEMIES } from '../data/enemies.js';
 import { ABUSES } from '../data/abuses.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -354,4 +355,30 @@ test('every ranged move has a clip and the abuse pairs match data/abuses.js', ()
     }
   }
   ok(BOW_CLIPS.bow_H1 && RPG_CLIPS.rpg_H1, 'named clips exist');
+});
+
+test('Skeet: the follow-up shot hits the pawn she tossed while it is still in the air, wherever the view points', () => {
+  for (const look of [v(0, -0.27, -0.96), v(-0.96, -0.27, 0)]) {
+    const w = fresh('bow');
+    w.player.facing = v(0, 0, -1);
+    const e = foe(w, v(0, 0, -1.8));
+    const events = [];
+    const tick = (input) => { step(w, { ...emptyInput(), look, ...input }); for (const x of w.events) events.push({ ...x, air: e.pos.y }); };
+    tick({ pressed: { heavy: true }, held: { heavy: true }, move: { x: 0, y: -1 } });
+    for (let i = 0; i < 90 && !events.some((x) => x.type === 'hit'); i++) tick({});
+    tick({ pressed: { light: true }, held: { light: true } });
+    for (let i = 0; i < 90 && !w.player.attack?.ready; i++) tick({ held: { light: true } });
+    for (let i = 0; i < 40; i++) tick({});
+    const hits = events.filter((x) => x.type === 'hit');
+    ok(hits.length >= 2 && hits[1].air > 0.5, `the arrow landed at height ${hits[1]?.air}`);
+  }
+});
+
+test('an aimed shot can point at a bishop overhead', () => {
+  const w = fresh('bow');
+  const e = foe(w, v(0, 5, -5));
+  e.grounded = false;
+  const from = v(0.7, 1.4, 0), look = norm(v(0 - from.x, 5.8 - from.y, -5 - from.z));
+  const d = aimedDir(w, w.player, look);
+  ok(d.y > 0.5 && dot(d, look) > 0.95, 'up at the target');
 });

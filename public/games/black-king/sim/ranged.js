@@ -65,26 +65,41 @@ function raySphere(o, d, c, r) {
   return cc < 0 ? 0 : null;
 }
 
-// The nearest enemy the ray from o along d passes through, within maxD. Returns { e, t } or null.
+// The nearest enemy the ray from o along d passes through, within maxD and not between the camera and her. Returns { e, t } or null.
 function rayEnemy(world, o, d, maxD) {
   let best = null;
   let bestT = maxD;
   for (const e of world.enemies) {
     if (!alive(e)) continue;
     const t = raySphere(o, d, enemyCentre(e), e.radius + 0.1);
-    if (t !== null && t < bestT) { bestT = t; best = e; }
+    if (t !== null && t > AIM_CAM.dist - 0.5 && t < bestT) { bestT = t; best = e; }
   }
   return best ? { e: best, t: bestT } : null;
 }
 
 // Aimed direction: the camera ray to the first thing under the crosshair, then from her muzzle to that point.
-export function aimedDir(world, p, look) {
+export function aimedDir(world, p, look, focusId = null) {
   const o = cameraOrigin(p, look);
   const hit = rayEnemy(world, o, look, AIM.maxRange);
+  const focus = hit ? null : findEnemy(world, focusId);
+  if (alive(focus)) return norm(sub(enemyCentre(focus), muzzle(p)));
   const t = hit ? hit.t : AIM.maxRange;
   const at = add(o, scale(look, t));
   const d = sub(at, muzzle(p));
   return len(d) > 1e-6 ? norm(d) : norm(look);
+}
+
+// The enemy in the air a follow-up shot is meant for: the one nearest the look, within `deg` degrees, or null.
+export function airTarget(world, p, look, deg) {
+  let best = null, bestCos = Math.cos((deg * Math.PI) / 180);
+  for (const e of world.enemies) {
+    if (!alive(e) || e.grounded || e.state === 'abused') continue;
+    const rel = sub(enemyCentre(e), muzzle(p)), d = len(rel);
+    if (d < 1e-6 || d > AIM.assistReach) continue;
+    const c = dot(scale(rel, 1 / d), look);
+    if (c >= bestCos) { bestCos = c; best = e; }
+  }
+  return best;
 }
 
 // Quick direction: the locked enemy; else the enemy nearest the look inside a small cone; else the look itself.

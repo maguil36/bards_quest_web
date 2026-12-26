@@ -58,6 +58,8 @@ export function createAnimator(rig) {
   const _inv = new Float64Array(4), _sp = new Float64Array(4), _yaw = new Float64Array(4);
   const over = { clip: null, compiled: null, t: 0, elapsed: 0, duration: 0, loop: false, speed: 1, w: 0, fade: 0.08, ending: false, swap: 1 };
 
+  let fresh = true;   // nothing has been shown yet, so there is no pose to blend from
+
   const A = {
     current: null, name: '', t: 0, elapsed: 0, done: false, speed: 1,
     duration: 0, loop: false, phases: null,
@@ -75,7 +77,8 @@ export function createAnimator(rig) {
       A.speed = opts.speed !== undefined ? opts.speed : 1;
       A.elapsed = 0; A.done = false; A.t = 0;
       A.compiled = c;
-      A.fadeDur = opts.fade || 0;
+      A.fadeDur = fresh ? 0 : opts.fade || 0;
+      fresh = false;
       A.fadeT = 0;
       if (A.fadeDur > 0) { fromQ.set(lastQ); fromH.set(lastH); }
       return A;
@@ -102,6 +105,13 @@ export function createAnimator(rig) {
     // The clip whose ball track and bowstring count right now: the overlay when there is one.
     get track() { return over.clip && !over.ending ? over.clip : A.current; },
     get trackT() { return over.clip && !over.ending ? over.t : A.t; },
+
+    // Forget everything: the next clip starts in its own pose. For a body that is used again.
+    reset() {
+      A.current = null; A.name = ''; A.legYaw = 0; fresh = true;
+      over.clip = null; over.w = 0; over.ending = false;
+      return A;
+    },
 
     // Stop and keep the last pose.
     stop() { A.current = null; return A; },

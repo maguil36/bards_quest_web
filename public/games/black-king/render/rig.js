@@ -388,7 +388,9 @@ export function setWeapon(rig, id) {
 // only when stretched, so slack chains sag. The end can be pinned to a clip's `ball` track (see readBallTrack),
 // which puts the ball at the move's reach on contact. Without a track, the end falls, drags and rests on the floor.
 const CHAINS = {
-  whip: { n: 24, length: 8, rest: 0.34, radius: 0.018, ring: 5, color: 0x3a2a22, gravity: 7, anchor: 0.3, ballR: 0 },
+  // curl: degrees each link turns from the last where it lies on the floor. soft: how much it resists a sharp corner.
+  // fine: drawn links per simulated one.
+  whip: { n: 24, length: 8, rest: 0.3, curl: 24, soft: 0.16, fine: 3, taper: true, radius: 0.018, ring: 5, color: 0x3a2a22, gravity: 7, anchor: 0.3, ballR: 0 },
   // taut: while a clip throws the ball, the chain is as long as the throw. rest is what hangs from her hands.
   ballAndChain: { n: 22, length: 7.4, rest: 0.36, taut: true, radius: 0.035, ring: 6, color: 0x9aa0aa, gravity: 9.8, anchor: 0.45, ballR: 0.3, ballColor: 0x4a4f58 },
 };
@@ -419,7 +421,7 @@ export function readBallTrack(clip, t, out) {
 
 function createChain(rig, id) {
   const spec = CHAINS[id];
-  const N = spec.n, R = spec.ring;
+  const n = spec.n, fine = spec.fine || 1, N = (n - 1) * fine + 1, R = spec.ring;
   const pos = new Float32Array(N * R * 3), nor = new Float32Array(N * R * 3);
   const idx = [];
   for (let i = 0; i < N - 1; i++) {
@@ -444,14 +446,48 @@ function createChain(rig, id) {
     rig.root.add(ball);
   }
   return {
-    spec, n: N, seg: (spec.length / (N - 1)) * (spec.rest ?? 1), full: spec.length / (N - 1), out: spec.rest ?? 1, mesh, ball,
-    P: new Float64Array(N * 3), Q: new Float64Array(N * 3), L: new Float64Array(N * 3),
+    spec, n, drawn: N, S: new Float64Array(N * 3), seg: (spec.length / (n - 1)) * (spec.rest ?? 1), full: spec.length / (n - 1), out: spec.rest ?? 1, mesh, ball,
+    P: new Float64Array(n * 3), Q: new Float64Array(n * 3), L: new Float64Array(n * 3),
     anchor: new Float64Array(3), target: new Float64Array(3), last: new Float64Array(3), from: new Float64Array(3), clip: null, blend: 0, w: 0, ready: false,
     local: new THREE.Vector3(), track: { x: 0, y: 0, z: 0 },
   };
 }
 
 const _a = new THREE.Vector3(), _w = new THREE.Vector3();
+
+// The drawn line: a curve through the simulated points (Catmull-Rom), so a rope bends instead of having corners.
+function smoothLine(c) {
+  const { L, S, n } = c, fine = c.spec.fine || 1;
+  if (fine === 1) return L;
+  for (let i = 0; i < n - 1; i++) {
+    const a = Math.max(0, i - 1) * 3, b = i * 3, d = (i + 1) * 3, e = Math.min(n - 1, i + 2) * 3;
+    for (let k = 0; k < fine; k++) {
+      const u = k / fine, u2 = u * u, u3 = u2 * u, o = (i * fine + k) * 3;
+      for (let x = 0; x < 3; x++) {
+        S[o + x] = 0.5 * (2 * L[b + x] + (L[d + x] - L[a + x]) * u + (2 * L[a + x] - 5 * L[b + x] + 4 * L[d + x] - L[e + x]) * u2 + (3 * L[b + x] - L[a + x] - 3 * L[d + x] + L[e + x]) * u3);
+      }
+    }
+  }
+  for (let x = 0; x < 3; x++) S[(c.drawn - 1) * 3 + x] = L[(n - 1) * 3 + x];
+  return S;
+}
+
+// A slack whip curls where it lies on the floor, and gives way in a sharp corner instead of folding.
+function relax(c, resting) {
+  const { P, Q, n, seg, spec } = c;
+  const move = (o, x, y, z) => { P[o] += x; P[o + 1] += y; P[o + 2] += z; Q[o] += x; Q[o + 1] += y; Q[o + 2] += z; };
+  for (let i = 1; i < n - 1; i++) {
+    const o = i * 3, k = spec.soft;
+    move(o, ((P[o - 3] + P[o + 3]) / 2 - P[o]) * k, ((P[o - 2] + P[o + 4]) / 2 - P[o + 1]) * k, ((P[o - 1] + P[o + 5]) / 2 - P[o + 2]) * k);
+  }
+  if (!resting) return;
+  for (let i = 2; i < n; i++) {
+    const o = i * 3, dx = P[o - 3] - P[o - 6], dz = P[o - 1] - P[o - 4], l = Math.hypot(dx, dz);
+    if (P[o - 2] > 0.1 || l < seg * 0.3) continue;   // only what lies on the floor
+    const a = (spec.curl * (0.6 + (0.8 * i) / n) * Math.PI) / 180, s = Math.sin(a) * (seg / l), k = Math.cos(a) * (seg / l);
+    move(o, (P[o - 3] + dx * k + dz * s - P[o]) * 0.06, 0, (P[o - 1] - dx * s + dz * k - P[o + 2]) * 0.06);
+  }
+}
 
 // Writes the chain's world points into the mesh (root space), and the ball on its tip.
 function writeChain(rig, c) {
@@ -463,11 +499,12 @@ function writeChain(rig, c) {
     L[i * 3] = _w.x; L[i * 3 + 1] = _w.y; L[i * 3 + 2] = _w.z;
   }
   const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
-  const R = c.spec.ring, rad = c.spec.radius;
+  const R = c.spec.ring, N = c.drawn, S = smoothLine(c);
   const t = _t, n1 = _n1, n2 = _n2, ref = _ref;
-  for (let i = 0; i < n; i++) {
-    const j = i < n - 1 ? i + 1 : i, h = i < n - 1 ? i : i - 1;
-    t.set(L[j * 3] - L[h * 3], L[j * 3 + 1] - L[h * 3 + 1], L[j * 3 + 2] - L[h * 3 + 2]).normalize();
+  for (let i = 0; i < N; i++) {
+    const j = i < N - 1 ? i + 1 : i, h = i > 0 ? i - 1 : i;
+    const rad = c.spec.taper ? c.spec.radius * (1.5 - (1.05 * i) / N) : c.spec.radius;   // a whip is thick at the handle
+    t.set(S[j * 3] - S[h * 3], S[j * 3 + 1] - S[h * 3 + 1], S[j * 3 + 2] - S[h * 3 + 2]).normalize();
     ref.set(Math.abs(t.x) > 0.9 ? 0 : 1, Math.abs(t.x) > 0.9 ? 1 : 0, 0);
     n1.crossVectors(t, ref).normalize();
     n2.crossVectors(t, n1).normalize();
@@ -476,7 +513,7 @@ function writeChain(rig, c) {
       const cs = Math.cos(a), sn = Math.sin(a);
       const nx = n1.x * cs + n2.x * sn, ny = n1.y * cs + n2.y * sn, nz = n1.z * cs + n2.z * sn;
       const o = (i * R + k) * 3;
-      pos.array[o] = L[i * 3] + nx * rad; pos.array[o + 1] = L[i * 3 + 1] + ny * rad; pos.array[o + 2] = L[i * 3 + 2] + nz * rad;
+      pos.array[o] = S[i * 3] + nx * rad; pos.array[o + 1] = S[i * 3 + 1] + ny * rad; pos.array[o + 2] = S[i * 3 + 2] + nz * rad;
       nor.array[o] = nx; nor.array[o + 1] = ny; nor.array[o + 2] = nz;
     }
   }
@@ -498,7 +535,10 @@ function hangChain(c, ax, ay, az, fx, fz) {
     Q[o] = x; Q[o + 1] = y; Q[o + 2] = z;
     const floor = i + 1 === n - 1 && spec.ballR ? spec.ballR : spec.radius;
     if (y - seg >= floor) y -= seg;
-    else { x += fx * seg; z += fz * seg; y = floor; }
+    else {
+      x += fx * seg; z += fz * seg; y = floor;
+      if (spec.curl) { const a = (spec.curl * (0.6 + (0.8 * i) / n) * Math.PI) / 180, s = Math.sin(a), k = Math.cos(a), nx = fx * k + fz * s; fz = fz * k - fx * s; fx = nx; }
+    }
   }
   c.ready = true;
 }
@@ -539,6 +579,7 @@ function stepChain(c, h, ax, ay, az, pinned) {
       }
     }
   }
+  if (spec.soft) relax(c, !pinned && c.w <= 0);
   for (let i = 1; i < n; i++) {
     const o = i * 3;
     const floor = i === n - 1 && ballR ? ballR : spec.radius;

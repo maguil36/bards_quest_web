@@ -20,6 +20,7 @@ export function createCamera(threeCamera) {
     target: new THREE.Vector3(), ready: false, shake: 0, shakeT: 0, lockYaw: null,
     swing: 0, swingTo: 0, close: 0, // Abuse view: extra yaw and closeness. The look direction the player steers by is unchanged
     body: null, lead: new THREE.Vector3(), back: 0, // where the abused body is (world), how far the view leans to it and backs off
+    home: null, homeWait: 0, // the tilt to go back to after the view followed an enemy into the air
     rush: 0, // 0 to 1: the ninja run's wide lens
     aim: 0, // 0 normal view, 1 over-the-shoulder aim view
   };
@@ -40,6 +41,7 @@ export function createCamera(threeCamera) {
   // Look in radians: dx turns the camera, dy tilts it.
   function rotate(dx, dy) {
     st.yaw -= dx;
+    if (Math.abs(dy) > 0.01) st.home = null;   // the player has taken over
     st.pitch = Math.min(CAMERA.maxPitch, Math.max(CAMERA.minPitch, st.pitch - dy));
   }
 
@@ -102,6 +104,22 @@ export function createCamera(threeCamera) {
     const aimTo = p.attack && p.attack.aiming ? 1 : blade ? 0.45 : 0;
     st.aim += (aimTo - st.aim) * (1 - Math.exp(-dt * AIM_BLEND));
 
+    // A follow-up shot at an enemy in the air: the view tilts up to it, and back down once the shot is away.
+    const focus3 = p.attack && p.attack.charging && p.attack.focusId != null ? world.enemies.find((e) => e.id === p.attack.focusId) : null;
+    if (focus3) {
+      if (st.home === null) st.home = st.pitch;
+      st.homeWait = 0.3;
+      const k = 1 - Math.exp(-dt * 12);
+      tmpB.set(focus3.pos.x, focus3.pos.y, focus3.pos.z).addScaledVector(up, focus3.height * 0.5 || 0.8).sub(st.target).applyQuaternion(tmpQ.copy(st.frame).invert());
+      tmpB.x -= Math.cos(st.yaw) * AIM_CAM.side; tmpB.z += Math.sin(st.yaw) * AIM_CAM.side;
+      const want = Math.atan2(-tmpB.x, -tmpB.z);
+      st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * k;
+      st.pitch += (Math.max(CAMERA.minPitch, Math.min(CAMERA.maxPitch, -Math.atan2(tmpB.y, Math.hypot(tmpB.x, tmpB.z)))) - st.pitch) * k;
+    } else if (st.home !== null && (st.homeWait -= dt) <= 0) {
+      st.pitch += (st.home - st.pitch) * (1 - Math.exp(-dt * 6));
+      if (Math.abs(st.home - st.pitch) < 0.01) st.home = null;
+    }
+
     // Abuse view: from the side nearer the current view. A fraymotif's ending keeps the wide view.
     const abusing = p.state === 'abuse' && !(world.motif && world.motif.ending);
     if (abusing && !st.abusing) {
@@ -144,9 +162,13 @@ export function createCamera(threeCamera) {
 
     // Offset in the local frame, then to world. The aim view moves the camera to her right by `side`.
     const a = st.aim;
-    const dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a) * (1 - ABUSE_CLOSE * st.close) + st.back;
+    let dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a) * (1 - ABUSE_CLOSE * st.close) + st.back;
     const focus = tmpC.copy(st.target).add(st.lead);
-    const side = AIM_CAM.side * a;
+    // Looking up, the view moves in along its own line instead of going into the ground, so a shot still goes where it points.
+    const drop = -Math.sin(st.pitch), above = upW.set(0, 1, 0).applyQuaternion(st.frame).y > 0.9 ? focus.y - CAMERA.floor : Infinity;
+    if (drop > 0.01) dist = Math.min(dist, Math.max(0.9, above / drop));
+    const tight = Math.min(1, Math.max(0, (3 - dist) / 1.6));   // close behind her, it looks past her shoulder
+    const side = AIM_CAM.side * Math.max(a, tight);
     const cosP = Math.cos(st.pitch), sinY = Math.sin(st.yaw + st.swing), cosY = Math.cos(st.yaw + st.swing);
     localToWorld(offset, sinY * cosP * dist + cosY * side, Math.sin(st.pitch) * dist, cosY * cosP * dist - sinY * side);
     cam.position.copy(focus).add(offset);
@@ -159,7 +181,7 @@ export function createCamera(threeCamera) {
     const h = TUNING.arena.half - 0.6;
     cam.position.x = Math.min(h, Math.max(-h, cam.position.x));
     cam.position.z = Math.min(h, Math.max(-h, cam.position.z));
-    cam.position.y = Math.max(0.6, Math.min(TUNING.arena.wallHeight - 0.6, cam.position.y));
+    cam.position.y = Math.max(CAMERA.floor * 0.9, Math.min(TUNING.arena.wallHeight - 0.6, cam.position.y));
 
     // Shake: a small random offset that decays.
     if (st.shake > 0) {
@@ -180,5 +202,5 @@ export function createCamera(threeCamera) {
     return alpha;
   }
 
-  return { update, forward, rotate, handle, setBody(pos) { st.body = pos; }, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.shake = 0; st.swing = 0; st.close = 0; st.back = 0; st.lead.set(0, 0, 0); st.body = null; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
+  return { update, forward, rotate, handle, setBody(pos) { st.body = pos; }, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.home = null; st.shake = 0; st.swing = 0; st.close = 0; st.back = 0; st.lead.set(0, 0, 0); st.body = null; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
 }
