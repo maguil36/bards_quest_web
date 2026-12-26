@@ -1,0 +1,101 @@
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #cfe6ff;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+  color: #201830;
+}
+
+#view {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+  outline: none;
+  touch-action: none;
+}
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.fx-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.fx-layer .dmg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-weight: 700;
+  font-size: 22px;
+  color: #fff6d0;
+  text-shadow: 0 0 4px #201830, 0 2px 0 #201830;
+  will-change: transform, opacity;
+}
+
+.controls {
+  position: fixed;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  z-index: 5;
+}
+
+.controls button,
+.overlay button {
+  font: inherit;
+  font-size: 13px;
+  padding: 5px 10px;
+  border: 2px solid #201830;
+  border-radius: 4px;
+  background: #fff6d0;
+  color: #201830;
+  cursor: pointer;
+}
+
+.controls button:hover,
+.overlay button:hover {
+  background: #ffd34d;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgba(20, 16, 34, 0.55);
+  color: #fff6d0;
+  z-index: 10;
+  text-align: center;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+.overlay h2 {
+  margin: 0;
+  font-size: 32px;
+  text-shadow: 0 0 12px #ffd34d;
+}
+
+.overlay.error {
+  background: rgba(60, 10, 10, 0.9);
+  white-space: pre-wrap;
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+  padding: 24px;
+  justify-content: flex-start;
+}

@@ -1,0 +1,129 @@
+// camera.js: third-person orbit camera. Orientation uses quaternions only; the frame rolls to the player's up.
+// Input: camera.forward() for movement; camera.rotate(dx, dy) for look (radians); camera.handle(events) for shake.
+import * as THREE from '../vendor/three.module.js';
+import { CAMERA, SHAKE } from '../data/visuals.js';
+import { TUNING } from '../data/tuning.js';
+
+const Y = new THREE.Vector3(0, 1, 0);
+
+export function createCamera(threeCamera) {
+  const cam = threeCamera;
+  const st = {
+    yaw: 0, pitch: CAMERA.pitch, dist: CAMERA.distance, extraDist: 0,
+    frame: new THREE.Quaternion(), // maps local Y to the player's up
+    goal: new THREE.Quaternion(), goalUp: new THREE.Vector3(0, 1, 0), // where the frame is rolling to
+    target: new THREE.Vector3(), ready: false, shake: 0, shakeT: 0, lockYaw: null,
+  };
+  const tmpA = new THREE.Vector3();
+  const tmpB = new THREE.Vector3();
+  const tmpQ = new THREE.Quaternion();
+  const offset = new THREE.Vector3();
+  const upW = new THREE.Vector3(0, 1, 0);
+
+  // Local offset (camera relative to the target) in the frame of the player's up.
+  function localToWorld(out, x, y, z) {
+    return out.set(x, y, z).applyQuaternion(st.frame);
+  }
+
+  // Look in radians: dx turns the camera, dy tilts it.
+  function rotate(dx, dy) {
+    st.yaw -= dx;
+    st.pitch = Math.min(CAMERA.maxPitch, Math.max(CAMERA.minPitch, st.pitch - dy));
+  }
+
+  // Look vector for input: where the camera points, pitch included (aiming needs it; movement projects it).
+  const fOut = { x: 0, y: 0, z: -1 };
+  function forward() {
+    const cosP = Math.cos(st.pitch);
+    offset.set(Math.sin(st.yaw) * cosP, 0, Math.cos(st.yaw) * cosP);
+    localToWorld(tmpA, -offset.x, -Math.sin(st.pitch), -offset.z);
+    fOut.x = tmpA.x; fOut.y = tmpA.y; fOut.z = tmpA.z;
+    return fOut;
+  }
+
+  function handle(events) {
+    for (const e of events) {
+      let amt = 0;
+      if (e.type === 'hit') amt = e.heavy || (e.hitstop || 0) >= 0.12 ? SHAKE.heavyHit : SHAKE.hit;
+      else if (e.type === 'playerHurt') amt = SHAKE.playerHurt;
+      else if (e.type === 'explosion') amt = SHAKE.explosion;
+      else if (e.type === 'abuseHit') amt = SHAKE.abuseHit;
+      else if (e.type === 'land' && e.speed > 10) amt = SHAKE.land;
+      else if (e.type === 'parry') amt = SHAKE.parry;
+      if (amt > 0) st.shake = Math.min(1, Math.max(st.shake, amt));
+    }
+  }
+
+  // Desired frame: the player's up, as a quaternion from local Y.
+  function update(world, dt, alpha = 1) {
+    const p = world.player;
+    const up = tmpA.set(p.up.x, p.up.y, p.up.z).normalize();
+    // Turn the goal by the smallest rotation between the old and new up, so her heading carries over.
+    if (st.goalUp.dot(up) < 0.9999) {
+      st.goal.premultiply(tmpQ.setFromUnitVectors(st.goalUp, up)).normalize();
+      st.goalUp.copy(up);
+    }
+    // Roll to the new up over surfaceTurnTime; alpha-based slerp, so it never flips.
+    const k = 1 - Math.pow(0.001, dt / TUNING.player.surfaceTurnTime);
+    st.frame.slerp(st.goal, st.ready ? Math.min(1, k) : 1);
+
+    // Lock-on: swing yaw behind the line from the player to the locked enemy, and frame both.
+    let lock = null;
+    if (p.lockId != null) lock = world.enemies.find((e) => e.id === p.lockId && e.hp > 0) || null;
+    let extraWanted = 0;
+    if (lock) {
+      tmpB.set(lock.pos.x - p.pos.x, lock.pos.y - p.pos.y, lock.pos.z - p.pos.z);
+      const d = tmpB.clone().sub(up.clone().multiplyScalar(tmpB.dot(up)));
+      const local = d.applyQuaternion(tmpQ.copy(st.frame).invert());
+      if (local.lengthSq() > 0.01) {
+        const want = Math.atan2(-local.x, -local.z);
+        const delta = Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw));
+        st.yaw += delta * Math.min(1, dt * CAMERA.lockYawRate);
+      }
+      extraWanted = Math.min(4, Math.max(0, tmpB.length() - 6) * 0.5);
+    }
+
+    // Pull back when many enemies are near.
+    let near = 0;
+    for (const e of world.enemies) {
+      if (e.hp > 0 && (e.pos.x - p.pos.x) ** 2 + (e.pos.y - p.pos.y) ** 2 + (e.pos.z - p.pos.z) ** 2 < CAMERA.pullRadius ** 2) near++;
+    }
+    extraWanted += Math.min(CAMERA.pullMaxExtra, (near / CAMERA.pullEnemies) * CAMERA.pullMaxExtra);
+    st.extraDist += (extraWanted - st.extraDist) * (1 - Math.exp(-dt * 2));
+
+    // Target: the player's head, lagging a little behind the body.
+    tmpB.set(p.pos.x, p.pos.y, p.pos.z).addScaledVector(up, CAMERA.height);
+    if (!st.ready) { st.target.copy(tmpB); st.ready = true; }
+    st.target.lerp(tmpB, 1 - Math.exp(-dt * CAMERA.lag));
+
+    // Offset in the local frame, then to world.
+    const dist = CAMERA.distance + st.extraDist;
+    const cosP = Math.cos(st.pitch);
+    localToWorld(offset, Math.sin(st.yaw) * cosP * dist, Math.sin(st.pitch) * dist, Math.cos(st.yaw) * cosP * dist);
+    cam.position.copy(st.target).add(offset);
+
+    // Keep inside the arena.
+    const h = TUNING.arena.half - 0.6;
+    cam.position.x = Math.min(h, Math.max(-h, cam.position.x));
+    cam.position.z = Math.min(h, Math.max(-h, cam.position.z));
+    cam.position.y = Math.max(0.6, Math.min(TUNING.arena.wallHeight - 0.6, cam.position.y));
+
+    // Shake: a small random offset that decays.
+    if (st.shake > 0) {
+      st.shakeT += dt * 60;
+      const m = st.shake * CAMERA.shakeMax;
+      cam.position.x += Math.sin(st.shakeT * 1.7) * m * 0.5;
+      cam.position.y += Math.sin(st.shakeT * 2.3 + 1) * m * 0.5;
+      st.shake = Math.max(0, st.shake - dt * CAMERA.shakeDecay);
+    }
+
+    // Look at the target with the player's up as the camera's up.
+    upW.set(0, 1, 0).applyQuaternion(st.frame);
+    cam.up.copy(upW);
+    cam.lookAt(st.target);
+    cam.updateMatrixWorld();
+    return alpha;
+  }
+
+  return { update, forward, rotate, handle, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.shake = 0; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
+}
