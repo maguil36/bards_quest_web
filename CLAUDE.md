@@ -99,7 +99,7 @@ COMIC STRUCTURE (content.js)
 | Battle: animations, effects CSS | `docs/game-switch-battle-animations.md` |
 | Dialogue: orchestrator, engine, portraits | `docs/game-switch-dialogue-core.md` |
 | Dialogue: talk, switch and encounter lines | `docs/game-switch-dialogue-content.md` |
-| Fight the Black King (3D Alexis game, page 1-15): spec; module contracts and tests in the second doc | `docs/game-black-king.md`, `docs/game-black-king-contracts.md` |
+| Fight the Black King (3D Alexis game, page 1-15): overview; combat rules; animations; Skaia and Blender; module contracts and tests | `docs/game-black-king.md`, `docs/game-black-king-rework.md`, `docs/game-black-king-animation.md`, `docs/game-black-king-skaia.md`, `docs/game-black-king-contracts.md` |
 | Switch debug mode (`?debug=1`, `window.SwitchDebug`) and the `test:switch` auto tests | `docs/game-switch-debug.md` |
 
 ## Adding a New Game

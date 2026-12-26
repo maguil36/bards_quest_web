@@ -1,7 +1,7 @@
 # Fight the Black King: combat rework
 
-The user's notes after the first playthrough, turned into rules. Where this file and `game-black-king.md` disagree, this file wins.
-Data already written by the main agent, do not change its numbers: `data/weapons/*.js` (fields in `data/weapons/build.js`), `data/links.js`, `data/combos.js`.
+The user's notes after the first playthrough, turned into rules. This is the detailed combat spec; `game-black-king.md` is the overview.
+The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `data/links.js`, `data/combos.js` and `data/enemyAI.js`. The user tunes them.
 
 ## 1. Rules
 - **Only the polearm damages more than one enemy per attack.** Every other move damages at most `targets` (1). A rocket's blast damages the nearest enemy and only knocks down the others. A thrown enemy knocks down whoever it hits, without damage. Fraymotifs keep their own rules.
@@ -49,5 +49,5 @@ Keep the panic, flee and regroup behaviour and the bishop's blink: the user like
 ## 5. Skaia
 Bright blue sky full of clouds, the checkered battlefield, chess everywhere. Clouds show faint moving visions. `models/skaia.glb`, if present, replaces the scenery made in code; the floor and walls stay the game's.
 
-## 6. Clip names (main agent writes these)
-`<weapon>_<move>`; `<weapon>_idle`, `_run`, `_ninja`, `_guard` (loops), `_charge` (loop while holding), `_deflect` (guard blocks a shot), `_runDeflect` (ninja run), `_block` (melee hit on the guard); `taunt_1..3`; `hover` (falling with Shift), `rise`. Enemies: `pawn_<move>_windup`, `pawn_<move>_strike`, `pawn_enraged`, `pawn_dazed`, `rook_enraged`, `bishop_walk`, `bishop_enraged`. Missing clips fall back to the old ones.
+## 6. Clip names
+See [`game-black-king-animation.md`](game-black-king-animation.md).

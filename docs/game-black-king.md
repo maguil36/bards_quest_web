@@ -2,6 +2,8 @@
 
 Status: **in progress on branch `black-king`.** A 3D third-person hack and slash played as Alexis on Skaia. Feel target: Bayonetta, Devil May Cry and Metal Gear Rising. This demo is eight waves of enemies on comic page 1-15; the map, its encounters and the Black King come later.
 
+Combat rules, controls and enemy moves in detail: [`game-black-king-rework.md`](game-black-king-rework.md). Animations: [`game-black-king-animation.md`](game-black-king-animation.md). Module contracts: [`game-black-king-contracts.md`](game-black-king-contracts.md). Landscape and Blender: [`game-black-king-skaia.md`](game-black-king-skaia.md).
+
 All numbers here are starting values. They live in `data/`, and the user tunes them. "Default" marks a choice the user has not made explicitly.
 
 ## 1. Decisions
@@ -26,13 +28,14 @@ All numbers here are starting values. They live in `data/`, and the user tunes t
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
 | Move / camera | WASD / mouse | Left stick / right stick |
-| Light / heavy (Aggrieve) | Left click / right click | X / Y |
-| Jump (unlimited in air) | Space | A |
-| Gravity | C | LB |
-| Avenge (dodge in Tempest Tonic) | Shift | RB |
+| Ninja run | Double-tap a direction and keep holding it | Hold RT |
+| Light / heavy (Aggrieve); hold to charge or aim | Left click / right click | X / Y |
+| Jump, and rise while held | Space | A |
+| Avenge (dodge in Tempest Tonic); in the air: stop falling | Shift | RB |
 | Abuse (annihilate in Raucous Ritardando) | F | B |
 | Antagonize | E | D-pad up |
 | Alternate | 1-7, or wheel | Hold LT + right stick; tap LT for next |
+| Strife deck, combos and links (pauses) | I | Back |
 | Anthem | Hold R, then 1-5 | D-pad left, then pick |
 | Extend fraymotif (costs Rage) | X | D-pad right |
 | Invincibility (costs Rage) | V | D-pad down |
@@ -40,25 +43,25 @@ All numbers here are starting values. They live in `data/`, and the user tunes t
 | Heal (between waves, costs Rage) | Hold F | Hold B |
 | Pause | Esc | Start |
 
-Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s. Bow and RPG: tap light for a quick shot, hold heavy to aim.
+Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 
 ## 3. Movement and gravity
 
-- Jumps are unlimited. She cannot fly outside Discordant Crescendo.
-- **Gravity button in the air:** cancels fall speed. Pressed within 0.25 s before landing, it prevents fall damage.
-- **Gravity button near a wall or ceiling:** that surface becomes her "down", and she can walk and fight on it. Pressed again, normal gravity returns.
+- One jump, from the ground. **Holding Space** keeps her rising for as long as it is held; holding it again in the air lifts her again, a tap does nothing.
+- **Holding Shift in the air** stops the fall: she sinks slowly with her guard up and lands without damage.
+- **Walls and ceiling:** touching one while holding Space makes it her "down", and she walks and fights on it. Holding Space for 0.25 s pushes off, back to normal gravity.
 - Surfaces are flat, in the six axis directions. The camera eases to her new up over 0.35 s.
-- Normal momentum, knockback and falling apply otherwise.
+- **Ninja run:** 1.9x run speed. Shots from the front are knocked aside for free.
 - The demo arena is closed: its walls and ceiling are solid. Open edges come with the real map.
 - Falling off the arena returns her to the last safe ground with fall damage.
 
 ## 4. Strife options
 
-**Aggrieve.** Light and heavy attacks chain into combos. Every weapon has: a 4-hit light string, two light-to-heavy enders, a 2-hit heavy string, a launcher (back + heavy), an air string, an air slam, and a swap attack.
+**Aggrieve.** Light and heavy attacks chain. Every weapon has its own tree and its own named combos (`data/combos.js`), some of them with a pause: the weapon twinkles when it is time for the late press. **Links** (`data/links.js`): one weapon opens an enemy (launched, dazed, flung, pulled in), another cashes it in.
 
 **Alternate.** Swapping mid-combo plays the new weapon's swap attack and keeps the combo going. Swapping can cancel the recovery of any attack.
 
-**Avenge.** Hold to block (80% less damage, front only). Pressed within 0.2 s before a hit, it parries. A parry on a pawn goes straight into an Abuse. For later enemies it opens a counter dealing 2x damage.
+**Avenge.** Hold to guard: she turns to the nearest threat, melee does 80% less damage, and shots do none at all. Within 0.25 s of the press it is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a big enemy is open to 2x damage. It also breaks out of a held charge. Every weapon has its own block, and its own way to turn a shot aside.
 
 **Antagonize.** Targets the locked or nearest enemy: 1.3x speed, 1.5x damage, no fear, attacks more often. Abusing an antagonized enemy gives double Rage.
 
@@ -68,15 +71,17 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s. Bow and 
 
 ## 5. Weapons
 
-| Weapon | Purpose | Feel | Light damage | Notes |
-|---|---|---|---|---|
-| Whip | Control enemies | Long, flowing | 8 | Heavy grabs: pull the enemy in, or throw them where she aims |
-| Polearm | Crowd control | Wide sweeps | 10 | Hits all around her; pushes groups back |
-| Dual knife | Close and fast | Rapid, sticky | 5 per hit, 2 hits | Fastest swings; short dash to the target |
-| Axe | Strong and solid | Weighty | 16 | Long hit-stop; breaks blocks |
-| Ball and chain | Slow, huge | Wind-up, then crush | 30 | Heavy charges; she cannot turn quickly mid-swing |
-| Bow | Precise on small targets | Calm, exact | 12 | Aimed weak-spot hits deal 3x. No area damage |
-| RPG | Area damage, large targets | Loud, clumsy | 10 direct, 35 blast | Shots drift, so it is poor on single small targets. Knocks everyone back |
+**Only the polearm damages more than one enemy per attack.** Damage and timing are in `data/weapons/<id>.js`.
+
+| Weapon | Purpose | How it attacks |
+|---|---|---|
+| Whip | Controls one enemy at long range | Clicks. Lashes pressed on the beat hit harder; hooks pull it in or boot it away |
+| Polearm | Crowds | Clicks. Wide sweeps through everyone in reach |
+| Dual knife | Close and fast | Clicks, the fastest. Sticks to one target |
+| Axe | Strong and solid | Clicks, slow. Long hit-stop, breaks blocks |
+| Ball and chain | One huge blow | Only by holding: swing it round, let go. A tap does nothing |
+| Bow | Precise | Hold to draw, let go to shoot. Weak spots take 3x |
+| RPG | Large targets | Hold to aim, let go to fire. Rockets wander off course. The blast hurts one and knocks the others down |
 
 ## 6. Rage (0 to 100)
 
@@ -103,9 +108,9 @@ Shared flow: music starts, the countdown runs, a condition is tracked on screen,
 
 ## 8. Pawn
 
-One sword, 100 health, 12 damage per hit. Every attack has a clear 0.5 s wind-up. At most 2 attack at once; the rest circle.
+One sword, 100 health. Six attacks (`slash, thrust, combo, spin, leap, feint`), each with its own wind-up to read. At most 2 attack at once; the rest take places around her, and one tries to get behind.
 
-States: `idle, advance, circle, windup, strike, recover, flinch, launched, scared, flee, regroup, rally, broken, abused, dead`.
+States: `idle, advance, circle, windup, strike, recover, flinch, launched, dazed, enraged, scared, flee, regroup, rally, broken, abused, dead`.
 
 Halo grunt behavior comes from **morale** (0 to 100):
 - Drops when an ally dies nearby, more for an Abuse, and when the pawn is hurt or alone.
@@ -123,14 +128,14 @@ Demo waves start with 3, 5 and 8 sword pawns, then mix in the enemies below: shi
 |---|---|---|---|---|
 | Ranged pawn | 70 | Blaster, 8 damage. Keeps 10-16 m away, repositions, panics like a pawn. Can shoot her on walls and ceilings | A parry sends the shot back | Closes in and fires faster |
 | Shield pawn | 100 | Sword pawn that blocks from the front. Shield breaks after 6 hits (a heavy counts as 2, ball and chain 3) | A parry gets around the shield: instant Abuse | Charges behind the shield |
-| Rook | 400 | Large and slow. Club slams, 30 damage with a small shockwave. No panic, no flinch from lights | A parry staggers it and opens a 2x counter | Loses its slowness: runs and chains slams |
-| Bishop | 120 | Stays in the backfield. Buffs allies (damage, morale), weakens her (slow, less damage), fires spell bolts | A parry sends the bolt back | Stops buffing and spams shots |
+| Rook | 400 | Large and slow. Slams, sweeps, stomps, a backhand and a charge. No panic, no flinch from lights | A parry staggers it and opens a 2x counter | Loses its slowness: runs and chains slams |
+| Bishop | 120 | A little smaller than the rook. Walks in the backfield, blinks away, and now and then flies circles over her head. Buffs allies (damage, morale), weakens her (slow, less damage), fires spell bolts | A parry sends the bolt back | Stops buffing and spams shots |
 
 Only the sword pawn and shield pawn give an instant Abuse from a parry. All of them can be Abused when broken.
 
 ## 9. Look and performance
 
-- Skaia: checkerboard battlefield, floating islands, blue sky, clouds, golden light.
+- Skaia: a chequered battlefield with hills, giant chess pieces and both castles, a blue sky full of painted clouds that show visions, golden light.
 - Cel shading with ink outlines, colored slash trails, hit-stop, small camera shake.
 - Target: 60 fps on integrated graphics at 720p. Under 100 draw calls and 150k triangles.
 - One small shadow map or blob shadows, no post-processing passes, pooled effects, no per-frame allocations. Resolution scales between 50% and 100% to hold frame rate.
@@ -150,15 +155,16 @@ The simulation never imports rendering, audio or the page, so it runs in Node. I
 
 ```
 black-king/
-  index.html  main.js          start-up and frame loop
-  data/       tuning, weapons, abuses, fraymotifs, pawn, waves
-  sim/        world, player, gravity, combat, avenge, abuse, rage, anthem, motifs/<id>, pawn, squad, projectiles
-  render/     scene, camera, skaia, toon, rig, animator, trails, effects, slicer
-  anims/      locomotion, pawn, weapons/<id>, abuses/<id>
-  input/      keyboard and mouse, gamepad, buffer
-  ui/         hud, menus, debug panel
-  audio/      loader, music/<fraymotif>.mp3, sfx/
+  index.html  main.js   start-up and frame loop
+  data/       tuning, weapons/<id>, combos, links, abuses, fraymotifs, enemies, enemyAI, enemyLook, waves, visuals
+  sim/        world, player, gravity, ninja, combat, ranged, links, avenge, abuse, rage, motifs/<id>, squad, projectiles, enemies/<type>
+  anims/      choreo and fk (the tools), weapons/<id>, weapons/carry, abuses/<id>, foes, foesBody, locomotion, flight
+  render/     scene, camera, rig, props, animator, poser, actors, trails, ribbon, effects, fireball, guardFx, <motif>Fx, slicer, skaia/
+  input/      keyboard and mouse, gamepad
+  ui/         hud, strifeDeck (the seven cards), deckWindow (I), crosshair, debug panel
+  audio/      audio.js, music/<fraymotif>.mp3, sfx/
   models/     user models
+  tools/      sheet, strip, checkClips, preview, skaia (see the animation doc)
   vendor/     three
   tests/      Node tests
 ```
@@ -171,7 +177,8 @@ Contracts, written by the main agent before any builder starts:
 
 ## 12. Testing anything instantly
 
-- **Scenarios:** `index.html?scene=<name>` starts directly in any situation: `sandbox`, `weapon-<id>`, `abuse-<id>-<n>`, `motif-<id>`, `motif-<id>-ending`, `gravity`, `parry`, `pawn-panic`, `wave-<n>`.
+- **Scenarios:** `index.html?scene=<name>` starts directly in any situation: `sandbox`, `weapon-<id>`, `abuse-<id>-<n>`, `motif-<id>`, `enemy-<move>`, `spawn-<type>`, `pawn-panic`, `wave-<n>`. The full list is `sim/scenarios.js`.
+- **Film strip:** `tools/strip.js` films the running game, with scripted keys, into one picture.
 - **Debug panel (`?debug=1`):** spawn pawns, fill Rage or Anthem, god mode, freeze AI, slow motion, step one frame, show hitboxes and AI states, play any animation, live tuning sliders with copy to clipboard.
 - **Console:** `window.BlackKing` exposes the same controls to browser tests.
 - **Node tests:** `npm run test:king -- <suite>` runs the simulation without a browser. Suites follow the `sim/` modules.
