@@ -76,8 +76,10 @@ function weaponParts(id) {
       add(ball(v(-0.5, 0, 0), 0.05, 6, 4), COL.dark);
       break;
     case 'dualKnife':
-      grip(0.1);
-      add(box(v(0.22, 0, 0), [0.22, 0.04, 0.03]), COL.steel);
+      grip(0.12);
+      add(box(v(0.13, 0, 0), [0.03, 0.14, 0.05]), COL.gold);
+      add(box(v(0.34, 0, 0), [0.4, 0.075, 0.03]), COL.steel);
+      add(new THREE.ConeGeometry(0.05, 0.14, 4).applyQuaternion(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -Math.PI / 2)).translate(0.6, 0, 0), COL.steel);
       break;
     case 'rpg':
       add(segment(v(0, 0, 0), v(0.95, 0, 0), 0.09, 0.09, 9), COL.dark);
@@ -375,7 +377,7 @@ export function setWeapon(rig, id) {
 // only when stretched, so slack chains sag. The end can be pinned to a clip's `ball` track (see readBallTrack),
 // which puts the ball at the move's reach on contact. Without a track, the end falls, drags and rests on the floor.
 const CHAINS = {
-  whip: { n: 24, length: 8, radius: 0.018, ring: 5, color: 0x3a2a22, gravity: 7, anchor: 0.3, ballR: 0 },
+  whip: { n: 24, length: 8, rest: 0.34, radius: 0.018, ring: 5, color: 0x3a2a22, gravity: 7, anchor: 0.3, ballR: 0 },
   ballAndChain: { n: 18, length: 3.7, radius: 0.035, ring: 6, color: 0x9aa0aa, gravity: 9.8, anchor: 0.45, ballR: 0.3, ballColor: 0x4a4f58 },
 };
 const CHAIN_ITER = 8;
@@ -430,7 +432,7 @@ function createChain(rig, id) {
     rig.root.add(ball);
   }
   return {
-    spec, n: N, seg: spec.length / (N - 1), mesh, ball,
+    spec, n: N, seg: (spec.length / (N - 1)) * (spec.rest ?? 1), full: spec.length / (N - 1), out: spec.rest ?? 1, mesh, ball,
     P: new Float64Array(N * 3), Q: new Float64Array(N * 3), L: new Float64Array(N * 3),
     anchor: new Float64Array(3), target: new Float64Array(3), w: 0, ready: false,
     local: new THREE.Vector3(), track: { x: 0, y: 0, z: 0 },
@@ -562,6 +564,12 @@ function updateChain(rig, c, dt, anim) {
     c.target[0] = ax + dx; c.target[1] = ay + dy; c.target[2] = az + dz;
   }
   c.w = tracked ? Math.min(1, c.w + dt / TRACK_IN) : Math.max(0, c.w - dt / TRACK_OUT);
+  // A whip is gathered in the hand at rest (spec.rest, a share of its length) and pays out while a move throws it.
+  const rest = c.spec.rest ?? 1;
+  if (rest < 1) {
+    c.out = tracked ? Math.min(1, c.out + dt / 0.08) : Math.max(rest, c.out - dt / 0.5);
+    c.seg = c.full * c.out;
+  }
   const h = Math.min(dt, 1 / 30);
   if (h > 0) {
     const steps = Math.min(4, Math.max(1, Math.ceil(h * 120)));

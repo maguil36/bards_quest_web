@@ -53,12 +53,13 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
   let music = null; // <audio> element
   let musicName = null;
   let unlocked = false;
+  let paused = false; // while paused nothing sounds; music asked for in a pause starts on resume
 
   // Unlock on the first gesture. Browsers refuse audio before that.
   const unlock = () => {
     if (!win) return;
     ensureContext();
-    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state === 'suspended' && !paused) ctx.resume().catch(() => {});
     if (ctx && ctx.state !== 'closed') unlocked = true;
     for (const t of ['pointerdown', 'keydown', 'touchend']) win.removeEventListener(t, unlock);
   };
@@ -104,7 +105,7 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
   function playSfx(name) {
     if (!unlocked && !ensureContext()) return;
     const c = ensureContext();
-    if (!c) return;
+    if (!c || paused || c.state === 'suspended') return;   // a suspended context would play them all at once later
     loadBuffer(name).then((buf) => {
       if (!buf || c.state === 'closed') return;
       if (voices.length >= MAX_VOICES) {
@@ -154,11 +155,11 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
       if (fell || musicName !== name) return;
       fell = true;
       el.src = `${musicUrl()}${name}.wav`;
-      tryPlay(el);
+      if (!paused) tryPlay(el);
     });
     el.addEventListener('loadedmetadata', () => { if (isFinite(el.duration)) durations.set(name, el.duration); });
     music = el;
-    tryPlay(el);
+    if (!paused) tryPlay(el);
     return el;
   }
 
@@ -204,6 +205,7 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     // Starts loading every sound now, so the first hit is not late.
     // Holds all sound while the game is paused.
     setPaused(on) {
+      paused = !!on;
       if (ctx && ctx.state !== 'closed') (on ? ctx.suspend() : ctx.resume()).catch(() => {});
       if (music) { if (on) music.pause(); else Promise.resolve(music.play()).catch(() => {}); }
     },

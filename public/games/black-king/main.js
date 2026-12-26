@@ -240,10 +240,10 @@ async function boot() {
     if (crosshair) crosshair.update(world, realDt);
     skaia.update(realDt, view.camera.position);
     const animDt = paused || world.hitstop > 0 ? 0 : realDt * speed * world.timeScale;
-    actors.render(alpha, realDt, now / 1000, animDt);
+    actors.render(alpha, realDt, now / 1000, animDt, view.camera.position);
     effects.update(realDt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
     trails.update(realDt, world);
-    tempestFx.update(realDt, world, view.camera);
+    tempestFx.update(realDt, world, actors);
     ritardando.update(animDt, world, view.camera, actors);
     fugueFx.update(realDt, world, view.camera);
     vibratoFx.update(realDt, world);
@@ -269,6 +269,7 @@ async function boot() {
     vibratoFx.reset();
     crescendoFx.reset();
     camera.reset();
+    if (hud) hud.reset();
     return world;
   }
 
@@ -344,10 +345,11 @@ async function boot() {
   });
   window.addEventListener('resize', () => view.resize(window.innerWidth, window.innerHeight));
   view.resize(window.innerWidth, window.innerHeight);
-  if (hud) hud.setProjector(projectPoint);
+  if (hud) { hud.setProjector(projectPoint); hud.update(world, [], 0); }   // filled in before the first step too
   // Inside the comic page the fight waits for a click, so nothing hits her while the reader is still reading.
   if (window.parent !== window && !params.get('scene')) {
     paused = true;
+    if (audio && audio.setPaused) audio.setPaused(true);
     startBtn.hidden = false;
     startBtn.addEventListener('click', () => { setPaused(false); if (input) input.requestLock(); });
   }

@@ -166,5 +166,7 @@
 @media (max-width: 700px) {
   .bk-top-left { width: 46vw; }
   .bk-motif { width: 44vw; }
-  .bk-banner { top: 36%; }
+  .bk-banner { top: 51%; }          /* below the fraymotif panel */
+  .bk-toast { top: 62%; }
+  .bk-slot-name { display: none; }  /* unreadable this small; the held weapon's name stands above the bar */
 }

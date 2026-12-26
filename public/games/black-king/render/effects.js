@@ -418,7 +418,9 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
   }
   function inkSplat(pos, hex, size) {
     for (let i = 0; i < 2; i++) {
-      const p = { x: pos.x + (Math.random() - 0.5) * 0.6, y: pos.y + (Math.random() - 0.5) * 0.6, z: pos.z + (Math.random() - 0.5) * 0.6 };
+      // Around the body, not on it, so the victim stays in view.
+      const a = Math.random() * Math.PI * 2;
+      const p = { x: pos.x + Math.cos(a) * 0.7, y: pos.y + (Math.random() - 0.3) * 0.8, z: pos.z + Math.sin(a) * 0.7 };
       ink.spawn(p, hex, size * (0.7 + Math.random() * 0.5), 0.6, { spin: Math.random() * 6, grow: 0.15 });
     }
   }
@@ -556,9 +558,9 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
             const pos = e.pos || playerPos(world);
             const c = { x: pos.x, y: pos.y + 0.8, z: pos.z };
             for (let i = 0; i < 22; i++) sparks.emit(c.x, c.y, c.z, (Math.random() - 0.5) * 9, Math.random() * 8, (Math.random() - 0.5) * 9, 0.45, PURPLE);
-            starBurst(c, PURPLE, 2.2, { time: 0.4 });
-            slashBurst(c, 0xe0a8ff, 2.6, 0.3);
-            inkSplat(c, INK_PURPLE, 0.75);
+            starBurst(c, PURPLE, 1.2, { time: 0.3 });
+            slashBurst(c, 0xe0a8ff, 1.7, 0.22);
+            inkSplat(c, INK_PURPLE, 0.45);
             ring(pos, PURPLE, 2.5, 0.35);
             break;
           }

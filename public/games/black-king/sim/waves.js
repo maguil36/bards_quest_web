@@ -33,6 +33,8 @@ export function restartWave(world) {
   p.abuse = null;
   p.invuln = 0;
   p.blocking = false;
+  for (const s of p.status || []) world.events.push({ type: 'status', time: world.time, actorId: p.id, id: s.id, on: false });
+  p.status = [];
   startWave(world, w.n);
   world.wave.single = w.single;
 }
@@ -62,7 +64,7 @@ export function updateWaves(world, dt) {
     spawnEnemy(world, w.queue.shift(), ringPoint(world));
     w.spawnTimer = WAVE_TIMING.spawnGap;
   }
-  if (w.active && w.queue.length === 0 && alive === 0) clearWave(world, w);
+  if (w.active && w.queue.length === 0 && countAlive(world) === 0) clearWave(world, w);
 }
 
 function clearWave(world, w) {

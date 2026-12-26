@@ -163,3 +163,18 @@ test('applyScenario on an existing world replaces nothing else', () => {
   applyScenario(w, 'empty');
   eq(w.enemies.length, 1, 'enemies are kept');
 });
+
+test('the last wave is not cleared on the step its last enemy spawns', () => {
+  const w = createWorld({ seed: 6, scenario: `wave-${LAST}` });
+  for (let i = 0; i < 1200 && !w.wave.won; i++) { killAll(w); run(w, 1 / 60); }
+  ok(w.wave.won, 'won in the end');
+  eq(w.enemies.filter((e) => e.state !== 'dead' && e.hp > 0).length, 0, 'nobody alive at the win');
+});
+
+test('a restart after death clears her status effects', () => {
+  const w = createWorld({ seed: 8, scenario: 'demo' });
+  w.player.status = [{ id: 'hex', left: 60, speed: 0.5 }];
+  w.player.state = 'dead';
+  run(w, 2.7);
+  eq(w.player.status.length, 0, 'no hex left');
+});

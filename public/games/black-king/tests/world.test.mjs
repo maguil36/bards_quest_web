@@ -5,3 +5,10 @@ test('same seed and input give the same world', () => {
   eq(play(), play());
 });
 test('a minute of play simulates in under 2 seconds', () => { const t = performance.now(); run(createWorld(), 60); ok(performance.now() - t < 2000); });
+test('presses during hit-stop are kept: a weapon swap lands on the first step after it, once', () => {
+  const w = createWorld({ seed: 3, scenario: 'empty' });
+  w.hitstop = 0.1;
+  const swaps = run(w, 0.5, (i) => ({ pressed: i === 1 ? { weapon2: true } : {} })).filter((e) => e.type === 'weaponSwap');
+  eq(swaps.length, 1, 'one swap');
+  eq(w.player.weapon, 'polearm');
+});

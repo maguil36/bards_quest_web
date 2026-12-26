@@ -1,4 +1,4 @@
-// crosshair.js: the aim reticle. Shown while aiming, or while the bow or RPG is held. A ring shows the bow's charge,
+// crosshair.js: the aim reticle. Shown while aiming. A ring shows the bow's charge,
 // and a short flash marks a weak-spot hit. Reads the world and its events, never changes them.
 import { WEAPONS } from '../data/weapons.js';
 import { AIM } from '../data/ranged.js';
@@ -54,7 +54,7 @@ export function createCrosshair(doc = globalThis.document) {
       const p = world.player;
       const aiming = !!(p.attack && p.attack.aiming);
       const ranged = !!(WEAPONS[p.weapon] && WEAPONS[p.weapon].ranged);
-      const show = (aiming || ranged) && p.state !== 'dead';
+      const show = aiming && ranged && p.state !== 'dead';   // unaimed, the middle of the view is her own head
       root.classList.toggle('on', show);
       if (!show) { flash = 0; return; }
       const frac = fraction(world);

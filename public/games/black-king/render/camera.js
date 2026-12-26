@@ -6,6 +6,8 @@ import { TUNING } from '../data/tuning.js';
 import { AIM_CAM } from '../data/ranged.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
+const ABUSE_SIDE = 1.15;  // rad: how far round to her side the view swings for an Abuse, so her back does not hide it
+const ABUSE_CLOSE = 0.3;  // share of the distance the view moves in
 const AIM_BLEND = 10; // 1/s: how fast the over-the-shoulder view comes in and out
 
 export function createCamera(threeCamera) {
@@ -15,6 +17,7 @@ export function createCamera(threeCamera) {
     frame: new THREE.Quaternion(), // maps local Y to the player's up
     goal: new THREE.Quaternion(), goalUp: new THREE.Vector3(0, 1, 0), // where the frame is rolling to
     target: new THREE.Vector3(), ready: false, shake: 0, shakeT: 0, lockYaw: null,
+    swing: 0, swingTo: 0, close: 0, // Abuse view: extra yaw and closeness. The look direction the player steers by is unchanged
     aim: 0, // 0 normal view, 1 over-the-shoulder aim view
   };
   const tmpA = new THREE.Vector3();
@@ -94,6 +97,19 @@ export function createCamera(threeCamera) {
     const aimTo = p.attack && p.attack.aiming ? 1 : blade ? 0.45 : 0;
     st.aim += (aimTo - st.aim) * (1 - Math.exp(-dt * AIM_BLEND));
 
+    // Abuse view: from the side nearer the current view. A fraymotif's ending keeps the wide view.
+    const abusing = p.state === 'abuse' && !(world.motif && world.motif.ending);
+    if (abusing && !st.abusing) {
+      const f = tmpB.set(p.facing.x, p.facing.y, p.facing.z).applyQuaternion(tmpQ.copy(st.frame).invert());
+      const behind = Math.atan2(-f.x, -f.z);
+      const rel = Math.atan2(Math.sin(st.yaw - behind), Math.cos(st.yaw - behind));
+      st.swingTo = (rel < 0 ? -ABUSE_SIDE : ABUSE_SIDE) - rel;
+    }
+    st.abusing = abusing;
+    const ease = 1 - Math.exp(-dt * (abusing ? 9 : 5));
+    st.swing += ((abusing ? st.swingTo : 0) - st.swing) * ease;
+    st.close += ((abusing ? 1 : 0) - st.close) * ease;
+
     // Pull back when many enemies are near.
     let near = 0;
     for (const e of world.enemies) {
@@ -109,9 +125,9 @@ export function createCamera(threeCamera) {
 
     // Offset in the local frame, then to world. The aim view moves the camera to her right by `side`.
     const a = st.aim;
-    const dist = CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a;
+    const dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a) * (1 - ABUSE_CLOSE * st.close);
     const side = AIM_CAM.side * a;
-    const cosP = Math.cos(st.pitch), sinY = Math.sin(st.yaw), cosY = Math.cos(st.yaw);
+    const cosP = Math.cos(st.pitch), sinY = Math.sin(st.yaw + st.swing), cosY = Math.cos(st.yaw + st.swing);
     localToWorld(offset, sinY * cosP * dist + cosY * side, Math.sin(st.pitch) * dist, cosY * cosP * dist - sinY * side);
     cam.position.copy(st.target).add(offset);
     // Narrower lens while aiming.
@@ -143,5 +159,5 @@ export function createCamera(threeCamera) {
     return alpha;
   }
 
-  return { update, forward, rotate, handle, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.shake = 0; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
+  return { update, forward, rotate, handle, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.shake = 0; st.swing = 0; st.close = 0; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
 }

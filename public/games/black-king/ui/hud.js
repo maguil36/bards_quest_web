@@ -226,7 +226,10 @@ export function createHud(root) {
       switch (e.type) {
         case 'waveStart': setBanner(`WAVE ${e.n}`, 1.6); break;
         case 'waveClear': setBanner(`WAVE ${e.n} CLEARED`, 2.2); break;
-        case 'gameWon': setBanner('VICTORY', 0, true); break;
+        case 'gameWon': setBanner('', 0); setToast('', 0); break;   // the page's victory screen says it
+        case 'status':
+          if (e.actorId === 0 && e.on && e.id === 'hex') setToast('HEXED: SLOW AND WEAK', 1.8);
+          break;
         case 'motifStart': setBanner(MOTIF_NAMES[e.id] || e.id, 1.8); break;
         case 'motifArmed': setToast(ARMED_TEXT[e.id] || 'READY', 2); break;
         // The ending starts the ability: the prompt goes at once, and so does the name banner if it is still up.
@@ -280,7 +283,7 @@ export function createHud(root) {
     const tempest = !!mv && mv.id === 'tempest-tonic';
     put(cache, 'tint', q.tint, (el, t) => { el.className = `bk-tint${t ? ` bk-${t}` : ''}`; }, !tempest ? '' : mv.ending ? 'end' : 'on');
     // Anthem full and no motif running: the list of fraymotifs she can start. An overlay, so nothing around it moves.
-    const readyText = anthemFrac >= 1 && !world.motif ? readyList(usingGamepad) : '';
+    const readyText = anthemFrac >= 1 && !world.motif && !wave.won ? readyList(usingGamepad) : '';
     put(cache, 'ready', q.ready, (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, readyText);
     put(cache, 'motifOn', motif, (el, on) => { el.classList.toggle('bk-show', on); }, !!mv);
     if (mv) {
@@ -336,6 +339,8 @@ export function createHud(root) {
 
   return {
     update,
+    // A new world: no banner, toast or health ghost from the old one.
+    reset() { setBanner('', 0); setToast('', 0); prevDeath = false; ghost = null; },
     // fn(pos) -> { x, y, visible } in root pixels. Supplied by the renderer.
     setProjector(fn) { projector = fn; },
     setDevice(gamepad) { usingGamepad = !!gamepad; },

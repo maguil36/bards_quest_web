@@ -1,5 +1,5 @@
 // tempestFx.js: Tempest Tonic's look. Rain and wind streaks around her while the motif runs, and three afterimages
-// on each dodge. The streaks are one LineSegments (one draw call) and the afterimages are a pool of three planes.
+// on each dodge. The streaks are one LineSegments (one draw call) and the afterimages are a pool of three copies of her pose.
 // Nothing is allocated per frame. It all hides as soon as the motif ends, and reset() clears it on restart.
 import * as THREE from '../vendor/three.module.js';
 
@@ -14,6 +14,7 @@ const GHOSTS = 3;            // afterimages in the pool
 const GHOST_LIFE = 0.35;     // s an afterimage lasts
 const GHOST_GAP = 0.1;       // s between afterimages while she dodges
 const COLOUR = 0xbfe6ff;
+const GHOST_COLOUR = 0x2f5bff;  // strong blue: reads on the pale floor
 
 // Keeps v within span/2 of centre c, wrapping around.
 function wrap(v, c, span) {
@@ -44,31 +45,53 @@ export function createTempestFx(scene) {
   const norm = LENGTH / Math.hypot(WIND, FALL);
   const tailX = -WIND * norm, tailY = FALL * norm;
 
-  // Afterimages: planes that face the camera, fading from the dodge start.
-  const ghostGeo = new THREE.PlaneGeometry(0.9, 1.9).translate(0, 0.95, 0);
+  // Afterimages: her own body, held in the pose it had. Each ghost shares her geometry and has its own copy of the
+  // bone matrices, which never updates by itself.
   const ghosts = [];
   for (let i = 0; i < GHOSTS; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: COLOUR, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
-    const mesh = new THREE.Mesh(ghostGeo, mat);
-    mesh.visible = false;
-    mesh.renderOrder = 7;
-    scene.add(mesh);
-    ghosts.push({ mesh, mat, age: 0, active: false });
+    const mat = new THREE.MeshBasicMaterial({ color: GHOST_COLOUR, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    ghosts.push({ mesh: null, src: null, mat, age: 0, active: false });
   }
   let nextGhost = 0;
   let ghostClock = 0;
 
   function hideGhosts() {
-    for (const g of ghosts) { g.active = false; g.mesh.visible = false; }
+    for (const g of ghosts) { g.active = false; if (g.mesh) g.mesh.visible = false; }
     ghostClock = 0;
   }
 
-  function spawnGhost(pos) {
+  // Her skinned body: the first skinned mesh under her visual that is not an outline.
+  function bodyOf(actors) {
+    const vis = actors && actors.visual ? actors.visual('player') : null;
+    let body = null;
+    if (vis) vis.root.traverse((o) => { if (!body && o.isSkinnedMesh && !o.userData.outline && o.skeleton) body = o; });
+    return body;
+  }
+
+  function spawnGhost(actors) {
+    const src = bodyOf(actors);
+    if (!src || !src.skeleton.boneTexture) return;   // not drawn yet
     const g = ghosts[nextGhost];
     nextGhost = (nextGhost + 1) % GHOSTS;
+    if (g.src !== src) {
+      if (g.mesh) { scene.remove(g.mesh); g.mesh.skeleton.dispose(); }
+      const skeleton = new THREE.Skeleton(src.skeleton.bones, src.skeleton.boneInverses);
+      skeleton.computeBoneTexture();
+      skeleton.update = () => {};
+      g.mesh = new THREE.SkinnedMesh(src.geometry, g.mat);
+      g.mesh.bind(skeleton, src.bindMatrix);
+      g.mesh.matrixAutoUpdate = false;
+      g.mesh.frustumCulled = false;
+      g.mesh.renderOrder = 7;
+      scene.add(g.mesh);
+      g.src = src;
+    }
+    g.mesh.skeleton.boneMatrices.set(src.skeleton.boneMatrices);
+    g.mesh.skeleton.boneTexture.needsUpdate = true;
+    g.mesh.matrix.copy(src.matrixWorld);
+    g.mesh.matrixWorldNeedsUpdate = true;
     g.active = true;
     g.age = 0;
-    g.mesh.position.set(pos.x, pos.y, pos.z);
     g.mesh.visible = true;
   }
 
@@ -93,12 +116,12 @@ export function createTempestFx(scene) {
       if (!g.active) continue;
       g.age += dt;
       if (g.age >= GHOST_LIFE) { g.active = false; g.mesh.visible = false; continue; }
-      g.mat.opacity = 0.5 * (1 - g.age / GHOST_LIFE);
+      g.mat.opacity = 0.55 * (1 - g.age / GHOST_LIFE);
     }
   }
 
   // Called once per rendered frame. Shows the effect only while Tempest Tonic runs.
-  function update(dt, world, camera) {
+  function update(dt, world, actors) {
     const m = world.motif;
     const on = !!m && m.id === 'tempest-tonic';
     if (!on) {
@@ -114,12 +137,11 @@ export function createTempestFx(scene) {
     // She leaves an afterimage every GHOST_GAP while she dodges.
     if (p.state === 'dodge') {
       ghostClock -= dt;
-      if (ghostClock <= 0) { spawnGhost(p.pos); ghostClock = GHOST_GAP; }
+      if (ghostClock <= 0) { spawnGhost(actors); ghostClock = GHOST_GAP; }
     } else {
       ghostClock = 0;
     }
     updateGhosts(dt);
-    for (const g of ghosts) if (g.active) g.mesh.quaternion.copy(camera.quaternion);
   }
 
   function reset() {

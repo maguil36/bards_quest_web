@@ -10,6 +10,7 @@ import { ENEMY_LOOK } from '../data/enemyLook.js';
 
 const INTERRUPTED = new Set(['flinch', 'launched', 'stagger', 'broken']);
 
+const EYE_CLEAR = 0.9; // m from the camera to an enemy's surface before it is hidden
 const INK = new THREE.Color(COLORS.inkOutline);
 const PURPLE = new THREE.Color(COLORS.brokenOutline);
 const RED = new THREE.Color(COLORS.antagonized);
@@ -147,6 +148,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.clip = null;
       vis.lastRed = -1;
       vis.wasBroken = false;
+      for (const m of vis.outlineMats) m.color.setHex(COLORS.inkOutline);   // the last one may have died broken
       vis.cutHold = false;
       vis.cutPending = false;
       vis.root.scale.setScalar(1);
@@ -350,8 +352,15 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
 
   // Once per render frame. alpha is the fraction of the way to the next sim step.
   // animDt is 0 during hit-stop and pause, so poses freeze with the sim.
-  function render(alpha, dt, now = performance.now() / 1000, animDt = dt) {
-    for (const vis of live.values()) draw(vis, alpha, dt, now, animDt);
+  function render(alpha, dt, now = performance.now() / 1000, animDt = dt, eye = null) {
+    for (const vis of live.values()) {
+      draw(vis, alpha, dt, now, animDt);
+      // An enemy with the camera inside it would fill the view, so it is not drawn.
+      if (eye && vis.kind === 'enemy' && !vis.cutHold) {
+        tmpV.copy(vis.root.position).addScaledVector(vis.curUp, vis.height * 0.55);
+        vis.root.visible = tmpV.distanceTo(eye) > EYE_CLEAR + vis.radius;
+      }
+    }
     // Dying visuals stay in `live` until they finish.
     for (const vis of [...live.values()]) {
       if (vis.dying > 0) {
@@ -390,7 +399,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         if (clip && vis.animator) vis.animator.play(clip, { fade: 0.12 });
       }
     }
-    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : ENEMY_LOOK[vis.type]?.weapon || null);
+    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : ent.state === 'abused' ? null : ENEMY_LOOK[vis.type]?.weapon || null);   // a grabbed enemy drops its weapon
     if (vis.rig && vis.rig.setOffhand) vis.rig.setOffhand(vis.kind === 'enemy' && !ent.ai?.shieldBroken ? ENEMY_LOOK[vis.type]?.offhand || null : null);
     if (vis.animator && vis.animator.update) {
       const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;

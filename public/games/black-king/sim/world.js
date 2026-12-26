@@ -59,8 +59,10 @@ export function step(world, input) {
     // Buttons pressed during hit-stop must not be lost.
     world.hitstop = Math.max(0, world.hitstop - DT);
     bufferPress(world, input);
+    holdPresses(world, input);
     return world;
   }
+  input = withHeldPresses(world, input);
   const dt = DT * world.timeScale;
   const enemyDt = dt * world.enemyTimeScale;
   world.time += dt;
@@ -79,11 +81,27 @@ export function step(world, input) {
   return world;
 }
 
+// Hit-stop: attack, jump and abuse presses wait in the buffer below. Every other press (weapon swaps, block, gravity,
+// lock, fraymotifs...) is kept here and handed over on the first step after it.
+const BUFFERED = ['light', 'heavy', 'abuse', 'jump'];
+function holdPresses(world, input) {
+  for (const [button, value] of Object.entries(input.pressed)) {
+    if (value && !BUFFERED.includes(button)) (world.heldPresses ||= {})[button] = value;
+  }
+}
+function withHeldPresses(world, input) {
+  if (!world.heldPresses) return input;
+  const pressed = { ...world.heldPresses };
+  for (const [button, value] of Object.entries(input.pressed)) if (value) pressed[button] = value;
+  world.heldPresses = null;
+  return { ...input, pressed };
+}
+
 // The last attack, jump or abuse press waits up to TUNING.input.buffer seconds for the player to be free.
 function bufferPress(world, input) {
   const p = world.player;
   if (p.buffer && (p.buffer.age += DT) > TUNING.input.buffer) p.buffer = null;
-  for (const button of ['light', 'heavy', 'abuse', 'jump']) {
+  for (const button of BUFFERED) {
     if (input.pressed[button]) p.buffer = { button, age: 0, back: input.move.y < -0.5 };
   }
 }
