@@ -1,0 +1,307 @@
+// hud.js: the on-screen interface. Reads the world and its events, never changes them.
+// Writes to the DOM only when a value changes. The pure view functions at the top are testable in Node.
+import { TUNING } from '../data/tuning.js';
+import { WEAPON_ORDER } from '../data/weapons.js';
+
+export const WEAPON_NAMES = {
+  whip: 'Whip', polearm: 'Polearm', dualKnife: 'Dual Knife', rpg: 'RPG', bow: 'Bow', ballAndChain: 'Ball & Chain', axe: 'Axe'
+};
+export const MOTIF_NAMES = {
+  'fury-fugue': 'Fury Fugue', 'tempest-tonic': 'Tempest Tonic', 'vengeful-vibrato': 'Vengeful Vibrato',
+  'raucous-ritardando': 'Raucous Ritardando', 'discordant-crescendo': 'Discordant Crescendo'
+};
+// What to do once a fraymotif's condition is met (spec section 7).
+export const ARMED_TEXT = {
+  'fury-fugue': 'ABUSE NOW', 'tempest-tonic': 'PERFECT DODGE NOW', 'vengeful-vibrato': 'ABUSE NOW',
+  'raucous-ritardando': 'ANNIHILATE NOW', 'discordant-crescendo': 'RAGE MODE WHEN TIME RUNS OUT'
+};
+export const RAGE_FLAME_AT = 85; // flames show from this much Rage
+
+const isAlive = (e) => e && e.state !== 'dead' && e.hp > 0;
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+
+// The enemy the player can Abuse right now: broken, alive, and within reach. Nearest first. Or null.
+export function abuseTarget(world) {
+  const p = world.player;
+  let best = null, bestD = Infinity;
+  for (const e of world.enemies || []) {
+    if (!isAlive(e) || !e.broken) continue;
+    const d = dist(e.pos, p.pos);
+    if (d <= TUNING.abuse.range + 0.5 && d < bestD) { best = e; bestD = d; }
+  }
+  return best;
+}
+
+// The lock-on marker: the locked enemy if it is alive, else null.
+export function lockMarkerData(world) {
+  const id = world.player && world.player.lockId;
+  if (id == null) return null;
+  const e = (world.enemies || []).find((en) => en.id === id);
+  return isAlive(e) ? { id: e.id, pos: e.pos, broken: !!e.broken, hp: e.hp, maxHp: e.maxHp } : null;
+}
+
+// Between waves: no living enemies and no wave running. The heal prompt shows then.
+export function isBetweenWaves(world) {
+  const anyAlive = (world.enemies || []).some(isAlive);
+  const waveRunning = !!(world.wave && world.wave.active);
+  return !anyAlive && !waveRunning;
+}
+
+// What the fraymotif panel shows. Null when no motif runs.
+export function motifView(motif) {
+  if (!motif) return null;
+  const duration = motif.duration || 0;
+  const left = Math.max(0, duration - (motif.time || 0));
+  const goal = motif.goal || 0;
+  const progress = Math.min(goal || Infinity, motif.progress || 0);
+  return {
+    id: motif.id,
+    name: MOTIF_NAMES[motif.id] || motif.id,
+    seconds: left,
+    frac: duration ? Math.max(0, Math.min(1, left / duration)) : 0,
+    progress,
+    goal,
+    progressFrac: goal ? Math.max(0, Math.min(1, progress / goal)) : 0,
+    armed: !!motif.armed,
+    ending: !!motif.ending
+  };
+}
+
+// Plain-language fields for the heal prompt.
+export function healView(world) {
+  const rage = world.player.rage || 0;
+  const cost = Math.min(rage, TUNING.rage.max);
+  const missing = (world.player.maxHp || 0) - world.player.hp;
+  const gain = Math.min(missing, (cost / TUNING.rage.max) * TUNING.rage.healPerRage * (world.player.maxHp || 0));
+  return { rage, gain, show: isBetweenWaves(world) && rage > 0 && world.player.hp < world.player.maxHp };
+}
+
+const PAUSE_ROWS = [
+  ['Move / camera', 'WASD / mouse', 'Left stick / right stick'],
+  ['Light / heavy', 'Left / right click', 'X / Y'],
+  ['Jump', 'Space', 'A'],
+  ['Gravity', 'C', 'LB'],
+  ['Avenge / dodge', 'Shift', 'RB'],
+  ['Abuse / heal', 'F (hold to heal)', 'B (hold to heal)'],
+  ['Antagonize', 'E', 'D-pad up'],
+  ['Alternate', '1-7 or wheel', 'Hold LT + right stick, tap LT'],
+  ['Anthem', 'Hold R, then 1-5', 'Hold D-pad left, then A B X Y RB'],
+  ['Extend fraymotif', 'X', 'D-pad right'],
+  ['Invincibility', 'V', 'D-pad down'],
+  ['Lock on', 'Middle click or Tab', 'Right stick click'],
+  ['Pause', 'Esc', 'Start']
+];
+
+const h = (tag, cls, text) => {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+};
+
+// Writes a value only when it differs from the last one written to that slot.
+function put(cache, key, el, fn, value) {
+  if (cache[key] === value) return;
+  cache[key] = value;
+  fn(el, value);
+}
+
+export function createHud(root) {
+  const cache = {};
+  const q = {};
+  const bar = (cls) => h('div', cls);
+
+  const top = h('div', 'bk-top-left');
+  const health = h('div', 'bk-health');
+  q.healthGhost = bar('bk-health-ghost');
+  q.healthFill = bar('bk-health-fill');
+  q.healthText = h('span', 'bk-health-text');
+  health.append(q.healthGhost, q.healthFill, q.healthText);
+  const rage = h('div', 'bk-rage');
+  q.rageFill = bar('bk-rage-fill');
+  q.rageLabel = h('span', 'bk-rage-label', 'RAGE');
+  q.rageInv = h('span', 'bk-invuln', 'INVINCIBLE');
+  rage.append(q.rageFill, q.rageLabel, q.rageInv);
+  const anthem = h('div', 'bk-anthem');
+  q.anthemFill = bar('bk-anthem-fill');
+  q.anthemLabel = h('span', 'bk-anthem-label', 'ANTHEM');
+  anthem.append(q.anthemFill, q.anthemLabel);
+  top.append(health, rage, anthem);
+
+  const topRight = h('div', 'bk-top-right');
+  q.wave = h('div', 'bk-wave', 'WAVE 1');
+  q.left = h('div', 'bk-left', '');
+  topRight.append(q.wave, q.left);
+
+  const bottom = h('div', 'bk-bottom-left');
+  q.weaponName = h('div', 'bk-weapon-name', '');
+  q.strip = h('div', 'bk-strip');
+  q.slots = WEAPON_ORDER.map((id, i) => {
+    const s = h('div', 'bk-slot');
+    s.append(h('span', 'bk-slot-key', String(i + 1)), h('span', 'bk-slot-name', WEAPON_NAMES[id] || id));
+    q.strip.append(s);
+    return s;
+  });
+  bottom.append(q.weaponName, q.strip);
+
+  const motif = h('div', 'bk-motif');
+  q.motifName = h('div', 'bk-motif-name', '');
+  q.motifTime = h('div', 'bk-motif-time', '');
+  const motifBar = h('div', 'bk-motif-bar');
+  q.motifFill = bar('bk-motif-fill');
+  motifBar.append(q.motifFill);
+  q.motifCond = h('div', 'bk-motif-cond', '');
+  q.motifCondBar = h('div', 'bk-motif-cond-bar');
+  q.motifCondFill = bar('bk-motif-cond-fill');
+  q.motifCondBar.append(q.motifCondFill);
+  motif.append(q.motifName, q.motifTime, motifBar, q.motifCond, q.motifCondBar);
+
+  q.abuse = h('div', 'bk-prompt bk-abuse', '');
+  q.heal = h('div', 'bk-prompt bk-heal', '');
+  q.lock = h('div', 'bk-lock');
+  q.banner = h('div', 'bk-banner', '');
+  q.toast = h('div', 'bk-toast', '');
+
+  const pause = h('div', 'bk-pause');
+  const pauseBox = h('div', 'bk-pause-box');
+  pauseBox.append(h('div', 'bk-pause-title', 'PAUSED'));
+  const table = h('table', 'bk-pause-table');
+  const head = h('tr');
+  for (const t of ['Action', 'Keyboard and mouse', 'Controller']) head.append(h('th', null, t));
+  table.append(head);
+  for (const row of PAUSE_ROWS) {
+    const tr = h('tr');
+    row.forEach((cell) => tr.append(h('td', null, cell)));
+    table.append(tr);
+  }
+  pauseBox.append(table, h('div', 'bk-pause-hint', 'Esc or Start to resume'));
+  pause.append(pauseBox);
+  q.pause = pause;
+
+  root.classList.add('bk-hud');
+  root.append(top, topRight, bottom, motif, q.abuse, q.heal, q.lock, q.banner, q.toast, pause);
+  pause.style.display = 'none';
+
+  let projector = null;
+  let usingGamepad = false;
+  let bannerTime = 0, toastTime = 0, bannerPersist = false, prevDeath = false, ghost = null;
+  let showPause = false;
+
+  function setBanner(text, seconds, persist = false) {
+    bannerTime = seconds; bannerPersist = persist;
+    put(cache, 'banner', q.banner, (el, t) => { el.textContent = t; }, text);
+  }
+  function setToast(text, seconds) {
+    toastTime = seconds;
+    put(cache, 'toast', q.toast, (el, t) => { el.textContent = t; }, text);
+  }
+
+  // Events become banners and toasts. Only the latest one wins.
+  function readEvents(events) {
+    for (const e of events || []) {
+      switch (e.type) {
+        case 'waveStart': setBanner(`WAVE ${e.n}`, 1.6); break;
+        case 'waveClear': setBanner(`WAVE ${e.n} CLEARED`, 2.2); break;
+        case 'gameWon': setBanner('VICTORY', 0, true); break;
+        case 'motifStart': setBanner(MOTIF_NAMES[e.id] || e.id, 1.8); break;
+        case 'motifArmed': setToast(ARMED_TEXT[e.id] || 'READY', 2); break;
+        case 'anthemFull': setToast('ANTHEM READY', 1.6); break;
+        case 'rageFull': setToast('RAGE FULL', 1.2); break;
+        case 'heal': setToast(`+${Math.round(e.amount)} HP`, 1); break;
+        default: break;
+      }
+    }
+  }
+
+  function update(world, events = [], dt = 0) {
+    const p = world.player;
+    readEvents(events);
+    const hpFrac = p.maxHp ? Math.max(0, Math.min(1, p.hp / p.maxHp)) : 0;
+    if (ghost === null) ghost = hpFrac;
+    ghost = hpFrac > ghost ? hpFrac : Math.max(hpFrac, ghost - dt * 0.35);
+    put(cache, 'hpFill', q.healthFill, (el, v) => { el.style.width = `${v * 100}%`; }, hpFrac);
+    put(cache, 'hpGhost', q.healthGhost, (el, v) => { el.style.width = `${v * 100}%`; }, Math.round(ghost * 1000) / 1000);
+    put(cache, 'hpText', q.healthText, (el, t) => { el.textContent = t; }, `${Math.ceil(p.hp)} / ${p.maxHp}`);
+
+    const rageFrac = Math.max(0, Math.min(1, (p.rage || 0) / TUNING.rage.max));
+    put(cache, 'rageFill', q.rageFill, (el, v) => { el.style.width = `${v * 100}%`; }, rageFrac);
+    put(cache, 'rageFlames', rage, (el, on) => { el.classList.toggle('bk-flames', on); }, (p.rage || 0) >= RAGE_FLAME_AT);
+    put(cache, 'rageInv', rage, (el, on) => { el.classList.toggle('bk-invincible', on); }, !!p.invincible);
+
+    const anthemFrac = Math.max(0, Math.min(1, (p.anthem || 0) / 100));
+    put(cache, 'anthemFill', q.anthemFill, (el, v) => { el.style.width = `${v * 100}%`; }, anthemFrac);
+    put(cache, 'anthemFull', anthem, (el, on) => { el.classList.toggle('bk-full', on); }, anthemFrac >= 1);
+
+    const wave = world.wave || {};
+    const waveNo = wave.n != null ? wave.n : wave.number != null ? wave.number : 0;
+    put(cache, 'wave', q.wave, (el, t) => { el.textContent = waveNo ? `WAVE ${waveNo}` : 'SKAIA'; }, waveNo);
+    const left = (world.enemies || []).filter(isAlive).length;
+    put(cache, 'left', q.left, (el, t) => { el.textContent = left ? `${left} LEFT` : ''; }, left);
+
+    put(cache, 'weapon', q.weaponName, (el, id) => { el.textContent = WEAPON_NAMES[id] || id; }, p.weapon);
+    WEAPON_ORDER.forEach((id, i) => {
+      put(cache, `slot${i}`, q.slots[i], (el, on) => { el.classList.toggle('bk-on', on); }, id === p.weapon);
+    });
+
+    const mv = motifView(world.motif);
+    put(cache, 'motifOn', motif, (el, on) => { el.classList.toggle('bk-show', on); }, !!mv);
+    if (mv) {
+      put(cache, 'motifName', q.motifName, (el, t) => { el.textContent = t; }, mv.name);
+      put(cache, 'motifTime', q.motifTime, (el, t) => { el.textContent = `${mv.seconds.toFixed(1)} s`; }, mv.seconds.toFixed(1));
+      put(cache, 'motifFill', q.motifFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.frac);
+      const condText = mv.ending ? 'UNLEASHED' : mv.armed ? ARMED_TEXT[mv.id] || 'READY' : `${Math.floor(mv.progress)} / ${mv.goal}`;
+      put(cache, 'motifCond', q.motifCond, (el, t) => { el.textContent = t; }, condText);
+      put(cache, 'motifCondFill', q.motifCondFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.progressFrac);
+      put(cache, 'motifEnd', motif, (el, on) => { el.classList.toggle('bk-ending', on); }, mv.ending);
+    }
+
+    const target = abuseTarget(world);
+    put(cache, 'abuse', q.abuse, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
+      target ? (usingGamepad ? 'B  ABUSE' : 'F  ABUSE') : '');
+    const heal = healView(world);
+    const healText = heal.show ? `${usingGamepad ? 'HOLD B' : 'HOLD F'} TO HEAL  +${Math.round(heal.gain)} HP` : '';
+    put(cache, 'heal', q.heal, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, healText);
+
+    updateLock(world);
+
+    if (bannerTime > 0 && !bannerPersist) {
+      bannerTime -= dt;
+      if (bannerTime <= 0) put(cache, 'banner', q.banner, (el, t) => { el.textContent = t; }, '');
+    }
+    if (toastTime > 0) {
+      toastTime -= dt;
+      if (toastTime <= 0) put(cache, 'toast', q.toast, (el, t) => { el.textContent = t; }, '');
+    }
+    const dead = p.state === 'dead';
+    if (dead !== prevDeath) {
+      prevDeath = dead;
+      if (dead) setBanner('DEFEATED', 0, true); else setBanner('', 0);
+    }
+  }
+
+  // Lock-on marker: drawn where the projector puts the enemy. No projector, no marker.
+  function updateLock(world) {
+    const m = lockMarkerData(world);
+    const pt = m && projector ? projector(m.pos) : null;
+    const show = !!(pt && pt.visible);
+    put(cache, 'lockOn', q.lock, (el, on) => { el.style.display = on ? 'block' : 'none'; }, show);
+    if (!show) return;
+    // The CSS `translate` property, so the diamond's own rotate in hud.css is kept.
+    const xy = `${Math.round(pt.x)}px ${Math.round(pt.y)}px`;
+    put(cache, 'lockXY', q.lock, (el, v) => { el.style.translate = v; }, xy);
+    put(cache, 'lockBroken', q.lock, (el, on) => { el.classList.toggle('bk-broken', on); }, m.broken);
+  }
+
+  return {
+    update,
+    // fn(pos) -> { x, y, visible } in root pixels. Supplied by the renderer.
+    setProjector(fn) { projector = fn; },
+    setDevice(gamepad) { usingGamepad = !!gamepad; },
+    setPaused(on) {
+      showPause = !!on;
+      q.pause.style.display = showPause ? 'flex' : 'none';
+    },
+    get paused() { return showPause; },
+    dispose() { root.replaceChildren(); root.classList.remove('bk-hud'); }
+  };
+}

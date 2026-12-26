@@ -1,0 +1,24 @@
+/* debug.css: the debug panel. Only shown with ?debug=1. Plain and dense, on top of the game. */
+.bk-debug {
+  position: fixed; top: 8px; right: 8px; z-index: 1000; width: 300px; max-height: calc(100vh - 16px);
+  display: flex; flex-direction: column; background: rgba(16, 10, 24, 0.92); color: #ece4ff;
+  border: 1px solid #7a2fbf; font: 12px/1.35 Menlo, Consolas, monospace; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  color-scheme: dark; overflow: hidden;
+}
+.bk-dbg-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; background: #3b1466; }
+.bk-dbg-title { font-weight: bold; letter-spacing: 0.06em; color: #f2c14e; }
+.bk-dbg-body { overflow-y: auto; overflow-x: hidden; padding: 4px 8px 8px; }
+.bk-dbg-section { margin: 8px 0 3px; color: #b56cff; font-weight: bold; border-bottom: 1px solid #3b1466; }
+.bk-dbg-row { display: flex; align-items: center; gap: 4px; margin: 3px 0; flex-wrap: wrap; }
+.bk-dbg-label { min-width: 80px; flex: 0 0 auto; color: #cfc2ec; overflow: hidden; text-overflow: ellipsis; }
+.bk-dbg-tuning .bk-dbg-label { min-width: 120px; font-size: 11px; }
+.bk-dbg-tuning .bk-dbg-row { flex-wrap: nowrap; }
+.bk-dbg-range { flex: 1 1 auto; min-width: 60px; accent-color: #7a2fbf; }
+.bk-dbg-val { min-width: 42px; text-align: right; color: #f2c14e; }
+.bk-dbg-btn {
+  background: #2a1743; color: #ece4ff; border: 1px solid #7a2fbf; padding: 2px 6px; font: inherit; cursor: pointer;
+}
+.bk-dbg-btn:hover { background: #7a2fbf; }
+.bk-dbg-select { background: #2a1743; color: #ece4ff; border: 1px solid #7a2fbf; font: inherit; flex: 1 1 auto; }
+.bk-dbg-pre { margin: 3px 0; white-space: pre-wrap; background: #0c0714; padding: 4px; max-height: 140px; overflow-y: auto; color: #d6ffd0; }
+.bk-dbg-note { color: #f2c14e; }

@@ -1,0 +1,224 @@
+// audio.js: sound effects through WebAudio, music through an <audio> element (streamed, not decoded).
+// Files: sfx/<name>.mp3 or .wav, music/<name>.mp3 or .wav. mp3 is tried first, then wav. A missing file never throws.
+// The event-to-sound table is EVENT_SFX below: change sounds there, nowhere else.
+
+export const MAX_VOICES = 16;
+export const PITCH_SPREAD = 0.04; // each sound plays up to 4% higher or lower
+export const DEFAULT_MOTIF_SECONDS = 30; // used until a track's real length is known
+
+// Every sound effect name the table can produce. make-dummies.mjs writes one file for each.
+export const SFX_NAMES = [
+  'swing-light', 'swing-heavy', 'hit-light', 'hit-heavy', 'parry', 'block', 'abuse', 'jump', 'land', 'swap',
+  'hurt', 'scared', 'rally', 'windup', 'explosion', 'shot', 'heal', 'wave-start', 'wave-clear'
+];
+
+// Heavy moves are named H*, E* (enders), AS (air slam) and LA (launcher).
+const HEAVY_MOVE = /^(H|E|AS|LA)/;
+
+// Event type -> sound name (or a function of the event). The one place sounds are chosen.
+export const EVENT_SFX = {
+  swing: (e) => (e.heavy != null ? e.heavy : HEAVY_MOVE.test(e.move || '')) ? 'swing-heavy' : 'swing-light',
+  hit: (e) => (e.heavy ? 'hit-heavy' : 'hit-light'),
+  parry: () => 'parry',
+  blocked: () => 'block',
+  abuseStart: () => 'abuse',
+  jump: () => 'jump',
+  land: () => 'land',
+  weaponSwap: () => 'swap',
+  playerHurt: () => 'hurt',
+  scared: () => 'scared',
+  rally: () => 'rally',
+  windup: () => 'windup',
+  explosion: () => 'explosion',
+  shot: () => 'shot',
+  heal: () => 'heal',
+  waveStart: () => 'wave-start',
+  waveClear: () => 'wave-clear'
+};
+
+// Motif id -> music file name. Same names as the fraymotif ids.
+const MOTIF_MUSIC = {
+  'fury-fugue': 'fury-fugue', 'tempest-tonic': 'tempest-tonic', 'vengeful-vibrato': 'vengeful-vibrato',
+  'raucous-ritardando': 'raucous-ritardando', 'discordant-crescendo': 'discordant-crescendo'
+};
+
+const trySources = (base, name) => [`${base}${name}.mp3`, `${base}${name}.wav`];
+
+export function createAudio(win = globalThis.window, makeAudio = (src) => new globalThis.Audio(src)) {
+  let ctx = null, master = null, sfxGain = null;
+  let volume = 1;
+  const buffers = new Map(); // sfx name -> Promise<AudioBuffer | null>
+  const voices = []; // playing sources, oldest first
+  const durations = new Map(); // music name -> seconds
+  let music = null; // <audio> element
+  let musicName = null;
+  let unlocked = false;
+
+  // Unlock on the first gesture. Browsers refuse audio before that.
+  const unlock = () => {
+    if (!win) return;
+    ensureContext();
+    if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (ctx && ctx.state !== 'closed') unlocked = true;
+    for (const t of ['pointerdown', 'keydown', 'touchend']) win.removeEventListener(t, unlock);
+  };
+  if (win && win.addEventListener) {
+    for (const t of ['pointerdown', 'keydown', 'touchend']) win.addEventListener(t, unlock);
+  }
+
+  function ensureContext() {
+    if (ctx) return ctx;
+    const AC = (globalThis.AudioContext || globalThis.webkitAudioContext);
+    if (!AC) return null;
+    try {
+      ctx = new AC();
+      master = ctx.createGain();
+      master.gain.value = volume;
+      master.connect(ctx.destination);
+      sfxGain = ctx.createGain();
+      sfxGain.gain.value = 1;
+      sfxGain.connect(master);
+    } catch (e) { ctx = null; }
+    return ctx;
+  }
+
+  // Loads one file, mp3 first. Resolves to an AudioBuffer, or null when neither file exists.
+  async function loadBuffer(name) {
+    if (!buffers.has(name)) {
+      buffers.set(name, (async () => {
+        const c = ensureContext();
+        if (!c) return null;
+        for (const url of trySources(sfxUrl(), name)) {
+          try {
+            const res = await fetch(url);
+            if (!res.ok) continue;
+            return await c.decodeAudioData(await res.arrayBuffer());
+          } catch (e) { /* try the next file */ }
+        }
+        return null;
+      })());
+    }
+    return buffers.get(name);
+  }
+
+  function playSfx(name) {
+    if (!unlocked && !ensureContext()) return;
+    const c = ensureContext();
+    if (!c) return;
+    loadBuffer(name).then((buf) => {
+      if (!buf || c.state === 'closed') return;
+      if (voices.length >= MAX_VOICES) {
+        const old = voices.shift();
+        try { old.stop(); } catch (e) { /* already ended */ }
+      }
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      src.playbackRate.value = 1 + (Math.random() * 2 - 1) * PITCH_SPREAD;
+      src.connect(sfxGain);
+      src.onended = () => { const i = voices.indexOf(src); if (i >= 0) voices.splice(i, 1); };
+      voices.push(src);
+      src.start();
+    });
+  }
+
+  // Plays the sound for each event that has one. world is accepted for future use (positions, mixing).
+  function handle(events = [], world) {
+    for (const e of events) {
+      if (e.type === 'motifStart') { playMotif(e.id); continue; }
+      if (e.type === 'motifEnd') { stopMotif(); continue; }
+      const pick = EVENT_SFX[e.type];
+      if (!pick) continue;
+      const name = typeof pick === 'function' ? pick(e) : pick;
+      if (name) playSfx(name);
+    }
+    void world;
+  }
+
+  function setVolume(v) {
+    volume = Math.max(0, Math.min(1, v));
+    if (master) master.gain.value = volume;
+    if (music) music.volume = volume;
+  }
+
+  // Music: an <audio> element. Tries mp3, then wav, if the first fails to load.
+  function playMusic(name, { loop = true } = {}) {
+    stopMusic();
+    musicName = name;
+    const el = makeAudio(`${musicUrl()}${name}.mp3`);
+    if (!el || typeof el.addEventListener !== 'function') return null; // no audio element here (Node)
+    el.loop = loop;
+    el.volume = volume;
+    el.preload = 'auto';
+    let fell = false;
+    el.addEventListener('error', () => {
+      if (fell || musicName !== name) return;
+      fell = true;
+      el.src = `${musicUrl()}${name}.wav`;
+      tryPlay(el);
+    });
+    el.addEventListener('loadedmetadata', () => { if (isFinite(el.duration)) durations.set(name, el.duration); });
+    music = el;
+    tryPlay(el);
+    return el;
+  }
+
+  function stopMusic() {
+    if (music) { try { music.pause(); } catch (e) { /* not loaded */ } music = null; }
+    musicName = null;
+  }
+
+  function playMotif(id) {
+    const name = MOTIF_MUSIC[id] || id;
+    return playMusic(name, { loop: false });
+  }
+
+  function stopMotif() { stopMusic(); }
+
+  // Length of a fraymotif track in seconds. Starts a metadata-only load the first time.
+  function motifDuration(id) {
+    const name = MOTIF_MUSIC[id] || id;
+    if (durations.has(name)) return durations.get(name);
+    if (!durations.has(`probe:${name}`)) {
+      durations.set(`probe:${name}`, true);
+      const probe = makeAudio(`${musicUrl()}${name}.mp3`);
+      if (!probe || typeof probe.addEventListener !== 'function') return DEFAULT_MOTIF_SECONDS;
+      probe.preload = 'metadata';
+      probe.addEventListener('loadedmetadata', () => { if (isFinite(probe.duration)) durations.set(name, probe.duration); });
+      probe.addEventListener('error', () => {
+        probe.src = `${musicUrl()}${name}.wav`;
+        probe.addEventListener('loadedmetadata', () => { if (isFinite(probe.duration)) durations.set(name, probe.duration); });
+      });
+    }
+    return DEFAULT_MOTIF_SECONDS;
+  }
+
+  return {
+    handle,
+    setVolume,
+    playMotif,
+    stopMotif,
+    motifDuration,
+    playMusic,
+    stopMusic,
+    playSfx,
+    // Starts loading every sound now, so the first hit is not late.
+    preload() { for (const n of SFX_NAMES) loadBuffer(n); },
+    get unlocked() { return unlocked; },
+    get voices() { return voices.length; },
+    dispose() {
+      stopMusic();
+      for (const v of voices) { try { v.stop(); } catch (e) { /* ended */ } }
+      voices.length = 0;
+      if (ctx) ctx.close().catch(() => {});
+      ctx = null;
+    }
+  };
+}
+
+function tryPlay(el) {
+  const p = el.play && el.play();
+  if (p && p.catch) p.catch(() => {}); // autoplay refusals and missing files are not errors
+}
+
+function sfxUrl() { return new URL('./sfx/', import.meta.url).href; }
+function musicUrl() { return new URL('./music/', import.meta.url).href; }
