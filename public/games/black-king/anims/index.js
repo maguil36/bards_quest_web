@@ -22,10 +22,12 @@ import { WHIP_CLIPS } from './weapons/whip.js';
 import { AXE_CLIPS } from './weapons/axe.js';
 import { ABUSES_WHIP } from './abuses/whip.js';
 import { ABUSES_AXE } from './abuses/axe.js';
+import { ANNIHILATE_CLIPS } from './annihilate.js';
+import { FLIGHT_CLIPS } from './flight.js';
 
 export const ABUSES = { ...ABUSES_WHIP, ...ABUSES_AXE, ...ABUSES_POLEARM, ...ABUSES_DUAL_KNIFE, ...ABUSES_RPG, ...ABUSES_BOW, ...ABUSES_BALL_AND_CHAIN };
 
-export const CLIPS = { ...LOCOMOTION, ...PAWN_CLIPS, ...HEAVY_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ABUSES };
+export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...PAWN_CLIPS, ...HEAVY_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ANNIHILATE_CLIPS, ...ABUSES };
 
 // Clip groups for the preview tool and tests.
 export const GROUPS = {

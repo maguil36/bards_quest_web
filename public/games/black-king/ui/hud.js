@@ -229,6 +229,12 @@ export function createHud(root) {
         case 'gameWon': setBanner('VICTORY', 0, true); break;
         case 'motifStart': setBanner(MOTIF_NAMES[e.id] || e.id, 1.8); break;
         case 'motifArmed': setToast(ARMED_TEXT[e.id] || 'READY', 2); break;
+        // The ending starts the ability: the prompt goes at once, and so does the name banner if it is still up.
+        case 'motifEnding':
+          setToast('', 0);
+          if (bannerTime > 0 && !bannerPersist && q.banner.textContent === (MOTIF_NAMES[e.id] || e.id)) setBanner('', 0);
+          break;
+        // motifEnd with success shows nothing extra: the motif's panel just closes.
         case 'anthemFull': setToast('ANTHEM READY', 1.6); break;
         case 'rageFull': setToast('RAGE FULL', 1.2); break;
         case 'heal': setToast(`+${Math.round(e.amount)} HP`, 1); break;
@@ -263,8 +269,11 @@ export function createHud(root) {
     put(cache, 'left', q.left, (el, t) => { el.textContent = left ? `${left} LEFT` : ''; }, left);
 
     put(cache, 'weapon', q.weaponName, (el, id) => { el.textContent = WEAPON_NAMES[id] || id; }, p.weapon);
+    // Weapons the running fraymotif has finished (data.done, a list of ids) get a stripe. Empty outside a motif.
+    const doneIds = (world.motif && world.motif.data && world.motif.data.done) || [];
     WEAPON_ORDER.forEach((id, i) => {
       put(cache, `slot${i}`, q.slots[i], (el, on) => { el.classList.toggle('bk-on', on); }, id === p.weapon);
+      put(cache, `done${i}`, q.slots[i], (el, on) => { el.classList.toggle('bk-done', on); }, doneIds.includes(id));
     });
 
     const mv = motifView(world.motif);
@@ -282,7 +291,9 @@ export function createHud(root) {
       put(cache, 'motifCond', q.motifCond, (el, t) => { el.textContent = t; }, condText);
       put(cache, 'motifCondFill', q.motifCondFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.progressFrac);
       put(cache, 'motifEnd', motif, (el, on) => { el.classList.toggle('bk-ending', on); }, mv.ending);
-      const counterText = tempest ? `COUNTER ${Math.round(mv.counterDamage)}` : '';
+      const counterText = tempest ? `COUNTER ${Math.round(mv.counterDamage)}`
+        : mv.id === 'raucous-ritardando' ? (mv.ending ? '' : usingGamepad ? 'HOLD B: X CUT, Y CROSS CUT, STICK TILTS' : 'HOLD F: CLICK CUT, RIGHT CLICK CROSS CUT, A/D TILT')
+        : '';
       put(cache, 'motifCounter', q.motifCounter, (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, counterText);
     }
 

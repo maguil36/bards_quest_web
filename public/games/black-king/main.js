@@ -10,6 +10,10 @@ import { createActors } from './render/actors.js';
 import { createEffects } from './render/effects.js';
 import { createTrails } from './render/trails.js';
 import { createTempestFx } from './render/tempestFx.js';
+import { createRitardandoFx } from './render/ritardandoFx.js';
+import { createFugueFx } from './render/fugueFx.js';
+import { createVibratoFx } from './render/vibratoFx.js';
+import { createCrescendoFx } from './render/crescendoFx.js';
 import { abortMotif } from './sim/motifs/index.js';
 import { FRAYMOTIFS } from './data/fraymotifs.js';
 import { BUDGET } from './data/visuals.js';
@@ -69,12 +73,16 @@ async function boot() {
   const effects = createEffects(view.scene, view.camera, { numbers, domLayer: document.getElementById('fx-layer') });
   const trails = createTrails(view.scene);
   const tempestFx = createTempestFx(view.scene);
+  const ritardando = createRitardandoFx(view.scene, view.camera);
+  const fugueFx = createFugueFx(view.scene);
+  const vibratoFx = createVibratoFx(view.scene);
   const actors = createActors({
     scene: view.scene,
     rig: mods.rig,
     animator: mods.animator && mods.animator.createAnimator ? mods.animator.createAnimator : null,
     clips: (mods.anims && mods.anims.CLIPS) || {}
   });
+  const crescendoFx = createCrescendoFx(view.scene);
   const input = mods.input && mods.input.createInput ? mods.input.createInput(canvas) : null;
   const hud = mods.hud && mods.hud.createHud ? mods.hud.createHud(document.getElementById('hud')) : null;
   const crosshair = mods.crosshair && mods.crosshair.createCrosshair ? mods.crosshair.createCrosshair() : null;
@@ -147,6 +155,7 @@ async function boot() {
     effects.handle(events, world);
     trails.handle(events, world);
     camera.handle(events);
+    ritardando.handle(events, world, actors);   // before the actors, so a cut body is held before its death starts
     actors.step(world, events);
     if (audio) audio.handle(events, world);
     if (hud) hud.update(world, events, DT);
@@ -233,6 +242,10 @@ async function boot() {
     effects.update(realDt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
     trails.update(realDt, world);
     tempestFx.update(realDt, world, view.camera);
+    ritardando.update(animDt, world, view.camera, actors);
+    fugueFx.update(realDt, world, view.camera);
+    vibratoFx.update(realDt, world);
+    crescendoFx.update(realDt, world, actors);
     view.render();
   }
 
@@ -249,6 +262,10 @@ async function boot() {
     actors.reset();
     effects.reset();
     tempestFx.reset();
+    ritardando.reset();
+    fugueFx.reset();
+    vibratoFx.reset();
+    crescendoFx.reset();
     camera.reset();
     return world;
   }
@@ -283,7 +300,7 @@ async function boot() {
         drawCalls: info.calls, triangles: info.triangles,
         resolutionScale: Math.round(view.scale * 100) / 100,
         pixelRatio: view.renderer.getPixelRatio(), size: view.size,
-        visuals: actors.stats(), paused, speed,
+        visuals: actors.stats(), cut: ritardando.stats(), paused, speed,
         missingModules: Object.keys(mods).filter((k) => !mods[k])
       };
     },

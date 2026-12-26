@@ -114,6 +114,8 @@ const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attac
 
 export function updateAbuse(world, input, dt) {
   const p = world.player;
+  // A fraymotif holds her in its own ability (fury-fugue's mass Abuse, vengeful-vibrato's swing). It ends it.
+  if (p.motifHold) return;
   if (!p.abuse) {
     if (p.state === 'abuse') setState(p, 'free');
     // A buffered press starts an Abuse when she is free, and cancels any attack that is past its wind-up.

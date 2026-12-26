@@ -124,18 +124,47 @@ function turnFacing(p, dir, dt) {
   reprojectFacing(p);
 }
 
+// Flight is only for Discordant Crescendo (p.canFly, set by its module). Jump held rises, Gravity held descends,
+// nothing held hovers. Movement follows the camera. Upright only: she cannot fly on a wall or ceiling.
+export function canStartFlight(p) {
+  if (!p.canFly || p.flying || p.grounded || p.up.y < 0.99) return false;
+  return p.state === 'free' || p.state === 'attack' || p.state === 'block';
+}
+
+export function startFlight(p) {
+  p.flying = true;
+  p.softLand = 0;
+  p.safeFall = false;
+  p.buffer = null;
+}
+
+// Ends flight without a landing. The fall after it is safe until the next landing (p.safeFall).
+export function endFlight(p, { safeFall = false } = {}) {
+  if (!p.flying) return;
+  p.flying = false;
+  if (safeFall && !p.grounded) p.safeFall = true;
+}
+
 function flyStep(p, input, dir, mag, dt) {
   const T = TUNING.player;
   const vert = (input.held.jump ? 1 : 0) - (input.held.gravity ? 1 : 0);
   const fly = T.flySpeed * statusFactor(p, 'speed');
-  const target = v(dir.x * fly * mag, vert * fly, dir.z * fly * mag);
+  // An attack hovers: no sideways movement, but the buttons still lift and lower her. Abuse holds her still.
+  const abusing = p.state === 'abuse';
+  const sideways = abusing || p.state === 'attack' ? 0 : mag;
+  const up = abusing ? 0 : vert;
+  const target = v(dir.x * fly * sideways, up * fly, dir.z * fly * sideways);
   approach(p.vel, target, T.airAccel, dt, p.up, true);
 }
 
 export function updatePlayer(world, input, dt) {
   const p = world.player;
   updateTimers(p, dt);
-  if (p.state === 'dead') return;
+  if (p.state === 'dead') {
+    // A dead body that was in the air falls to the floor (no damage, since she is dead).
+    if (!p.grounded && !p.flying) integrate(world, p, dt);
+    return;
+  }
   if (p.state === 'hurt' && p.stateTime >= TUNING.player.hurtTime) setState(p, 'free');
 
   if (input.pressed.gravity && !p.flying) pressGravity(world);
@@ -147,7 +176,12 @@ export function updatePlayer(world, input, dt) {
   const mag = Math.min(1, m);
   const dir = v(right.x * mx + forward.x * my, right.y * mx + forward.y * my, right.z * mx + forward.z * my);
 
-  if (p.buffer && p.buffer.button === 'jump' && !p.flying && canJump(p)) doJump(world);
+  // A jump press in the air starts flight during Discordant Crescendo; otherwise a jump press jumps.
+  if (p.buffer && p.buffer.button === 'jump') {
+    if (p.flying) p.buffer = null;
+    else if (canStartFlight(p)) startFlight(p);
+    else if (canJump(p)) doJump(world);
+  }
 
   if (p.flying) flyStep(p, input, dir, mag, dt);
   else steer(world, p, dir, mag, dt);
@@ -158,13 +192,17 @@ export function updatePlayer(world, input, dt) {
   if (outOfArena(p)) { fallOff(world); return; }
 
   const landSpeed = integrate(world, p, dt);
+  // Touching the floor ends flight.
+  if (p.flying && p.grounded) endFlight(p);
   if (landSpeed > 0) {
-    const soft = p.softLand > 0;
+    const soft = p.softLand > 0 || !!p.safeFall;
     emit(world, 'land', { speed: landSpeed, soft });
     const over = landSpeed - TUNING.player.fallDamageSpeed;
     if (!soft && over > 0) damagePlayer(world, over * TUNING.player.fallDamagePerSpeed, null);
     p.softLand = 0;
   }
+  // The next landing of any kind ends the no-damage fall.
+  if (p.grounded) p.safeFall = false;
 
   if (p.grounded && p.up.y > 0.99 && Math.abs(p.pos.x) <= TUNING.arena.half - 1.5 && Math.abs(p.pos.z) <= TUNING.arena.half - 1.5) {
     for (const k of AXES) p.safePos[k] = p.pos[k];

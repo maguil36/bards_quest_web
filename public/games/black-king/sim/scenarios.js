@@ -5,7 +5,7 @@ import { WEAPON_ORDER } from '../data/weapons.js';
 import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP } from '../data/waves.js';
 import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
-import { startMotif } from './motifs/index.js';
+import { startMotif, arm, beginEnding } from './motifs/index.js';
 import { v } from './vec.js';
 
 // Pawns on a ring around the player's floor position, all facing her.
@@ -20,6 +20,15 @@ function ring(world, count, dist) {
 }
 
 const plain = (description, setup) => ({ description, setup });
+
+// Discordant Crescendo with all seven weapons done and the motif armed, as if it had been played.
+function completeCrescendo(w) {
+  const m = w.motif;
+  for (const id of WEAPON_ORDER) m.data.byWeapon[id] = 60;
+  m.data.done = [...WEAPON_ORDER];
+  m.progress = WEAPON_ORDER.length;
+  arm(w);
+}
 
 export const SCENARIOS = {
   demo: plain('All five pawn waves in order, then gameWon.', (w) => startWave(w, 1)),
@@ -52,6 +61,67 @@ export const SCENARIOS = {
     ring(w, SCENARIO_GROUP.rage, 8);
     startMotif(w, 'tempest-tonic');
     w.motif.time = w.motif.duration - 4;
+  }),
+  'motif-raucous-ritardando': plain('Anthem full, Raucous Ritardando starts at once, six pawns close to fight.', (w) => {
+    w.player.anthem = 100;
+    ring(w, 6, 4);
+    startMotif(w, 'raucous-ritardando');
+  }),
+  'motif-ritardando-armed': plain('Raucous Ritardando at 600 damage, so it is armed. Ten enemies, one rook and one bishop among them.', (w) => {
+    w.player.anthem = 100;
+    ring(w, 8, 8);
+    spawnEnemy(w, 'rook', v(0, 0, -12));
+    spawnEnemy(w, 'bishop', v(6, 0, -10));
+    startMotif(w, 'raucous-ritardando');
+    w.motif.progress = w.motif.goal;
+    arm(w);
+  }),
+  'motif-discordant-crescendo': plain('Anthem full, Discordant Crescendo starts at once, six pawns to fight.', (w) => {
+    w.player.anthem = 100;
+    ring(w, 6, SCENARIO_GROUP.distance);
+    startMotif(w, 'discordant-crescendo');
+  }),
+  'motif-crescendo-armed': plain('Discordant Crescendo with all seven weapons done, 3 s left, so it is armed. Three pawns to fight.', (w) => {
+    w.player.anthem = 100;
+    ring(w, SCENARIO_GROUP.rage, 8);
+    startMotif(w, 'discordant-crescendo');
+    completeCrescendo(w);
+    w.motif.time = w.motif.duration - 3;
+  }),
+  'rage-mode': plain('Discordant Crescendo in Rage Mode, 15 s to go. Three pawns to fight.', (w) => {
+    w.player.anthem = 100;
+    ring(w, SCENARIO_GROUP.rage, 8);
+    startMotif(w, 'discordant-crescendo');
+    completeCrescendo(w);
+    beginEnding(w, 15);
+  }),
+  'motif-fury-fugue': plain('Anthem full, Fury Fugue starts at once, five pawns in its radius, two of them broken.', (w) => {
+    w.player.anthem = 100;
+    for (const e of ring(w, 5, 6).slice(0, 2)) { e.hp = e.maxHp * TUNING.abuse.brokenAt; e.broken = true; }
+    startMotif(w, 'fury-fugue');
+  }),
+  'motif-fury-armed': plain('Fury Fugue at 5 of 5 Abuses, so it is armed. Five pawns and a rook, all in its radius.', (w) => {
+    w.player.anthem = 100;
+    ring(w, 5, 6);
+    spawnEnemy(w, 'rook', v(0, 0, -8));
+    startMotif(w, 'fury-fugue');
+    w.motif.progress = 5;
+    arm(w);
+  }),
+  'motif-vengeful-vibrato': plain('Anthem full, Vengeful Vibrato starts at once, five pawns to block.', (w) => {
+    w.player.anthem = 100;
+    ring(w, 5, 6);
+    startMotif(w, 'vengeful-vibrato');
+  }),
+  'motif-vibrato-armed': plain('Vengeful Vibrato at 150 blocked damage, so it is armed. Three pawns, one of them broken in reach.', (w) => {
+    w.player.anthem = 100;
+    ring(w, 3, 6);
+    const broken = spawnEnemy(w, 'pawn', v(0, 0, -2));
+    broken.hp = broken.maxHp * TUNING.abuse.brokenAt;
+    broken.broken = true;
+    startMotif(w, 'vengeful-vibrato');
+    w.motif.progress = 150;
+    arm(w);
   })
 };
 

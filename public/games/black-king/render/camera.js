@@ -89,8 +89,10 @@ export function createCamera(threeCamera) {
     }
 
     // Aim view: closer, over the right shoulder, narrower lens. Eases in and out.
-    const aiming = !!(p.attack && p.attack.aiming);
-    st.aim += ((aiming ? 1 : 0) - st.aim) * (1 - Math.exp(-dt * AIM_BLEND));
+    // Blade mode (Raucous Ritardando) goes part of the way there, so she does not hide what she cuts.
+    const blade = !!(world.motif && world.motif.data && world.motif.data.blade);
+    const aimTo = p.attack && p.attack.aiming ? 1 : blade ? 0.45 : 0;
+    st.aim += (aimTo - st.aim) * (1 - Math.exp(-dt * AIM_BLEND));
 
     // Pull back when many enemies are near.
     let near = 0;

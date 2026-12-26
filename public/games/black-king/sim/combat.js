@@ -50,10 +50,10 @@ export function swapSpeed(world) {
   return rageFactor(world.player, TUNING.rage.swapSpeedMax);
 }
 
-// Multiplier on damage she deals: Rage, times the counter window after a parry.
+// Multiplier on damage she deals: Rage, times the counter window after a parry, times the motif's factor (p.motifDamage).
 export function playerDamageFactor(world) {
   const p = world.player;
-  return rageFactor(p, TUNING.rage.damageMax) * (p.counter > 0 ? TUNING.avenge.counterFactor : 1) * statusFactor(p, 'damage');
+  return rageFactor(p, TUNING.rage.damageMax) * (p.counter > 0 ? TUNING.avenge.counterFactor : 1) * statusFactor(p, 'damage') * (p.motifDamage ?? 1);
 }
 
 export function cancelAttack(p) {
@@ -108,17 +108,32 @@ function updateWeaponInput(world, input) {
 }
 
 // Sets the weapon and, when asked, plays its swap move. Changes the weapon only when she is free.
-function doSwap(world, id, withMove) {
+function doSwap(world, id, withMove, startupScale = 1) {
   const p = world.player;
   const from = p.weapon;
   p.weapon = id;
   emit(world, 'weaponSwap', { from, to: id });
-  if (withMove) beginMove(world, WEAPONS[id].start.swap, id, {});
+  if (withMove) beginMove(world, WEAPONS[id].start.swap, id, { startupScale });
+}
+
+// Discordant Crescendo (p.instantSwap = the swap move's start-up scale). A swap cancels whatever she is doing, even
+// start-up and active, and plays the new weapon's swap move at that start-up. Refused in Abuse, hurt and dead.
+function instantSwap(world, id) {
+  const p = world.player;
+  if (p.state === 'dead' || p.state === 'abuse' || p.state === 'hurt') return false;
+  p.attack = null;
+  p.heavyHold = null;
+  p.blocking = false;
+  if (p.state !== 'free') setState(p, 'free');
+  doSwap(world, id, true, p.instantSwap);
+  return true;
 }
 
 export function swapWeapon(world, id) {
   const p = world.player;
-  if (!WEAPONS[id] || id === p.weapon || p.state === 'dead' || p.state === 'abuse' || p.state === 'block') return false;
+  if (!WEAPONS[id] || id === p.weapon) return false;
+  if (p.instantSwap != null) return instantSwap(world, id);
+  if (p.state === 'dead' || p.state === 'abuse' || p.state === 'block') return false;
   if (p.attack) {
     // Startup and active wait for recovery. Recovery is cancelled and the swap move plays.
     if (p.attack.phase !== 'recovery') { p.attack.pendingSwap = id; return true; }
@@ -160,7 +175,7 @@ function pickTarget(world, reach, dir) {
   return best;
 }
 
-function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = false, aimDir = null, charge = 0 } = {}) {
+function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = false, aimDir = null, charge = 0, startupScale = 1 } = {}) {
   const p = world.player;
   const w = WEAPONS[weapon];
   const def = w && w.moves[key];
@@ -175,7 +190,7 @@ function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = fals
     p.facing = dir;
   }
   p.weapon = weapon;
-  const startup = def.startup / k;
+  const startup = (def.startup * startupScale) / k;
   const active = def.active / k;
   const recovery = def.recovery / k;
   p.attack = {
@@ -296,6 +311,7 @@ function clearAhead(world, p, dir) {
 
 // Air attacks hover: no downward speed. An air slam (negative lift) drops her during its active phase.
 function holdAir(p, a) {
+  if (p.flying) return;   // flight sets the height itself
   const vy = dot(p.vel, p.up);
   const slam = a.phase === 'active' && a.def.lift < 0;
   const target = slam ? a.def.lift : Math.max(vy, 0);
@@ -354,6 +370,7 @@ function applyMove(world, a, e) {
     e.thrownHits = [];
     e.throwDamage = amount;
     e.throwKnock = def.knock;
+    e.throwWeapon = a.weapon;
   }
 }
 
@@ -379,7 +396,7 @@ function updateThrown(world) {
       if (o === t || !alive(o) || o.state === 'abused' || t.thrownHits.includes(o.id)) continue;
       if (dist(o.pos, t.pos) > radiusOf(o) + radiusOf(t) + THROW_REACH) continue;
       t.thrownHits.push(o.id);
-      damageEnemy(world, o, { amount: t.throwDamage, kind: 'throw', knock: t.throwKnock, from: t.pos, hitstop: 0, canKill: true });
+      damageEnemy(world, o, { amount: t.throwDamage, kind: 'throw', knock: t.throwKnock, from: t.pos, hitstop: 0, canKill: true, weapon: t.throwWeapon });
     }
   }
 }
@@ -438,7 +455,8 @@ export function damageEnemy(world, e, opts = {}) {
     }
     world.stats.damage += dealt;
     p.idleTime = 0;
-    motifHook(world, 'damage', { enemy: e, amount: dealt, weapon, counter: p.counter > 0 });
+    // Shots and blasts come without a weapon (projectiles.js): they are credited to the held weapon.
+    motifHook(world, 'damage', { enemy: e, amount: dealt, weapon: weapon || p.weapon, counter: p.counter > 0 });
   }
   if (e.hp <= 0) {
     killEnemy(world, e, false);
@@ -468,7 +486,7 @@ export function hurtPlayer(world, hit) {
   const verdict = judgeHit(world, hit);
   if (verdict === 'parried' || verdict === 'dodged' || verdict === 'immune') return verdict;
   if (world.debug.god || p.invincible || p.invuln > 0 || p.state === 'abuse') return 'immune';
-  const amount = Math.max(0, hit.amount || 0);
+  const amount = Math.max(0, hit.amount || 0) * (p.motifTaken ?? 1);
   p.hp = Math.max(0, p.hp - amount);
   p.idleTime = 0;
   if (verdict === 'hit') {

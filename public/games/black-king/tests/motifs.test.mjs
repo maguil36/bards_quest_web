@@ -7,6 +7,7 @@ import { spawnProjectile } from '../sim/projectiles.js';
 import { MOTIFS, startMotif, updateMotifs, abortMotif, endMotif } from '../sim/motifs/index.js';
 import { WAVES } from '../data/waves.js';
 import { motifView } from '../ui/hud.js';
+import { FRAYMOTIFS } from '../data/fraymotifs.js';
 
 function foe(world, o = {}) {
   world.debug.freezeAI = true;
@@ -52,15 +53,25 @@ test('a motif does not start below a full Anthem', () => {
 });
 
 test('an unbuilt motif does nothing and keeps the Anthem', () => {
-  const w = motifWorld();
-  w.player.anthem = 100;
-  const events = tap(w, { motif1: true });
-  eq(w.motif, null, 'fury fugue is not built');
-  eq(w.player.anthem, 100, 'anthem kept');
-  eq(count(events, 'motifStart'), 0);
-  eq(startMotif(w, 'fury-fugue'), false, 'direct start refused too');
-  eq(startMotif(w, 'no-such-motif'), false, 'unknown id refused');
-  eq(w.player.anthem, 100);
+  // Every motif is built now, so take one out of the registry for this test and put it back after.
+  const ids = Object.keys(FRAYMOTIFS);
+  const i = 0;
+  const unbuilt = ids[i];
+  const saved = MOTIFS[unbuilt];
+  delete MOTIFS[unbuilt];
+  try {
+    const w = motifWorld();
+    w.player.anthem = 100;
+    const events = tap(w, { [`motif${i + 1}`]: true });
+    eq(w.motif, null, `${unbuilt} is not built`);
+    eq(w.player.anthem, 100, 'anthem kept');
+    eq(count(events, 'motifStart'), 0);
+    eq(startMotif(w, unbuilt), false, 'direct start refused too');
+    eq(startMotif(w, 'no-such-motif'), false, 'unknown id refused');
+    eq(w.player.anthem, 100);
+  } finally {
+    MOTIFS[unbuilt] = saved;
+  }
 });
 
 test('a second motif cannot start while one runs', () => {

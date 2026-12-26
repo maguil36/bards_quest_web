@@ -31,6 +31,24 @@ function weld(positions, indices) {
   return { pos, idx };
 }
 
+// Drops triangles that a weld made degenerate (two corners on one vertex) and exact duplicates. Capsule and sphere poles
+// repeat their vertex, which leaves duplicate pole fans; without this the edges are not paired and the mesh is not closed.
+function cleanTris(idx) {
+  const out = [];
+  const seen = new Set();
+  for (let t = 0; t < idx.length; t += 3) {
+    const a = idx[t], b = idx[t + 1], c = idx[t + 2];
+    if (a === b || b === c || a === c) continue;
+    // Same triangle with the same winding, whichever corner comes first.
+    const r = a < b && a < c ? [a, b, c] : b < c ? [b, c, a] : [c, a, b];
+    const key = `${r[0]},${r[1]},${r[2]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(a, b, c);
+  }
+  return out;
+}
+
 // Cut a closed triangle mesh by a plane.
 // plane: { n: [nx, ny, nz] (unit), d } with the plane at dot(n, p) = d. The front half is dot >= d.
 // Returns null when the plane misses (every vertex on one side). Otherwise:
@@ -38,7 +56,9 @@ function weld(positions, indices) {
 // positions are flat xyz arrays; indices are triangles; indices from capStart on are the cap.
 // Holes inside one another are filled as separate loops (overlaps are not handled).
 export function cutMesh(positions, indices, plane) {
-  const { pos: P, idx } = weld(positions, indices);
+  const welded = weld(positions, indices);
+  const P = welded.pos;
+  const idx = cleanTris(welded.idx);
   const nv = P.length / 3;
   const [nx, ny, nz] = plane.n;
   const S = new Array(nv);
@@ -51,6 +71,12 @@ export function cutMesh(positions, indices, plane) {
     else if (s < 0) hasNeg = true;
   }
   if (!(hasPos && hasNeg)) return null;
+  // Move the plane by a hair until no vertex lies on it. Every cut vertex is then a new one on exactly one edge, so a
+  // closed mesh always gives simple closed loops.
+  for (let tries = 0, shift = 0; tries < 40 && S.some((s) => Math.abs(s - shift) < EPS); tries++) {
+    shift += EPS * 2.5;
+    if (S.every((s) => Math.abs(s - shift) >= EPS)) { for (let i = 0; i < nv; i++) S[i] -= shift; break; }
+  }
 
   // New vertices are added where an edge crosses the plane. Both halves share them, so the halves stay closed.
   const crossing = new Map();
@@ -113,37 +139,24 @@ export function cutMesh(positions, indices, plane) {
     if (loop.length >= 3) loops.push(loop); // a chain that stops early is closed by the fill (small gaps)
   }
 
-  // Cap triangles: ear-clip each loop in its own plane, then orient them by side.
-  const capTris = [];
+  // Cap triangles: ear-clip each loop in the cut plane.
   const [ux, uy, uz] = Math.abs(ny) < 0.9 ? [0, 1, 0] : [1, 0, 0];
   let e1x = ny * uz - nz * uy, e1y = nz * ux - nx * uz, e1z = nx * uy - ny * ux;
   const l1 = Math.hypot(e1x, e1y, e1z) || 1;
   e1x /= l1; e1y /= l1; e1z /= l1;
   const e2x = ny * e1z - nz * e1y, e2y = nz * e1x - nx * e1z, e2z = nx * e1y - ny * e1x;
-  const capOut = [];
+  // The front cap winds the way its loop runs and the back cap the other way. Wound per loop, never per triangle: a
+  // sliver triangle has no reliable side of its own, and flipping one alone opens the mesh.
+  const frontCap = [], backCap = [];
   for (const loop of loops) {
     const tris = earClip(loop, (id) => [
       P[id * 3] * e1x + P[id * 3 + 1] * e1y + P[id * 3 + 2] * e1z,
       P[id * 3] * e2x + P[id * 3 + 1] * e2y + P[id * 3 + 2] * e2z
     ]);
     for (let t = 0; t < tris.length; t += 3) {
-      const a = tris[t], b = tris[t + 1], c = tris[t + 2];
-      // Front cap faces -n (out of the front half); back cap faces +n.
-      capOut.push([a, b, c]);
+      frontCap.push(tris[t], tris[t + 1], tris[t + 2]);
+      backCap.push(tris[t], tris[t + 2], tris[t + 1]);
     }
-  }
-  const orient = (tri, want) => {
-    const [a, b, c] = tri;
-    const ax = P[b * 3] - P[a * 3], ay = P[b * 3 + 1] - P[a * 3 + 1], az = P[b * 3 + 2] - P[a * 3 + 2];
-    const bx = P[c * 3] - P[a * 3], by = P[c * 3 + 1] - P[a * 3 + 1], bz = P[c * 3 + 2] - P[a * 3 + 2];
-    const dot = (ay * bz - az * by) * nx + (az * bx - ax * bz) * ny + (ax * by - ay * bx) * nz;
-    return (want * dot) < 0 ? [a, c, b] : [a, b, c];
-  };
-  const frontCap = [], backCap = [];
-  for (const tri of capOut) {
-    const f = orient(tri, -1), bk = orient(tri, 1);
-    frontCap.push(...f);
-    backCap.push(...bk);
   }
 
   const finish = (surface, cap) => {
@@ -167,7 +180,7 @@ export function cutMesh(positions, indices, plane) {
 }
 
 // Ear clipping for one simple loop of vertex ids. project(id) -> [x, y] in the cut plane.
-// Returns a flat triangle list of vertex ids.
+// Returns a flat triangle list of vertex ids, wound the way the loop runs.
 function earClip(loop, project) {
   const pts = loop.map(project);
   let area = 0;
@@ -177,7 +190,9 @@ function earClip(loop, project) {
   }
   // Work on indices, counter-clockwise.
   const list = pts.map((_, i) => i);
-  if (area < 0) list.reverse();
+  const flipped = area < 0;
+  if (flipped) list.reverse();
+  const put = (a, b, c) => (flipped ? out.push(loop[a], loop[c], loop[b]) : out.push(loop[a], loop[b], loop[c]));
   const out = [];
   const cr = (a, b, c) => (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[b][1] - pts[a][1]) * (pts[c][0] - pts[a][0]);
   const inside = (p, a, b, c) => cr(a, b, p) >= 0 && cr(b, c, p) >= 0 && cr(c, a, p) >= 0;
@@ -197,10 +212,10 @@ function earClip(loop, project) {
     if (found < 0) found = 0; // degenerate loop: clip anyway so the fill always finishes
     const n = list.length;
     const a = list[(found + n - 1) % n], b = list[found], c = list[(found + 1) % n];
-    out.push(loop[a], loop[b], loop[c]);
+    put(a, b, c);
     list.splice(found, 1);
   }
-  if (list.length === 3) out.push(loop[list[0]], loop[list[1]], loop[list[2]]);
+  if (list.length === 3) put(list[0], list[1], list[2]);
   return out;
 }
 
@@ -251,9 +266,9 @@ function toGeometry(half) {
   return g;
 }
 
-// Bake the skinned pose into world space and cut it.
-// plane: { point: {x,y,z}, normal: {x,y,z} } in world space. Returns { front, back } geometries, or null on a miss.
-export function slicePose(mesh, plane) {
+// World-space positions of a mesh's current pose (skinned meshes use their bones). Flat xyz array plus the index list
+// (null when the geometry is not indexed).
+export function bakePositions(mesh) {
   mesh.updateMatrixWorld(true);
   const attr = mesh.geometry.attributes.position;
   const n = attr.count;
@@ -261,22 +276,50 @@ export function slicePose(mesh, plane) {
   const v = new THREE.Vector3();
   const skinned = !!(mesh.isSkinnedMesh && mesh.skeleton);
   for (let i = 0; i < n; i++) {
+    // applyBoneTransform starts from the vector it is given, so load the vertex first.
+    v.fromBufferAttribute(attr, i);
     if (skinned) mesh.applyBoneTransform(i, v);
-    else v.fromBufferAttribute(attr, i);
     v.applyMatrix4(mesh.matrixWorld);
     flat[i * 3] = v.x; flat[i * 3 + 1] = v.y; flat[i * 3 + 2] = v.z;
   }
   const idx = mesh.geometry.index ? Array.from(mesh.geometry.index.array) : null;
+  return { positions: flat, indices: idx };
+}
+
+// A mesh that the plane misses, baked whole into world space (side group only).
+export function bakeWhole(mesh) {
+  const { positions, indices } = bakePositions(mesh);
+  const tris = indices || Array.from({ length: positions.length / 3 }, (_, i) => i);
+  const verts = new Float32Array(tris.length * 3);
+  for (let i = 0; i < tris.length; i++) {
+    const k = tris[i] * 3;
+    verts[i * 3] = positions[k]; verts[i * 3 + 1] = positions[k + 1]; verts[i * 3 + 2] = positions[k + 2];
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  g.computeVertexNormals();
+  g.addGroup(0, tris.length, 0);
+  return g;
+}
+
+// Bake the skinned pose into world space and cut it.
+// plane: { point: {x,y,z}, normal: {x,y,z} } in world space. Returns null when the plane misses. Otherwise
+// { front, back, closed }: two geometries (group 0 = sides, group 1 = cut face) and whether both halves are closed.
+// A mesh that is not closed still cuts; its halves just have an open face, so `closed` is false.
+export function slicePose(mesh, plane) {
+  const { positions: flat, indices: idx } = bakePositions(mesh);
   const nrm = new THREE.Vector3(plane.normal.x, plane.normal.y, plane.normal.z).normalize();
   const d = nrm.dot(new THREE.Vector3(plane.point.x, plane.point.y, plane.point.z));
   const res = cutMesh(flat, idx, { n: [nrm.x, nrm.y, nrm.z], d });
   if (!res) return null;
-  return { front: toGeometry(res.front), back: toGeometry(res.back) };
+  const closed = isClosed(res.front.indices) && isClosed(res.back.indices);
+  return { front: toGeometry(res.front), back: toGeometry(res.back), closed };
 }
 
 // Flying pieces. spawn(meshes, velocities) adds meshes to the scene and throws them; update(dt) moves and retires them.
-// Entries are pooled, so nothing is allocated per frame. The oldest piece is retired when the pool is full.
-const MAX_PIECES = 24, LIFE = 1.6, FADE = 0.3, GRAVITY = 12;
+// Entries are pooled. A piece lives LIFE seconds (the last FADE of it shrinks away), then its geometry is disposed.
+// The oldest piece is retired when the pool is full.
+const MAX_PIECES = 64, LIFE = 4, FADE = 0.5, GRAVITY = 12, REST = 0.2;
 export function createSliceDebris(scene) {
   const active = [];
   const free = [];
@@ -318,6 +361,12 @@ export function createSliceDebris(scene) {
         }
         e.vel.y -= GRAVITY * dt;
         e.mesh.position.addScaledVector(e.vel, dt);
+        // Lands on the arena floor (y 0) with a small bounce, then lies still.
+        if (e.vel.y < 0 && e.mesh.position.y < REST) {
+          e.mesh.position.y = REST;
+          e.vel.set(e.vel.x * 0.5, e.vel.y < -2 ? -e.vel.y * 0.3 : 0, e.vel.z * 0.5);
+          e.spin.multiplyScalar(e.vel.y > 0 ? 0.4 : 0);
+        }
         e.mesh.rotation.x += e.spin.x * dt;
         e.mesh.rotation.y += e.spin.y * dt;
         e.mesh.rotation.z += e.spin.z * dt;

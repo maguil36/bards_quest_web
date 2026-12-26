@@ -76,6 +76,9 @@
 .bk-slot.bk-on .bk-slot-key { color: var(--ink); text-shadow: none; }
 .bk-slot-name { left: 0; right: 0; bottom: 0.05em; text-align: center; font-size: 0.5em; white-space: nowrap; overflow: hidden; }
 .bk-slot.bk-on .bk-slot-name { color: var(--ink); text-shadow: none; }
+/* A weapon done in the running fraymotif: a stripe along the top edge, drawn inside the slot so nothing moves. */
+.bk-slot.bk-done { opacity: 1; }
+.bk-slot.bk-done::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 0.2em; background: var(--rage); }
 
 /* Fraymotif panel: right side, below the wave count */
 .bk-motif {

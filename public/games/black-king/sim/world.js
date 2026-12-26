@@ -28,7 +28,8 @@ export function createPlayer() {
     kind: 'player', id: 0, pos: v(), vel: v(), up: v(0, 1, 0), facing: v(0, 0, -1), hp: TUNING.player.hp, maxHp: TUNING.player.hp,
     grounded: true, safePos: v(), state: 'free', stateTime: 0, weapon: 'whip', attack: null, buffer: null, lockId: null,
     invuln: 0, blocking: false, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0, anthem: 0, flying: false,
-    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0, avengeReleasedAt: null, healed: 0
+    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0,
+    canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, safeFall: false, tetherId: null, avengeReleasedAt: null, healed: 0
   };
 }
 

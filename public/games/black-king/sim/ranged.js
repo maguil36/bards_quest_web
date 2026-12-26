@@ -142,7 +142,7 @@ function fireShots(world, a, aim) {
     const d = spread(world, shotDir(world, p, s, aim), s.spread || 0);
     if (!first) first = d;
     spawnProjectile(world, {
-      owner: 'player', pos: from, vel: scale(d, s.speed), radius: s.radius, damage: s.damage * mult,
+      owner: 'player', weapon: a.weapon, pos: from, vel: scale(d, s.speed), radius: s.radius, damage: s.damage * mult,
       blast: s.blast ? { radius: s.blast.radius, damage: s.blast.damage * mult } : null,
       life: s.life, type: s.type, gravity: s.gravity || 0, pierce: !!s.pierce,
       headMult: s.headMult || 1, drift: s.drift || 0

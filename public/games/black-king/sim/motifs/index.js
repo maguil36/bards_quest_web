@@ -4,10 +4,14 @@
 import { FRAYMOTIFS, EXTEND, DEFAULT_DURATION } from '../../data/fraymotifs.js';
 import { spendRage } from '../rage.js';
 import tempestTonic from './tempest-tonic.js';
+import raucousRitardando from './raucous-ritardando.js';
+import furyFugue from './fury-fugue.js';
+import vengefulVibrato from './vengeful-vibrato.js';
+import discordantCrescendo from './discordant-crescendo.js';
 import { setRegistry, arm, disarm, beginEnding, endMotif } from './flow.js';
 
 // Built motifs only. An id missing here does nothing when pressed and does not spend Anthem.
-export const MOTIFS = { 'tempest-tonic': tempestTonic };
+export const MOTIFS = { 'tempest-tonic': tempestTonic, 'raucous-ritardando': raucousRitardando, 'fury-fugue': furyFugue, 'vengeful-vibrato': vengefulVibrato, 'discordant-crescendo': discordantCrescendo };
 setRegistry(MOTIFS);
 export { arm, disarm, beginEnding, endMotif };
 

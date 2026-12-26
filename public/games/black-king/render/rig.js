@@ -155,6 +155,102 @@ function weaponParts(id) {
   return merged;
 }
 
+// ---- rage form (Discordant Crescendo) ----
+// Same bones, same skin weights, same height: only the body geometry changes. The rage geometry is the normal body
+// recoloured dark violet, with gold and magenta cracks, a spiky crown, a torn coat tail and blade-like shards on the
+// back. It is built once per rig on the first switch, then kept. Glb rigs have no rage mesh yet, so they get a tint.
+const RAGE = { body: [0.1, 0.05, 0.16], crack: [1, 0.74, 0.3], edge: [0.95, 0.22, 0.85], wing: [0.22, 0.07, 0.32], crown: [0.9, 0.3, 0.75] };
+const RAGE_TINT = 0x7a4aa0;
+
+// A cone standing on point a and pointing along dir.
+function spikeAlong(a, dir, len, rad, sides) {
+  const g = new THREE.ConeGeometry(rad, len, sides);
+  g.translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()));
+  return g.translate(a.x, a.y, a.z);
+}
+
+// A flat blade standing on point a, its long side along dir.
+function bladeAlong(a, dir, len, w, depth) {
+  const g = new THREE.BoxGeometry(w, len, depth);
+  g.translate(0, len / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize()));
+  return g.translate(a.x, a.y, a.z);
+}
+
+// A thin bar along the segment a to b.
+function barBetween(a, b, w) {
+  const d = new THREE.Vector3().subVectors(b, a);
+  return bladeAlong(a, d, d.length(), w, w);
+}
+
+// The rage body: every base part recoloured, then the extras. Same skin weights as the normal body, so the pose carries over.
+function rageGeometry(baseGeos, { sp, idx, T, L }) {
+  const parts = [];
+  const add = (g, bone, c) => parts.push(colored(fixGeo(g.index ? g.toNonIndexed() : g, bone), c));
+  for (const g of baseGeos) parts.push(colored(g.index ? g.toNonIndexed() : g, RAGE.body));
+  const head = sp('head');
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2 + 0.3;
+    const dir = v(Math.cos(a) * 0.45, 1, Math.sin(a) * 0.45);
+    const base = v(head.x + Math.cos(a) * 0.085 * T, head.y + 0.16 * T, head.z + Math.sin(a) * 0.085 * T);
+    add(spikeAlong(base, dir, 0.2 * T, 0.035 * T, 5), idx.head, RAGE.crown);
+  }
+  // Coat tail hanging behind the hips, with three points along its hem.
+  const hips = sp('hips');
+  const tailTop = v(hips.x, hips.y - 0.02 * L, hips.z - 0.12 * L);
+  add(bladeAlong(tailTop, v(0, -1, -0.25), 0.62 * L, 0.3 * T, 0.05 * L), idx.hips, RAGE.wing);
+  for (const x of [-0.1 * T, 0, 0.1 * T]) {
+    const hem = v(hips.x + x, hips.y - 0.6 * L, hips.z - 0.2 * L);
+    add(spikeAlong(hem, v(0, -1, -0.4), 0.22 * L, 0.04 * L, 4), idx.hips, RAGE.edge);
+  }
+  // Blade-like shards on the back, two rows of two per side.
+  const chest = sp('chest');
+  for (const side of [-1, 1]) {
+    for (const [dy, tilt] of [[0.12, 0.7], [0.2, 0.9]]) {
+      const base = v(chest.x + side * 0.08 * T, chest.y + dy * T, chest.z - 0.1 * T);
+      add(bladeAlong(base, v(side * tilt, 0.8, -0.7), 0.55 * T, 0.03 * T, 0.2 * T), idx.chest, RAGE.wing);
+    }
+  }
+  // Cracks: a bar down the torso and along each limb segment, gold on limbs and magenta on the torso.
+  add(barBetween(sp('hips'), sp('chest'), 0.035 * T), idx.spine, RAGE.edge);
+  add(barBetween(sp('chest'), sp('neck'), 0.03 * T), idx.chest, RAGE.edge);
+  for (const side of ['L', 'R']) {
+    add(barBetween(sp(`upperArm.${side}`), sp(`foreArm.${side}`), 0.035 * L), idx[`upperArm.${side}`], RAGE.crack);
+    add(barBetween(sp(`thigh.${side}`), sp(`shin.${side}`), 0.04 * L), idx[`thigh.${side}`], RAGE.crack);
+    add(barBetween(sp(`shin.${side}`), sp(`foot.${side}`), 0.035 * L), idx[`shin.${side}`], RAGE.crack);
+  }
+  return BGU.mergeGeometries(parts, false);
+}
+
+// Switches a rig between 'normal' and 'rage'. Stick figures swap their body geometry (outline copies too), so the pose
+// and the held weapon stay as they are. Glb rigs get a colour tint. Idempotent.
+export function setForm(rig, form) {
+  const want = form === 'rage' ? 'rage' : 'normal';
+  if (rig.form === want) return rig;
+  rig.form = want;
+  if (rig.kind === 'stick') {
+    if (want === 'rage' && !rig.forms.rage) rig.forms.rage = rig.buildRage();
+    const geo = rig.forms[want];
+    rig.body.geometry = geo;
+    for (const c of rig.body.children) if (c.isSkinnedMesh) c.geometry = geo;
+    const m = rig.body.material;
+    if (m && m.color) {
+      m.vertexColors = want === 'rage';
+      m.color.set(want === 'rage' ? 0xffffff : rig.baseColor);
+      m.needsUpdate = true;
+    }
+  } else if (rig.kind === 'model') {
+    rig.root.traverse((o) => {
+      const mat = o.isMesh && o.material;
+      if (!mat || !mat.color) return;
+      if (mat.userData.baseHex == null) mat.userData.baseHex = mat.color.getHex();
+      mat.color.set(want === 'rage' ? RAGE_TINT : mat.userData.baseHex);
+    });
+  }
+  return rig;
+}
+
 // ---- stick figure ----
 
 // Body builds: thickness only. The bones and their rest offsets are the same for all three.
@@ -220,7 +316,9 @@ export function createStickFigure({ color = 0xe9d8c0, scale = 1, height, build =
   const rig = {
     kind: 'stick', root, bones, skeleton, body: skinned, mesh: skinned,
     weaponMeshes: {}, weaponId: null, rope: null, offhandId: null, offhandMesh: null,
-    setColor(c) { bodyMat.color.set(c); },
+    form: 'normal', forms: { normal: body }, buildRage: () => rageGeometry(geos, { sp, idx, T, L }),
+    baseColor: bodyMat.color.getHex(), setForm(f) { return setForm(rig, f); },
+    setColor(c) { bodyMat.color.set(c); rig.baseColor = bodyMat.color.getHex(); },
     setWeapon(id) { return setWeapon(rig, id); },
     setOffhand(id) { return setOffhand(rig, id); },
     update(dt, anim) { updateRope(rig, dt, anim); },
@@ -451,11 +549,13 @@ function updateChain(rig, c, dt, anim) {
     hangChain(c, ax, ay, az, m[8] / fl, m[10] / fl);
   }
   c.anchor[0] = ax; c.anchor[1] = ay; c.anchor[2] = az;
-  const tracked = !!anim && readBallTrack(anim.current, anim.t, _tr);
+  // rig.tether (world space) ties the end to something she holds with it, before any clip track.
+  const tied = rig.tether || null;
+  const tracked = !!tied || (!!anim && readBallTrack(anim.current, anim.t, _tr));
   if (tracked) {
     // Character space to world, clamped to the chain's length from the hand.
-    _w.set(_tr.x, _tr.y, _tr.z);
-    root.localToWorld(_w);
+    if (tied) _w.copy(tied);
+    else { _w.set(_tr.x, _tr.y, _tr.z); root.localToWorld(_w); }
     let dx = _w.x - ax, dy = _w.y - ay, dz = _w.z - az;
     const l = Math.hypot(dx, dy, dz);
     if (l > c.spec.length) { const s = c.spec.length / l; dx *= s; dy *= s; dz *= s; }
@@ -527,6 +627,7 @@ export async function loadCharacter(name, { color } = {}) {
   const rig = {
     kind: 'model', root: gltf.scene, bones: found, skeleton: null, body: null, mesh: null,
     weaponMeshes: {}, weaponId: null, rope: null, offhandId: null, offhandMesh: null, setColor() {},
+    form: 'normal', setForm(f) { return setForm(rig, f); },
     setWeapon(id) { return setWeapon(rig, id); },
     setOffhand(id) { return setOffhand(rig, id); },
     update(dt, anim) { updateRope(rig, dt, anim); },

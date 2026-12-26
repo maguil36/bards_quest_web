@@ -558,7 +558,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
             for (let i = 0; i < 22; i++) sparks.emit(c.x, c.y, c.z, (Math.random() - 0.5) * 9, Math.random() * 8, (Math.random() - 0.5) * 9, 0.45, PURPLE);
             starBurst(c, PURPLE, 2.2, { time: 0.4 });
             slashBurst(c, 0xe0a8ff, 2.6, 0.3);
-            inkSplat(c, INK_PURPLE, 1.9);
+            inkSplat(c, INK_PURPLE, 0.75);
             ring(pos, PURPLE, 2.5, 0.35);
             break;
           }

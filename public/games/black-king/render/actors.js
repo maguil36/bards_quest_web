@@ -43,6 +43,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       o = new THREE.Mesh(mesh.geometry, om);
     }
     o.frustumCulled = false;
+    o.userData.outline = true;
     mesh.add(o);
     vis.outlineMats.push(om);
   }
@@ -70,14 +71,17 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       height: isPlayer ? 1.7 : (def ? def.height : 1.6), radius: isPlayer ? 0.4 : (def ? def.radius : 0.4),
       quat: new THREE.Quaternion(), snap: true, dying: 0, overrideName: null, overrideUntil: 0,
       clip: null, token: 0, prevPos: new THREE.Vector3(), curPos: new THREE.Vector3(),
-      curUp: new THREE.Vector3(0, 1, 0), curFacing: new THREE.Vector3(0, 0, 1), ent: null, stamp: 0, lastRed: -1, lastGold: 0, wasBroken: false
+      curUp: new THREE.Vector3(0, 1, 0), curFacing: new THREE.Vector3(0, 0, 1), ent: null, stamp: 0, lastRed: -1, lastGold: 0, wasBroken: false,
+      cutHold: false, cutPending: false
     };
     const shadow = new THREE.Mesh(shadowGeo, getShadowMat());
     shadow.rotation.x = -Math.PI / 2;
     shadow.position.y = 0.02;
     shadow.scale.setScalar(vis.radius * 4.5);
     shadow.renderOrder = 1;
+    shadow.userData.shadow = true;
     root.add(shadow);
+    vis.shadow = shadow;
     addCapsule(vis);
     loadRig(vis);
     return vis;
@@ -143,6 +147,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.clip = null;
       vis.lastRed = -1;
       vis.wasBroken = false;
+      vis.cutHold = false;
+      vis.cutPending = false;
       vis.root.scale.setScalar(1);
       if (vis.animator && vis.animator.reset) vis.animator.reset();
     } else {
@@ -159,6 +165,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
 
   function release(vis) {
     vis.root.visible = false;
+    vis.cutHold = false;
+    vis.cutPending = false;
     vis.ent = null;
     live.delete(vis.kind === 'player' ? 'player' : vis.id);
     let list = pool.get(vis.key);
@@ -219,7 +227,13 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       case 'antagonized': if (player && world.player.state === 'free') setOverride(player, CLIP_NAMES.taunt, 0.5); break;
       case 'dodge': if (player) setOverride(player, CLIP_NAMES.dodge, 0.35); break;
       case 'land': if (player && e.speed > 6) setOverride(player, CLIP_NAMES.land, 0.25); break;
-      case 'enemyDied': { const vis = live.get(e.enemyId); if (vis && !vis.dying) startDying(vis); break; }
+      case 'enemyDied': { const vis = live.get(e.enemyId); if (vis && !vis.dying && !vis.cutHold) startDying(vis); break; }
+      case 'cut': {
+        if (!player) break;
+        if (e.final) setOverride(player, 'annihilate_slash', 0.9);
+        else setOverride(player, 'annihilate_cut', 0.3);
+        break;
+      }
       default: break;
     }
   }
@@ -252,7 +266,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       if (!vis) vis = spawnVisual('enemy', en.type, en);
       syncEntity(vis, en);
       vis.stamp = stamp;
-      if (en.state === 'dead' && !vis.dying) startDying(vis);
+      if (en.state === 'dead' && !vis.dying && !vis.cutHold) startDying(vis);
     }
 
     // Events after the sync, so a new visual exists when its first event arrives.
@@ -260,7 +274,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
 
     // Enemies that left the world release at once, unless they are dying.
     for (const [key, vis] of [...live]) {
-      if (key !== 'player' && vis.stamp !== stamp && !vis.dying) release(vis);
+      if (key !== 'player' && vis.stamp !== stamp && !vis.dying && !vis.cutPending) release(vis);
     }
   }
 
@@ -282,10 +296,15 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         case 'hurt': return CLIP_NAMES.hurt;
         case 'block': return CLIP_NAMES.block;
         case 'dodge': return CLIP_NAMES.dodge;
-        case 'attack': if (ent.attack?.aiming && clips[`${ent.weapon}_aim`]) return `${ent.weapon}_aim`; return CLIP_NAMES.idle;
+        case 'attack':
+          if (ent.attack?.aiming && clips[`${ent.weapon}_aim`]) return `${ent.weapon}_aim`;
+          // Blade mode (Raucous Ritardando) holds the attack state with no attack.
+          if (!ent.attack) return 'annihilate_stance';
+          return CLIP_NAMES.idle;
         case 'abuse': return CLIP_NAMES.idle;
         default: break;
       }
+      if (ent.flying) return horizSpeed(ent) > 6 ? 'fly_fast' : horizSpeed(ent) > 0.6 ? 'fly_move' : 'fly_idle';
       if (!ent.grounded) return dotUp(ent) > 0 ? CLIP_NAMES.jump : CLIP_NAMES.fall;
       return horizSpeed(ent) > 0.6 ? CLIP_NAMES.run : CLIP_NAMES.idle;
     }
@@ -346,7 +365,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
 
   function draw(vis, alpha, dt, now, animDt) {
     const ent = vis.ent;
-    if (!ent) return;
+    if (!ent || vis.cutHold) return;
     tmpV.lerpVectors(vis.prevPos, vis.curPos, alpha);
     vis.root.position.copy(tmpV);
     if (orientQuat(tmpQ, vis.curUp, vis.curFacing)) {
@@ -354,6 +373,12 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       else vis.quat.slerp(tmpQ, 1 - Math.exp(-dt * 25));
     }
     vis.root.quaternion.copy(vis.quat);
+    // The shadow stays on the floor below anyone in the air, and shrinks with height, so height can be read.
+    if (vis.shadow) {
+      const above = ent.up.y > 0.9 ? Math.max(0, vis.root.position.y) : 0;
+      vis.shadow.position.y = 0.02 - above;
+      vis.shadow.scale.setScalar(vis.radius * 4.5 * Math.max(0.35, 1 - above / 24));
+    }
     if (vis.overrideName && worldTime >= vis.overrideUntil) vis.overrideName = null;
     // An attack that was interrupted stops animating at once.
     if (vis.kind === 'enemy' && vis.overrideName !== '__pair' && INTERRUPTED.has(ent.state)) vis.overrideName = null;
@@ -370,14 +395,39 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     if (vis.animator && vis.animator.update) {
       const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
       vis.animator.update(poseDt);
+      // Her whip is tied to the enemy she swings (Vengeful Vibrato).
+      if (vis.kind === 'player') vis.rig.tether = ent.tetherId != null ? live.get(ent.tetherId)?.root.position || null : null;
       if (vis.rig.update) vis.rig.update(poseDt, vis.animator); // the whip's rope, the ball's chain
     }
     updateTints(vis, ent, now);
   }
 
+  // Cut bodies. 'hold': frozen in place, still shown. 'hide': out of sight, no death animation. 'die': the normal
+  // death, for a body that cannot be cut. Returns false when the enemy has no visual.
+  function markCut(id, mode) {
+    const vis = live.get(id);
+    if (!vis) return false;
+    if (mode === 'hold') {
+      vis.cutHold = true;
+      vis.cutPending = true;
+      vis.overrideName = null;
+      vis.clip = null;
+    } else if (mode === 'hide') {
+      vis.root.visible = false;
+      vis.cutPending = false;
+    } else if (mode === 'die') {
+      vis.cutHold = false;
+      vis.cutPending = false;
+      vis.root.visible = true;
+      if (!vis.dying) startDying(vis);
+    }
+    return true;
+  }
+
   return {
     step,
     render,
+    markCut,
     stats() { return { visuals: live.size, pooled: [...pool.values()].reduce((n, l) => n + l.length, 0) }; },
     reset() {
       for (const vis of [...live.values()]) release(vis);

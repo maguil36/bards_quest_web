@@ -51,6 +51,7 @@ export function spawnProjectile(world, o) {
   const driftAxis = norm(cross(dir, ref));
   const pr = {
     headMult: o.headMult || 1, drift: o.drift || 0, driftAxis, driftPhase: world.rng.range(0, Math.PI * 2),
+    weapon: o.weapon || null,   // credited with the damage, even after she swaps
     kind: 'projectile', id: world.nextId++, type: o.type || 'shot', owner: o.owner,
     pos: copy(v(), o.pos), prev: copy(v(), o.pos), vel: copy(v(), o.vel),
     radius: o.radius ?? PROJECTILE.radius, damage: o.damage ?? 0,
@@ -135,7 +136,7 @@ function hitEnemies(world, pr) {
     pr.hitIds.push(h.e.id);
     const mult = h.head ? pr.headMult : 1;
     if (h.head) world.events.push({ type: 'weakspot', time: world.time, enemyId: h.e.id, pos: copy(v(), h.at) });
-    callDamage(world, h.e, { amount: pr.damage * mult, kind: 'shot', knock: 3, lift: 0, from: copy(v(), pr.prev), hitstop: 0.03, canKill: true });
+    callDamage(world, h.e, { amount: pr.damage * mult, kind: 'shot', weapon: pr.weapon || undefined, knock: 3, lift: 0, from: copy(v(), pr.prev), hitstop: 0.03, canKill: true });
     if (!pr.pierce) { kill(world, pr, h.at); return; }
   }
 }
@@ -171,7 +172,7 @@ function explode(world, pr, at) {
       const d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z);
       // Large enemies take more of a blast (data/enemies.js: large).
       const large = ENEMIES[e.type] && ENEMIES[e.type].large ? AIM.largeBlast : 1;
-      if (d <= b.radius) callDamage(world, e, { amount: falloff(b, d) * large, kind: 'blast', knock: 8, lift: 4, from: copy(v(), at), hitstop: 0.06, canKill: true });
+      if (d <= b.radius) callDamage(world, e, { amount: falloff(b, d) * large, kind: 'blast', weapon: pr.weapon || undefined, knock: 8, lift: 4, from: copy(v(), at), hitstop: 0.06, canKill: true });
     }
   } else {
     const p = world.player;
