@@ -101,7 +101,7 @@ export const PAUSE_ROWS = [
   ['Jump', 'Space, once from the ground', 'A'],
   ['Zero gravity', 'Double-tap Space and hold: you keep drifting the way you were going', 'Double-tap A and hold'],
   ['Stop dead', 'The same double tap while drifting', 'Same'],
-  ['Wall and ceiling', 'Land on one with Space; hold Space 0.25 s to push off', 'Same'],
+  ['Wall and ceiling', 'Drift into one to land on it; hold Space 0.25 s to push off', 'Same'],
   ['Avenge', 'Hold Shift. Attack after a block to counter', 'Hold RB, same'],
   ['Cancel a fall', 'Hold Shift in the air', 'Hold RB'],
   ['Ninja run', 'Double-tap a direction, keep holding it', 'Hold RT'],
