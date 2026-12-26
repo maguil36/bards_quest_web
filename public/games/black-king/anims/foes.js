@@ -2,9 +2,9 @@
 // pawn's bash, rook and bishop attacks, and the reactions everybody shares: enraged and dazed. Attack clips use the same
 // marks as hers: t 0..0.35 wind-up, 0.35..0.5 the blow, then the recovery. Bodies are 1.7 m here and scaled by the rig.
 import { choreo, gait } from './choreo.js';
-const loop = (kit, dur, keys, from, o = {}) => choreo(kit, dur, keys, { loop: true, from, ...o });
+export const loop = (kit, dur, keys, from, o = {}) => choreo(kit, dur, keys, { loop: true, from, ...o });
 
-const PAWN = { mode: 'one', len: 0.85, lag: 0.02, guard: { az: -34, el: -20, ext: 0.42, wz: 26, we: 60, az2: 44, el2: -24, ext2: 0.36, yaw: -14, lean: 7, hy: 0.85, feet: 'ready' } };
+export const PAWN = { mode: 'one', len: 0.85, lag: 0.02, guard: { az: -34, el: -20, ext: 0.42, wz: 26, we: 60, az2: 44, el2: -24, ext2: 0.36, yaw: -14, lean: 7, hy: 0.85, feet: 'ready' } };
 const p = (keys, o = {}) => choreo(PAWN, 1, keys, o);
 const slash = p([ // over the shoulder, diagonally down
   [0.2, { az: -104, el: 46, ext: 0.46, wz: -10, we: 40, az2: 30, el2: 0, yaw: -10, lean: -8, side: -6, hy: 0.84, feet: 'crossL' }], [0.34, { az: -118, el: 54, we: 50, lean: -12 }],
@@ -28,7 +28,7 @@ const feint = p([ // shows a cut from the right, stops dead, grins, and cuts fro
   [0.3, { az: 100, el: 40, wz: 30, we: 10, lean: -4, limp: 0, feet: 'square' }], [0.35, { az: 112, el: 40 }], [0.49, { az: -10, el: -6, ext: 0.55, wz: -10, we: 0, lean: 22, hy: 0.74, feet: 'lungeL' }], [0.64, { az: -84, el: -30, wz: -20 }]]);
 
 // Shield pawn: the left hand carries the shield, face forward.
-const SHIELD = { mode: 'dual', len: 0.85, edge: 'cut', lag: 0.02, guard: { az: -40, el: -24, ext: 0.4, wz: 30, we: 60, az2: 16, el2: 2, ext2: 0.42, wz2: -16, we2: 0, yaw: -10, lean: 10, hy: 0.8, feet: 'ready' } };
+export const SHIELD = { mode: 'dual', len: 0.85, edge: 'cut', lag: 0.02, guard: { az: -40, el: -24, ext: 0.4, wz: 30, we: 60, az2: 16, el2: 2, ext2: 0.42, wz2: -16, we2: 0, yaw: -10, lean: 10, hy: 0.8, feet: 'ready' } };
 const bash = choreo(SHIELD, 1, [ // drops behind the shield, then hits with all of it
   [0.2, { az2: 44, el2: 0, ext2: 0.28, yaw: 30, lean: 20, hy: 0.66, hz: -0.14, az: -70, feet: 'deepR' }], [0.34, { yaw: 38, hz: -0.2, hy: 0.62 }],
   [0.48, { az2: -4, el2: 8, ext2: 0.58, wz2: 4, yaw: -30, lean: 26, hy: 0.74, hz: 0.16, feet: 'deepL' }], [0.6, { el2: 20, hz: 0.14 }], [0.82, { feet: 'lungeL', hz: 0 }]]);
@@ -48,13 +48,13 @@ const daze = (kit, from) => loop(kit, 1.3, [
   [0.12, { hx: 0.1, side: -16, head: 18, headYaw: 24, limp: -22, hy: 0.76 }], [0.25, { hx: 0.17, side: -24, lean: 6, head: -10, headYaw: 30, limp: -30, hy: 0.72, feet: [[0.42, 0.07, 0.02], [-0.1, 0.07, -0.06]] }], [0.4, { feet: [[0.42, 0.07, 0.02], [0.02, 0.07, 0.24]], hy: 0.8, head: -26, headYaw: 0, limp: 0, lean: -10 }],
   [0.62, { hx: -0.12, side: 20, lean: 20, head: 8, headYaw: -30, limp: 30, hy: 0.72, feet: [[0.14, 0.07, 0.1], [-0.4, 0.07, 0.06]] }], [0.82, { side: 14, lean: 30, head: 30, headYaw: -10, limp: 12, hy: 0.7 }]],
 { az: -64, el: -60, ext: 0.5, wz: 0, we: -10, az2: 26, el2: 44, ext2: 0.26, yaw: 0, hx: 0.02, side: 0, lean: 26, limp: 0, headYaw: 10, head: 26, hy: 0.76, feet: [[0.24, 0.07, 0.08], [-0.2, 0.07, -0.06]], ...from });
-const sway = (yaw, y0, bob) => [[0.18, { hy: y0 - bob }], [0.25, { yaw: 0 }], [0.4, { hy: y0 + bob }], [0.5, { yaw, hy: y0 }], [0.68, { hy: y0 - bob }], [0.75, { yaw: 0 }], [0.9, { hy: y0 + bob }]];
+export const sway = (yaw, y0, bob) => [[0.18, { hy: y0 - bob }], [0.25, { yaw: 0 }], [0.4, { hy: y0 + bob }], [0.5, { yaw, hy: y0 }], [0.68, { hy: y0 - bob }], [0.75, { yaw: 0 }], [0.9, { hy: y0 + bob }]];
 const stalk = loop(PAWN, 0.8, sway(-10, 0.82, 0.014), { ...PAWN.guard, yaw: -18, hy: 0.82, lean: 10 }, { gait: gait({ stride: 0.3, duty: 0.56, kick: 0.14, knee: 0.12, width: 0.13 }), speed: 3 });
 const pRun = loop(PAWN, 0.5, sway(8, 0.84, 0.03).map(([t, f]) => [t, t === 0.5 ? { ...f, az2: 110, el2: -40 } : f]), { ...PAWN.guard, az: -70, el: -10, we: 50, az2: 30, el2: -20, yaw: -8, hy: 0.84, lean: 20 }, { gait: gait({ stride: 0.42, duty: 0.38, kick: 0.4, knee: 0.3 }), speed: 6 });
 const rRun = loop(PAWN, 0.42, sway(14, 0.82, 0.04).map(([t, f]) => [t, t === 0.25 ? { ...f, az: -30, el: 70 } : t === 0.75 ? { ...f, az: -30, el: 84 } : t === 0.5 ? { ...f, az2: 110, el2: -10 } : f]), { ...PAWN.guard, az: -40, el: 76, ext: 0.5, wz: 0, we: 20, az2: 20, el2: 30, ext2: 0.5, yaw: -14, hy: 0.82, lean: 30, head: -10 }, { gait: gait({ stride: 0.5, duty: 0.34, kick: 0.5, knee: 0.4, width: 0.13 }), speed: 8 });
 
 // The rook: slow, heavy, and everything goes through the hips. Two hands on the club.
-const ROOK = { mode: 'two', len: 1.05, lag: 0.035, guard: { az: -44, el: -20, ext: 0.4, wz: -30, we: 60, grip: 0.3, yaw: -10, lean: 12, hy: 0.84, feet: 'wide' } };
+export const ROOK = { mode: 'two', len: 1.05, lag: 0.035, guard: { az: -44, el: -20, ext: 0.4, wz: -30, we: 60, grip: 0.3, yaw: -10, lean: 12, hy: 0.84, feet: 'wide' } };
 const r = (keys, o = {}) => choreo(ROOK, 1, keys, o);
 const rSlam = r([[0.2, { az: -10, el: 80, ext: 0.46, wz: 0, we: 50, lean: -20, hy: 0.92, yaw: 0 }], [0.35, { el: 100, we: 70, lean: -30, hy: 0.95, feet: 'lungeL' }], [0.49, { az: 0, el: -30, ext: 0.54, we: -10, lean: 50, hy: 0.58, feet: 'deepL' }], [0.72, { el: -36, lean: 52, hy: 0.56 }]]);
 const rStomp = r([[0.18, { az: -80, el: 10, wz: -30, we: 40, side: 14, lean: -6, yaw: 0, hx: 0.1, hy: 0.92, feet: [[0.2, 0.07, 0], [-0.24, 0.5, 0.3]] }], [0.35, { side: 18, lean: -14, hy: 0.95, feet: [[0.2, 0.07, 0], [-0.24, 0.82, 0.4]] }], [0.49, { side: -4, lean: 30, hy: 0.62, hx: -0.06, feet: [[0.24, 0.07, -0.2], [-0.26, 0.07, 0.4]] }], [0.6, { hy: 0.58, lean: 36 }], [0.8, { hy: 0.7, lean: 24 }]]);
@@ -76,7 +76,7 @@ const rDeath = choreo({ ...ROOK, mode: 'one' }, 1.7, [
   [0.44, { flip: -14, py: 0, pz: -0.04 }], [0.6, { ...DOWN, flip: -86 }], [0.66, { flip: -80, py: -0.6 }], [0.73, { flip: -88, py: -0.72 }], [0.78, { head: 20 }], [0.86, { head: 0 }]], { end: DOWN, samples: 48 });
 
 // The bishop: long, thin and above all this. On the ground it glides; in the air it lounges.
-const BISHOP = { mode: 'one', edge: 'up', lag: 0.03, guard: { az: -54, el: -24, ext: 0.44, wz: 40, we: 108, az2: 40, el2: -34, ext2: 0.3, yaw: -8, lean: 2, hy: 0.9, feet: 'square' } };
+export const BISHOP = { mode: 'one', edge: 'up', lag: 0.03, guard: { az: -54, el: -24, ext: 0.44, wz: 40, we: 108, az2: 40, el2: -34, ext2: 0.3, yaw: -8, lean: 2, hy: 0.9, feet: 'square' } };
 const b = (keys, o = {}) => choreo(BISHOP, 1, keys, o);
 const bWalk = loop(BISHOP, 1.1, sway(-4, 0.9, 0.012), { ...BISHOP.guard, yaw: -10, hy: 0.9 }, { gait: gait({ stride: 0.3, duty: 0.6, kick: 0.08, knee: 0.07, width: 0.07 }), speed: 2.6 });
 const bIdle = loop(BISHOP, 3.2, [[0.3, { hy: 0.89, headYaw: 18, el2: -28 }], [0.6, { headYaw: -14, side: 3, el2: -38 }]], undefined);

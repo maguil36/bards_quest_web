@@ -42,7 +42,7 @@ export function faults(name, clip, id, victim = false, lim = STRICT) {
     }
     prev = Q;
   }
-  if (lowW[0] < -lim.weapon) out.push(`weapon ${lowW[0].toFixed(2)} m at t=${lowW[1].toFixed(2)}`);
+  if (lowW[0] < -lim.weapon && !clip.loose) out.push(`weapon ${lowW[0].toFixed(2)} m at t=${lowW[1].toFixed(2)}`);
   if (lowF[0] < -lim.body && !clip.sinks) out.push(`body ${lowF[0].toFixed(2)} m at t=${lowF[1].toFixed(2)}`);
   if (pop[0] > lim.turn) out.push(`${pop[2]} turns ${pop[0].toFixed(0)} deg in 1/120 at t=${pop[1].toFixed(2)}`);
   return out;

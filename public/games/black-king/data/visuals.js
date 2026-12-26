@@ -100,13 +100,15 @@ export const CLIP_NAMES = {
   parry: 'parry', dodge: 'dodge', dead: 'death', taunt: 'taunt', heal: 'heal'
 };
 
-// Enemy state -> clip. `move` replaces the state's clip while the enemy is moving.
+// Enemy state -> clip. `move` replaces the state's clip while the enemy is moving. A list of clips: one is picked at random
+// each time the state starts (each hit of a flinch counts). `landed`: after a launch, from the moment it is on the floor.
 export const ENEMY_CLIPS = {
-  idle: { clip: 'pawn_idle', move: 'pawn_walk' }, circle: { clip: 'pawn_idle', move: 'pawn_circle' },
-  advance: { clip: 'pawn_run' }, windup: { clip: 'pawn_windup' }, strike: { clip: 'pawn_strike' },
-  recover: { clip: 'pawn_recover' }, flinch: { clip: 'pawn_flinch' }, launched: { clip: 'pawn_launched' },
-  scared: { clip: 'pawn_scaredHop' }, flee: { clip: 'pawn_flee' }, regroup: { clip: 'pawn_regroup', move: 'pawn_run' },
-  rally: { clip: 'pawn_rally' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' }, broken: { clip: 'pawn_broken' }, abused: { clip: 'pawn_broken' }, dead: { clip: 'pawn_death' }
+  idle: { clip: ['pawn_idle', 'pawn_idle2'], move: 'pawn_stalk' }, circle: { clip: ['pawn_idle', 'pawn_idle2'], move: 'pawn_stalk' },
+  advance: { clip: 'pawn_idle', move: 'pawn_run' }, windup: { clip: 'pawn_idle' }, strike: { clip: 'pawn_idle' }, recover: { clip: 'pawn_idle' },
+  flinch: { clip: ['pawn_flinch', 'pawn_flinch2', 'pawn_flinch3'] }, launched: { clip: ['pawn_launched', 'pawn_launched2'], landed: 'pawn_getUp' },
+  scared: { clip: 'pawn_scaredHop' }, flee: { clip: ['pawn_flee', 'pawn_flee2'] }, regroup: { clip: 'pawn_regroup', move: 'pawn_run' },
+  rally: { clip: 'pawn_rally' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' },
+  broken: { clip: ['pawn_broken', 'pawn_broken2'] }, abused: { clip: 'pawn_broken' }, dead: { clip: ['pawn_death', 'pawn_death2', 'pawn_death3'] }
 };
 
 export const BUDGET = {

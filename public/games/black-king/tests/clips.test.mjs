@@ -8,8 +8,8 @@ import { ABUSES } from '../data/abuses.js';
 import { faults, weaponOf } from '../tools/checkClips.mjs';
 import { isPair } from '../anims/index.js';
 test('every clip the renderer names exists', () => {
-  const names = [...Object.values(CLIP_NAMES), ...Object.values(ENEMY_CLIPS).flatMap((c) => [c.clip, c.move].filter(Boolean))];
-  for (const l of Object.values(ENEMY_LOOK)) for (const set of [l.clips, l.brokenClips]) for (const c of Object.values(set || {})) names.push(c.clip, ...(c.move ? [c.move] : []));
+  const names = [...Object.values(CLIP_NAMES), ...Object.values(ENEMY_CLIPS).flatMap((c) => [c.clip, c.move, c.landed].flat().filter(Boolean))];
+  for (const l of Object.values(ENEMY_LOOK)) for (const set of [l.clips, l.brokenClips]) for (const c of Object.values(set || {})) names.push(...[c.clip, c.move, c.enraged].flat().filter(Boolean));
   for (const l of Object.values(ENEMY_LOOK)) for (const a of Object.values(l.attacks || {})) names.push(a.clip);
   for (const w of Object.values(WEAPONS)) { for (const m of Object.values(w.moves)) names.push(m.clip); for (const a of ABUSES[w.id]) names.push(a.clip); }
   const missing = names.filter((n) => !CLIPS[n]);

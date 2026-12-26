@@ -9,6 +9,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
 import { createPoser } from './poser.js';
 
+const DOWN_TIME = 0.7;   // s on the floor and getting up after a launch
 const INTERRUPTED = new Set(['flinch', 'launched', 'stagger', 'broken', 'dazed', 'enraged']);
 
 const EYE_CLEAR = 0.9; // m from the camera to an enemy's surface before it is hidden
@@ -72,7 +73,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       key: isPlayer ? 'player' : `enemy:${type}`, kind, type, root, body: null, rig: null, animator: null,
       outlineMats: [], mats: [], color: isPlayer ? PLAYER_COLOR : (ENEMY_LOOK[type]?.color ?? 0xffffff),
       height: isPlayer ? 1.7 : (def ? def.height : 1.6), radius: isPlayer ? 0.4 : (def ? def.radius : 0.4),
-      quat: new THREE.Quaternion(), snap: true, dying: 0, overrideName: null, overrideUntil: 0,
+      quat: new THREE.Quaternion(), snap: true, dying: 0, state: '', stateT: 0, roll: 0, downUntil: 0, fallDead: null, overrideName: null, overrideUntil: 0,
       clip: null, token: 0, prevPos: new THREE.Vector3(), curPos: new THREE.Vector3(),
       curUp: new THREE.Vector3(0, 1, 0), curFacing: new THREE.Vector3(0, 0, 1), ent: null, stamp: 0, lastRed: -1, lastGold: 0, wasBroken: false,
       cutHold: false, cutPending: false,
@@ -157,6 +158,9 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.thrown = false;
       vis.overUntil = 0;
       vis.chargeAt = 0;
+      vis.state = '';
+      vis.downUntil = 0;
+      vis.fallDead = null;
       if (vis.animator) { vis.animator.stopOver(0); vis.animator.legYaw = 0; }
       vis.root.scale.setScalar(1);
       if (vis.animator && vis.animator.reset) vis.animator.reset();
@@ -213,7 +217,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     const id = e.attack || e.spell;
     const step = vis.ent.ai?.step || 0;
     const a = look?.attacks?.[step > 0 ? `${id}${step + 1}` : id];
-    if (!a) { setOverride(vis, (look?.clips?.windup || ENEMY_CLIPS.windup).clip, e.duration); return; }
+    if (!a) { setOverride(vis, oneOf((look?.clips?.windup || ENEMY_CLIPS.windup).clip, 0), e.duration); return; }
     if (a.contact) { setOverride(vis, a.clip, e.duration / a.contact); return; }
     // The damage lands as the wind-up ends (or `late` seconds into the strike), so the blow starts a moment before.
     const windup = e.duration + (a.late || 0), lead = Math.min(0.16, windup * 0.28);
@@ -284,14 +288,21 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
 
   // An Abuse has its own ending, often far from her: the body stays as the clip left it for a moment, then goes in the ink.
   const isPaired = (vis) => vis.overrideName === '__pair';
+  const DEATH_LIE = 0.35, DEATH_FADE = 0.3;   // s: how long a body lies there after its death clip, and how long it takes to go
   function startDying(vis) {
     vis.thrown = isPaired(vis);
-    vis.dying = vis.thrown ? 0.12 : 0.9;
-    if (vis.thrown) return;
+    if (vis.thrown) { vis.dying = 0.12; return; }
     vis.overrideName = null;
     vis.clip = null;
-    const death = clips[vis.kind === 'player' ? CLIP_NAMES.dead : (ENEMY_LOOK[vis.type]?.clips?.dead || ENEMY_CLIPS.dead).clip];
-    if (vis.animator && death) vis.animator.play(death, { duration: 0.6, fade: 0.05 });
+    const player = vis.kind === 'player', names = player ? CLIP_NAMES.dead : (ENEMY_LOOK[vis.type]?.clips?.dead || ENEMY_CLIPS.dead).clip;
+    const death = clips[oneOf(names, Math.random())];
+    vis.dying = (death ? death.duration : 0.4) + DEATH_LIE + DEATH_FADE;
+    if (!vis.animator || !death) return;
+    vis.animator.speed = 1;
+    vis.animator.legYaw = 0;
+    vis.fallDead = null;
+    // Killed in the air: it goes on tumbling, and the death clip picks up where the body is on the floor.
+    if (!player && !vis.ent.grounded && Array.isArray(names)) { vis.fallDead = death; vis.dying = 9; vis.animator.play(clips[oneOf(ENEMY_CLIPS.launched.clip, Math.random())], { fade: 0.08 }); } else vis.animator.play(death, { fade: 0.05 });
   }
 
   // Called once after every sim step, with that step's events.
@@ -335,13 +346,24 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     if (ent.facing) vis.curFacing.copy(ent.facing);
   }
 
+  const oneOf = (names, roll) => (Array.isArray(names) ? names[Math.floor(roll * names.length)] : names);
   function clipFor(vis) {
     const ent = vis.ent;
     if (!ent) return CLIP_NAMES.idle;
     const look = ENEMY_LOOK[ent.type] || {};
     const own = (ent.ai?.shieldBroken && look.brokenClips) || look.clips;
     const entry = (own && own[ent.state]) || ENEMY_CLIPS[ent.state] || ENEMY_CLIPS.idle;
-    if (!entry.move || horizSpeed(ent) <= 0.5) return entry.clip;
+    // A state that starts again (another hit during a flinch) draws a different clip, so every hit shows.
+    if (vis.state !== ent.state) vis.roll = Math.random();
+    else if (ent.stateTime < vis.stateT) vis.roll = (vis.roll + 0.34 + Math.random() * 0.32) % 1;
+    vis.state = ent.state;
+    vis.stateT = ent.stateTime;
+    // Back on the floor after a launch: it gets up in its own time, also when the sim already has it walking.
+    if (ent.state === 'launched') {
+      if (ent.grounded && ent.ai?.airborne) { if (vis.downUntil <= worldTime) vis.downUntil = worldTime + DOWN_TIME; return entry.landed; }
+      vis.downUntil = 0;
+    } else if (vis.downUntil > worldTime && !INTERRUPTED.has(ent.state)) return ENEMY_CLIPS.launched.landed;
+    if (!entry.move || horizSpeed(ent) <= 0.5) return oneOf(entry.clip, vis.roll);
     return (ent.antagonized && entry.enraged) || entry.move;
   }
 
@@ -404,8 +426,13 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     for (const vis of [...live.values()]) {
       if (vis.dying > 0) {
         vis.dying -= animDt;
-        const k = Math.max(0.001, vis.dying / 0.9);
-        if (!vis.thrown) vis.root.scale.setScalar(k);
+        if (vis.fallDead && (vis.ent.grounded || vis.dying < 6)) {
+          vis.animator.play(vis.fallDead, { fade: 0.06 });
+          vis.animator.seek(vis.fallDead.duration * 0.45, true);
+          vis.dying = vis.fallDead.duration * 0.55 + DEATH_LIE + DEATH_FADE;
+          vis.fallDead = null;
+        }
+        if (!vis.thrown) vis.root.scale.setScalar(Math.max(0.001, Math.min(1, vis.dying / DEATH_FADE)));
         if (vis.dying <= 0) release(vis);
       }
     }
@@ -440,7 +467,10 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       if (vis.clip !== name) {
         vis.clip = name;
         const clip = clips[name];
-        if (clip && vis.animator) vis.animator.play(clip, { fade: 0.12 });
+        if (clip && vis.animator) {
+          vis.animator.play(clip, { fade: ent.state === 'flinch' || ent.state === 'launched' ? 0.05 : 0.12 });
+          if (clip.loop && vis.kind === 'enemy') vis.animator.seek(Math.random() * clip.duration, true);   // a crowd out of step
+        }
       }
       if (vis.animator) walkLegs(vis, ent, clips[name], animDt);
     }

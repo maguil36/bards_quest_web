@@ -14,8 +14,8 @@ const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
 function starGeometry(points, inner) {
   const pos = [];
   for (let i = 0; i < points * 2; i++) {
-    const a = (i / (points * 2)) * Math.PI * 2, r = i % 2 ? inner : 1;
-    pos.push(0, 0, 0, Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(a + Math.PI / points) * r, Math.sin(a + Math.PI / points) * r, 0);
+    const a = (i / (points * 2)) * Math.PI * 2, b = a + Math.PI / points, r = i % 2 ? inner : 1, q = i % 2 ? 1 : inner;
+    pos.push(0, 0, 0, Math.cos(a) * r, Math.sin(a) * r, 0, Math.cos(b) * q, Math.sin(b) * q, 0);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -215,9 +215,10 @@ export function createGuardFx(scene, shared) {
       const p = world.player;
       switch (e.type) {
         case 'beat': {
-          const g = tipOf(world, e.weapon);
-          glint.spawn(g, WHITE, 1.2, 0.16, 0.15);
-          glint.spawn(g, (WEAPON_VISUALS[e.weapon] || {}).color || GOLD, 1.8, 0.14, 0.15);
+          // Now is the moment to go on with a pause combo: a twinkle on the end of her weapon.
+          const g = e.pos || tipOf(world, e.weapon);
+          glint.spawn(g, (WEAPON_VISUALS[e.weapon] || {}).color || GOLD, 1.0, 0.24, 0.15);
+          glint.spawn(g, WHITE, 0.65, 0.24, 0.15);
           break;
         }
         case 'chargeStart': {

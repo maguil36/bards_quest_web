@@ -12,7 +12,7 @@ import { applyStatus, updateStatus, statusFactor } from '../sim/statusEffects.js
 const ticking = (fn) => fn || (() => ({}));
 import { damageEnemy } from '../sim/combat.js';
 import { isSquadMember } from '../sim/squad.js';
-import { HEAVY_CLIPS } from '../anims/heavy.js';
+import { CLIPS } from '../anims/index.js';
 import { v } from '../sim/vec.js';
 
 if (!BRAINS.rook) BRAINS.rook = rookBrain;
@@ -462,9 +462,9 @@ test('statusFactor multiplies the effects that set a key, and defaults to 1', ()
 
 test('every rook and bishop clip is present and well formed', () => {
   const names = ['rook_idle', 'rook_walk', 'rook_run', 'rook_slam', 'rook_sweep', 'rook_charge', 'rook_stagger', 'rook_death',
-    'bishop_idle', 'bishop_float', 'bishop_cast', 'bishop_hex', 'bishop_bolt', 'bishop_blink', 'bishop_broken', 'bishop_death'];
+    'rook_broken', 'bishop_idle', 'bishop_walk', 'bishop_flinch', 'bishop_cast', 'bishop_hex', 'bishop_bolt', 'bishop_blink', 'bishop_broken', 'bishop_death'];
   for (const n of names) {
-    const c = HEAVY_CLIPS[n];
+    const c = CLIPS[n];
     ok(!!c, `missing ${n}`);
     ok(c.duration > 0, `${n} duration`);
     eq(c.keys[0].t, 0, `${n} starts at 0`);

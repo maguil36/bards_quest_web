@@ -100,6 +100,11 @@ export function createTrails(scene, actors = null) {
 
   return {
     attach(a) { actorsRef = a; },
+    // The end of her weapon now (world space), or null when its trail has no such point.
+    tip(world) {
+      const rig = rigOf(), cfg = WEAPON_VISUALS[world.player.weapon];
+      return rig && cfg && cfg.style && weaponPoints(rig, 'R', cfg, _b, _t) ? { x: _t.x, y: _t.y, z: _t.z } : null;
+    },
     reset() { for (const s of slots) { s.r.clear(); s.r.flashWhip(-1); s.cfg = null; s.owner = null; } },
     handle(events, world) {
       for (const e of events) {

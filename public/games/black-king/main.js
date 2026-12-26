@@ -191,6 +191,7 @@ async function boot() {
     const events = world.events;
     // An Abuse throws the body about, so its hits and its end show where the body is, not where the sim keeps it.
     for (const e of events) {
+      if (e.type === 'beat') e.pos = trails.tip(world);   // the glint sits on her weapon
       if (e.type !== 'abuseHit' && !(e.type === 'enemyDied' && e.abused)) continue;
       const at = actors.bodyPos(e.enemyId);
       if (at) e.pos = { x: at.x, y: at.y - 0.8, z: at.z };

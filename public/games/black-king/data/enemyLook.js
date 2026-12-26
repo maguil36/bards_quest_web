@@ -1,5 +1,5 @@
 // enemyLook.js: how each enemy type looks. `clips` maps a sim state to { clip, move? }; a state missing here uses
-// ENEMY_CLIPS in visuals.js. `move` replaces the clip while the enemy is moving, `enraged` while moving antagonized.
+// ENEMY_CLIPS in visuals.js, where lists and `landed` are explained. `move` replaces the clip while the enemy is moving, `enraged` while moving antagonized.
 // `attacks` maps the attack or spell named by a windup event to one clip for the whole attack (`<name>2` is the second
 // cut of a combo). `rest`: seconds of clip after the blow (strike + recovery). `late`: the blow lands this long into the
 // strike. `contact` instead of `rest`: the clip is stretched so this point (0..1) lands as the windup ends.
@@ -12,7 +12,7 @@ const PAWN_ATTACKS = {
   leap: move('pawn_leap', PAWN_MOVES.leap, PAWN_MOVES.leap.hitFrom), feint: move('pawn_feint', PAWN_MOVES.feint)
 };
 const PAWN_CLIPS = {
-  idle: { clip: 'pawn_idle', move: 'pawn_stalk', enraged: 'pawn_rageRun' }, circle: { clip: 'pawn_idle', move: 'pawn_stalk', enraged: 'pawn_rageRun' },
+  idle: { clip: ['pawn_idle', 'pawn_idle2'], move: 'pawn_stalk', enraged: 'pawn_rageRun' }, circle: { clip: ['pawn_idle', 'pawn_idle2'], move: 'pawn_stalk', enraged: 'pawn_rageRun' },
   advance: { clip: 'pawn_stalk', move: 'pawn_run', enraged: 'pawn_rageRun' }, regroup: { clip: 'pawn_regroup', move: 'pawn_run' },
   recover: { clip: 'pawn_idle' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' }
 };
@@ -20,18 +20,18 @@ export const ENEMY_LOOK = {
   pawn: { color: 0xe8e2d0, weapon: 'pawnSword', clips: PAWN_CLIPS, attacks: PAWN_ATTACKS },
   shieldPawn: {
     color: 0x9aa7b8, weapon: 'pawnSword', offhand: 'shield',
-    clips: { circle: { clip: 'shield_block', move: 'shield_walk' }, advance: { clip: 'shield_walk' }, stagger: { clip: 'shield_break' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' } },
+    clips: { idle: { clip: 'shield_block', move: 'shield_walk' }, circle: { clip: 'shield_block', move: 'shield_walk' }, advance: { clip: 'shield_block', move: 'shield_walk' }, recover: { clip: 'shield_block' }, stagger: { clip: 'shield_break' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' } },
     attacks: { bash: move('shield_bash', PAWN_MOVES.bash), slash: move('shield_slash', PAWN_MOVES.slash) },
     // Once the shield is gone it moves like a sword pawn.
     brokenClips: { ...PAWN_CLIPS, stagger: { clip: 'shield_break' } }
   },
   rangedPawn: {
     color: 0x6ec3c9, weapon: 'blaster',
-    clips: { circle: { clip: 'ranged_aim', move: 'ranged_run' }, windup: { clip: 'ranged_aim' }, strike: { clip: 'ranged_shoot' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' } }
+    clips: { idle: { clip: 'ranged_idle', move: 'ranged_run' }, circle: { clip: 'ranged_idle', move: 'ranged_run' }, advance: { clip: 'ranged_idle', move: 'ranged_run' }, recover: { clip: 'ranged_idle', move: 'ranged_run' }, windup: { clip: 'ranged_aim' }, strike: { clip: 'ranged_shoot' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' } }
   },
   rook: { color: 0x7d6a58, weapon: 'club', build: 'heavy',
     clips: {
-      idle: { clip: 'rook_idle' }, walk: { clip: 'rook_idle', move: 'rook_walk', enraged: 'rook_run' }, windup: { clip: 'rook_idle' },
+      idle: { clip: ['rook_idle', 'rook_idle2'] }, walk: { clip: 'rook_idle', move: 'rook_walk', enraged: 'rook_run' }, windup: { clip: 'rook_idle' },
       strike: { clip: 'rook_idle' }, recover: { clip: 'rook_idle' }, charge: { clip: 'rook_charge' }, stagger: { clip: 'rook_stagger' },
       enraged: { clip: 'rook_enraged' }, dazed: { clip: 'rook_dazed' },
       flinch: { clip: 'rook_stagger' }, broken: { clip: 'rook_broken' }, abused: { clip: 'rook_broken' }, dead: { clip: 'rook_death' }
