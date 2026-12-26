@@ -10,15 +10,20 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 - **Beat:** a press later than `weapon.beat` seconds after the active phase is a late press and uses `next.lightLate` / `heavyLate` if the move has it, else the normal `next`. The chain stays open for 0.35 s after the recovery. When a move with a late branch reaches its beat, emit `beat { weapon }` (a glint and a tick).
 - **Links:** a landed move with `opens` sets `enemy.opening = { kind, weapon, until: time + LINK.time }` (a daze lasts at least `daze`). A hit from another weapon with `LINKS[weapon][kind]` deals x`LINK.damage`, adds `LINK.rage`, clears the opening and emits `link { name, enemyId, from, to }`.
 - **Daze:** state `dazed` for `daze` seconds: stands and sways, does not act. Rooks take half the time.
+- **Carried strings:** a swap keeps the depth of the string (`sim/strings.js`), so weapons can be mixed inside one combo.
+- **Moves that carry** (`move.carry`, `sim/carry.js`): the first one hit goes along on the weapon and is thrown at the end: axe Grindstone, polearm Flag Day, whip Carousel. Its place is a path `[u, az, r, h]` measured from the clip's weapon tip, so a changed clip needs a changed path. A rook or a bishop is too heavy and just takes the hits. Whoever a carried one is swung into falls over, without damage.
+- **`fuse`:** the enemy is left holding a lit rocket (RPG Hold This). It goes off after `time`, or when the enemy dies.
+- **`paced`:** the clip's contact part lasts the whole active phase. For moves with several blows or turns. **`squash`:** how flat a blow from above presses the enemy (render only).
 - `combo` on a move: emit `combo { id }` the first time that use of the move lands (for a shot, when it is fired).
 
 ## 2. Controls
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
 | Jump | Space, once, from the ground | A |
-| Rise | keep holding Space: she keeps going up. Holding it again in the air lifts her again; a tap in the air does nothing | hold A |
-| Wall and ceiling | touch one while holding Space and she lands on it. On it, hold Space 0.25 s to push off, back to normal gravity | same |
-| Avenge | Shift | RB |
+| Zero gravity | double-tap Space and hold: she drifts on the way she was going, no lift, no steering. Double-tap again: she stops. Let go: gravity | double-tap and hold A |
+| Wall and ceiling | drift into one and she lands on it. On it, hold Space 0.25 s to push off, back to normal gravity | same |
+| Avenge | hold Shift | hold RB |
+| Counter | light or heavy within 0.9 s of a block | X or Y |
 | Cancel a fall | hold Shift in the air: she sinks slowly and lands safely, guard up | hold RB |
 | Ninja run | double-tap a direction and keep holding it | hold RT |
 | Deck and combos | I | Back |
@@ -29,7 +34,7 @@ The C key and LB do nothing now. Flight in Discordant Crescendo is unchanged, ex
 **Avenge:** can start from anything but the start-up and active part of an attack, hurt, Abuse and death; a press during those counts as soon as they end while Shift is held. On start and while held she turns to the nearest threat (an enemy winding up or striking, else a shot coming at her, else the nearest within 6 m), so the guard always faces the danger. The parry window is 0.25 s from the press. Melee blocked: 80% less damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`).
 
 ## 3. Enemies
-Keep the panic, flee and regroup behaviour and the bishop's blink: the user likes them.
+Keep the flee and regroup behaviour and the bishop's blink: the user likes them. **Only a leader's death (rook, bishop, lead pawn) scares a squad.** Quirks: `data/quirks.js`.
 - **Melee variety.** Each attack is an entry in `data/enemyAI.js` `PAWN_MOVES`: `{ windup, strike, recover, damage, range, arc, lunge, track, hits, weight }`. `track` = rad/s it still turns while winding up.
   - `slash` overhead, 0.5 s. `thrust` 0.6 s, lunges 2.6 m, narrow. `combo` two cuts, 0.45 s then 0.25 s. `spin` 0.7 s, all round, used when she is behind or beside it. `leap` 0.75 s, from 4 to 7 m, comes down on her. `feint` starts a slash, holds 0.35 s longer, then cuts.
   - Shield pawn: `bash` (0.4 s, knocks back) and `slash`. Rook: add `stomp` (0.7 s, shock ring) and `backhand` for behind it.

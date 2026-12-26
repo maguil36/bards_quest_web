@@ -16,7 +16,7 @@ Step order: see `step` in `sim/world.js`. `world.hitstop` freezes everything. En
 Player `state`: `free | attack | block | dodge | abuse | hurt | dead`. `stateTime` is seconds in the state; use `setState(p, state)` from `sim/player.js`.
 Player `anthem` runs 0 to 100, not in damage points. Fraymotif ids are kebab-case: `fury-fugue tempest-tonic vengeful-vibrato raucous-ritardando discordant-crescendo`.
 Player `attack`: `{ weapon, key, def, time, phase: 'startup'|'active'|'recovery', hitIds: [] }`, times already scaled by attack speed.
-Enemy: `{ kind: 'enemy', id, type, pos, vel, up, facing, hp, maxHp, state, stateTime, grounded, morale, antagonized, broken, cooldown, hasToken, shield, targetId }`. States are listed in spec section 8.
+Enemy: `{ kind: 'enemy', id, type, pos, vel, up, facing, hp, maxHp, state, stateTime, grounded, quirk, antagonized, broken, cooldown, hasToken, shield, targetId }`. States are listed in spec section 8.
 
 ## Input (one object per step)
 `{ move: {x,y}, look: {x,y,z}, pressed: {}, held: {} }`. Buttons: `light heavy jump ninja avenge abuse antagonize weapon1..weapon7 weaponNext weaponPrev anthem motif1..motif5 extend invincible lock heal pause deck`. `ninja` is held: RT, or on a keyboard a double-tapped direction (`input/keyboard.js` turns it into the button).
@@ -32,8 +32,11 @@ Enemy: `{ kind: 'enemy', id, type, pos, vel, up, facing, hp, maxHp, state, state
 | `combat.js` | `updateCombat`, `startMove(world, moveKey, weapon?)`, `cancelAttack(p)`, `swapWeapon(world, id)`, `damageEnemy(world, enemy, { amount, kind, knock, lift, from, hitstop, canKill })`, `hurtPlayer(world, { amount, from, sourceId, projectile })` -> `'hit' \| 'blocked' \| 'parried' \| 'dodged' \| 'immune'`, `playerDamageFactor(world)`, `attackSpeed(world)` |
 | `avenge.js` | `updateAvenge`, `judgeHit(world, hit)` -> same strings (called first by `hurtPlayer`). Dodge: 0.15 s recovery (`dodge.recover`), one perfect per dodge |
 | `abuse.js` | `updateAbuse`, `startAbuse(world, enemy, { forced })`, `findBroken(world)`, `isBroken(enemy)` |
+| `tow.js` | the whip's hold: dragging, hooks and swings in zero gravity, slings. `player.tow` |
+| `carry.js` | moves that take an enemy along on the weapon (`player.carry`, enemy state `towed`), and lit rockets (`enemy.fuse`) |
+| `strings.js` | `carryKey`: which move a string goes on with after a swap |
 | `rage.js` | `updateRage`, `addRage(world, n)`, `spendRage(world, n)` -> bool, `antagonize(world, enemy)`, `inEncounter(world)` |
-| `squad.js` | `updateSquad` (morale, attack tokens), `noteDeath(world, enemy, abused)` |
+| `squad.js` | `updateSquad` (attack tokens, who dares), a leader's death scares its squad, `noteDeath(world, enemy, abused)` |
 | `enemies/index.js` | `updateEnemies`, `spawnEnemy(world, type, pos)`, `BRAINS` (type -> `update(world, enemy, dt)`) |
 | `projectiles.js` | `updateProjectiles`, `spawnProjectile(world, { owner, pos, vel, radius, damage, blast, life, type })` |
 | `motifs/index.js` | `updateMotifs`, `startMotif(world, id)`, `motifHook(world, name, data)`, `abortMotif(world)`, `MOTIFS` (registry) |
@@ -45,7 +48,7 @@ Hit test: an enemy is hit when it is within `reach` + its radius of the player a
 Damage dealt = move damage x rage factor. It charges `player.anthem` (`100 * damage / TUNING.anthem.full`). `damageEnemy` clamps nothing: a broken enemy dies to a normal hit.
 
 ## Events
-`swing {weapon, move, clip, duration}` · `hit {enemyId, amount, pos, weapon, heavy, hitstop}` · `enemyDied {enemyId, abused, pos}` · `enemyBroken {enemyId}` · `playerHurt {amount}` · `blocked {pos}` · `parry {enemyId, pos}` · `dodge {perfect, sourceId}` · `abuseStart {enemyId, clip, duration}` · `abuseHit {enemyId, pos, boom}` (`boom`: this hit is an explosion) · `abuseEnd {enemyId}` · `weaponSwap {from, to}` · `jump {air}` · `land {speed, soft}` · `surface {up}` · `fallCancel` · `antagonized {enemyId}` · `scared {enemyId}` · `rally {enemyId}` · `windup {enemyId, duration, attack \| spell}` · `enemySwing {enemyId, attack}` · `invincible {on}` · `heal {amount}` · `rageFull` · `anthemFull` · `motifStart {id}` · `motifArmed {id}` · `motifEnding {id}` · `motifExtend {id, seconds}` · `motifCounter {amount, total}` · `motifWeapon {weapon, count}` · `motifEnd {id, success}` · `cut {origin, normal, enemyIds, killed, heavy, final, freeze?}` · `shot {shotType, pos}` · `explosion {pos, radius}` · `waveStart/waveClear {n}` · `playerDied` · `gameWon` · `chargeStart/chargeReady/chargeFull/chargeCancel {weapon}` · `beat {weapon}` · `combo {id}` · `link {name, enemyId, from, to}` · `deflect {mode: 'guard' \| 'run', weapon, pos}` · `ninja {on}` · `rise {on}`
+`swing {weapon, move, clip, duration}` · `hit {enemyId, amount, pos, weapon, heavy, hitstop}` · `enemyDied {enemyId, abused, pos}` · `enemyBroken {enemyId}` · `playerHurt {amount}` · `blocked {pos}` · `parry {enemyId, pos}` · `dodge {perfect, sourceId}` · `abuseStart {enemyId, clip, duration}` · `abuseHit {enemyId, pos, boom}` (`boom`: this hit is an explosion) · `abuseEnd {enemyId}` · `abuseMash`, `abuseLoop {time, back}` (the middle plays again) · `counter`, `disarm`, `rearm`, `tow`, `sling`, `drift` · `leaderDied`, `order`, `act` · `fuse {enemyId, seconds}`, `explosion {pos, radius}` · `weaponSwap {from, to}` · `jump {air}` · `land {speed, soft}` · `surface {up}` · `fallCancel` · `antagonized {enemyId}` · `scared {enemyId}` · `rally {enemyId}` · `windup {enemyId, duration, attack \| spell}` · `enemySwing {enemyId, attack}` · `invincible {on}` · `heal {amount}` · `rageFull` · `anthemFull` · `motifStart {id}` · `motifArmed {id}` · `motifEnding {id}` · `motifExtend {id, seconds}` · `motifCounter {amount, total}` · `motifWeapon {weapon, count}` · `motifEnd {id, success}` · `cut {origin, normal, enemyIds, killed, heavy, final, freeze?}` · `shot {shotType, pos}` · `explosion {pos, radius}` · `waveStart/waveClear {n}` · `playerDied` · `gameWon` · `chargeStart/chargeReady/chargeFull/chargeCancel {weapon}` · `beat {weapon}` · `combo {id}` · `link {name, enemyId, from, to}` · `deflect {mode: 'guard' \| 'run', weapon, pos}` · `ninja {on}` · `rise {on}`
 
 ## Animation
 How to write and check clips: `docs/game-black-king-animation.md`. This part is the format and the playback.
@@ -57,7 +60,7 @@ How to write and check clips: `docs/game-black-king-animation.md`. This part is 
 - Attack clips stretch to `startup + active + recovery`; `t` 0.35 is the start of contact and 0.5 its end, and the animator maps the real phases onto those marks. Actors play the contact part over the last 28% of the start-up, so the blade meets the enemy on the first active step, where damage and hit-stop land.
 - Abuse clips are pairs: `{ duration, attacker, victim, offset: [x, y, z], hits: [t, ...] }`.
 - `render/poser.js`: which of her clips plays: a base for the legs and body, and one for the upper body on top of it. `render/actors.js`: the same for enemies (`data/enemyLook.js`), attacks, reactions, deaths. `render/props.js`: arrows, chains and shells a clip puts on a body.
-- `render/animator.js`: `createAnimator(rig)` -> `{ play(clip, { duration, fade, phases }), update(dt), current }`. `anims/index.js` exports `CLIPS` (name -> clip).
+- `render/animator.js`: `createAnimator(rig)` -> `{ play(clip, { duration, fade, phases }), jump(seconds, fade), update(dt), current }`. `jump` goes to another time of the same clip and blends from the pose on screen. `anims/index.js` exports `CLIPS` (name -> clip).
 
 ## Fraymotifs (sim/motifs/, data/fraymotifs.js)
 - `data/fraymotifs.js`: `FRAYMOTIFS` (kebab-case id -> `{ name, duration, goal, ... }`; `duration: null` means the track's length, else `DEFAULT_DURATION` = 30), `EXTEND = { cost: 25, countdown: 5, ending: 3 }`. Tempest also has `lastWindow: 5, slow: 0.2, endingTime: 10`.

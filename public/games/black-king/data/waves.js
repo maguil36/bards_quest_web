@@ -1,4 +1,5 @@
 // waves.js: the demo's waves. Each wave is a list of { type, count }. Each new enemy type arrives on its own first.
+// A leadPawn is a sword pawn with a crown and more health: when it dies, its squad may panic (sim/squad.js).
 export const WAVES = [
   [{ type: 'pawn', count: 3 }],
   [{ type: 'leadPawn', count: 1 }, { type: 'pawn', count: 4 }],

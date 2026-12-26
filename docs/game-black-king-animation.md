@@ -13,6 +13,7 @@ Every move is code: a short list of keys in `public/games/black-king/anims/`. Th
 | `anims/weapons/carry.js` | Everything else she does with each weapon in hand: idle, walk, run, ninja run, guard, block, deflect, jump, rise, hover, fall, land, hurt, taunts |
 | `anims/abuses/stage.js`, `<id>.js` | The Abuses: two bodies on one stage |
 | `anims/foes.js` | Enemy attacks, and enraged, dazed, beaten and dying rooks and bishops |
+| `anims/foesActs.js` | Enemies on the whip, on a weapon, without a weapon, and their quirks |
 | `anims/foesBody.js` | How enemies stand, run, get hit, fall, flee and die. Pawns have several versions of most of these |
 | `anims/locomotion.js`, `flight.js`, `annihilate.js` | Older clips, and the ones for the fraymotifs |
 
@@ -29,20 +30,24 @@ const slash = choreo(PAWN, 1, [            // the kit, the length in seconds, th
 
 - The clip starts and ends in the kit's guard pose unless `from` and `end` say otherwise.
 - A field moves smoothly through the keys that name it. A key that leaves it out does not hold it still. In an Abuse every key does hold everything (`stage.js`).
-- **Attacks:** 0 to 0.35 is the wind-up, 0.35 to 0.5 the blow, the rest recovery. The game stretches each part to the move's real timing, so the damage lands as the weapon passes through the enemy.
+- **Attacks:** 0 to 0.35 is the wind-up, 0.35 to 0.5 the blow, the rest recovery. The game stretches each part to the move's real timing, so the damage lands as the weapon passes through the enemy. The blow plays just before the damage; for a move marked `paced` in its data it fills the whole active phase instead (three turns, three slams).
 - **What makes a move read:** a wind-up in the opposite direction, hips before chest before weapon, a hold at the end, feet that step. Two moves of the same weapon should not share an outline.
 - **Loops** (`loop: true`) end where they start. `gait` makes walk and run cycles; `speed` is the ground speed they are made for, and the game plays them faster or slower so the feet do not slide.
 
 ### Abuses
 
-`victim(...)` and `choreo(...)` make the two halves, `pair(...)` joins them. The victim's `X Y Z` are in her space. `ride` hangs the victim on her weapon, `grab` puts her hand on the victim. `hits` in `data/abuses.js` must match the moments of contact, and `boom` marks the hit that is an explosion.
+`scene(weapon, n, kit, make)` in `stage.js` makes one: `her` and `it` are the keys of both, **in seconds**. She stands at the origin facing +Z, the victim at Z 1.1; its `X Y Z` are in her space. `ride` hangs the victim on her weapon, `grab` puts her hand on the victim, `prop` puts something on it, `nock` lays an arrow on the string (third value `true`: only draws it). The two halves may each follow the other, but not at the same moment.
+
+`data/abuses.js` has the length, the `hits` (moments of contact; `boom` marks an explosion) and the `loop` that mashing repeats. Both poses at the loop's start must be the ones at its end, or it jumps.
+
+The tone: play with it first, then far too much force. Slapstick, only with her weapon and what is on the stage.
 
 ## 3. Checking a clip
 
 Always look at it. All three tools need the static server (`python3 -m http.server 8131 --directory public`).
 
 1. `node tools/checkClips.mjs`: lists weapons and feet that go through the floor and joints that snap.
-2. `tools/sheet.html?clips=axe_L1,axe_L2`: a contact sheet, one row per clip. Also `?weapon=axe`, `?weapon=axe&abuse=1`, `yaw`, `dist`, `cols`.
+2. `tools/sheet.html?clips=axe_L1,axe_L2`: a contact sheet, one row per clip. Also `?weapon=axe`, `?weapon=axe&abuse=1`, `yaw`, `dist`, `cols`, and `fold` (frames per row, for long clips). It shows the clip's own time, not the game's.
 3. `tools/strip.js`: films the running game with scripted keys. This is the one that counts: camera, timing, effects and the enemy's reaction are all in it. In the browser console on the game page:
 
 ```js

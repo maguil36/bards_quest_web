@@ -30,9 +30,10 @@ All numbers here are starting values. They live in `data/`, and the user tunes t
 | Move / camera | WASD / mouse | Left stick / right stick |
 | Ninja run | Double-tap a direction and keep holding it | Hold RT |
 | Light / heavy (Aggrieve); hold to charge or aim | Left click / right click | X / Y |
-| Jump, and rise while held | Space | A |
-| Avenge (dodge in Tempest Tonic); in the air: stop falling | Shift | RB |
-| Abuse (annihilate in Raucous Ritardando) | F | B |
+| Jump | Space | A |
+| Zero gravity | Double-tap Space and hold; the same double tap again stops her | Double-tap A and hold |
+| Avenge (dodge in Tempest Tonic); in the air: stop falling | Hold Shift; attack after a block to counter | Hold RB |
+| Abuse (annihilate in Raucous Ritardando) | F, then mash light and heavy | B, then mash X and Y |
 | Antagonize | E | D-pad up |
 | Alternate | 1-7, or wheel | Hold LT + right stick; tap LT for next |
 | Strife deck, combos and links (pauses) | I | Back |
@@ -47,9 +48,11 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 
 ## 3. Movement and gravity
 
-- One jump, from the ground. **Holding Space** keeps her rising for as long as it is held; holding it again in the air lifts her again, a tap does nothing.
+- One jump, from the ground.
+- **Zero gravity: double-tap Space and hold.** She keeps going the way she was going, at that speed. It does not lift her and she cannot steer or speed up. The same double tap while drifting stops her dead; letting go gives gravity back.
+- **The whip in zero gravity** is how she gets about: a hook pulls something small to her and pulls her to something big, and swinging round it flings her on (`sim/tow.js`). Weights are in `data/enemies.js`.
 - **Holding Shift in the air** stops the fall: she sinks slowly with her guard up and lands without damage.
-- **Walls and ceiling:** touching one while holding Space makes it her "down", and she walks and fights on it. Holding Space for 0.25 s pushes off, back to normal gravity.
+- **Walls and ceiling:** drifting into one makes it her "down", and she walks and fights on it. Holding Space for 0.25 s pushes off, back to normal gravity.
 - Surfaces are flat, in the six axis directions. The camera eases to her new up over 0.35 s.
 - **Ninja run:** 1.9x run speed. Shots from the front are knocked aside for free.
 - The demo arena is closed: its walls and ceiling are solid. Open edges come with the real map.
@@ -59,13 +62,13 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 
 **Aggrieve.** Light and heavy attacks chain. Every weapon has its own tree and its own named combos (`data/combos.js`), some of them with a pause: the weapon twinkles when it is time for the late press. **Links** (`data/links.js`): one weapon opens an enemy (launched, dazed, flung, pulled in), another cashes it in.
 
-**Alternate.** Swapping mid-combo plays the new weapon's swap attack and keeps the combo going. Swapping can cancel the recovery of any attack.
+**Alternate.** Swapping mid-combo carries the string on: after two hits with the whip, the axe goes on with its third (`sim/strings.js`). Past the end of a string it plays the weapon's swap attack. Swapping can cancel the recovery of any attack.
 
-**Avenge.** Hold to guard: she turns to the nearest threat, melee does 80% less damage, and shots do none at all. Within 0.25 s of the press it is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a big enemy is open to 2x damage. It also breaks out of a held charge. Every weapon has its own block, and its own way to turn a shot aside.
+**Avenge.** Hold to guard: she turns to the nearest threat, melee does 80% less damage, and shots do none at all. Within 0.25 s of the press it is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a big enemy is open to 2x damage. It also breaks out of a held charge. **Counter:** an attack within 0.9 s of a block or a parry is that weapon's own counter (`CO`), aimed at whoever struck. Every weapon has its own block, and its own way to turn a shot aside.
 
 **Antagonize.** Targets the locked or nearest enemy: 1.3x speed, 1.5x damage, no fear, attacks more often. Abusing an antagonized enemy gives double Rage.
 
-**Abuse.** Works on a **broken** enemy (20% health or less, shown by a stagger and a purple outline). A normal hit still kills a broken enemy but gives no Rage. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 3 per weapon, 21 in total, never the same one twice in a row. Alexis is invincible during it. Pools are plain lists, so adding one means adding a clip and a line of data.
+**Abuse.** Works on a **broken** enemy (20% health or less, shown by a stagger and a purple outline). A normal hit still kills a broken enemy but gives no Rage. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 3 per weapon, 21 in total, never the same one twice in a row. Alexis is invincible during it. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
 
 **Anthem.** Charges from damage dealt (1,500 fills it). When full, she can play any fraymotif.
 
@@ -75,10 +78,10 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 
 | Weapon | Purpose | How it attacks |
 |---|---|---|
-| Whip | Controls one enemy at long range | Clicks. Lashes pressed on the beat hit harder; hooks pull it in or boot it away |
+| Whip | Controls one enemy at long range | Clicks. Lashes pressed on the beat hit harder; hooks pull it in, drag it about, take its weapon or boot it away |
 | Polearm | Crowds | Clicks. Wide sweeps through everyone in reach |
 | Dual knife | Close and fast | Clicks, the fastest. Sticks to one target |
-| Axe | Strong and solid | Clicks, slow. Long hit-stop, breaks blocks |
+| Axe | Strong and solid | Clicks, as quick as the polearm. The biggest clicked hits, breaks blocks |
 | Ball and chain | One huge blow | Only by holding: swing it round, let go. A tap does nothing |
 | Bow | Precise | Hold to draw, let go to shoot. Weak spots take 3x |
 | RPG | Large targets | Hold to aim, let go to fire. Rockets wander off course. The blast hurts one and knocks the others down |
@@ -110,26 +113,26 @@ Shared flow: music starts, the countdown runs, a condition is tracked on screen,
 
 One sword, 100 health. Six attacks (`slash, thrust, combo, spin, leap, feint`), each with its own wind-up to read. At most 2 attack at once; the rest take places around her, and one tries to get behind.
 
-States: `idle, advance, circle, windup, strike, recover, flinch, launched, dazed, enraged, scared, flee, regroup, rally, broken, abused, dead`.
+States: `idle, advance, circle, windup, strike, recover, flinch, launched, dazed, enraged, scared, flee, regroup, rally, act, towed, disarmed, broken, abused, dead`.
 
-Halo grunt behavior comes from **morale** (0 to 100):
-- Drops when an ally dies nearby, more for an Abuse, and when the pawn is hurt or alone.
-- Rises near allies and over time.
-- Below 30: panics, flees, and heads for other pawns.
-- When 3 or more regroup, or morale passes 60, one rallies and they attack together.
-- Antagonized pawns ignore morale.
+**Fear:** pawns hold their nerve until a leader dies near them: a rook, a bishop or a **lead pawn** (crown, more health, gives orders). Then some of the squad panic, flee, regroup and come back together. Antagonized pawns are never scared. The rules are in `sim/squad.js`.
+
+**Quirks** (`data/quirks.js`): every pawn is one of six characters (show-off, lazy, hothead, dancer, polite, clumsy) with a costume, an idle act, small habits, and its own way to watch an Abuse. Rooks and bishops have a few acts too.
+
+**Without a weapon** (the whip takes it, `sim/enemies/disarmed.js`): it stares at its hands, runs after the weapon and picks it up.
+
 - Pawns cannot reach her on walls or ceilings: they scatter, take cover and regroup.
 
-Demo waves start with 3, 5 and 8 sword pawns, then mix in the enemies below: shield pawns (wave 4), ranged pawns (5), a rook (6), a bishop (7) and all of them (8). The list is `data/waves.js`. No more than 12 are active at once. In the comic page the fight waits for a click (`#start-btn`).
+Demo waves start with sword pawns and, from wave 2, a lead pawn, then mix in the enemies below: shield pawns (wave 4), ranged pawns (5), a rook (6), a bishop (7) and all of them (8). The list is `data/waves.js`. No more than 12 are active at once. In the comic page the fight waits for a click (`#start-btn`).
 
 ### Other enemies (after the pawn feels right; stick figures too)
 
 | Enemy | Health | Behavior | Countering it | Enraged (antagonized) |
 |---|---|---|---|---|
-| Ranged pawn | 70 | Blaster, 8 damage. Keeps 10-16 m away, repositions, panics like a pawn. Can shoot her on walls and ceilings | A parry sends the shot back | Closes in and fires faster |
+| Ranged pawn | 70 | Blaster, 8 damage. Keeps 10-16 m away, repositions, can be scared like a pawn. Can shoot her on walls and ceilings | A parry sends the shot back | Closes in and fires faster |
 | Shield pawn | 100 | Sword pawn that blocks from the front. Shield breaks after 6 hits (a heavy counts as 2, ball and chain 3) | A parry gets around the shield: instant Abuse | Charges behind the shield |
 | Rook | 400 | Large and slow. Slams, sweeps, stomps, a backhand and a charge. No panic, no flinch from lights | A parry staggers it and opens a 2x counter | Loses its slowness: runs and chains slams |
-| Bishop | 120 | A little smaller than the rook. Walks in the backfield, blinks away, and now and then flies circles over her head. Buffs allies (damage, morale), weakens her (slow, less damage), fires spell bolts | A parry sends the bolt back | Stops buffing and spams shots |
+| Bishop | 120 | A little smaller than the rook. Walks in the backfield, blinks away, and now and then flies circles over her head. Buffs allies (damage), weakens her (slow, less damage), fires spell bolts | A parry sends the bolt back | Stops buffing and spams shots |
 
 Only the sword pawn and shield pawn give an instant Abuse from a parry. All of them can be Abused when broken.
 

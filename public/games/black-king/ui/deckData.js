@@ -27,7 +27,7 @@ export const PURPOSE = {
   rpg: 'Loud and wild. Rockets veer off at random; the blast hurts the nearest enemy and only knocks down the rest.',
   bow: 'Precise arrows at one small target. Draw fully for big hits, and an undrawn arrow never flies.',
   ballAndChain: 'Works only by charging. Spin the ball, release to throw it, and let the momentum carry into the next.',
-  axe: 'Slow, strong and solid, on one enemy. Few inputs and big hits; waiting makes the last chop bigger.'
+  axe: 'Strong and solid, on one enemy. Few inputs and big hits; waiting makes the last chop bigger.'
 };
 
 // Speed cut-offs for the first light attack's length, in seconds.
