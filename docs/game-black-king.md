@@ -49,6 +49,7 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s. Bow and 
 - **Gravity button near a wall or ceiling:** that surface becomes her "down", and she can walk and fight on it. Pressed again, normal gravity returns.
 - Surfaces are flat, in the six axis directions. The camera eases to her new up over 0.35 s.
 - Normal momentum, knockback and falling apply otherwise.
+- The demo arena is closed: its walls and ceiling are solid. Open edges come with the real map.
 - Falling off the arena returns her to the last safe ground with fall damage.
 
 ## 4. Strife options
