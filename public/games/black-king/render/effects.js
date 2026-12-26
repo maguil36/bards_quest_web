@@ -8,18 +8,35 @@ import { orientQuat } from './trails.js';
 
 const PURPLE = 0xb35cff, GOLD = 0xffd34d, RED = 0xff4a4a, GREEN = 0x7dff9a, CYAN = 0x7de8ff, WHITE = 0xffffff;
 
+let dotTex = null;
+// A round dot with a soft rim, shared by every particle set.
+function dotTexture() {
+  if (dotTex) return dotTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.7, 'rgba(255,255,255,1)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  dotTex = new THREE.CanvasTexture(c);
+  return dotTex;
+}
+
 function particleSet(capacity, { additive, size, gravity, drag }) {
   const pos = new Float32Array(capacity * 3);
-  const col = new Float32Array(capacity * 3);
+  const col = new Float32Array(capacity * 4); // rgb and alpha
   const base = new Float32Array(capacity * 3);
   const vel = new Float32Array(capacity * 3);
   const life = new Float32Array(capacity);
   const maxLife = new Float32Array(capacity);
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
   const mat = new THREE.PointsMaterial({
-    size, vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true,
+    size, map: dotTexture(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
   });
   const points = new THREE.Points(geo, mat);
@@ -49,8 +66,8 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
       pos[i * 3] += vel[i * 3] * dt;
       pos[i * 3 + 1] += vel[i * 3 + 1] * dt;
       pos[i * 3 + 2] += vel[i * 3 + 2] * dt;
-      col[i * 3] = base[i * 3] * k; col[i * 3 + 1] = base[i * 3 + 1] * k; col[i * 3 + 2] = base[i * 3 + 2] * k;
-      if (life[i] <= 0) { pos[i * 3 + 1] = -1e4; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0; }
+      col[i * 4] = base[i * 3]; col[i * 4 + 1] = base[i * 3 + 1]; col[i * 4 + 2] = base[i * 3 + 2]; col[i * 4 + 3] = k;
+      if (life[i] <= 0) { pos[i * 3 + 1] = -1e4; col[i * 4 + 3] = 0; }
     }
     if (any) {
       geo.attributes.position.needsUpdate = true;
@@ -59,7 +76,7 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
   }
   function reset() {
     life.fill(0);
-    for (let i = 0; i < capacity; i++) { pos[i * 3 + 1] = -1e4; col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 0; }
+    for (let i = 0; i < capacity; i++) { pos[i * 3 + 1] = -1e4; col[i * 4 + 3] = 0; }
     geo.attributes.position.needsUpdate = true;
     geo.attributes.color.needsUpdate = true;
   }
@@ -71,7 +88,7 @@ function burstAt(list, x, y, z, hex, radius) {
 }
 
 export function createEffects(scene, camera, { numbers = false, domLayer = null } = {}) {
-  const sparks = particleSet(EFFECTS.sparkCapacity, { additive: true, size: 0.22, gravity: 9, drag: 1.5 });
+  const sparks = particleSet(EFFECTS.sparkCapacity, { additive: false, size: 0.2, gravity: 9, drag: 1.5 });
   const dust = particleSet(EFFECTS.dustCapacity, { additive: false, size: 0.55, gravity: -0.6, drag: 2.2 });
   scene.add(sparks.points, dust.points);
 
@@ -177,6 +194,12 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     return playerPos(world);
   }
 
+  // Chest height above an event's position, along her up (events carry the feet position).
+  function chest(e, world) {
+    const p = at(e, world), up = world.player.up;
+    return { x: p.x + up.x * 0.95, y: p.y + up.y * 0.95, z: p.z + up.z * 0.95 };
+  }
+
   // Debug hitboxes: the current attack's reach and arc, and every actor's radius. One LineSegments, updated in place.
   const HB_MAX = 2048;
   const hbPos = new Float32Array(HB_MAX * 3);
@@ -213,7 +236,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     const p = world.player;
     if (p.attack) {
       const w = WEAPONS[p.attack.weapon || p.weapon];
-      const m = w && w.moves && w.moves[p.attack.move];
+      const m = w && w.moves && w.moves[p.attack.key];
       if (m) {
         const q = orientQuat(hbQ, p.up, p.facing) ? hbQ : null;
         if (q) {
@@ -243,7 +266,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       for (const e of events) {
         switch (e.type) {
           case 'hit': {
-            const pos = at(e, world);
+            const pos = chest(e, world);
             const hex = (WEAPON_VISUALS[e.weapon] || {}).color || WHITE;
             const n = e.heavy ? 14 : 8;
             for (let i = 0; i < n; i++) {
@@ -259,7 +282,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
             break;
           }
           case 'parry': {
-            const pos = at(e, world);
+            const pos = chest(e, world);
             ring(pos, GOLD, 2.2, 0.28);
             for (let i = 0; i < 18; i++) sparks.emit(pos.x, pos.y, pos.z, (Math.random() - 0.5) * 9, Math.random() * 7, (Math.random() - 0.5) * 9, 0.35, GOLD);
             break;

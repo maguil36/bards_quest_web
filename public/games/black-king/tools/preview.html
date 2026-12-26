@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Black King: animation preview</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #1d2432; font: 13px system-ui, sans-serif; color: #e8ecf4; overflow: hidden; }
+  #view { position: fixed; inset: 0; }
+  #panel { position: fixed; top: 10px; left: 10px; width: 270px; background: rgba(14,18,28,0.9); padding: 12px;
+    border-radius: 8px; display: grid; gap: 8px; }
+  #panel h1 { font-size: 15px; margin: 0; }
+  label { display: grid; gap: 3px; }
+  select, input[type=range] { width: 100%; }
+  select { background: #222b3d; color: #e8ecf4; border: 1px solid #3a4660; padding: 4px; border-radius: 4px; }
+  .row { display: flex; gap: 6px; align-items: center; }
+  button { background: #2c3a56; color: #e8ecf4; border: 1px solid #44557a; padding: 5px 9px; border-radius: 4px; cursor: pointer; }
+  button:hover { background: #36496c; }
+  #info { font-variant-numeric: tabular-nums; color: #aab6cc; }
+  #hint { position: fixed; bottom: 8px; left: 10px; color: #8a97b0; font-size: 12px; }
+</style>
+</head>
+<body>
+<div id="view"></div>
+<div id="panel">
+  <h1>Animation preview</h1>
+  <label>Clip
+    <select id="clip"></select>
+  </label>
+  <label>Weapon (Alexis, non-attack clips)
+    <select id="weapon">
+      <option value="">none</option>
+      <option value="whip">whip</option>
+      <option value="axe">axe</option>
+      <option value="polearm">polearm</option>
+      <option value="dualKnife">dual knife</option>
+      <option value="rpg">rpg</option>
+      <option value="bow">bow</option>
+      <option value="ballAndChain">ball and chain</option>
+    </select>
+  </label>
+  <div class="row">
+    <button id="play">Play</button>
+    <button id="pause">Pause</button>
+    <label class="row" style="gap:4px"><input type="checkbox" id="loop"> loop</label>
+  </div>
+  <label>Scrub <input type="range" id="scrub" min="0" max="1000" value="0"></label>
+  <label>Speed <input type="range" id="speed" min="0.1" max="2" step="0.05" value="1"></label>
+  <div class="row">
+    <button id="export">Export rig .glb</button>
+  </div>
+  <div id="info"></div>
+</div>
+<div id="hint">Drag to orbit, wheel to zoom. Left and right arrows step the clip. ?clip=name&amp;t=0.35 opens a fixed pose.</div>
+<script type="module" src="./preview.js"></script>
+</body>
+</html>

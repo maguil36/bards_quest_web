@@ -120,10 +120,11 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.mats.push(mat);
       addOutline(vis, m);
     }
+    // The animator reads the rest pose in world space, so make it before the rig joins the turned actor root.
+    vis.animator = makeAnimator ? makeAnimator(rig) : null;
     vis.root.add(obj);
     vis.body = obj;
     vis.rig = rig;
-    vis.animator = makeAnimator ? makeAnimator(rig) : null;
     vis.clip = null;
   }
 
@@ -162,13 +163,13 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     list.push(vis);
   }
 
-  function setOverride(vis, name, duration) {
+  function setOverride(vis, name, duration, phases) {
     const clip = clips[name];
     if (!clip || !vis.animator) { vis.overrideName = null; return; }
     vis.overrideName = name;
     vis.overrideUntil = worldTime + Math.max(0.05, duration || clip.duration || 0.3);
     vis.clip = name;
-    vis.animator.play(clip, { duration: duration || undefined, fade: 0.08 });
+    vis.animator.play(clip, { duration: duration || undefined, phases, fade: phases ? Math.min(0.08, phases[0] * 0.5) : 0.08 });
   }
 
   function clearOverride(vis) { vis.overrideName = null; }
@@ -184,7 +185,14 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
   function handleEvent(e, world) {
     const player = live.get('player');
     switch (e.type) {
-      case 'swing': if (player) setOverride(player, e.clip, e.duration); break;
+      case 'swing': {
+        // Damage and hit-stop land on the first active step, so the blade must be through its arc by then:
+        // the clip's contact part plays over the last quarter of the start-up.
+        const at = world.player.attack;
+        const lead = at ? at.startup * 0.28 : 0;
+        if (player) setOverride(player, e.clip, e.duration, at ? [at.startup - lead, lead + 0.02, at.active + at.recovery - 0.02] : undefined);
+        break;
+      }
       case 'abuseStart': {
         const pair = clips[e.clip];
         if (player && pair) playPair(player, pair.attacker, e.duration);
