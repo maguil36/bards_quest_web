@@ -22,8 +22,7 @@ test('walking on the floor reaches runSpeed', () => {
 
 test('block walks at 35 percent speed', () => {
   const w = fresh();
-  setState(w.player, 'block');
-  run(w, 1.5, { move: { x: 0, y: 1 } });
+  run(w, 1.5, { move: { x: 0, y: 1 }, held: { avenge: true } });
   near(speedXZ(w.player), 7.5 * 0.35, 0.05, 'block speed');
 });
 

@@ -1,1 +1,72 @@
-export function applyScenario() {}
+// scenarios.js: named starting situations for tests, the debug panel and ?scene=<name>.
+// applyScenario(world, name) sets up the world in place. Unknown names throw an Error that lists them all.
+import { TUNING } from '../data/tuning.js';
+import { WEAPON_ORDER } from '../data/weapons.js';
+import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP } from '../data/waves.js';
+import { spawnEnemy } from './enemies/index.js';
+import { startWave } from './waves.js';
+import { v } from './vec.js';
+
+// Pawns on a ring around the player's floor position, all facing her.
+function ring(world, count, dist) {
+  const out = [];
+  const p = world.player.pos;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    out.push(spawnEnemy(world, 'pawn', v(p.x + Math.cos(a) * dist, 0, p.z + Math.sin(a) * dist)));
+  }
+  return out;
+}
+
+const plain = (description, setup) => ({ description, setup });
+
+export const SCENARIOS = {
+  demo: plain('All five pawn waves in order, then gameWon.', (w) => startWave(w, 1)),
+  sandbox: plain('One pawn six metres in front of her. No waves.', (w) => { spawnEnemy(w, 'pawn', v(0, 0, -SCENARIO_GROUP.distance)); }),
+  empty: plain('Empty arena. Nothing spawns.', () => {}),
+  gravity: plain('She starts 6 m up in an empty arena, to test falling and landing.', (w) => { w.player.pos = v(0, 6, 0); }),
+  parry: plain('One pawn two metres away that winds up at once.', (w) => {
+    const e = spawnEnemy(w, 'pawn', v(0, 0, -2.4));
+    e.state = 'advance';
+    e.hasToken = true;
+  }),
+  'pawn-panic': plain('Six pawns with low morale. They panic at once.', (w) => {
+    for (const e of ring(w, SCENARIO_GROUP.panic, SCENARIO_GROUP.distance + 3)) e.morale = 20;
+  }),
+  'rage-full': plain('Rage bar full, three pawns to fight.', (w) => {
+    w.player.rage = TUNING.rage.max;
+    ring(w, SCENARIO_GROUP.rage, 8);
+  }),
+  'anthem-full': plain('Anthem full, three pawns to fight.', (w) => {
+    w.player.anthem = 100;
+    ring(w, SCENARIO_GROUP.rage, 8);
+  })
+};
+
+for (let n = 1; n <= 5; n++) {
+  SCENARIOS[`wave-${n}`] = plain(`Wave ${n} only. Clearing it does not start the next wave.`, (w) => { startWave(w, n); w.wave.single = true; });
+}
+
+for (const id of WEAPON_ORDER) {
+  SCENARIOS[`weapon-${id}`] = plain(`Three pawns, held weapon ${id}.`, (w) => {
+    w.player.weapon = id;
+    ring(w, SCENARIO_GROUP.weapon, SCENARIO_GROUP.distance);
+  });
+  for (let n = 1; n <= SCENARIO_ABUSE_CLIPS; n++) {
+    SCENARIOS[`abuse-${id}-${n}`] = plain(`One broken pawn in reach, held weapon ${id}, Abuse clip ${n} forced.`, (w) => {
+      w.player.weapon = id;
+      w.debug.forceAbuse = n;
+      const e = spawnEnemy(w, 'pawn', v(0, 0, -2));
+      e.hp = e.maxHp * TUNING.abuse.brokenAt;
+      e.broken = true;
+    });
+  }
+}
+
+export function applyScenario(world, name) {
+  const s = SCENARIOS[name];
+  if (!s) {
+    throw new Error(`Unknown scenario "${name}". Scenarios: ${Object.keys(SCENARIOS).join(', ')}`);
+  }
+  s.setup(world);
+}

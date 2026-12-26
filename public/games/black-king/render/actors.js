@@ -4,7 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { toonMaterial, outlineMaterial, blobShadowTexture } from './toon.js';
 import { orientQuat } from './trails.js';
-import { ENEMY_COLORS, PLAYER_COLOR, COLORS, CLIP_NAMES } from '../data/visuals.js';
+import { ENEMY_COLORS, ENEMY_WEAPONS, PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS } from '../data/visuals.js';
 import { ENEMIES } from '../data/enemies.js';
 
 const INK = new THREE.Color(COLORS.inkOutline);
@@ -193,9 +193,11 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         break;
       }
       case 'abuseEnd': { const vic = live.get(e.enemyId); if (vic) clearOverride(vic); break; }
-      case 'windup': { const vis = live.get(e.enemyId); if (vis) setOverride(vis, CLIP_NAMES.windup, e.duration); break; }
-      case 'enemySwing': { const vis = live.get(e.enemyId); if (vis) setOverride(vis, CLIP_NAMES.strike, 0.3); break; }
+      case 'windup': { const vis = live.get(e.enemyId); if (vis) setOverride(vis, ENEMY_CLIPS.windup.clip, e.duration); break; }
       case 'playerHurt': if (player) setOverride(player, CLIP_NAMES.hurt, 0.35); break;
+      case 'jump': if (player && e.air) setOverride(player, CLIP_NAMES.airJump, 0.35); break;
+      case 'parry': if (player && world.player.state !== 'abuse') setOverride(player, CLIP_NAMES.parry, 0.3); break;
+      case 'antagonized': if (player && world.player.state === 'free') setOverride(player, CLIP_NAMES.taunt, 0.5); break;
       case 'dodge': if (player) setOverride(player, CLIP_NAMES.dodge, 0.35); break;
       case 'land': if (player && e.speed > 6) setOverride(player, CLIP_NAMES.land, 0.25); break;
       case 'enemyDied': { const vis = live.get(e.enemyId); if (vis && !vis.dying) startDying(vis); break; }
@@ -207,7 +209,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     vis.dying = 0.9;
     vis.overrideName = null;
     vis.clip = null;
-    if (vis.animator && clips[CLIP_NAMES.dead]) vis.animator.play(clips[CLIP_NAMES.dead], { fade: 0.05 });
+    const death = clips[vis.kind === 'player' ? CLIP_NAMES.dead : ENEMY_CLIPS.dead.clip];
+    if (vis.animator && death) vis.animator.play(death, { duration: 0.6, fade: 0.05 });
   }
 
   // Called once after every sim step, with that step's events.
@@ -266,14 +269,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       if (!ent.grounded) return dotUp(ent) > 0 ? CLIP_NAMES.jump : CLIP_NAMES.fall;
       return horizSpeed(ent) > 0.6 ? CLIP_NAMES.run : CLIP_NAMES.idle;
     }
-    switch (ent.state) {
-      case 'windup': return CLIP_NAMES.windup;
-      case 'strike': return CLIP_NAMES.strike;
-      case 'broken': case 'abused': return CLIP_NAMES.broken;
-      case 'flinch': case 'launched': case 'scared': return CLIP_NAMES.hurt;
-      case 'dead': return CLIP_NAMES.dead;
-      default: return horizSpeed(ent) > 0.5 ? CLIP_NAMES.run : CLIP_NAMES.idle;
-    }
+    const entry = ENEMY_CLIPS[ent.state] || ENEMY_CLIPS.idle;
+    return entry.move && horizSpeed(ent) > 0.5 ? entry.move : entry.clip;
   }
 
   function dotUp(ent) { return ent.vel.x * ent.up.x + ent.vel.y * ent.up.y + ent.vel.z * ent.up.z; }
@@ -343,8 +340,11 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         if (clip && vis.animator) vis.animator.play(clip, { fade: 0.12 });
       }
     }
+    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : ENEMY_WEAPONS[vis.type] || null);
     if (vis.animator && vis.animator.update) {
-      vis.animator.update(vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt);
+      const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
+      vis.animator.update(poseDt);
+      if (vis.rig.update) vis.rig.update(poseDt); // the whip's rope
     }
     updateTints(vis, ent, now);
   }

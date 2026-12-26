@@ -27,17 +27,18 @@ export function createPlayer() {
     kind: 'player', id: 0, pos: v(), vel: v(), up: v(0, 1, 0), facing: v(0, 0, -1), hp: TUNING.player.hp, maxHp: TUNING.player.hp,
     grounded: true, safePos: v(), state: 'free', stateTime: 0, weapon: 'whip', attack: null, buffer: null, lockId: null,
     invuln: 0, blocking: false, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0, anthem: 0, flying: false,
-    abuse: null, lastAbuse: {}, softLand: 0
+    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, avengeReleasedAt: null, healed: 0
   };
 }
 
 export function createWorld({ seed = 1, scenario = 'sandbox' } = {}) {
   const world = {
-    time: 0, tick: 0, seed, rng: createRng(seed), nextId: 1, player: createPlayer(), enemies: [], projectiles: [],
+    time: 0, tick: 0, seed, rng: createRng(seed), nextId: 1, player: createPlayer(), enemies: [], projectiles: [], startEvents: [],
     motif: null, wave: null, hitstop: 0, timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
     debug: { god: false, freezeAI: false }, scenario
   };
   applyScenario(world, scenario);
+  world.startEvents = world.events.splice(0);
   return world;
 }
 
@@ -48,6 +49,8 @@ export function emit(world, type, data = {}) {
 // One fixed step. The caller reads world.events afterwards; the next step clears them.
 export function step(world, input) {
   world.events.length = 0;
+  // The scenario's own events (the first waveStart) are delivered with the first step.
+  if (world.startEvents.length) world.events.push(...world.startEvents.splice(0));
   world.tick++;
   if (world.hitstop > 0) {
     // Buttons pressed during hit-stop must not be lost.

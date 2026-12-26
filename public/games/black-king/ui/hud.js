@@ -23,6 +23,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 // The enemy the player can Abuse right now: broken, alive, and within reach. Nearest first. Or null.
 export function abuseTarget(world) {
   const p = world.player;
+  if (p.state === 'abuse' || p.state === 'dead') return null;
   let best = null, bestD = Infinity;
   for (const e of world.enemies || []) {
     if (!isAlive(e) || !e.broken) continue;

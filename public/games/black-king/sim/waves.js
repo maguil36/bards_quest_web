@@ -1,1 +1,99 @@
-export function updateWaves() {}
+// waves.js: the demo's pawn waves. A wave spawns in a ring around her, is cleared, then a break, then the next.
+// After her death the current wave restarts with full health. After the last wave: gameWon.
+import { WAVES, WAVE_TIMING } from '../data/waves.js';
+import { TUNING } from '../data/tuning.js';
+import { spawnEnemy } from './enemies/index.js';
+import { setState } from './player.js';
+import { v, copy } from './vec.js';
+
+// world.wave = { n, active, queue, breakTime, restartIn, spawnTimer, won }. n is the wave being fought (or just cleared).
+export function startWave(world, n) {
+  if (!Number.isInteger(n) || n < 1 || n > WAVES.length) throw new Error(`No wave ${n}. Waves: 1-${WAVES.length}`);
+  const queue = [];
+  for (const group of WAVES[n - 1]) for (let i = 0; i < group.count; i++) queue.push(group.type);
+  world.wave = { n, active: true, queue, breakTime: 0, restartIn: 0, spawnTimer: 0, won: false };
+  world.events.push({ type: 'waveStart', time: world.time, n });
+}
+
+// Clears the field, refills her health and starts the current wave again.
+export function restartWave(world) {
+  const w = world.wave;
+  if (!w) return;
+  world.enemies.length = 0;
+  world.projectiles.length = 0;
+  const p = world.player;
+  p.hp = p.maxHp;
+  setState(p, 'free');
+  p.pos = copy(v(), p.safePos);
+  p.vel = v();
+  p.up = v(0, 1, 0);
+  p.attack = null;
+  p.buffer = null;
+  p.abuse = null;
+  p.invuln = 0;
+  p.blocking = false;
+  startWave(world, w.n);
+  world.wave.single = w.single;
+}
+
+export function updateWaves(world, dt) {
+  const w = world.wave;
+  if (!w || w.won) return;
+  const p = world.player;
+  const died = p.state === 'dead' || world.events.some((e) => e.type === 'playerDied');
+
+  if (w.restartIn > 0) {
+    w.restartIn -= dt;
+    if (w.restartIn <= 0) restartWave(world);
+    return;
+  }
+  if (died) { w.restartIn = WAVE_TIMING.restartDelay; return; }
+
+  if (w.breakTime > 0) {
+    w.breakTime -= dt;
+    if (w.breakTime <= 0) startWave(world, w.n + 1);
+    return;
+  }
+
+  w.spawnTimer -= dt;
+  const alive = countAlive(world);
+  if (w.queue.length && w.spawnTimer <= 0 && alive < WAVE_TIMING.maxActive) {
+    spawnEnemy(world, w.queue.shift(), ringPoint(world));
+    w.spawnTimer = WAVE_TIMING.spawnGap;
+  }
+  if (w.active && w.queue.length === 0 && alive === 0) clearWave(world, w);
+}
+
+function clearWave(world, w) {
+  w.active = false;
+  world.events.push({ type: 'waveClear', time: world.time, n: w.n });
+  if (w.n >= WAVES.length) {
+    w.won = true;
+    world.events.push({ type: 'gameWon', time: world.time });
+  } else if (!w.single) {
+    w.breakTime = WAVE_TIMING.breakTime;
+  }
+}
+
+function countAlive(world) {
+  let n = 0;
+  for (const e of world.enemies) if (e.state !== 'dead') n++;
+  return n;
+}
+
+// A random floor point at a distance from her between spawnMin and spawnMax, inside the arena.
+function ringPoint(world) {
+  const p = world.player.pos, r = world.rng;
+  const T = WAVE_TIMING;
+  const lim = TUNING.arena.half - 2;
+  for (let i = 0; i < 16; i++) {
+    const a = r.range(0, Math.PI * 2), d = r.range(T.spawnMin, T.spawnMax);
+    const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    if (Math.abs(x) <= lim && Math.abs(z) <= lim) return v(x, 0, z);
+  }
+  // Fallback when she is against the edge: spawn toward the arena centre.
+  let dx = -p.x, dz = -p.z;
+  const l = Math.hypot(dx, dz);
+  if (l < 1e-6) { dx = 0; dz = 1; } else { dx /= l; dz /= l; }
+  return v(Math.max(-lim, Math.min(lim, p.x + dx * T.spawnMin)), 0, Math.max(-lim, Math.min(lim, p.z + dz * T.spawnMin)));
+}

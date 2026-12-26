@@ -82,7 +82,7 @@ export function createDebug(game) {
   body.append(row('Player',
     btn('Rage 100', () => withWorld((w) => { w.player.rage = TUNING.rage.max; })),
     btn('Rage 0', () => withWorld((w) => { w.player.rage = 0; })),
-    btn('Anthem full', () => withWorld((w) => { w.player.anthem = TUNING.anthem.full; })),
+    btn('Anthem full', () => withWorld((w) => { w.player.anthem = 100; })),
     btn('Heal full', () => withWorld((w) => { w.player.hp = w.player.maxHp; }))
   ));
 

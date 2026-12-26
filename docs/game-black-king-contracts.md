@@ -14,7 +14,8 @@ Read `docs/game-black-king.md` (the spec) first. This file fixes the interfaces 
 Step order: motifs, rage, avenge, abuse, combat, player, squad, enemies, projectiles, waves. `world.hitstop` freezes everything. Enemies and projectiles get `dt * enemyTimeScale`.
 
 Player `state`: `free | attack | block | dodge | abuse | hurt | dead`. `stateTime` is seconds in the state; use `setState(p, state)` from `sim/player.js`.
-Player `attack`: `{ weapon, move, time, phase: 'startup'|'active'|'recovery', hitIds: [] }`, times already scaled by attack speed.
+Player `anthem` runs 0 to 100, not in damage points. Fraymotif ids are kebab-case: `fury-fugue tempest-tonic vengeful-vibrato raucous-ritardando discordant-crescendo`.
+Player `attack`: `{ weapon, key, def, time, phase: 'startup'|'active'|'recovery', hitIds: [] }`, times already scaled by attack speed.
 Enemy: `{ kind: 'enemy', id, type, pos, vel, up, facing, hp, maxHp, state, stateTime, grounded, morale, antagonized, broken, cooldown, hasToken, shield, targetId }`. States are listed in spec section 8.
 
 ## Input (one object per step)
@@ -40,7 +41,7 @@ Hit test: an enemy is hit when it is within `reach` + its radius of the player a
 Damage dealt = move damage x rage factor. It charges `player.anthem` (`100 * damage / TUNING.anthem.full`). `damageEnemy` clamps nothing: a broken enemy dies to a normal hit.
 
 ## Events
-`swing {weapon, move, clip, duration}` · `hit {enemyId, amount, pos, weapon, heavy, hitstop}` · `enemyDied {enemyId, abused, pos}` · `enemyBroken {enemyId}` · `playerHurt {amount}` · `blocked {pos}` · `parry {enemyId, pos}` · `dodge {perfect}` · `abuseStart {enemyId, clip, duration}` · `abuseHit {enemyId, pos}` · `abuseEnd {enemyId}` · `weaponSwap {from, to}` · `jump {air}` · `land {speed, soft}` · `surface {up}` · `fallCancel` · `antagonized {enemyId}` · `scared {enemyId}` · `rally {enemyId}` · `windup {enemyId, duration}` · `enemySwing {enemyId}` · `invincible {on}` · `heal {amount}` · `rageFull` · `anthemFull` · `motifStart/motifArmed/motifEnding/motifEnd {id}` · `shot {type, pos}` · `explosion {pos, radius}` · `waveStart/waveClear {n}` · `playerDied` · `gameWon`
+`swing {weapon, move, clip, duration}` · `hit {enemyId, amount, pos, weapon, heavy, hitstop}` · `enemyDied {enemyId, abused, pos}` · `enemyBroken {enemyId}` · `playerHurt {amount}` · `blocked {pos}` · `parry {enemyId, pos}` · `dodge {perfect}` · `abuseStart {enemyId, clip, duration}` · `abuseHit {enemyId, pos}` · `abuseEnd {enemyId}` · `weaponSwap {from, to}` · `jump {air}` · `land {speed, soft}` · `surface {up}` · `fallCancel` · `antagonized {enemyId}` · `scared {enemyId}` · `rally {enemyId}` · `windup {enemyId, duration}` · `enemySwing {enemyId}` · `invincible {on}` · `heal {amount}` · `rageFull` · `anthemFull` · `motifStart/motifArmed/motifEnding/motifEnd {id}` · `shot {shotType, pos}` · `explosion {pos, radius}` · `waveStart/waveClear {n}` · `playerDied` · `gameWon`
 
 ## Animation
 - `render/rig.js`: `createStickFigure({ color, scale, height })` -> `{ root, bones, setColor }`, `loadCharacter(name)` (uses `models/<name>.glb` if present, else the stick figure), `exportRig(name)`.

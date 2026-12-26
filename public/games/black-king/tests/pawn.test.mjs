@@ -1,0 +1,340 @@
+// pawn.test.mjs: the pawn brain, morale, tokens, stun states and separation (spec section 8).
+import { test, eq, ok, near, run } from './kit.mjs';
+import { createWorld } from '../sim/world.js';
+import { spawnEnemy } from '../sim/enemies/index.js';
+import { updateSquad, noteDeath } from '../sim/squad.js';
+import { v } from '../sim/vec.js';
+import { damageEnemy } from '../sim/combat.js';
+import { ENEMIES } from '../data/enemies.js';
+
+const D = ENEMIES.pawn;
+const fresh = () => createWorld({ seed: 11, scenario: 'empty' });
+const ringOf = (w, n, dist) => {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    out.push(spawnEnemy(w, 'pawn', v(Math.cos(a) * dist, 0, Math.sin(a) * dist)));
+  }
+  return out;
+};
+const dxz = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
+const isAttack = (s) => s === 'windup' || s === 'strike' || s === 'recover';
+
+test('spawnEnemy fills the whole enemy shape', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(5, 0, 0));
+  eq(e.kind, 'enemy'); eq(e.type, 'pawn'); eq(e.hp, D.hp); eq(e.maxHp, D.hp);
+  eq(e.state, 'idle'); eq(e.morale, D.morale.start); eq(e.antagonized, false); eq(e.broken, false);
+  eq(e.hasToken, false); eq(e.wantsToken, false); eq(e.radius, D.radius); eq(e.height, D.height);
+  ok(e.pos !== w.player.pos && e.pos.x === 5, 'pos is copied');
+  near(e.up.y, 1, 1e-9); near(Math.hypot(e.facing.x, e.facing.z), 1, 1e-6, 'facing is a unit vector');
+  ok(e.ai.trait >= 0.9 && e.ai.trait <= 1.1, 'trait in range');
+  eq(w.enemies.length, 1);
+});
+
+test('spawning an unknown type throws and lists the types', () => {
+  let msg = '';
+  try { spawnEnemy(fresh(), 'dragon', v()); } catch (err) { msg = err.message; }
+  ok(msg.includes('dragon') && msg.includes('pawn'), msg);
+});
+
+test('a group attacks and at most 2 hold a token or strike at once', () => {
+  const w = fresh();
+  ringOf(w, 8, 9);
+  let maxTokens = 0, maxAttacking = 0, swings = 0;
+  run(w, 30, (i, world) => {
+    let t = 0, a = 0;
+    for (const e of world.enemies) { if (e.hasToken) t++; if (e.state === 'windup' || e.state === 'strike') a++; }
+    maxTokens = Math.max(maxTokens, t); maxAttacking = Math.max(maxAttacking, a);
+    return {};
+  });
+  ok(maxTokens <= 2, `tokens held at once: ${maxTokens}`);
+  ok(maxAttacking <= 2, `attacking at once: ${maxAttacking}`);
+  ok(maxAttacking >= 1, 'someone attacked');
+});
+
+test('every swing is preceded by a 0.5 s windup telegraph', () => {
+  const w = fresh();
+  ringOf(w, 4, 8);
+  const events = run(w, 20);
+  const lastWindup = {};
+  let checked = 0;
+  for (const ev of events) {
+    if (ev.type === 'windup') { lastWindup[ev.enemyId] = ev.time; eq(ev.duration, D.windup, 'duration'); }
+    if (ev.type === 'enemySwing') {
+      ok(lastWindup[ev.enemyId] !== undefined, 'swing without windup');
+      const gap = ev.time - lastWindup[ev.enemyId];
+      ok(gap >= D.windup - 1e-6 && gap <= D.windup + 0.06, `telegraph length ${gap.toFixed(3)}`);
+      checked++;
+    }
+  }
+  ok(checked >= 2, `swings checked: ${checked}`);
+});
+
+test('one strike hits her once for the pawn damage', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -2.4));
+  e.state = 'advance'; e.hasToken = true;
+  const events = run(w, 1.0);
+  eq(events.filter((x) => x.type === 'enemySwing').length, 1, 'swings');
+  eq(w.player.hp, 100 - D.damage, 'hp after one hit');
+});
+
+test('a kill next to a pawn costs it morale', () => {
+  const w = fresh();
+  const a = spawnEnemy(w, 'pawn', v(0, 0, -6));
+  const b = spawnEnemy(w, 'pawn', v(2, 0, -6));
+  b.morale = 70;
+  a.hp = 0;
+  run(w, 1 / 60);
+  ok(b.morale < 56, `morale after the kill: ${b.morale}`);
+  ok(b.morale > 45, `morale too low: ${b.morale}`);
+});
+
+test('a kill next to a shaky pawn can make it panic', () => {
+  const w = fresh();
+  const a = spawnEnemy(w, 'pawn', v(0, 0, -6));
+  const b = spawnEnemy(w, 'pawn', v(2, 0, -6));
+  b.morale = 40;
+  a.hp = 0;
+  const events = run(w, 0.2);
+  ok(['scared', 'flee'].includes(b.state) || events.some((x) => x.type === 'scared' && x.enemyId === b.id), `state ${b.state}`);
+});
+
+test('a scared pawn flees away from her', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -4));
+  e.morale = 10;
+  const before = dxz(e, w.player);
+  run(w, 2.0);
+  ok(dxz(e, w.player) > before + 2, `distance ${before.toFixed(2)} -> ${dxz(e, w.player).toFixed(2)}`);
+});
+
+test('fleeing pawns regroup, rally and return to the fight', () => {
+  const w = fresh();
+  const [a, b] = ringOf(w, 2, 4);
+  a.morale = 10; b.morale = 10;
+  // Two pawns need about 16 s of regen (10 morale/s near each other) to pass the rally line of 60.
+  const events = run(w, 30);
+  ok(events.some((x) => x.type === 'rally'), 'a rally happened');
+  ok(!['scared', 'flee'].includes(a.state), `a still fleeing: ${a.state}`);
+});
+
+test('antagonized pawns never flee or regroup', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -6));
+  e.morale = 0;
+  e.antagonized = true;
+  const seen = new Set();
+  run(w, 10, (i, world) => { seen.add(e.state); return {}; });
+  ok(!seen.has('scared') && !seen.has('flee') && !seen.has('regroup'), `states seen: ${[...seen].join(',')}`);
+});
+
+test('antagonized pawns hit for the antagonize damage factor', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -2.4));
+  e.state = 'advance'; e.hasToken = true; e.antagonized = true;
+  run(w, 1.0);
+  eq(w.player.hp, 100 - Math.round(D.damage * 1.5), 'hp after an antagonized hit');
+});
+
+test('a lone pawn does not flee forever: it attacks after 6 s alone', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -7));
+  e.morale = 0;
+  let fleeRun = 0, longest = 0, swings = 0;
+  const events = run(w, 20, () => {
+    fleeRun = e.state === 'flee' ? fleeRun + 1 / 60 : 0;
+    longest = Math.max(longest, fleeRun);
+    return {};
+  });
+  for (const x of events) if (x.type === 'enemySwing') swings++;
+  ok(longest <= 3.2, `longest flee ${longest.toFixed(2)} s`);
+  ok(swings >= 1, `swings by a lone pawn: ${swings}`);
+});
+
+test('pawns scatter and regroup far away when she stands on a wall', () => {
+  const w = fresh();
+  const pawns = ringOf(w, 4, 6);
+  const events = run(w, 7, (i, world) => { world.player.up = v(0, 0, 1); return {}; });
+  const late = events.filter((x) => x.type === 'windup' && x.time > 2.5);
+  eq(late.length, 0, 'no new windups while she is out of reach');
+  const mean = pawns.reduce((s, p) => s + dxz(p, w.player), 0) / pawns.length;
+  ok(mean >= 14, `mean distance ${mean.toFixed(1)}`);
+});
+
+test('pawns never overlap each other or her', () => {
+  const w = fresh();
+  const pawns = ringOf(w, 6, 3);
+  let worst = Infinity;
+  run(w, 10, (i, world) => {
+    for (const p of pawns) worst = Math.min(worst, dxz(p, world.player));
+    for (let a = 0; a < pawns.length; a++) for (let b = a + 1; b < pawns.length; b++) worst = Math.min(worst, dxz(pawns[a], pawns[b]));
+    return {};
+  });
+  ok(worst >= 0.7, `closest approach ${worst.toFixed(2)} m`);
+});
+
+test('12 pawns for 60 s with a randomly moving player: no NaN, nothing leaves the arena', () => {
+  const w = fresh();
+  ringOf(w, 12, 10);
+  let seed = 99;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const half = 40;
+  run(w, 60, (i, world) => {
+    const p = world.player;
+    p.pos.x = Math.max(-30, Math.min(30, p.pos.x + (rnd() - 0.5) * 2));
+    p.pos.z = Math.max(-30, Math.min(30, p.pos.z + (rnd() - 0.5) * 2));
+    for (const e of world.enemies) {
+      ok(Number.isFinite(e.pos.x) && Number.isFinite(e.pos.y) && Number.isFinite(e.pos.z), 'pos is finite');
+      ok(Math.abs(e.pos.x) <= half && Math.abs(e.pos.z) <= half, `pawn left the arena at ${e.pos.x}, ${e.pos.z}`);
+    }
+    return {};
+  });
+});
+
+test('12 pawns for 60 s simulate in under 1 s', () => {
+  const w = fresh();
+  ringOf(w, 12, 10);
+  const t = performance.now();
+  run(w, 60);
+  const ms = performance.now() - t;
+  ok(ms < 1000, `took ${ms.toFixed(0)} ms`);
+});
+
+test('a flinch lasts 0.35 s and then the pawn gets up', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -8));
+  e.state = 'flinch';
+  run(w, 0.2);
+  eq(e.state, 'flinch', 'still flinching at 0.2 s');
+  run(w, 0.3);
+  ok(e.state !== 'flinch', `still flinching at 0.5 s: ${e.state}`);
+});
+
+test('a flinch releases the attack token', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -4));
+  e.state = 'advance'; e.hasToken = true;
+  updateSquad(w, 1 / 60);
+  ok(e.hasToken, 'token held while advancing');
+  e.state = 'flinch';
+  updateSquad(w, 1 / 60);
+  eq(e.hasToken, false, 'token released');
+});
+
+test('a launched pawn stays down 0.4 s after landing', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -8));
+  e.state = 'launched';
+  e.vel.y = 8;
+  const log = [];
+  run(w, 3, (i, world) => { log.push({ state: e.state, grounded: e.grounded }); return {}; });
+  const air = log.findIndex((x) => !x.grounded);
+  const land = log.findIndex((x, i) => i > air && x.grounded);
+  const up = log.findIndex((x, i) => i > land && x.state !== 'launched');
+  ok(air >= 0 && land > air && up > land, 'launched, airborne, landed, got up');
+  near(((up - land) / 60), 0.4, 0.03, 'time down after landing');
+});
+
+test('a broken pawn staggers in place and never attacks', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -2));
+  e.hp = 20; e.broken = true;
+  const start = { x: e.pos.x, z: e.pos.z };
+  const events = run(w, 5);
+  eq(e.state, 'broken', 'state');
+  ok(Math.hypot(e.pos.x - start.x, e.pos.z - start.z) < 0.2, 'stayed in place');
+  eq(events.filter((x) => x.type === 'enemySwing').length, 0, 'no swings');
+});
+
+test('a dead pawn is removed after 2 s', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -8));
+  e.hp = 0;
+  run(w, 1.9);
+  ok(w.enemies.includes(e), 'still there at 1.9 s');
+  run(w, 0.3);
+  ok(!w.enemies.includes(e), 'removed after 2 s');
+});
+
+test('a dead pawn counts a kill once and fires enemyDied', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -8));
+  e.hp = 0;
+  const events = run(w, 0.5);
+  eq(events.filter((x) => x.type === 'enemyDied').length, 1, 'enemyDied events');
+  eq(w.stats.kills, 1, 'kills');
+});
+
+test('frozen AI: pawns stand still and never wind up', () => {
+  const w = fresh();
+  const pawns = ringOf(w, 6, 5);
+  w.debug.freezeAI = true;
+  const start = pawns.map((p) => ({ x: p.pos.x, z: p.pos.z }));
+  const events = run(w, 5);
+  eq(events.filter((x) => x.type === 'windup' || x.type === 'enemySwing').length, 0, 'no attacks');
+  pawns.forEach((p, i) => ok(Math.hypot(p.pos.x - start[i].x, p.pos.z - start[i].z) < 1e-6, 'did not move'));
+});
+
+test('an abused pawn is left alone by the enemy rules', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -6));
+  e.state = 'abused';
+  e.vel = v(5, 0, 0);
+  const start = { x: e.pos.x, z: e.pos.z };
+  run(w, 1);
+  eq(e.pos.x, start.x, 'x unchanged'); eq(e.pos.z, start.z, 'z unchanged');
+  eq(e.state, 'abused', 'state unchanged');
+});
+
+test('an antagonized pawn may take a token past the limit by one', () => {
+  const w = fresh();
+  const [a, b, c, d] = ringOf(w, 4, 6);
+  a.state = 'advance'; a.hasToken = true;
+  b.state = 'advance'; b.hasToken = true;
+  c.state = 'circle'; c.wantsToken = true; c.antagonized = true;
+  d.state = 'circle'; d.wantsToken = true;
+  updateSquad(w, 1 / 60);
+  eq(c.hasToken, true, 'antagonized pawn got the extra token');
+  eq(d.hasToken, false, 'normal pawn did not');
+});
+
+test('a pawn that takes damage loses morale (combat applies the hurt drop)', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -9));
+  const before = e.morale;
+  damageEnemy(w, e, { amount: 5, kind: 'light', canKill: true });
+  ok(e.morale < before - 9, `morale ${before} -> ${e.morale}`);
+  eq(e.state, 'flinch', 'a light hit flinches');
+});
+
+test('a noted death drops allies inside twice the near radius, not outside', () => {
+  const w = fresh();
+  const dead = spawnEnemy(w, 'pawn', v(0, 0, -9));
+  const near1 = spawnEnemy(w, 'pawn', v(0, 0, -9 + 10));
+  const far1 = spawnEnemy(w, 'pawn', v(0, 0, -9 - 30));
+  near1.morale = 70; far1.morale = 70;
+  noteDeath(w, dead, false);
+  eq(near1.morale, 70 + D.morale.allyDied, 'near ally');
+  eq(far1.morale, 70, 'far ally');
+});
+
+test('pawns do not move in lockstep', () => {
+  const w = fresh();
+  const pawns = ringOf(w, 6, 10);
+  const radii = new Set(pawns.map((p) => p.ai.circleR.toFixed(3)));
+  const traits = new Set(pawns.map((p) => p.ai.trait.toFixed(3)));
+  ok(radii.size > 1 && traits.size > 1, 'pawns differ');
+});
+
+
+test('a kill through combat fires enemyDied once, not twice', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -3));
+  damageEnemy(w, e, { amount: 500, kind: 'light', canKill: true });
+  eq(e.state, 'dead', 'dead');
+  const events = run(w, 0.5);
+  eq(events.filter((x) => x.type === 'enemyDied').length, 0, 'no second enemyDied after the kill');
+  eq(w.stats.kills, 1, 'one kill counted');
+});

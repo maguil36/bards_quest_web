@@ -29,11 +29,14 @@ function arcGeometry(deg) {
   const key = Math.round(deg);
   if (geoCache.has(key)) return geoCache.get(key);
   const seg = 18, half = (key * Math.PI) / 360;
-  const pos = [], idx = [];
+  const pos = [], idx = [], col = [];
   for (let i = 0; i <= seg; i++) {
     const a = -half + (2 * half * i) / seg;
-    pos.push(Math.sin(a) * 0.45, 0, Math.cos(a) * 0.45);
+    pos.push(Math.sin(a) * 0.62, 0, Math.cos(a) * 0.62);
     pos.push(Math.sin(a), 0, Math.cos(a));
+    // Clear at the tail and the inner edge, solid at the leading outer edge.
+    const lead = (i / seg) ** 1.6;
+    col.push(1, 1, 1, 0, 1, 1, 1, lead);
     if (i < seg) {
       const b = i * 2;
       idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
@@ -41,6 +44,7 @@ function arcGeometry(deg) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
   g.setIndex(idx);
   geoCache.set(key, g);
   return g;
@@ -53,7 +57,7 @@ function weaponMove(weapon, move) {
 export function createTrails(scene) {
   const pool = [];
   for (let i = 0; i < EFFECTS.arcPool; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, vertexColors: true, depthWrite: false, side: THREE.DoubleSide });
     const mesh = new THREE.Mesh(arcGeometry(120), mat);
     mesh.visible = false;
     mesh.renderOrder = 5;
@@ -74,9 +78,12 @@ export function createTrails(scene) {
     slot.mesh.material.color.setHex(vis.color);
     slot.mesh.material.opacity = 0.85;
     slot.mesh.scale.set(reach, 1, reach);
-    slot.mesh.visible = true;
-    slot.t = 0;
-    slot.dur = Math.max(0.12, e.duration || 0.3);
+    slot.mesh.visible = false;
+    // The arc shows only while the weapon can connect, plus a short fade.
+    const total = move ? move.startup + move.active + move.recovery : 1;
+    const rate = (e.duration || 0.3) / total;
+    slot.t = move ? -move.startup * rate : 0;
+    slot.dur = (move ? move.active * rate : 0.1) + EFFECTS.arcFade;
     slot.radius = reach;
     slot.active = true;
     slot.age = 0;
@@ -96,6 +103,8 @@ export function createTrails(scene) {
         s.age += dt;
         if (!s.active) continue;
         s.t += dt;
+        if (s.t < 0) continue;
+        s.mesh.visible = true;
         const k = s.t / s.dur;
         if (k >= 1) {
           s.active = false;
@@ -107,7 +116,7 @@ export function createTrails(scene) {
         s.mesh.position.set(p.pos.x, p.pos.y, p.pos.z).addScaledVector(tmpU.set(up.x, up.y, up.z), 0.9);
         if (orientQuat(q, up, p.facing)) {
           // The crescent sweeps across during its life.
-          sweep.setFromAxisAngle(Y, (k - 0.5) * 0.6);
+          sweep.setFromAxisAngle(Y, (k - 0.5) * 1.2);
           s.mesh.quaternion.copy(q).multiply(sweep);
         }
         s.mesh.material.opacity = 0.85 * (1 - k * k);

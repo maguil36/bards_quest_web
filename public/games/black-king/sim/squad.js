@@ -1,1 +1,84 @@
-export function updateSquad() {}
+// squad.js: morale, attack tokens and squad rules for pawn-like enemies (any type with a `morale` entry in data/enemies.js).
+// Runs before enemies each step. Her reach state (world.squad.unreachable) is computed here too.
+import { ENEMIES, MAX_ATTACKERS } from '../data/enemies.js';
+import { PAWN_AI } from '../data/enemyAI.js';
+
+// A token is held through the whole attack. Leaving these states (flinch, flee, death...) releases it.
+const TOKEN_STATES = new Set(['advance', 'windup', 'strike', 'recover']);
+
+export function isSquadMember(e) {
+  return e.kind === 'enemy' && e.state !== 'dead' && !!ENEMIES[e.type]?.morale;
+}
+
+// Other living squad members, in arena order.
+export function livingAllies(world, e) {
+  const out = [];
+  for (const o of world.enemies) if (o !== e && isSquadMember(o)) out.push(o);
+  return out;
+}
+
+const clampMorale = (x) => Math.max(0, Math.min(100, x));
+const planar2 = (a, b) => (a.pos.x - b.pos.x) ** 2 + (a.pos.z - b.pos.z) ** 2;
+
+export function updateSquad(world, dt) {
+  const sq = world.squad || (world.squad = { unreachTime: 0, unreachable: false });
+  updateReach(world, sq, dt);
+  const list = world.enemies.filter(isSquadMember);
+  for (const e of list) updateMorale(world, e, list, dt);
+  updateTokens(world, list);
+}
+
+// She counts as out of reach when she stands on a wall or ceiling, or high in the air, for long enough.
+function updateReach(world, sq, dt) {
+  const p = world.player;
+  const off = p.up.y < PAWN_AI.unreachUp;
+  const high = p.pos.y > PAWN_AI.unreachHeight;
+  sq.unreachTime = off || high ? sq.unreachTime + dt : 0;
+  sq.unreachable = sq.unreachTime >= PAWN_AI.unreachTime;
+}
+
+function updateMorale(world, e, list, dt) {
+  const m = ENEMIES[e.type].morale;
+  const ai = e.ai;   // hurt morale is applied by combat.damageEnemy
+  const r2 = m.nearRadius * m.nearRadius;
+  let near = false;
+  for (const o of list) if (o !== e && planar2(e, o) <= r2) { near = true; break; }
+  e.morale = clampMorale(e.morale + (m.regen + (near ? m.nearAlly : PAWN_AI.aloneDrain)) * dt);
+  if (e.state === 'abused' && !ai.abuseNoted) {
+    ai.abuseNoted = true;
+    dropAround(e, list, m.allyAbused, m.nearRadius * 2);
+  }
+}
+
+// Adds `amount` (negative = a drop) to every squad member within `radius` of src, except src.
+function dropAround(src, list, amount, radius) {
+  const r2 = radius * radius;
+  for (const o of list) if (o !== src && planar2(o, src) <= r2) o.morale = clampMorale(o.morale + amount);
+}
+
+// A squad member died. Allies nearby lose morale; an Abuse kill counts as abused unless the Abuse was already noted.
+export function noteDeath(world, dead, abused = false) {
+  const m = ENEMIES[dead.type]?.morale;
+  if (!m) return;
+  const amount = abused && !dead.ai.abuseNoted ? m.allyAbused : m.allyDied;
+  dropAround(dead, world.enemies.filter(isSquadMember), amount, m.nearRadius * 2);
+}
+
+function updateTokens(world, list) {
+  for (const e of list) if (e.hasToken && !TOKEN_STATES.has(e.state)) e.hasToken = false;
+  let holders = 0;
+  for (const e of list) if (e.hasToken) holders++;
+  const p = world.player.pos;
+  const wanting = list
+    .filter((e) => e.wantsToken && !e.hasToken)
+    .sort((a, b) => ((a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2) - ((b.pos.x - p.x) ** 2 + (b.pos.z - p.z) ** 2));
+  for (const e of wanting) {
+    // An antagonized pawn may take the token past the limit by one.
+    const limit = MAX_ATTACKERS + (e.antagonized ? 1 : 0);
+    if (holders < limit) {
+      e.hasToken = true;
+      e.wantsToken = false;
+      holders++;
+    }
+  }
+}

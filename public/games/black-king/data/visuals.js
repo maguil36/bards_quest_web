@@ -19,6 +19,9 @@ export const ENEMY_COLORS = {
   bishop: 0x8f6fc4
 };
 
+// What each enemy type holds (weapon meshes in render/rig.js).
+export const ENEMY_WEAPONS = { pawn: 'pawnSword', shield: 'pawnSword' };
+
 export const PLAYER_COLOR = 0x2a2f4a;
 export const PLAYER_ACCENT = 0xffd34d;
 
@@ -51,10 +54,19 @@ export const CAMERA = {
 // Impulse per event for the camera shake (0..1, scaled by CAMERA.shakeMax).
 export const SHAKE = { heavyHit: 0.35, hit: 0.1, playerHurt: 0.3, explosion: 0.6, abuseHit: 0.4, land: 0.12, parry: 0.2 };
 
-// Clip names the actors ask the animator for. A missing clip in anims/index.js is skipped.
+// Alexis's clip names in anims/index.js.
 export const CLIP_NAMES = {
-  idle: 'idle', run: 'run', jump: 'jump', fall: 'fall', land: 'land', hurt: 'hurt', block: 'block',
-  dodge: 'dodge', dead: 'dead', windup: 'windup', strike: 'strike', broken: 'broken', rage: 'rage'
+  idle: 'idle', run: 'run', jump: 'jump', airJump: 'airJump', fall: 'fall', land: 'land', hurt: 'hurt', block: 'block',
+  parry: 'parry', dodge: 'dodge', dead: 'death', taunt: 'taunt', heal: 'heal'
+};
+
+// Enemy state -> clip. `move` replaces the state's clip while the enemy is moving.
+export const ENEMY_CLIPS = {
+  idle: { clip: 'pawn_idle', move: 'pawn_walk' }, circle: { clip: 'pawn_idle', move: 'pawn_circle' },
+  advance: { clip: 'pawn_run' }, windup: { clip: 'pawn_windup' }, strike: { clip: 'pawn_strike' },
+  recover: { clip: 'pawn_recover' }, flinch: { clip: 'pawn_flinch' }, launched: { clip: 'pawn_launched' },
+  scared: { clip: 'pawn_scaredHop' }, flee: { clip: 'pawn_flee' }, regroup: { clip: 'pawn_regroup', move: 'pawn_run' },
+  rally: { clip: 'pawn_rally' }, broken: { clip: 'pawn_broken' }, abused: { clip: 'pawn_broken' }, dead: { clip: 'pawn_death' }
 };
 
 export const BUDGET = {
@@ -62,4 +74,4 @@ export const BUDGET = {
   scaleStep: 0.05, downCooldown: 1.0, upCooldown: 2.5, sampleFrames: 30, maxSteps: 5, maxDrawCalls: 100
 };
 
-export const EFFECTS = { sparkCapacity: 320, dustCapacity: 120, ringPool: 6, burstPool: 4, arcPool: 8, damageNumberPool: 12 };
+export const EFFECTS = { sparkCapacity: 320, dustCapacity: 120, ringPool: 6, burstPool: 4, arcPool: 8, arcFade: 0.14, damageNumberPool: 12 };

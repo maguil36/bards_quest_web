@@ -1,1 +1,140 @@
-export function updateAbuse() {}
+// abuse.js: the paired finisher on a broken enemy. Picks a clip for the held weapon, plays it, then kills the enemy.
+import { v, sub, add, scale, dot, len, flat, dist } from './vec.js';
+import { TUNING } from '../data/tuning.js';
+import { ABUSES } from '../data/abuses.js';
+import { setState } from './player.js';
+import { addRage } from './rage.js';
+import { killEnemy } from './combat.js';
+
+const FACE_DIST = 1.1;       // m between her and the enemy during an abuse
+const FACING_WEIGHT = 1.5;   // how much a turned-away enemy costs when picking the best target
+
+const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
+const findEnemy = (world, id) => world.enemies.find((e) => e.id === id) || null;
+
+export function isBroken(e) {
+  return e.state !== 'dead' && e.hp > 0 && e.hp / e.maxHp <= TUNING.abuse.brokenAt;
+}
+
+const canBeAbused = (e) => isBroken(e) && e.state !== 'abused';
+
+function planeDir(vec, up) {
+  const f = flat(vec, up);
+  const l = len(f);
+  return l > 1e-6 ? scale(f, 1 / l) : null;
+}
+
+// The broken enemy to abuse: the lock if it is in range, else the nearest that she faces.
+export function findBroken(world) {
+  const p = world.player;
+  const range = TUNING.abuse.range;
+  const lock = findEnemy(world, p.lockId);
+  if (lock && canBeAbused(lock) && dist(lock.pos, p.pos) <= range) return lock;
+  const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
+  let best = null;
+  let bestScore = Infinity;
+  for (const e of world.enemies) {
+    if (!canBeAbused(e)) continue;
+    const rel = sub(e.pos, p.pos);
+    const d = len(rel);
+    if (d > range) continue;
+    const cos = d > 1e-6 ? dot(scale(rel, 1 / d), fwd) : 1;
+    const score = d + (1 - cos) * FACING_WEIGHT;
+    if (score < bestScore) { bestScore = score; best = e; }
+  }
+  return best;
+}
+
+// Starts an Abuse on an enemy. `forced` skips the broken check (a parry on a pawn uses it).
+export function startAbuse(world, enemy, { forced = false } = {}) {
+  const p = world.player;
+  if (!enemy || enemy.state === 'dead' || enemy.state === 'abused') return false;
+  if (!forced && !isBroken(enemy)) return false;
+  if (p.state === 'abuse' || p.state === 'dead') return false;
+  const pool = ABUSES[p.weapon];
+  if (!pool || !pool.length) return false;
+  const last = p.lastAbuse[p.weapon];
+  const choices = pool.length === 1 ? pool : pool.filter((c) => c.clip !== last);
+  // The abuse-<weapon>-<n> scenarios force one clip.
+  const clip = pool[world.debug.forceAbuse - 1] || world.rng.pick(choices);
+  p.lastAbuse[p.weapon] = clip.clip;
+
+  // Face to face.
+  p.attack = null;
+  p.blocking = false;
+  const toEnemy = planeDir(sub(enemy.pos, p.pos), p.up);
+  if (toEnemy) p.facing = toEnemy;
+  const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
+  enemy.pos = add(p.pos, scale(fwd, FACE_DIST));
+  enemy.vel = v();
+  enemy.facing = scale(fwd, -1);
+  enemy.state = 'abused';
+  enemy.stateTime = 0;
+  enemy.hasToken = false;
+
+  p.abuse = {
+    enemyId: enemy.id, clip: clip.clip, name: clip.name, time: 0, duration: clip.duration,
+    hits: clip.hits.map((t) => t * clip.duration)
+  };
+  p.idleTime = 0;
+  setState(p, 'abuse');
+  world.stats.abuses++;
+  emit(world, 'abuseStart', { enemyId: enemy.id, clip: clip.clip, duration: clip.duration });
+  return true;
+}
+
+// Ends an Abuse early or because the enemy is gone. No rewards.
+function abortAbuse(world, enemy) {
+  const p = world.player;
+  const id = p.abuse ? p.abuse.enemyId : null;
+  p.abuse = null;
+  if (p.state === 'abuse') setState(p, 'free');
+  if (enemy && enemy.state === 'abused') { enemy.state = 'flinch'; enemy.stateTime = 0; }
+  emit(world, 'abuseEnd', { enemyId: id });
+}
+
+function finishAbuse(world, enemy) {
+  const p = world.player;
+  const id = enemy.id;
+  const gain = TUNING.abuse.rage * (enemy.antagonized ? TUNING.abuse.antagonizedFactor : 1);
+  p.abuse = null;
+  setState(p, 'free');
+  killEnemy(world, enemy, true);
+  addRage(world, gain);
+  const before = p.hp;
+  p.hp = Math.min(p.maxHp, p.hp + TUNING.abuse.heal);
+  if (p.hp > before) emit(world, 'heal', { amount: p.hp - before });
+  p.idleTime = 0;
+  emit(world, 'abuseEnd', { enemyId: id });
+}
+
+const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && p.attack.phase !== 'startup');
+
+export function updateAbuse(world, input, dt) {
+  const p = world.player;
+  if (!p.abuse) {
+    if (p.state === 'abuse') setState(p, 'free');
+    // A buffered press starts an Abuse when she is free, and cancels any attack that is past its wind-up.
+    if (p.buffer && p.buffer.button === 'abuse' && canStart(p)) {
+      const target = findBroken(world);
+      if (target && startAbuse(world, target)) p.buffer = null;
+    }
+    return;
+  }
+  const a = p.abuse;
+  const enemy = findEnemy(world, a.enemyId);
+  if (p.state !== 'abuse' || !enemy || enemy.state === 'dead') {
+    abortAbuse(world, enemy);
+    return;
+  }
+  a.time += dt;
+  // She holds the pose; the enemy is pinned in front of her.
+  const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
+  enemy.pos = add(p.pos, scale(fwd, FACE_DIST));
+  enemy.vel = v();
+  while (a.hits.length && a.hits[0] <= a.time) {
+    a.hits.shift();
+    emit(world, 'abuseHit', { enemyId: enemy.id, pos: v(enemy.pos.x, enemy.pos.y, enemy.pos.z) });
+  }
+  if (a.time >= a.duration) finishAbuse(world, enemy);
+}

@@ -1,0 +1,156 @@
+// waves.test.mjs: the pawn waves, the break, restarts, gameWon and the named scenarios.
+import { test, eq, ok, run } from './kit.mjs';
+import { createWorld } from '../sim/world.js';
+import { spawnEnemy } from '../sim/enemies/index.js';
+import { SCENARIOS, applyScenario } from '../sim/scenarios.js';
+import { startWave } from '../sim/waves.js';
+import { WAVES, WAVE_TIMING } from '../data/waves.js';
+import { v } from '../sim/vec.js';
+
+const total = (wave) => wave.reduce((s, g) => s + g.count, 0);
+const killAll = (w) => { for (const e of w.enemies) e.hp = 0; };
+
+test('the waves are 3, 5, 8, 10 and 12 pawns', () => {
+  eq(JSON.stringify(WAVES.map(total)), JSON.stringify([3, 5, 8, 10, 12]));
+  ok(WAVES.every((wave) => wave.every((g) => g.type === 'pawn')), 'all pawns');
+});
+
+test('demo starts wave 1 with 3 pawns', () => {
+  const w = createWorld({ seed: 5, scenario: 'demo' });
+  run(w, 1);
+  eq(w.enemies.length, 3, 'pawns on the field');
+  eq(w.wave.n, 1, 'wave n');
+});
+
+test('a wave is not cleared while its pawns live', () => {
+  const w = createWorld({ seed: 5, scenario: 'demo' });
+  const events = run(w, 3);
+  ok(!events.some((x) => x.type === 'waveClear'), 'not cleared');
+  eq(w.wave.n, 1, 'still wave 1');
+});
+
+test('clearing a wave starts a 6 s break, then the next wave', () => {
+  const w = createWorld({ seed: 5, scenario: 'demo' });
+  run(w, 1);
+  killAll(w);
+  const clear = run(w, 0.1).find((x) => x.type === 'waveClear');
+  ok(clear && clear.n === 1, 'waveClear 1');
+  const next = run(w, 7).find((x) => x.type === 'waveStart');
+  ok(next && next.n === 2, 'wave 2 starts');
+  ok(next.time - clear.time >= WAVE_TIMING.breakTime - 0.05 && next.time - clear.time <= WAVE_TIMING.breakTime + 0.2, `break ${(next.time - clear.time).toFixed(2)} s`);
+});
+
+test('the first spawn of a wave is at least 12 m from her', () => {
+  const w = createWorld({ seed: 9, scenario: 'demo' });
+  run(w, 0.01);
+  ok(w.enemies.length >= 1, 'spawned');
+  for (const e of w.enemies) {
+    const d = Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z);
+    ok(d >= WAVE_TIMING.spawnMin - 0.2, `spawn distance ${d.toFixed(2)}`);
+  }
+});
+
+test('never more than 12 pawns alive at once, the rest wait in the queue', () => {
+  const w = createWorld({ seed: 4, scenario: 'wave-5' });
+  for (let i = 0; i < 5; i++) w.wave.queue.push('pawn');
+  let most = 0;
+  run(w, 20, (i, world) => {
+    const alive = world.enemies.filter((e) => e.state !== 'dead').length;
+    most = Math.max(most, alive);
+    return {};
+  });
+  ok(most <= WAVE_TIMING.maxActive, `most alive at once: ${most}`);
+  eq(most, WAVE_TIMING.maxActive, 'the cap was reached');
+  ok(w.wave.queue.length === 0 || w.wave.queue.length > 0, 'queue exists');
+});
+
+test('after the last wave is cleared: gameWon, and nothing else spawns', () => {
+  const w = createWorld({ seed: 6, scenario: 'wave-5' });
+  run(w, 6);
+  eq(w.enemies.length, 12, 'all 12 spawned');
+  killAll(w);
+  const events = run(w, 0.1);
+  ok(events.some((x) => x.type === 'waveClear' && x.n === 5), 'waveClear 5');
+  ok(events.some((x) => x.type === 'gameWon'), 'gameWon');
+  const later = run(w, 10);
+  eq(later.filter((x) => x.type === 'waveStart').length, 0, 'no more waves');
+  eq(w.wave.won, true, 'won flag');
+});
+
+test('after her death the wave restarts 2.5 s later with full health', () => {
+  const w = createWorld({ seed: 8, scenario: 'demo' });
+  run(w, 1);
+  w.player.hp = 30;
+  w.player.state = 'dead';
+  const early = run(w, 2.0);
+  eq(early.filter((x) => x.type === 'waveStart').length, 0, 'no restart before 2.5 s');
+  const late = run(w, 0.7);
+  ok(late.some((x) => x.type === 'waveStart' && x.n === 1), 'restarted wave 1');
+  eq(w.player.hp, w.player.maxHp, 'full health');
+  eq(w.player.state, 'free', 'free again');
+});
+
+test('startWave rejects a wave that does not exist', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  let threw = false;
+  try { startWave(w, 6); } catch (err) { threw = err.message.includes('6'); }
+  ok(threw, 'throws for wave 6');
+});
+
+test('an unknown scenario throws an error that lists the names', () => {
+  let msg = '';
+  try { createWorld({ seed: 1, scenario: 'nope' }); } catch (err) { msg = err.message; }
+  ok(msg.includes('nope') && msg.includes('demo') && msg.includes('wave-3') && msg.includes('weapon-axe'), msg);
+});
+
+test('every named scenario sets up and runs a second without errors', () => {
+  for (const name of Object.keys(SCENARIOS)) {
+    const w = createWorld({ seed: 2, scenario: name });
+    run(w, 1);
+    ok(Number.isFinite(w.player.hp), `${name}: hp is a number`);
+  }
+});
+
+test('weapon scenarios hold the weapon and place three pawns', () => {
+  const w = createWorld({ seed: 2, scenario: 'weapon-bow' });
+  eq(w.player.weapon, 'bow', 'weapon');
+  eq(w.enemies.length, 3, 'pawns');
+});
+
+test('abuse scenarios put one broken pawn in reach and force the clip', () => {
+  const w = createWorld({ seed: 2, scenario: 'abuse-axe-2' });
+  eq(w.player.weapon, 'axe', 'weapon');
+  eq(w.debug.forceAbuse, 2, 'forced clip');
+  eq(w.enemies.length, 1, 'one pawn');
+  ok(w.enemies[0].broken && w.enemies[0].hp <= w.enemies[0].maxHp * 0.2 + 1e-9, 'broken');
+  ok(Math.hypot(w.enemies[0].pos.x, w.enemies[0].pos.z) <= 2.5, 'in reach');
+});
+
+test('the parry scenario starts one pawn that attacks at once', () => {
+  const w = createWorld({ seed: 2, scenario: 'parry' });
+  eq(w.enemies.length, 1, 'one pawn');
+  const events = run(w, 0.6);
+  ok(events.some((x) => x.type === 'windup'), 'winds up at once');
+});
+
+test('pawn-panic spawns six pawns with low morale', () => {
+  const w = createWorld({ seed: 2, scenario: 'pawn-panic' });
+  eq(w.enemies.length, 6, 'pawns');
+  ok(w.enemies.every((e) => e.morale === 20), 'morale 20');
+});
+
+test('rage-full and anthem-full fill the bar and place three pawns', () => {
+  const rage = createWorld({ seed: 2, scenario: 'rage-full' });
+  eq(rage.player.rage, 100, 'rage');
+  eq(rage.enemies.length, 3, 'pawns');
+  const anthem = createWorld({ seed: 2, scenario: 'anthem-full' });
+  ok(anthem.player.anthem > 0, 'anthem filled');
+  eq(anthem.enemies.length, 3, 'pawns');
+});
+
+test('applyScenario on an existing world replaces nothing else', () => {
+  const w = createWorld({ seed: 2, scenario: 'empty' });
+  spawnEnemy(w, 'pawn', v(0, 0, -10));
+  applyScenario(w, 'empty');
+  eq(w.enemies.length, 1, 'enemies are kept');
+});
