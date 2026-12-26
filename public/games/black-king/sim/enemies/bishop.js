@@ -1,11 +1,14 @@
 // bishop.js: the bishop brain. Walks on the ground in the backfield, behind its allies, 18 to 24 m from her. It buffs
 // allies (bless), slows her with a homing orb (hex) and fires bolts. Every 5 to 8 s it takes off and circles over her
 // for 3 to 4 s, casting, then lands. Blinks away when she comes within 5 m, on the ground or in the air.
-// Enraged (antagonized): no buffs, no flights, walks in to 8 m and fires bolts nonstop.
+// Enraged (antagonized): no buffs, no flights, walks in to 8 m and fires bolts nonstop. Shows (enemies/acts.js): a hat
+// on the ground when she is far, and a tut after one of its spells hits her.
 import { BISHOP_AI } from '../../data/enemies-heavy.js';
+import { ACTS } from '../../data/quirks.js';
 import { TUNING } from '../../data/tuning.js';
 import { spawnProjectile } from '../projectiles.js';
 import { applyStatus, statusFactor } from '../statusEffects.js';
+import { startAct, endAct, updateAct, farAct } from './acts.js';
 
 const B = BISHOP_AI;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -27,6 +30,7 @@ function init(world, e) {
   ai.flying = false; ai.flyCd = r.range(B.flyCd[0], B.flyCd[1]);
   ai.flyT = 0; ai.flyH = 0; ai.flyR = 0; ai.flyAng = 0; ai.flyFor = 0; ai.flyDir = r.next() < 0.5 ? -1 : 1;
   ai.landFrom = 0; ai.hoverTarget = null;
+  ai.actT = r.range(ACTS.bishop.every[0], ACTS.bishop.every[1]); ai.tutUntil = null;
   e.state = 'float';
   e.pos.y = 0;
 }
@@ -45,6 +49,7 @@ function update(world, e, dt) {
     case 'takeoff': takeoff(world, e, dt); break;
     case 'fly': fly(world, e, dt); break;
     case 'land': land(world, e, dt); break;
+    case 'act': updateAct(world, e, dt); break;
     default: float(world, e, dt); break;
   }
   if (ai.flying) hover(e, dt, ai.hoverTarget ?? ai.flyH);
@@ -53,6 +58,7 @@ function update(world, e, dt) {
 // A bishop does not flinch. Whatever stunned it for a frame is undone and the spell or move goes on.
 function absorbFlinch(world, e) {
   const s = e.ai.saved || { state: 'float', time: 0 };
+  if (s.state === 'act') { endAct(e, 'float'); return; }
   e.state = s.state;
   e.stateTime = s.time;
 }
@@ -72,6 +78,13 @@ function float(world, e, dt) {
     return;
   }
   if (planar(e.pos, p) <= B.blinkRange && ai.blinkCd <= 0) { startBlink(world, e); return; }
+  // A tut after a spell that hit her: only if it is free on the ground within the window.
+  if (ai.tutUntil != null) {
+    const inTime = world.time <= ai.tutUntil;
+    ai.tutUntil = null;
+    if (inTime && startAct(world, e, 'bishopTut', ACTS.bishop.tut[0], ACTS.bishop.tut[1])) return;
+  }
+  if (farAct(world, e, dt, ACTS.bishop, 'bishopHat')) return;
   moveToStation(world, e, dt);
   if (ai.castCd <= 0) startSpell(world, e, chooseSpell(world, e));
   else if (ai.flyCd <= 0) startTakeoff(world, e);
@@ -289,13 +302,12 @@ function release(world, e) {
   else if (spell === 'bolt') bolt(world, e);
 }
 
-// Nearest three allies within reach: 1.3x damage, +30 morale, for 8 s. Refreshes if they already have it.
+// Nearest three allies within reach: 1.3x damage, for 8 s. Refreshes if they already have it.
 function bless(world, e) {
   const s = B.spells.bless;
   const list = alliesNear(world, e, s.range).slice(0, s.count);
   for (const o of list) {
     applyStatus(world, o, { id: 'bless', duration: s.duration, damage: s.damage });
-    if (typeof o.morale === 'number') o.morale = Math.min(100, o.morale + s.morale);
   }
   emit(world, 'cast', { enemyId: e.id, spell: 'bless', targetId: list.length ? list[0].id : null, targets: list.map((o) => o.id) });
 }
@@ -308,7 +320,10 @@ function hex(world, e) {
   const pr = spawnProjectile(world, {
     owner: e.id, pos: from, vel: dir, radius: s.radius, damage: s.damage * dmgMul(e), life: s.life, type: 'hex'
   });
-  pr.onHit = (w) => applyStatus(w, w.player, { id: 'hex', duration: s.duration, speed: s.slow, damage: s.damageFactor });
+  pr.onHit = (w) => {
+    applyStatus(w, w.player, { id: 'hex', duration: s.duration, speed: s.slow, damage: s.damageFactor });
+    e.ai.tutUntil = w.time + ACTS.bishop.tutWindow;
+  };
   e.ai.orb = pr;
   emit(world, 'cast', { enemyId: e.id, spell: 'hex', targetId: world.player.id });
 }
@@ -317,7 +332,8 @@ function bolt(world, e) {
   const s = B.spells.bolt;
   const from = { x: e.pos.x, y: e.pos.y + 1.2, z: e.pos.z };
   const dir = toward(from, world.player.pos, s.speed);
-  spawnProjectile(world, { owner: e.id, pos: from, vel: dir, radius: s.radius, damage: s.damage * dmgMul(e), life: s.life, type: 'spell' });
+  const pr = spawnProjectile(world, { owner: e.id, pos: from, vel: dir, radius: s.radius, damage: s.damage * dmgMul(e), life: s.life, type: 'spell' });
+  pr.onHit = (w) => { e.ai.tutUntil = w.time + ACTS.bishop.tutWindow; };
   emit(world, 'cast', { enemyId: e.id, spell: 'bolt', targetId: world.player.id });
 }
 

@@ -18,6 +18,7 @@ export const dualKnife = {
     Z1: [0.16, 0.1, 0.36, 28, 2.2, 70, 3, 0, 3.4, 0.1, { opens: 'dazed', daze: 1, combo: 'dualKnife-held-breath' }],
     H1: [0.1, 0.12, 0.3, 9, 2, 100, 0.5, 0, 2.6, 0.04, { hits: 2, next: { heavy: 'H2', light: 'L3' } }],
     H2: [0.1, 0.12, 0.38, 13, 2, 100, 4, 0, 1.6, 0.07, { hits: 2, combo: 'dualKnife-crossed-out' }],
+    CO: [0.12, 0.1, 0.34, 14, 2.4, 360, 0.3, 0, 0, 0.09, { hits: 2, behind: true, opens: 'dazed', daze: 1.6, combo: 'dualKnife-counter', next: { light: 'L3', heavy: 'X3' } }],
     LA: [0.09, 0.12, 0.3, 6, 1.9, 90, 0, 9, 0.8, 0.04, { hits: 2, opens: 'launched', next: { light: 'A1' } }],
     A1: [0.06, 0.08, 0.22, 6, 1.9, 140, 0, 2.6, 0.8, 0.02, { next: { light: 'A2', heavy: 'AS' } }],
     A2: [0.06, 0.08, 0.22, 6, 1.9, 140, 0, 2.6, 0.8, 0.02, { next: { light: 'A3', heavy: 'AS' } }],

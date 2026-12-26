@@ -119,10 +119,10 @@ for (const [id, w] of Object.entries(W)) {
   // In the air the weapon stays in her guard; the body does the talking.
   put('jump', choreo(kit, 0.5, [[0.2, { hy: 1.02, lean: -8, feet: 'hang', head: -12 }], [0.55, { hy: 1.0, lean: 4, feet: 'split' }]], { from: { hy: 0.64, lean: 26, feet: 'square' }, end: { hy: 0.98, feet: 'tuck', lean: 8 } }));
   const dual = kit.mode === 'dual', L = (o) => (dual ? {} : o);
-  // Rising: stretched out toward the sky, the free fist first, one knee up, the weapon trailing below.
-  const low = id === 'rpg' ? {} : { az: -70, el: -62, ext: 0.5, wz: -20, we: -10 };
-  put('rise', loop(one, 1.1, [[0.25, { side: 7, hx: 0.03, yaw: 10 }], [0.5, { lean: -4, ...L({ el2: 80 }) }], [0.75, { side: -5, hx: -0.02, yaw: -6 }]], { ...one.guard, ...low, ...L({ az2: 16, el2: 86, ext2: 0.56 }), hy: 1.02, lean: -10, head: -26, yaw: 2, side: 1 },
-    { gait: (t, side) => (side ? [-0.09, 0.44 + 0.04 * Math.sin(t * 360 * D), 0.24] : [0.07, 0.05 + 0.03 * Math.sin(t * 360 * D + 2), -0.12]) }));
+  // Zero gravity: nothing pulls on her. Lying back on the air, one knee up, the free arm floating, all of it slowly turning over.
+  const low = id === 'rpg' ? {} : { az: -74, el: -8, ext: 0.5, wz: -20, we: 10 };
+  put('drift', loop(one, 3.4, [[0.25, { side: 12, yaw: 26, lean: 4, head: -6, ...L({ az2: 104, el2: 40, ext2: 0.44 }) }], [0.5, { side: -4, yaw: 0, lean: -26, head: 12, ...L({ az2: 60, el2: 58, ext2: 0.5 }) }], [0.75, { side: -12, yaw: -24, lean: -10, head: 0, ...L({ az2: 92, el2: -14, ext2: 0.5 }) }]], { ...one.guard, ...low, ...L({ az2: 84, el2: 6, ext2: 0.46 }), hy: 1.0, lean: -14, head: 6, yaw: 0, side: 0, hx: 0 },
+    { gait: (t, side) => { const a = t * 360 * D + (side ? 0 : 2.6), k = 0.5 + 0.5 * Math.sin(a); return [side ? -0.15 : 0.15, 0.2 + 0.32 * k, -0.3 + 0.62 * k]; } }));
   // Falling: legs running on nothing, the free arm winding.
   put('fall', loop(one, 0.62, [[0.25, { side: 5, ...L({ az2: 60, el2: 50 }) }], [0.5, { hy: 1.0, lean: 16, ...L({ az2: 100, el2: 66 }) }], [0.75, { side: -5, ...L({ az2: 124, el2: 24 }) }]], { ...one.guard, ...L({ az2: 84, el2: 6, ext2: 0.5 }), hy: 0.98, lean: 10, side: 0, head: 14 },
     { gait: (t, side) => { const a = (t + side * 0.5) * 360 * D; return [side ? -0.13 : 0.13, 0.26 + 0.2 * Math.sin(a), 0.3 * Math.cos(a)]; } }));

@@ -22,14 +22,14 @@ test('the move table has every key, each with its own ballAndChain_<key> clip', 
     ok(CLIPS[m.clip] && !isPair(CLIPS[m.clip]), `${k} clip exists`);
   }
 });
-test('every start and next key exists in the table, every move has a shield cost of 3, and every move is a charge', () => {
+test('every start and next key exists in the table, every move has a shield cost of 3, and every move but the counter is a charge', () => {
   const { start, moves } = ballAndChain;
   for (const [role, key] of Object.entries(start)) if (key) ok(moves[key], `start.${role} -> ${key}`);
   eq(start.swap, null, 'no swap move');
   for (const [k, m] of Object.entries(moves)) {
     for (const [btn, to] of Object.entries(m.next || {})) ok(moves[to], `${k}.next.${btn} -> ${to}`);
     eq(m.shieldCost, 3, `${k} shieldCost`);
-    ok(m.charge && m.charge.min < m.charge.full && m.charge.mult >= 1.8, `${k} is a charge`);
+    ok(k === 'CO' || m.charge && m.charge.min < m.charge.full && m.charge.mult >= 1.8, `${k} is a charge`);
   }
 });
 test('the ball and chain abuses are paired clips with the same name, duration and hit times as data/abuses.js', () => {
@@ -85,7 +85,7 @@ test('each combo link plays: a press during the move, held, charges the next mov
 test('the ball track puts the ball at the move\'s reach on contact', () => {
   const out = { x: 0, y: 0, z: 0 };
   for (const m of Object.values(WEAPONS.ballAndChain.moves)) {
-    if (m.clip === 'ballAndChain_AS') continue;   // she lands on top of it
+    if (/_(AS|CO)$/.test(m.clip)) continue;   // she lands on top of it; the counter keeps it in her hands
     ok(readBallTrack(CLIPS[m.clip], 0.5, out), `${m.clip}: a track on contact`);
     near(Math.hypot(out.x, out.z), m.reach, 0.1, `${m.clip}: ball distance`);
   }

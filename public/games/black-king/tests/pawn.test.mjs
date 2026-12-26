@@ -1,4 +1,4 @@
-// pawn.test.mjs: the pawn brain, morale, tokens, stun states and separation (spec section 8).
+// pawn.test.mjs: the pawn brain, fear (only a leader's death scares), tokens, stun states and separation (spec section 8).
 import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
@@ -7,6 +7,7 @@ import { v } from '../sim/vec.js';
 import { damageEnemy } from '../sim/combat.js';
 import { ENEMIES } from '../data/enemies.js';
 import { PAWN_MOVES } from '../data/enemyAI.js';
+import { QUIRKS } from '../data/quirks.js';
 
 const D = ENEMIES.pawn;
 const fresh = () => createWorld({ seed: 11, scenario: 'empty' });
@@ -19,17 +20,26 @@ const ringOf = (w, n, dist) => {
   return out;
 };
 const dxz = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
+// A rook dies at (x, z): the pawns near it get the fright (squad.js noteDeath).
+const leaderDies = (w, x, z) => {
+  const r = spawnEnemy(w, 'rook', v(x, 0, z));
+  r.hp = 0; r.state = 'dead';
+  noteDeath(w, r);
+  return r;
+};
 const isAttack = (s) => s === 'windup' || s === 'strike' || s === 'recover';
 
 test('spawnEnemy fills the whole enemy shape', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(5, 0, 0));
   eq(e.kind, 'enemy'); eq(e.type, 'pawn'); eq(e.hp, D.hp); eq(e.maxHp, D.hp);
-  eq(e.state, 'idle'); eq(e.morale, D.morale.start); eq(e.antagonized, false); eq(e.broken, false);
+  eq(e.state, 'idle'); eq(e.antagonized, false); eq(e.broken, false);
   eq(e.hasToken, false); eq(e.wantsToken, false); eq(e.radius, D.radius); eq(e.height, D.height);
   ok(e.pos !== w.player.pos && e.pos.x === 5, 'pos is copied');
   near(e.up.y, 1, 1e-9); near(Math.hypot(e.facing.x, e.facing.z), 1, 1e-6, 'facing is a unit vector');
-  ok(e.ai.trait >= 0.9 && e.ai.trait <= 1.1, 'trait in range');
+  // The trait is the spread times the quirk's speed factor (the quirk is 'pawn-core' random at spawn).
+  const qs = e.quirk ? QUIRKS[e.quirk].speed : 1;
+  ok(e.ai.trait >= 0.9 * qs - 1e-9 && e.ai.trait <= 1.1 * qs + 1e-9, `trait in range: ${e.ai.trait}`);
   eq(w.enemies.length, 1);
 });
 
@@ -80,6 +90,7 @@ test('every swing is preceded by its move windup telegraph (at least 0.4 s)', ()
 test('one swing hits her once for its move damage', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -2.4));
+  e.ai.onlyMove = 'slash';   // one swing, whatever the move picker draws
   e.state = 'advance'; e.hasToken = true;
   const events = run(w, 1.0);
   const swings = events.filter((x) => x.type === 'enemySwing');
@@ -87,31 +98,28 @@ test('one swing hits her once for its move damage', () => {
   eq(w.player.hp, 100 - PAWN_MOVES[swings[0].attack].damage * PAWN_MOVES[swings[0].attack].hits, 'hp after one swing');
 });
 
-test('a kill next to a pawn costs it morale', () => {
+test('a normal pawn dying next to a pawn does not scare it', () => {
   const w = fresh();
   const a = spawnEnemy(w, 'pawn', v(0, 0, -6));
   const b = spawnEnemy(w, 'pawn', v(2, 0, -6));
-  b.morale = 70;
   a.hp = 0;
-  run(w, 1 / 60);
-  ok(b.morale < 56, `morale after the kill: ${b.morale}`);
-  ok(b.morale > 45, `morale too low: ${b.morale}`);
+  const events = run(w, 3);
+  ok(!events.some((x) => x.type === 'scared'), 'nobody scared');
+  ok(!['scared', 'flee', 'regroup'].includes(b.state), `state ${b.state}`);
 });
 
-test('a kill next to a shaky pawn can make it panic', () => {
+test('a dead rook scares the pawn next to it', () => {
   const w = fresh();
-  const a = spawnEnemy(w, 'pawn', v(0, 0, -6));
-  const b = spawnEnemy(w, 'pawn', v(2, 0, -6));
-  b.morale = 40;
-  a.hp = 0;
-  const events = run(w, 0.2);
-  ok(['scared', 'flee'].includes(b.state) || events.some((x) => x.type === 'scared' && x.enemyId === b.id), `state ${b.state}`);
+  const b = spawnEnemy(w, 'pawn', v(0, 0, -6));
+  leaderDies(w, 2, -6);
+  const events = run(w, 0.5);
+  ok(events.some((x) => x.type === 'scared' && x.enemyId === b.id), 'scared');
 });
 
 test('a scared pawn flees away from her', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -4));
-  e.morale = 10;
+  leaderDies(w, 0, -30);
   const before = dxz(e, w.player);
   run(w, 2.0);
   ok(dxz(e, w.player) > before + 2, `distance ${before.toFixed(2)} -> ${dxz(e, w.player).toFixed(2)}`);
@@ -119,9 +127,8 @@ test('a scared pawn flees away from her', () => {
 
 test('fleeing pawns regroup, rally and return to the fight', () => {
   const w = fresh();
-  const [a, b] = ringOf(w, 2, 4);
-  a.morale = 10; b.morale = 10;
-  // Two pawns need about 16 s of regen (10 morale/s near each other) to pass the rally line of 60.
+  const [a] = ringOf(w, 2, 4);
+  leaderDies(w, 0, -2);
   const events = run(w, 30);
   ok(events.some((x) => x.type === 'rally'), 'a rally happened');
   ok(!['scared', 'flee'].includes(a.state), `a still fleeing: ${a.state}`);
@@ -130,8 +137,8 @@ test('fleeing pawns regroup, rally and return to the fight', () => {
 test('antagonized pawns never flee or regroup', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -6));
-  e.morale = 0;
   e.antagonized = true;
+  leaderDies(w, 0, -30);
   const seen = new Set();
   run(w, 10, (i, world) => { seen.add(e.state); return {}; });
   ok(!seen.has('scared') && !seen.has('flee') && !seen.has('regroup'), `states seen: ${[...seen].join(',')}`);
@@ -148,10 +155,9 @@ test('antagonized pawns hit for the antagonize damage factor', () => {
   near(100 - w.player.hp, want, 0.01, 'antagonized damage');
 });
 
-test('a lone pawn does not flee forever: it attacks after 6 s alone', () => {
+test('a lone pawn never flees: it keeps attacking', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -7));
-  e.morale = 0;
   let fleeRun = 0, longest = 0, swings = 0;
   const events = run(w, 20, () => {
     fleeRun = e.state === 'flee' ? fleeRun + 1 / 60 : 0;
@@ -310,24 +316,23 @@ test('an antagonized pawn may take a token past the limit by one', () => {
   eq(d.hasToken, false, 'normal pawn did not');
 });
 
-test('a pawn that takes damage loses morale (combat applies the hurt drop)', () => {
+test('a hurt pawn does not scare the pawns near it', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -9));
-  const before = e.morale;
+  const near1 = spawnEnemy(w, 'pawn', v(2, 0, -9));
   damageEnemy(w, e, { amount: 5, kind: 'light', canKill: true });
-  ok(e.morale < before - 9, `morale ${before} -> ${e.morale}`);
   eq(e.state, 'flinch', 'a light hit flinches');
+  run(w, 3);
+  ok(near1.ai.frightAt == null && !['scared', 'flee'].includes(near1.state), `neighbour ${near1.state}`);
 });
 
-test('a noted death drops allies inside twice the near radius, not outside', () => {
+test('a leader death frightens pawns within 30 m, not beyond', () => {
   const w = fresh();
-  const dead = spawnEnemy(w, 'pawn', v(0, 0, -9));
   const near1 = spawnEnemy(w, 'pawn', v(0, 0, -9 + 10));
-  const far1 = spawnEnemy(w, 'pawn', v(0, 0, -9 - 30));
-  near1.morale = 70; far1.morale = 70;
-  noteDeath(w, dead, false);
-  eq(near1.morale, 70 + D.morale.allyDied, 'near ally');
-  eq(far1.morale, 70, 'far ally');
+  const far1 = spawnEnemy(w, 'pawn', v(0, 0, -9 - 40));
+  leaderDies(w, 0, -9);
+  ok(near1.ai.frightAt != null, 'near pawn frightened');
+  eq(far1.ai.frightAt, null, 'far pawn not frightened');
 });
 
 test('pawns do not move in lockstep', () => {

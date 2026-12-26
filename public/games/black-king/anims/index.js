@@ -2,7 +2,7 @@
 // { duration, attacker, victim, offset, hits } (see author.js). Names:
 //   locomotion: idle run jump airJump fall land block parry dodge hurt death wallRun taunt heal
 //   enemies:    pawn_* shield_* ranged_* rook_* bishop_*: attacks and reactions in foes.js, stances, runs, hits and deaths in
-//               foesBody.js. A number at the end is a variant (data/enemyLook.js and ENEMY_CLIPS say which state uses which)
+//               foesBody.js, on the whip, disarmed and quirks in foesActs.js. A number at the end is a variant (data/enemyLook.js and ENEMY_CLIPS say which state uses which)
 //   weapons:    whip_L1..L4 whip_H1 whip_H2 whip_E1 whip_E2 whip_LA whip_A1 whip_A2 whip_AS whip_SW (and axe_*)
 //   abuses:     abuse_whip_1..3, abuse_axe_1..3 (pairs)
 import { POLEARM_CLIPS } from './weapons/polearm.js';
@@ -18,6 +18,8 @@ import { ABUSES_BALL_AND_CHAIN } from './abuses/ballAndChain.js';
 import { LOCOMOTION } from './locomotion.js';
 import { FOE_CLIPS } from './foes.js';
 import { FOE_BODY } from './foesBody.js';
+import { FOE_ACTS } from './foesActs.js';
+import { COUNTER_CLIPS } from './weapons/counters.js';
 import { WHIP_CLIPS } from './weapons/whip.js';
 import { AXE_CLIPS } from './weapons/axe.js';
 import { CARRY_CLIPS } from './weapons/carry.js';
@@ -28,7 +30,7 @@ import { FLIGHT_CLIPS } from './flight.js';
 
 export const ABUSES = { ...ABUSES_WHIP, ...ABUSES_AXE, ...ABUSES_POLEARM, ...ABUSES_DUAL_KNIFE, ...ABUSES_RPG, ...ABUSES_BOW, ...ABUSES_BALL_AND_CHAIN };
 
-export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...FOE_BODY, ...FOE_CLIPS, ...CARRY_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ANNIHILATE_CLIPS, ...ABUSES };
+export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...FOE_BODY, ...FOE_CLIPS, ...FOE_ACTS, ...COUNTER_CLIPS, ...CARRY_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ANNIHILATE_CLIPS, ...ABUSES };
 
 // Clip groups for the preview tool and tests.
 export const GROUPS = {

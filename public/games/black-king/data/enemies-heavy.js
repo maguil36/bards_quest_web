@@ -1,11 +1,12 @@
 // enemies-heavy.js: the rook and the bishop. Health, radius and height in metres or points; timings in seconds.
 // Read at use time, so the debug panel can edit these objects live. data/enemies.js merges HEAVY_ENEMIES in.
 export const HEAVY_ENEMIES = {
-  rook: { hp: 400, radius: 0.9, height: 2.8, speed: 2, large: true, parry: 'counter', damage: 30 },
-  bishop: { hp: 120, radius: 0.6, height: 2.5, speed: 6, parry: 'reflect', damage: 12 },
+  rook: { hp: 400, radius: 0.9, height: 2.8, speed: 2, large: true, parry: 'counter', damage: 30, leader: true },
+  bishop: { weight: 0.7, hp: 120, radius: 0.6, height: 2.5, speed: 6, parry: 'reflect', damage: 12, leader: true },
 };
 
-// Rook: large and slow. No morale, never panics. Heavy hits build stagger; a parry staggers it outright.
+// Rook: large and slow. Not a squad member, but its death scares the pawns near it (leader). Heavy hits build stagger;
+// a parry staggers it outright.
 export const ROOK_AI = {
   walkSpeed: 2,            // m/s
   runSpeed: 5.5,           // m/s when enraged
@@ -35,11 +36,11 @@ export const ROOK_AI = {
   staggerMax: 100,
   staggerPerHeavy: 25,     // stagger per heavy hit
   staggerDecay: 15,        // stagger lost per second once quiet
-  staggerQuiet: 2,         // s without a heavy hit before stagger drains
-  courage: { range: 6, rate: 8 }   // pawns within range gain this much morale per second
+  staggerQuiet: 2         // s without a heavy hit before stagger drains
 };
 
-// Bishop: stays in the backfield, floats, buffs allies and fires spells. Spells: bless, hex, bolt.
+// Bishop: stays in the backfield, floats, buffs allies and fires spells. Spells: bless, hex, bolt. Not a squad member,
+// but its death scares the pawns near it (leader).
 export const BISHOP_AI = {
   stationMin: 18,          // m from her, behind its allies
   stationMax: 24,
@@ -67,7 +68,7 @@ export const BISHOP_AI = {
   enragedSpeed: 5,         // m/s
   enragedBoltGap: 0.9,     // s between bolts when enraged
   spells: {
-    bless: { windup: 0.9, range: 12, count: 3, duration: 8, damage: 1.3, morale: 30 },
+    bless: { windup: 0.9, range: 12, count: 3, duration: 8, damage: 1.3 },
     hex: { windup: 0.7, speed: 7, turn: 2.0, life: 6, damage: 8, radius: 0.3, duration: 5, slow: 0.65, damageFactor: 0.75 },
     bolt: { windup: 0.6, enragedWindup: 0.4, speed: 16, damage: 12, life: 3, radius: 0.2 }
   }

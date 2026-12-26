@@ -18,6 +18,7 @@ const PAWN_CLIPS = {
 };
 export const ENEMY_LOOK = {
   pawn: { color: 0xe8e2d0, weapon: 'pawnSword', clips: PAWN_CLIPS, attacks: PAWN_ATTACKS },
+  leadPawn: { color: 0xf4ecd6, weapon: 'pawnSword', clips: PAWN_CLIPS, attacks: PAWN_ATTACKS },   // crown and cape: render/foeDress.js
   shieldPawn: {
     color: 0x9aa7b8, weapon: 'pawnSword', offhand: 'shield',
     clips: { idle: { clip: 'shield_block', move: 'shield_walk' }, circle: { clip: 'shield_block', move: 'shield_walk' }, advance: { clip: 'shield_block', move: 'shield_walk' }, recover: { clip: 'shield_block' }, stagger: { clip: 'shield_break' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' } },

@@ -7,7 +7,7 @@ import {
   LINK_OPENINGS, LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, targetsOf, attackOf, linksFrom
 } from '../ui/deckData.js';
 
-const TOKENS = new Set(['L', 'H', '(L)', '(H)', '~', 'vH', '^']);
+const TOKENS = new Set(['L', 'H', '(L)', '(H)', '~', 'vH', '^', '0', 'B']);
 
 test('every weapon has a name, a purpose, a kind label and a kind picture', () => {
   for (const w of WEAPON_ORDER) {
@@ -30,11 +30,11 @@ test('reach is the longest move reach of the weapon', () => {
   }
 });
 
-test('speed follows the first light attack: the knife is fastest, the axe slowest of the melee', () => {
+test('speed follows the first light attack: knife, whip, polearm and axe', () => {
   const secs = (w) => WEAPONS[w].moves.L1.startup + WEAPONS[w].moves.L1.active + WEAPONS[w].moves.L1.recovery;
-  ok(secs('dualKnife') < secs('whip') && secs('whip') < secs('polearm') && secs('polearm') < secs('axe'));
+  ok(secs('dualKnife') < secs('whip') && secs('whip') < secs('polearm') && secs('polearm') <= secs('axe') + 1e-9);
   eq(speedOf('dualKnife').word, 'Fast');
-  eq(speedOf('axe').word, 'Slow');
+  eq(speedOf('axe').word, 'Medium');
   ok(speedOf('ballAndChain').text.startsWith('Slow, charges'), 'charge weapons say so');
 });
 
@@ -75,7 +75,7 @@ test('damage of a combo is its last move: hits times damage, and the charge top 
   eq(comboDamage({ weapon: 'bow', move: 'L1' }), '16 to 48');       // shot 16, charge mult 3
   eq(comboDamage({ weapon: 'rpg', move: 'L1' }), '25 (blast 60)');  // shot 25 with blast 60
   eq(comboDamage({ weapon: 'dualKnife', move: 'X3' }), '30');       // 6 hits of 5
-  eq(comboDamage({ weapon: 'axe', move: 'H3' }), '85');
+  eq(comboDamage({ weapon: 'axe', move: 'H3' }), '125');
 });
 
 test('LINKS: 14 swaps, each opening caused and cashed', () => {

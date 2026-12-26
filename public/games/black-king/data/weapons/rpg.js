@@ -13,6 +13,7 @@ export const rpg = {
     H2: [0.28, 0.12, 0.46, 16, 2.4, 100, 2, 0, 0.7, 0.09, { opens: 'dazed', daze: 1.4, combo: 'rpg-tube-time', next: { heavy: 'H3', light: 'P1' } }],
     H3: [0.38, 0.14, 0.7, 30, 2.6, 100, 18, 5, 1, 0.16, { opens: 'flung', combo: 'rpg-batter-up' }],
     P1: fire(1, aim(0.3, 0.6), rocket({ spread: 0, drift: 0, damage: 40, recoil: 15 }), { opens: 'launched', combo: 'rpg-danger-close' }),
+    CO: [0.16, 0.1, 0.5, 30, 3.2, 360, 10, 12, 0.8, 0.2, { opens: 'launched', combo: 'rpg-counter', next: { light: 'P1' } }],
     LA: [0.28, 0.1, 0.5, 20, 3, 360, 0, 11, 0, 0.12, { hop: [0, 15], opens: 'launched', combo: 'rpg-rocket-jump', next: { light: 'A1' } }],
     A1: fire(0.8, aim(0.3, 0.6), rocket({ recoil: 11 }), { next: { heavy: 'AS' } }),
     AS: [0.26, 0.16, 0.6, 34, 2.6, 120, 2, -20, 0, 0.16, { opens: 'dazed', daze: 1 }],

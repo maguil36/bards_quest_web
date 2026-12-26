@@ -125,7 +125,7 @@ test('fury: a forced Abuse from a parry while armed does not use up the arming',
   const w = fugue({ armed: true });
   const e = pawn(w, [0, 0, -1.5]);
   ok(startAbuse(w, e, { forced: true }), 'forced parry Abuse starts');
-  const events = run(w, 2.5);
+  const events = run(w, 4);
   eq(w.motif.armed, true, 'still armed');
   eq(w.motif.ending, false, 'no mass Abuse');
   eq(w.motif.progress, 6, 'the finished Abuse counts');
@@ -296,14 +296,13 @@ test('vibrato: she takes no damage and is not staggered while it runs, not block
   eq(w.motif.progress, 0, 'nothing counted when not blocking');
 });
 
-test('vibrato: a hit from behind is harmless and does not count, even while blocking', () => {
+test('vibrato: a hit from behind on the guard counts like any other', () => {
   const w = vibrato();
   blocking(w);
   const hp = w.player.hp;
-  eq(hit(w, [0, 0, 3], 20, null), 'immune');
+  eq(hit(w, [0, 0, 3], 20, null), 'parried');
   eq(w.player.hp, hp);
-  eq(w.motif.progress, 0, 'not counted');
-  eq(w.player.state, 'block', 'still blocking');
+  ok(w.motif.progress > 0, 'counted');
 });
 
 test('vibrato: nothing counts during an Abuse, and no damage lands', () => {

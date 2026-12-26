@@ -1,4 +1,4 @@
-// vengeful-vibrato.js: she takes no damage while it runs. A melee hit blocked from the front Abuses a pawn (or staggers a
+// vengeful-vibrato.js: she takes no damage while it runs. A melee hit on the guard Abuses a pawn (or staggers a
 // rook or bishop, as a parry does), and a blocked shot goes back as a parry does. The full blocked damage counts toward
 // the goal. At the goal the next Abuse becomes the special: the victim is swung through a circle and hits the others.
 // Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md section 7.
@@ -68,7 +68,7 @@ function startSpecial(world, m, victim) {
   return true;
 }
 
-// A blocked hit from the front. Counts the full amount, then answers 'parried' so no damage lands.
+// A blocked hit. Counts the full amount, then answers 'parried' so no damage lands.
 function block(world, m, hit) {
   const p = world.player;
   const pos = copyV(hit.from || p.pos);
@@ -179,7 +179,7 @@ export default {
       const p = world.player;
       // A dodge stays a dodge (judgeHit scores it and no damage lands).
       if (p.state === 'dodge') return undefined;
-      // Only a hit on the block from the front is blocked. Every other hit is harmless and does not stagger her.
+      // Only a hit on the guard is blocked. Every other hit is harmless and does not stagger her.
       if (p.state !== 'block' || !data.front) return 'immune';
       return block(world, m, data.hit);
     }

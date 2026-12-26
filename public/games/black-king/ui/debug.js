@@ -5,7 +5,7 @@
 import { TUNING } from '../data/tuning.js';
 
 const SCENE_FALLBACK = ['sandbox', 'gravity', 'parry', 'pawn-panic', 'wave-1', 'wave-2', 'wave-3'];
-const ENEMY_TYPES = ['pawn', 'shield', 'ranged', 'rook', 'bishop'];
+const ENEMY_TYPES = ['pawn', 'shieldPawn', 'rangedPawn', 'leadPawn', 'rook', 'bishop'];
 
 async function optional(path) {
   try { return await import(path); } catch (e) { return null; }
@@ -162,7 +162,7 @@ export function createDebug(game) {
     if (w) {
       const text = w.enemies.map((e) => [
         `#${e.id} ${e.type} ${e.state}`,
-        `hp ${Math.ceil(e.hp)}/${e.maxHp} morale ${Math.round(e.morale || 0)}`,
+        `hp ${Math.ceil(e.hp)}/${e.maxHp} ${e.quirk || ''}`,
         `${e.antagonized ? 'ANTAG ' : ''}${e.broken ? 'BROKEN ' : ''}${e.grounded ? '' : 'AIR'}`
       ].join('  ')).join('\n') || 'no enemies';
       if (text !== lastText) { stateBox.textContent = text; lastText = text; }

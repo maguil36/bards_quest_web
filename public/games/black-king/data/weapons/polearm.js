@@ -16,6 +16,7 @@ export const polearm = {
     H1: [0.3, 0.2, 0.42, 14, 3.8, 360, 2, 0, 0.3, 0.05, { ...ALL, next: { heavy: 'H2', light: 'S1' } }],
     H2: [0.12, 0.36, 0.42, 7, 3.8, 360, 1, 0, 0.5, 0.03, { ...ALL, hits: 2, next: { heavy: 'H3', light: 'S1' } }],
     H3: [0.12, 0.5, 0.6, 7, 4.2, 360, 6, 2, 0.6, 0.04, { ...ALL, hits: 3, opens: 'flung', combo: 'polearm-merry-go-round' }],
+    CO: [0.12, 0.12, 0.4, 22, 3.8, 360, 14, 3, 1.2, 0.16, { targets: 99, opens: 'flung', combo: 'polearm-counter', next: { light: 'L2' } }],
     LA: [0.26, 0.14, 0.42, 12, 3.6, 120, 0, 10, 0, 0.07, { ...ALL, opens: 'launched', next: { light: 'A1' } }],
     A1: [0.14, 0.14, 0.28, 9, 3.6, 160, 0, 3, 0.4, 0.04, { ...ALL, next: { light: 'A2', heavy: 'AS' } }],
     A2: [0.14, 0.18, 0.3, 10, 3.8, 360, 1, 3, 0, 0.04, { ...ALL, next: { light: 'A1', heavy: 'AS' } }],

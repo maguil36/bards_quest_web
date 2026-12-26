@@ -14,8 +14,13 @@ export const PAWN_AI = {
   fleeTime: 3,             // s of fleeing before regrouping
   fleeLead: 8,             // m ahead of the pawn to aim a flight step
   allyPull: 0.6,           // how much a flight leans toward the allies
-  aloneDrain: -6,          // morale per second with no ally within nearRadius (added to regen)
-  loneDesperate: 6,        // s alone before a desperate attack
+  frightRadius: 30,        // m: a leader's death scares the squad within this
+  frightSpread: 0.35,      // s: each pawn is scared a little apart from the others
+  frightDrop: 2,           // s: a fright not acted on by then is dropped
+  regroupTime: [1.2, 2.2], // s regrouping before a rally (halved while a lead pawn lives)
+  leaderRegroupFactor: 0.5,
+  groupSize: 3,            // pawns regrouping within groupReach of each other that rally at once
+  groupReach: 7,           // m
   regroupStop: 3,          // m from the group centre
   scatterMin: 18,          // m from her when scattering
   scatterMax: 22,
@@ -31,6 +36,16 @@ export const PAWN_AI = {
   chaseHold: 0.75,         // it keeps this fraction of its reach from her while it winds up
   runDistance: 9,          // m: a circling pawn farther than this runs
   runFactor: 1.7           // speed factor while running
+};
+
+// Lead pawn orders. Seconds; distances in m.
+export const LEAD_AI = {
+  orderFirst: 4,           // s before its first order
+  orderEvery: [8, 12],     // s between orders
+  orderNear: 14,           // m: circling pawns this near it can take an order
+  orderMin: 2,             // at least this many must be circling near it
+  orderPick: 2,            // how many get their cooldown cleared
+  orderAt: 0.6             // s into the order act when the orders are given
 };
 
 // Pawn melee moves. Read at use time. Seconds and metres.

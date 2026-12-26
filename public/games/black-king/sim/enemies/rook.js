@@ -1,12 +1,14 @@
 // rook.js: the rook brain. Large and slow: slams, sweeps and a charge when she stays far away.
 // Heavy hits build stagger (100 = kneels for 2 s). A parry staggers it at once. It never flinches from a hit:
 // absorbFlinch undoes the flinch that combat.damageEnemy sets, and keeps the action going.
-// Enraged (antagonized): runs, turns quickly, and chains slam and sweep.
-import { ENEMIES } from '../../data/enemies.js';
+// Enraged (antagonized): runs, turns quickly, and chains slam and sweep. Shows: a scratch while it walks far from her,
+// and a stuck act after a slam that hit nothing (enemies/acts.js).
 import { ROOK_AI } from '../../data/enemies-heavy.js';
+import { ACTS } from '../../data/quirks.js';
 import { TUNING } from '../../data/tuning.js';
 import { callHurt } from '../projectiles.js';
 import { statusFactor } from '../statusEffects.js';
+import { startAct, endAct, updateAct, farAct } from './acts.js';
 
 const clampTo = (x, lim) => Math.max(-lim, Math.min(lim, x));
 const planar = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -23,6 +25,7 @@ function init(world, e) {
   ai.onlyMove = null;
   ai.saved = { state: 'idle', time: 0 };
   ai.stagger = 0; ai.quiet = ROOK_AI.staggerQuiet;
+  ai.actT = world.rng.range(ACTS.rook.every[0], ACTS.rook.every[1]); ai.landed = false;
   ai.chargeCd = world.rng.range(ROOK_AI.chargeCooldown[0], ROOK_AI.chargeCooldown[1]);
   e.state = 'idle';
 }
@@ -36,14 +39,14 @@ function update(world, e, dt) {
   if (ai.quiet >= ROOK_AI.staggerQuiet && ai.stagger > 0 && e.state !== 'stagger') {
     ai.stagger = Math.max(0, ai.stagger - ROOK_AI.staggerDecay * dt);
   }
-  courage(world, e, dt);
   updateShock(world, e, dt);
   switch (e.state) {
     case 'windup': windup(world, e, dt); break;
-    case 'strike': halt(world, e, dt); if (e.stateTime >= (ROOK_AI[ai.attack] || ROOK_AI.slam).strike) e.state = 'recover'; break;
+    case 'strike': halt(world, e, dt); if (e.stateTime >= (ROOK_AI[ai.attack] || ROOK_AI.slam).strike) strikeEnd(world, e); break;
     case 'recover': recover(world, e, dt); break;
     case 'charge': charge(world, e); break;
     case 'stagger': halt(world, e, dt); if (e.stateTime >= ROOK_AI.kneel) { ai.stagger = 0; e.state = 'walk'; } break;
+    case 'act': updateAct(world, e, dt); break;
     default: walk(world, e, dt); break;
   }
 }
@@ -52,6 +55,8 @@ function update(world, e, dt) {
 // add stagger, and at full stagger it kneels. Called before the stun rules, so the brain still runs this step.
 function absorbFlinch(world, e) {
   const ai = e.ai;
+  // A hit ends a show at once, as it ends a walk.
+  if (ai.saved && ai.saved.state === 'act') { endAct(e, 'walk'); return; }
   let heavy = 0;
   for (const ev of world.events) if (ev.type === 'hit' && ev.enemyId === e.id && ev.heavy && ev.amount > 0) heavy++;
   if (heavy) { ai.stagger += heavy * ROOK_AI.staggerPerHeavy; ai.quiet = 0; }
@@ -72,6 +77,7 @@ function kneel(e) {
 function walk(world, e, dt) {
   const p = world.player.pos, ai = e.ai;
   if (e.state === 'idle') e.state = 'walk';
+  if (farAct(world, e, dt, ACTS.rook, 'rookScratch')) return;
   const dist = planar(e.pos, p);
   if (dist >= ROOK_AI.chargeMin && ai.chargeCd <= 0) { startRookAttack(world, e, 'charge'); return; }
   if (dist <= ROOK_AI.attackRange) {
@@ -100,6 +106,7 @@ export function startRookAttack(world, e, attack, chained = false) {
   if (!def) return false;
   ai.attack = attack;
   ai.hitDone = false;
+  ai.landed = false;
   ai.windupLen = chained ? ROOK_AI.chainWindup : def.windup;
   if (attack === 'charge') ai.chargeCd = world.rng.range(ROOK_AI.chargeCooldown[0], ROOK_AI.chargeCooldown[1]);
   e.state = 'windup';
@@ -173,6 +180,14 @@ function recover(world, e, dt) {
   e.state = 'walk';
 }
 
+// The strike is over. A slam or stomp that hit nobody may leave the rook stuck for a moment (an act) instead of recovering.
+function strikeEnd(world, e) {
+  const ai = e.ai, R = ACTS.rook;
+  if (isSlam(ai.attack) && !ai.landed && world.rng.next() < R.stuckChance
+    && startAct(world, e, 'stuck', R.stuck[0], R.stuck[1], 'none')) return;
+  e.state = 'recover';
+}
+
 // The charge: a straight run along the direction she locked at the start of it.
 function charge(world, e) {
   const ai = e.ai, def = ROOK_AI.charge;
@@ -218,6 +233,7 @@ function updateShock(world, e, dt) {
 function hurt(world, e, base, from) {
   const mul = statusFactor(e, 'damage') * (e.antagonized ? TUNING.antagonize.damage : 1);
   const verdict = callHurt(world, { amount: base * mul, from: copy(from), sourceId: e.id });
+  e.ai.landed = true;
   if (verdict === 'parried') {
     e.ai.stagger = ROOK_AI.staggerMax;
     kneel(e);
@@ -231,15 +247,6 @@ function interrupt(world, e, why) {
   const ai = e.ai;
   ai.attack = null; ai.hitDone = false; ai.chargeDir = null; ai.shock = null;
   if (why === 'daze' && e.dazeTime != null) e.dazeTime *= 0.5;
-}
-
-// Pawns close to the rook get braver.
-function courage(world, e, dt) {
-  const c = ROOK_AI.courage;
-  for (const o of world.enemies) {
-    if (o === e || !ENEMIES[o.type]?.morale || o.state === 'dead') continue;
-    if (planar(o.pos, e.pos) <= c.range) o.morale = Math.min(100, o.morale + c.rate * dt);
-  }
 }
 
 // Moves toward (tx, tz) with an acceleration limit, turning the facing toward the way it moves.

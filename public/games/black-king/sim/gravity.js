@@ -63,7 +63,7 @@ export function integrate(world, actor, dt) {
   const bodyH = actor.height || T.height;
   const wasGrounded = !!actor.grounded;
 
-  if (!actor.flying) setUpSpeed(actor, Math.max(dot(vel, up) - T.gravity * dt, -T.maxFall));
+  if (!actor.flying && !actor.drifting) setUpSpeed(actor, Math.max(dot(vel, up) - T.gravity * dt, -T.maxFall));
   const impact = dot(vel, up);
 
   pos.x += vel.x * dt; pos.y += vel.y * dt; pos.z += vel.z * dt;
@@ -116,8 +116,8 @@ export function integrate(world, actor, dt) {
 const CANDIDATES = [[0, 1], [0, -1], [2, 1], [2, -1], [1, -1]];
 
 // The nearest wall or ceiling she touches (within surfaceTouch), or null. `dir` is her move direction in the plane
-// of up. A wall needs movement toward it, or a rise; the ceiling needs only the touch.
-export function touchingSurface(p, dir, rising) {
+// of up. A wall needs movement toward it; the ceiling needs only the touch. `into(normal)`, when given, decides instead.
+export function touchingSurface(p, dir, into = null) {
   const T = TUNING.player;
   const h = TUNING.arena.half, top = TUNING.arena.wallHeight;
   let best = null, bestGap = Infinity;
@@ -129,7 +129,7 @@ export function touchingSurface(p, dir, rising) {
     const ext = k === 1 ? p.height || T.height : T.radius;
     const gap = (p.pos[AXES[k]] - plane) * s - ext;
     if (gap < -0.5 || gap > T.surfaceTouch || gap >= bestGap) continue;
-    if (k !== 1 && !rising && !(dir && dot(dir, n) < -T.wallTowards)) continue;
+    if (into ? !into(n) : k !== 1 && !(dir && dot(dir, n) < -T.wallTowards)) continue;
     // The tangent coordinates must lie on that face.
     let inside = true;
     for (let t = 0; t < 3; t++) {

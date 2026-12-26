@@ -121,10 +121,53 @@ const AS = w([
   [0.5, { az: 0, el: -46, ext: 0.56, hy: 0.8, flip: 360, lean: 40, feet: 'deepR' }],
   [0.74, { az: 0, el: -50, hy: 0.6, lean: 40, feet: 'deepR' }]],
 [[0.1, 180, 3, 2], [0.3, 180, 4.6, 2.4], [0.4, 180, 5.4, 0.6], [0.405, 0, 5.4, 0.6], [0.5, 0, 0.2, 6], [0.7, 0, 0.05, 4.4]], { from: AIR });
+// Sticky Fingers: a flick that wraps its wrist, a small tug to be sure, then she rips the thing out and over her shoulder,
+// and holds out the empty hand: thank you.
+const D1 = w([
+  [0.16, { az: -70, el: 30, ext: 0.42, wz: 30, lean: -6, hy: 0.84, side: -4, feet: 'readyR' }],
+  [0.36, { az: 2, el: 10, ext: 0.57, wz: 0, we: 0, lean: 18, hy: 0.76, feet: 'lungeR', az2: 50, el2: -30 }],
+  [0.44, { az: -14, el: 12, ext: 0.5, lean: 8 }], [0.48, { az: -4, el: 8, ext: 0.55, lean: 14 }],
+  [0.6, { az: -110, el: 74, ext: 0.5, wz: 30, we: 30, lean: -26, side: -8, hy: 0.8, hz: -0.16, feet: 'lungeR', az2: 30, el2: 10, ext2: 0.4 }],
+  [0.74, { az: -124, el: 50, ext: 0.4, lean: -12, hy: 0.86, hz: -0.06, feet: 'ready', az2: 10, el2: -8, ext2: 0.5, headYaw: 0 }],
+  [0.88, { az: -80, el: -10, lean: 2, side: 6, az2: 12, el2: -4, ext2: 0.52, head: 6 }]],
+[[0.14, -130, 1.6, 1.8], [0.3, -40, 1.6, 4.4], [0.38, 0, 1.15, 6], [0.5, 0, 1.1, 5.8], [0.58, -30, 2.6, 3], [0.68, -150, 2.6, 2.6], [0.82, -140, 0.4, 2]]);
+// Pickpocket: the same theft in mid-air, both feet kicking off against the pull.
+const D2 = w([
+  [0.18, { az: -60, el: 34, ext: 0.44, wz: 20, lean: -8, hy: 1, feet: 'hang' }],
+  [0.38, { az: 0, el: 6, ext: 0.57, wz: 0, we: 0, lean: 26, hy: 1, feet: 'tuck' }],
+  [0.5, { az: -8, el: 4, ext: 0.54, lean: 10, feet: [[0.12, 0.62, 0.42], [-0.12, 0.62, 0.42]] }],
+  [0.62, { az: -120, el: 60, ext: 0.5, wz: 30, we: 20, lean: -40, side: -8, az2: 70, el2: 20, ext2: 0.5, feet: [[0.14, 0.5, 0.62], [-0.14, 0.42, 0.6]] }],
+  [0.84, { az: -90, el: 0, lean: -14, feet: 'tuck' }]],
+[[0.14, -120, 2, 1.8], [0.3, -30, 1.6, 4.6], [0.4, 0, 1, 6], [0.5, 0, 1, 5.8], [0.6, -30, 2.6, 3], [0.74, -150, 2.4, 2.4]], { from: AIR, end: AIR });
+// Road Rash: the rope goes over her shoulder and she leans into it like a mule, off already.
+const G1 = w([
+  [0.2, { az: -30, el: -20, ext: 0.5, lean: 20, hy: 0.7, feet: 'lungeR', az2: 10, el2: -20, ext2: 0.5 }],
+  [0.4, { az: -70, el: 40, ext: 0.4, wz: 60, we: 30, turn: 90, lean: 4, hy: 0.8, feet: 'together', az2: -30, el2: 20, ext2: 0.4 }],
+  [0.58, { az: -20, el: 34, ext: 0.26, wz: 150, we: 30, turn: 180, lean: 34, hy: 0.7, az2: 4, el2: 20, ext2: 0.3, feet: 'deepL' }],
+  [0.78, { turn: 270, lean: 14, az: -60, el: 0, ext: 0.4, wz: 60, feet: 'together', az2: 50, el2: -40 }], [0.94, { turn: 360, lean: 4, feet: 'readyR' }]],
+[[0.02, 0, 0.6, 6], [0.98, 0, 0.6, 6]]);
+// Fetch: hammer throw. Two hands, right back on her heels, once round, and gone.
+const HEAVE = (air) => [
+  [0.12, { az: -30, el: -14, ext: 0.52, turn: -40, lean: -16, az2: 10, el2: -14, ext2: 0.52, hy: air ? 1 : 0.74, feet: air ? 'hang' : 'wide' }],
+  [0.24, { az: -10, el: 0, ext: 0.56, turn: 80, lean: -26, az2: 8, el2: 0, ext2: 0.55, feet: air ? 'tuck' : 'crossL' }],
+  [0.36, { turn: 210, lean: -28, el: 8, el2: 8, feet: air ? 'split' : 'crossR' }],
+  [0.48, { turn: 350, lean: -18, el: 20, el2: 20, feet: air ? 'split' : 'lungeL' }],
+  [0.6, { turn: 366, az: 6, el: 34, ext: 0.57, az2: 20, el2: 34, ext2: 0.55, lean: air ? -30 : 22, hy: air ? 1.02 : 0.76, feet: air ? [[0.14, 0.4, 0.5], [-0.14, 0.5, 0.56]] : 'deepL' }],
+  [0.82, { turn: 360, az: 30, el: 0, ext: 0.46, az2: 60, el2: -20, ext2: 0.4, lean: air ? -10 : 8, side: 6, head: -8 }]];
+const heaveTip = [[0.02, -90, 0.8, 3], [0.5, 0, 1.2, 3.4], [0.56, 0, 1.6, 6.4], [0.7, 14, 1.2, 4.4]];
+const G2 = w(HEAVE(false), heaveTip);
+const Z2 = w(HEAVE(true), heaveTip, { from: AIR, end: AIR });
+// Grapple: she lies back, throws the whole arm at it, and the catch pulls her out straight behind the rope.
+const Z1 = w([
+  [0.16, { az: -110, el: 60, ext: 0.5, wz: 0, we: 30, lean: -22, side: -10, hy: 1, feet: 'split', az2: 60, el2: 30 }],
+  [0.38, { az: 0, el: 6, ext: 0.58, wz: 0, we: 0, lean: 30, side: 0, hy: 1, feet: [[0.1, 0.3, -0.3], [-0.12, 0.5, -0.36]], az2: 120, el2: 10, ext2: 0.5 }],
+  [0.6, { az: 0, el: 40, ext: 0.58, lean: 52, head: -30, feet: [[0.1, 0.62, -0.52], [-0.1, 0.5, -0.6]], az2: 150, el2: 0, ext2: 0.52 }],
+  [0.84, { az: -10, el: 40, lean: 34, head: -18, feet: [[0.12, 0.42, -0.34], [-0.12, 0.34, -0.4]] }]],
+[[0.12, -150, 2.6, 2.4], [0.26, -80, 2.2, 5], [0.38, 0, 1.4, 8], [0.7, 0, 1.4, 7.6], [0.95, 0, 1.2, 5]], { from: AIR, end: AIR });
 const SW = w([
   [0.16, { az: 60, el: 60, ext: 0.44, lean: -4, turn: -40, hy: 0.86 }], [0.34, { az: -60, el: 50, ext: 0.5, turn: 150, feet: 'crossL' }],
   [0.48, { az: 0, el: 6, ext: 0.55, turn: 350, lean: 16, hy: 0.78, feet: 'lungeR' }], [0.6, { az: 66, el: -10, turn: 372, lean: 14 }], [0.8, { turn: 360, feet: 'lungeR' }]],
 [[0.12, -90, 2, 1.6], [0.32, -200, 2, 4], [0.5, 0, 1, 6], [0.64, 80, 0.7, 4]]);
 
 export const WHIP_CLIPS = { whip_L1: L1, whip_L2: L2, whip_L3: L3, whip_L4: L4, whip_B1: B1, whip_B2: B2, whip_P1: pull(false), whip_H1: pull(true),
-  whip_T1: T1, whip_H2: H2, whip_H3: H3, whip_K1: K1, whip_LA: LA, whip_A1: A1, whip_A2: A2, whip_AS: AS, whip_SW: SW };
+  whip_T1: T1, whip_D1: D1, whip_D2: D2, whip_G1: G1, whip_G2: G2, whip_Z1: Z1, whip_Z2: Z2, whip_H2: H2, whip_H3: H3, whip_K1: K1, whip_LA: LA, whip_A1: A1, whip_A2: A2, whip_AS: AS, whip_SW: SW };

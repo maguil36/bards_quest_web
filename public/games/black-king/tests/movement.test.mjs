@@ -1,4 +1,4 @@
-// movement.test.mjs: player movement, jumps, rise, wall and ceiling attach, glide, flight, fall damage and respawn.
+// movement.test.mjs: player movement, jumps, zero gravity, wall and ceiling attach, glide, flight, fall damage and respawn.
 import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld, step, emptyInput } from '../sim/world.js';
 import { setState, moveBasis } from '../sim/player.js';
@@ -53,7 +53,6 @@ test('tapping jump five times in the air never raises her', () => {
     return tap ? { pressed: { jump: true }, held: { jump: true } } : {};
   });
   eq(events.filter((e) => e.type === 'jump').length, 0, 'no jump in the air');
-  eq(events.filter((e) => e.type === 'rise').length, 0, 'no rise');
   ok(top <= y0 + 1e-6, `never above the start (top ${top.toFixed(3)})`);
 });
 
@@ -65,41 +64,104 @@ test('a jump press in the air is dropped and does not jump on landing', () => {
   ok(w.player.grounded, 'landed');
 });
 
-test('holding jump in the air rises at riseSpeed after riseDelay, and releasing ends the rise', () => {
+// Two taps of jump, the second one held from step `at` on, starting in the air or on the ground.
+const tapTap = (w, seconds, more = {}) => run(w, seconds, (i) => ({ ...more, pressed: { jump: i === 0 || i === 8 }, held: { ...(more.held || {}), jump: i < 3 || i >= 8 } }));
+const airborne = (w, y, vel) => { onWall(w, { x: 0, y, z: 0 }, { x: 0, y: 1, z: 0 }); w.player.vel = v(vel.x, vel.y, vel.z); };
+
+test('holding jump alone never lifts her: she jumps, falls and lands', () => {
   const w = fresh();
-  onWall(w, { x: 0, y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
-  let rose = null;
-  const events = run(w, 1.2, (i, world) => {
-    if (i === 60) rose = world.player.vel.y;
-    return i < 60 ? { held: { jump: true } } : {};
-  });
-  const rise = events.filter((e) => e.type === 'rise');
-  eq(rise.length, 2, 'rise on, then off');
-  eq(rise[0].on, true, 'on');
-  eq(rise[1].on, false, 'off');
-  near(rose, 6.5, 0.5, 'rising speed');
+  let top = 0;
+  const ev = run(w, 2, (i, world) => { top = Math.max(top, world.player.pos.y); return { pressed: { jump: i === 0 }, held: { jump: true } }; });
+  ok(top < 1.8, `a normal jump (top ${top.toFixed(2)})`);
+  ok(find(ev, 'land') && !find(ev, 'drift'), 'landed, no drift');
 });
 
-test('holding jump reaches the ceiling and lands on it', () => {
+test('a double tap with the second press held turns gravity off: she keeps her direction and speed, and does not go up', () => {
   const w = fresh();
-  onWall(w, { x: 0, y: 1, z: 0 }, { x: 0, y: 1, z: 0 });
-  w.player.grounded = true;
-  run(w, 0.05, (i) => (i === 0 ? { pressed: { jump: true }, held: { jump: true } } : { held: { jump: true } }));
-  const ev = run(w, 5, { held: { jump: true } });
+  run(w, 1, { move: { x: 0, y: 1 } });
+  const ev = tapTap(w, 0.5, { move: { x: 0, y: 1 } });
   const p = w.player;
-  eq(p.up.y, -1, 'on the ceiling');
-  ok(p.grounded, 'grounded on the ceiling');
-  near(p.pos.y, H, 0.05, 'feet on the ceiling');
-  ok(find(ev, 'surface'), 'surface event');
+  ok(p.drifting && find(ev, 'drift').on && !find(ev, 'drift').stop, 'drifting');
+  const y = p.pos.y, z = p.pos.z, vz = p.vel.z;
+  ok(vz < -7, 'kept the run');
+  run(w, 1, { held: { jump: true } });
+  near(p.pos.y, y, 1e-6, 'no height gained or lost');
+  near(p.pos.z, z + vz, 1e-6, 'one second further along the same line');
 });
 
-test('releasing jump in the air stops the rise and she falls', () => {
+test('the stick does not steer or push a drift', () => {
   const w = fresh();
-  onWall(w, { x: 0, y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
-  run(w, 0.8, { held: { jump: true } });
-  const top = w.player.pos.y;
-  run(w, 0.5, {});
-  ok(w.player.pos.y < top, 'falling after release');
+  airborne(w, 6, { x: 5, y: 0, z: 0 });
+  tapTap(w, 0.3);
+  const before = { ...w.player.vel };
+  run(w, 1, { move: { x: 0, y: 1 }, held: { jump: true } });
+  near(w.player.vel.x, before.x, 1e-9, 'vx'); near(w.player.vel.z, before.z, 1e-9, 'vz');
+});
+
+test('a fall turned into a drift keeps falling at the same speed, no faster', () => {
+  const w = fresh();
+  airborne(w, 20, { x: 3, y: -9, z: 0 });
+  tapTap(w, 0.2);
+  const vy = w.player.vel.y;
+  near(vy, -9, 0.5, 'the speed at the first tap');
+  run(w, 0.4, { held: { jump: true } });
+  near(w.player.vel.y, vy, 1e-9, 'constant');
+});
+
+test('letting go brings gravity back, and a second double tap stops her dead in the air', () => {
+  const w = fresh();
+  airborne(w, 10, { x: 8, y: 0, z: 0 });
+  tapTap(w, 0.4);
+  const off = run(w, 0.05, {});
+  eq(find(off, 'drift').on, false, 'drift off');
+  ok(w.player.vel.y < 0, 'gravity is back');
+  const ev = tapTap(w, 0.3);
+  ok(find(ev, 'drift').stop, 'the stop');
+  const at = { ...w.player.pos };
+  run(w, 1, { held: { jump: true }, move: { x: 1, y: 1 } });
+  near(w.player.pos.x, at.x, 1e-9, 'x'); near(w.player.pos.y, at.y, 1e-9, 'y'); near(w.player.pos.z, at.z, 1e-9, 'z');
+});
+
+test('a double tap long after a drift keeps the direction again instead of stopping', () => {
+  const w = fresh();
+  airborne(w, 22, { x: 6, y: 0, z: 0 });
+  tapTap(w, 0.3);
+  run(w, 0.7, { move: { x: 1, y: 0 } });
+  const ev = tapTap(w, 0.3);
+  eq(find(ev, 'drift').stop, false, 'not a stop');
+  ok(w.player.vel.x > 3 && w.player.vel.y < -5, 'keeps going');
+});
+
+test('a fall that has only just begun drifts level', () => {
+  const w = fresh();
+  airborne(w, 3, { x: 4, y: -2, z: 0 });
+  tapTap(w, 0.4);
+  near(w.player.vel.y, 0, 1e-9, 'level');
+});
+
+test('attacks do not brake a drift, and a rocket pushes her the other way', () => {
+  const w = fresh();
+  airborne(w, 12, { x: 5, y: 0, z: 0 });
+  tapTap(w, 0.3);
+  run(w, 0.9, (i) => ({ pressed: { light: i === 0 }, held: { jump: true } }));
+  near(w.player.vel.x, 5, 0.01, 'speed kept through a lash');
+  w.player.weapon = 'rpg';
+  run(w, 1.2, (i) => ({ held: { jump: true, light: i < 45 }, pressed: { light: i === 0 } }));
+  ok(w.player.vel.z > 5, `recoil backwards (${w.player.vel.z.toFixed(1)})`);
+});
+
+test('she lands on the wall she drifts into, and a jump off it drifts to the wall opposite', () => {
+  const w = fresh();
+  airborne(w, 8, { x: -12, y: 0, z: 0 });
+  w.player.pos.x = -34;
+  const ev = tapTap(w, 1.2);
+  ok(find(ev, 'surface'), 'caught the wall');
+  near(w.player.up.x, 1, 1e-9, 'stands on it');
+  run(w, 0.1, {});
+  tapTap(w, 0.4);
+  ok(w.player.drifting && w.player.vel.x > 5, `drifting away from it (${w.player.vel.x.toFixed(1)})`);
+  run(w, 9, { held: { jump: true } });
+  near(w.player.up.x, -1, 1e-9, 'on the wall opposite');
 });
 
 test('a tap next to a wall with no movement does not attach her', () => {
@@ -362,7 +424,7 @@ test('she turns fully around when the stick goes straight back', () => {
 test('walking into a wall in the air while holding jump sticks without a jump in position', () => {
   const w = createWorld({ scenario: 'empty' });
   const p = w.player;
-  p.pos = v(36, 5, 0); p.grounded = false;
+  p.pos = v(36, 12, 0); p.grounded = false;
   let last = p.pos.x, biggest = 0;
   run(w, 1.5, (i, world) => {
     biggest = Math.max(biggest, Math.abs(world.player.pos.x - last));

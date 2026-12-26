@@ -4,6 +4,7 @@ import { createWorld } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { SCENARIOS, applyScenario } from '../sim/scenarios.js';
 import { startWave } from '../sim/waves.js';
+import { noteDeath } from '../sim/squad.js';
 import { WAVES, WAVE_TIMING } from '../data/waves.js';
 import { v } from '../sim/vec.js';
 
@@ -11,17 +12,17 @@ const total = (wave) => wave.reduce((s, g) => s + g.count, 0);
 const killAll = (w) => { for (const e of w.enemies) e.hp = 0; };
 
 const LAST = WAVES.length;
-test('the first three waves are 3, 5 and 8 pawns; every enemy type appears later, at most one new type a wave', () => {
+test('the first three waves are 3, then 1 lead pawn with 4 pawns, then 1 lead pawn with 7; every type appears later', () => {
   eq(JSON.stringify(WAVES.slice(0, 3).map(total)), JSON.stringify([3, 5, 8]));
+  eq(JSON.stringify(WAVES[0]), JSON.stringify([{ type: 'pawn', count: 3 }]), 'wave 1');
+  eq(JSON.stringify(WAVES[1]), JSON.stringify([{ type: 'leadPawn', count: 1 }, { type: 'pawn', count: 4 }]), 'wave 2');
+  eq(JSON.stringify(WAVES[2]), JSON.stringify([{ type: 'leadPawn', count: 1 }, { type: 'pawn', count: 7 }]), 'wave 3');
   const seen = new Set();
   WAVES.forEach((wave, i) => {
-    const fresh = wave.filter((g) => !seen.has(g.type));
-    ok(fresh.length <= 1, `wave ${i + 1} brings one new type at most`);
-    if (i < 3) ok(wave.every((g) => g.type === 'pawn'), `wave ${i + 1} is all pawns`);
     ok(total(wave) <= WAVE_TIMING.maxActive, `wave ${i + 1} fits on the field`);
     for (const g of wave) seen.add(g.type);
   });
-  eq([...seen].sort().join(), 'bishop,pawn,rangedPawn,rook,shieldPawn');
+  eq([...seen].sort().join(), 'bishop,leadPawn,pawn,rangedPawn,rook,shieldPawn');
 });
 
 test('demo starts wave 1 with 3 pawns', () => {
@@ -142,10 +143,15 @@ test('the parry scenario starts one pawn that attacks at once', () => {
   ok(events.some((x) => x.type === 'windup'), 'winds up at once');
 });
 
-test('pawn-panic spawns six pawns with low morale', () => {
+test('pawn-panic spawns six pawns and a rook with 1 hp; the rook dying scares the pawns', () => {
   const w = createWorld({ seed: 2, scenario: 'pawn-panic' });
-  eq(w.enemies.length, 6, 'pawns');
-  ok(w.enemies.every((e) => e.morale === 20), 'morale 20');
+  eq(w.enemies.filter((e) => e.type === 'pawn').length, 6, 'pawns');
+  const rook = w.enemies.find((e) => e.type === 'rook');
+  eq(rook.hp, 1, 'rook hp');
+  rook.hp = 0; rook.state = 'dead';
+  noteDeath(w, rook);
+  const events = run(w, 0.5);
+  ok(events.filter((x) => x.type === 'scared').length >= 4, 'most of the pawns scared');
 });
 
 test('rage-full and anthem-full fill the bar and place three pawns', () => {

@@ -339,8 +339,8 @@ test('the morale table is optional: hurting an enemy without one does not throw'
 });
 
 test('every ranged move has a clip and the abuse pairs match data/abuses.js', () => {
-  // Move counts follow data/weapons: bow 12 keys, rpg 9.
-  for (const [id, count] of [['bow', 12], ['rpg', 9]]) {
+  // Move counts follow data/weapons: bow 13 keys, rpg 10.
+  for (const [id, count] of [['bow', 13], ['rpg', 10]]) {
     const moves = WEAPONS[id].moves;
     eq(Object.keys(moves).length, count, `${id} move count`);
     for (const m of Object.values(moves)) ok(CLIPS[m.clip], `${id} missing clip ${m.clip}`);

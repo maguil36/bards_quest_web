@@ -17,6 +17,7 @@ test('every clip the renderer names exists', () => {
 });
 test('the whip tip flies out to each move\'s real reach', () => {
   for (const [k, m] of Object.entries(WEAPONS.whip.moves)) {
+    if (!m.reach) continue;   // a throw: the one on the whip flies, not the tip
     const far = Math.max(...CLIPS[m.clip].balls.map((b) => Math.hypot(b.ball[0], b.ball[2])));
     ok(Math.abs(far - m.reach) < 0.01, `${k}: tip ${far}, reach ${m.reach}`);
     for (let i = 1; i < CLIPS[m.clip].balls.length; i++) ok(CLIPS[m.clip].balls[i].t > CLIPS[m.clip].balls[i - 1].t, `${k}: tip times out of order`);

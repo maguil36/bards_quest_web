@@ -41,16 +41,17 @@ function hitRook(w, e, amount, heavy) {
 
 // ---------- rook: stats and speed ----------
 
-test('rook stats match the spec: 400 health, large, no morale, not a squad member', () => {
+test('rook stats match the spec: 400 health, large, a leader, not a squad member', () => {
   const r = HEAVY_ENEMIES.rook;
   eq(r.hp, 400, 'hp');
   near(r.radius, 0.9, 1e-9, 'radius');
   near(r.height, 2.8, 1e-9, 'height');
   eq(r.large, true, 'large');
-  eq(r.morale, undefined, 'morale');
+  eq(r.leader, true, 'leader');
+  eq(r.squad, undefined, 'squad');
   const w = fresh();
   const rook = spawnEnemy(w, 'rook', walk(0, -20));
-  eq(isSquadMember(rook), false, 'never panics');
+  eq(isSquadMember(rook), false, 'a living rook does not scare anyone');
 });
 
 test('rook walks at 2 m/s when calm', () => {
@@ -232,19 +233,13 @@ test('an enraged rook chains a sweep after a slam while she stays in reach', () 
   near(wu[0].duration, ROOK_AI.chainWindup, 1e-9, 'chained windup');
 });
 
-test('pawns near the rook gain morale; far ones do not', () => {
+test('a living rook frightens no pawn near it; only its death does', () => {
   const w = fresh();
   spawnEnemy(w, 'rook', walk(0, -20));
   const close = spawnEnemy(w, 'pawn', walk(-2, -19));
-  const far = spawnEnemy(w, 'pawn', walk(12, -5));
-  close.morale = 40; far.morale = 40;
-  const gap = { close: 0, far: 0 };
-  run(w, 0.5, (i) => {
-    if (i === 29) { gap.close = close.morale; gap.far = far.morale; }
-    return {};
-  });
-  // Courage is 8 per second, so about 4 over half a second more than the far pawn.
-  ok(gap.close - gap.far > 2.5, `courage gap ${gap.close - gap.far}`);
+  const events = run(w, 3);
+  ok(!events.some((x) => x.type === 'scared' && x.enemyId === close.id), 'not scared');
+  ok(!events.some((x) => x.type === 'rally'), 'no rally');
 });
 
 // ---------- bishop ----------
@@ -330,12 +325,10 @@ test('bless buffs the nearest three allies within 12 m, and only them', () => {
   const w = fresh();
   const b = spawnEnemy(w, 'bishop', walk(0, -20));
   const ps = [walk(-3, 0.5), walk(4.5, 0), walk(0, 6), walk(-8.5, 0)].map((p) => spawnEnemy(w, 'pawn', p));
-  for (const p of ps) p.morale = 20;
   const far = spawnEnemy(w, 'pawn', walk(30, 0));
   run(w, 1.3, (i, world) => { if (i === 0) startSpell(world, b, 'bless'); return {}; });
   eq(ps.filter((p) => statusFactor(p, 'damage') === 1.3).length, 3, 'buffed pawns');
   eq(statusFactor(far, 'damage'), 1, 'far pawn not buffed');
-  ok(ps.some((p) => p.morale > 40), 'morale rose by about 30');
 });
 
 test('bless lasts 8 s, then ends', () => {

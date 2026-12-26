@@ -17,6 +17,7 @@ export const bow = {
     H2: [0.18, 0.12, 0.38, 12, 2.2, 90, 0, 0, 0.6, 0.06, { opens: 'dazed', daze: 1, combo: 'bow-string-slap', next: { heavy: 'H3', light: 'P1' } }],
     H3: [0.16, 0.1, 0.4, 14, 2.1, 80, 7, 1, 0, 0.08, { hop: [11, 6], opens: 'flung', combo: 'bow-kick-off', next: { light: 'L3' } }],
     P1: shoot(0.5, draw(0.25, 0.6, 2.4), arrow({ damage: 24, knock: 14 }), { opens: 'flung', combo: 'bow-point-blank' }),
+    CO: [0.12, 0.2, 0.34, 9, 3, 360, 1, 0, 1.4, 0.05, { hits: 3, opens: 'dazed', daze: 1.4, combo: 'bow-counter', next: { light: 'P1', heavy: 'H3' } }],
     LA: [0.2, 0.12, 0.38, 12, 2.2, 80, 0, 11, 0.4, 0.08, { opens: 'launched', next: { light: 'K1' } }],
     K1: shoot(0.5, { ...draw(0.25, 0.6, 2.4), assist: 75 }, arrow({ damage: 26, speed: 80 }), { combo: 'bow-skeet' }),
     A1: shoot(0.36, draw(0.35, 0.8), arrow(), { next: { light: 'A1', heavy: 'AS' } }),

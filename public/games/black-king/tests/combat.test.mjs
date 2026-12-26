@@ -3,6 +3,7 @@ import { test, eq, ok, near, run } from './kit.mjs';
 import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
+import { MOVES } from '../data/ranged.js';
 import { startMove, swapWeapon, damageEnemy, hurtPlayer, playerDamageFactor, attackSpeed } from '../sim/combat.js';
 
 // A hand-made enemy with the contract's shape. Defaults: a pawn 3 m in front of her, facing her.
@@ -171,7 +172,7 @@ test('weaponNext and weaponPrev cycle through every weapon in slot order', () =>
   eq(w.player.weapon, order[order.length - 1], 'previous wraps too');
 });
 
-test('a swap pressed during startup waits for recovery, then plays the new swap move', () => {
+test('a swap pressed during startup: the swing lands, then the string goes on with the new weapon', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   ok(startMove(w, 'L1'));
   const t0 = w.time;
@@ -181,18 +182,30 @@ test('a swap pressed during startup waits for recovery, then plays the new swap 
   const swap = ev.find((x) => x.type === 'weaponSwap');
   ok(swap, 'swap happens');
   ok(swap.time - t0 >= 0.22, 'not before recovery');
-  const sw = swings(ev).find((x) => x.move === 'SW');
-  eq(sw.weapon, 'axe');
+  eq(swings(ev).length, 0, 'no move of its own');
+  const w2 = createWorld({ seed: 1, scenario: 'empty' });
+  startMove(w2, 'L1');
+  swapWeapon(w2, 'axe');
+  const at = run(w2, 0.24, {}).some((x) => x.type === 'weaponSwap') ? 0 : 0.1;
+  run(w2, at, {});
+  eq(w2.player.weapon, 'axe', 'swapped');
+  eq(w2.player.state, 'free', 'free at once');
+  const next = swings(run(w2, 0.1, { held: { light: true }, pressed: { light: true } }));
+  eq(next[0].move, 'L2', 'the second hit of the string');
+  eq(next[0].weapon, 'axe');
 });
 
-test('a swap during recovery cancels the recovery and starts the swap move at once', () => {
+test('a swap during recovery cancels it, and the next hit starts faster than usual', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   ok(startMove(w, 'L1'));
   run(w, 0.3, {});
   eq(w.player.attack.phase, 'recovery');
   ok(swapWeapon(w, 'axe'));
-  eq(w.player.attack.def.clip, 'axe_SW', 'the axe swap move is playing');
+  eq(w.player.attack, null, 'no recovery left');
   eq(w.player.weapon, 'axe');
+  run(w, 0.02, { held: { light: true }, pressed: { light: true } });
+  eq(w.player.attack.def.clip, 'axe_L2');
+  near(w.player.attack.startup, WEAPONS.axe.moves.L2.startup * MOVES.carryStartup, 1e-6, 'start-up');
 });
 
 test('a swap while free only changes the weapon', () => {

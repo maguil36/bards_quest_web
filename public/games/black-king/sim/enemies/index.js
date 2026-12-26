@@ -5,15 +5,20 @@ import { TUNING } from '../../data/tuning.js';
 import { ENEMY_STUN } from '../../data/enemyAI.js';
 import * as gravity from '../gravity.js';
 import { noteDeath } from '../squad.js';
-import { pawnBrain } from './pawn.js';
+import { pawnBrain, PAWN_CORE_TYPES } from './pawn.js';
 import { shieldBrain } from './shieldPawn.js';
 import { rangedBrain } from './rangedPawn.js';
+import { leadPawnBrain } from './leadPawn.js';
 import { rookBrain } from './rook.js';
 import { bishopBrain } from './bishop.js';
+import { assignQuirk } from './acts.js';
+import { flyDropped, updateDisarmed, updateTowed } from './disarmed.js';
 import { v, norm } from '../vec.js';
 
 // type -> { init?(world, enemy), update(world, enemy, dt) }. Add a type here and in data/enemies.js.
-export const BRAINS = { pawn: pawnBrain, shieldPawn: shieldBrain, rangedPawn: rangedBrain, rook: rookBrain, bishop: bishopBrain };
+export const BRAINS = {
+  pawn: pawnBrain, shieldPawn: shieldBrain, rangedPawn: rangedBrain, leadPawn: leadPawnBrain, rook: rookBrain, bishop: bishopBrain
+};
 
 const STUN = new Set(['flinch', 'launched', 'broken']);
 // States in which an antagonized enemy is caught in an attack, so it does not enrage until the attack ends.
@@ -30,12 +35,13 @@ export function spawnEnemy(world, type, pos) {
     pos: v(pos.x, pos.y, pos.z), vel: v(), up: v(0, 1, 0),
     facing: norm(v(p.x - pos.x, 0, p.z - pos.z)),
     hp: data.hp, maxHp: data.hp, state: 'idle', stateTime: 0, prevState: 'idle', grounded: false,
-    morale: data.morale ? data.morale.start : 0, antagonized: false, broken: false,
+    antagonized: false, broken: false,
     cooldown: 0, hasToken: false, wantsToken: false, shield: data.shield ?? 0, targetId: 0,
     radius: data.radius, height: data.height, speed: data.speed,
-    deathNoted: false, wobble: 0, ai: {}
+    deathNoted: false, wobble: 0, ai: {}, quirk: null
   };
   if (e.facing.x === 0 && e.facing.z === 0) e.facing = v(0, 0, 1);
+  if (PAWN_CORE_TYPES.has(type)) assignQuirk(world, e);
   BRAINS[type]?.init?.(world, e);
   world.enemies.push(e);
   return e;
@@ -55,16 +61,26 @@ export function updateEnemies(world, dt) {
 }
 
 function tick(world, e, dt) {
+  // An act lasts only while the state is 'act' (a hit or a stun ends it).
+  if (e.ai.act && e.state !== 'act') e.ai.act = null;
   // combat.killEnemy already marks the death and emits enemyDied. This only covers a kill that skipped it.
   if (e.hp <= 0 && !e.deathNoted) {
     e.deathNoted = true;
     if (e.state !== 'dead') killed(world, e);
   }
+  flyDropped(e, dt);
   if (e.state === 'abused') return;   // the Abuse owns this enemy until it ends
   if (e.hp <= 0 && e.state !== 'dead') e.state = 'dead';
   if (e.state === 'dead') {
     integrate(world, e, dt);
     e.vel.x *= Math.max(0, 1 - 4 * dt); e.vel.z *= Math.max(0, 1 - 4 * dt);
+    return;
+  }
+  if (e.state === 'towed') {
+    if (e.prevState !== 'towed') BRAINS[e.type]?.interrupt?.(world, e, 'daze');
+    updateTowed(world, e, dt);
+    integrate(world, e, dt);
+    clampArena(e);
     return;
   }
   if (!e.broken && e.hp <= e.maxHp * TUNING.abuse.brokenAt) {
@@ -80,9 +96,12 @@ function tick(world, e, dt) {
   settleStun(world, e, dt);
   if (STUN.has(e.state) || world.debug.freezeAI) {
     // Stunned or frozen: no thinking, and friction stops her sliding.
-    const k = Math.max(0, 1 - 6 * dt);
+    const k = !e.grounded && e.thrownUntil > world.time ? 1 : Math.max(0, 1 - 6 * dt);   // slung through the air, it flies
     e.vel.x *= k; e.vel.z *= k;
     if (world.debug.freezeAI && !STUN.has(e.state)) { e.vel.x = 0; e.vel.z = 0; }
+  } else if (e.dropped) {
+    if (e.state !== 'disarmed') { BRAINS[e.type]?.interrupt?.(world, e, 'daze'); e.state = 'disarmed'; }
+    if (updateDisarmed(world, e, dt)) freeFromHold(e);
   } else {
     BRAINS[e.type]?.update(world, e, dt);
   }
@@ -150,7 +169,7 @@ function killed(world, e) {
   const abused = e.state === 'abused';
   world.stats.kills++;
   world.events.push({ type: 'enemyDied', time: world.time, enemyId: e.id, abused, pos: v(e.pos.x, e.pos.y, e.pos.z) });
-  noteDeath(world, e, abused);
+  noteDeath(world, e);
 }
 
 // Keeps stateTime counting in the current state. A state change restarts it at 0.

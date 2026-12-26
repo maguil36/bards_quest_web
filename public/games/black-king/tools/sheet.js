@@ -5,6 +5,9 @@ import { createStickFigure, setWeapon } from '../render/rig.js';
 import { createAnimator } from '../render/animator.js';
 import { CLIPS, isPair } from '../anims/index.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
+import { dress } from '../render/foeDress.js';
+// Which costume a quirk clip is filmed in.
+const DRESS = { showoff: 'showoff', lazy: 'lazy', hothead: 'hothead', dancer: 'dancer', polite: 'polite', clumsy: 'clumsy', watchClap: 'showoff', watchPopcorn: 'lazy', watchEyes: 'dancer', watchHeart: 'polite', watchHead: 'clumsy', gloat: 'showoff', trip: 'clumsy', order: 'royal' };
 const q = new URLSearchParams(location.search);
 const IDS = ['whip', 'polearm', 'dualKnife', 'rpg', 'bow', 'ballAndChain', 'axe'];
 const names = q.get('clips') ? q.get('clips').split(',') : Object.keys(CLIPS).filter((n) => q.get('suffix') ? IDS.some((i) => n.startsWith(i + '_')) && q.get('suffix').split(',').some((x) => n.endsWith('_' + x)) : n.startsWith(q.get('weapon') + '_') || n.startsWith(`abuse_${q.get('weapon')}_`) && q.get('abuse'));
@@ -22,9 +25,10 @@ const label = document.createElement('div'); document.body.append(label);
 names.forEach((n, row) => {
   const c = CLIPS[n]; if (!c) { console.error('no clip', n); return; }
   const id = IDS.find((i) => n.startsWith(i + '_') || n.startsWith(`abuse_${i}_`)) || q.get('hold') || null;
-  const enemy = Object.keys(ENEMY_LOOK).find((k) => n.startsWith(k.replace('Pawn', '') + '_')) || (n.startsWith('pawn') ? 'pawn' : null);
+  const enemy = Object.keys(ENEMY_LOOK).find((k) => n.startsWith(k.replace('Pawn', '') + '_')) || (n.startsWith('quirk_rook') ? 'rook' : n.startsWith('quirk_bishop') ? 'bishop' : /^(pawn|quirk)/.test(n) ? 'pawn' : null);
   const A = createStickFigure(enemy ? { color: ENEMY_LOOK[enemy].color, height: { rook: 2.8, bishop: 2.5 }[enemy] || 1.6, build: ENEMY_LOOK[enemy].build } : { color: 0x3a4270 });
-  setWeapon(A, enemy ? ENEMY_LOOK[enemy].weapon : id); scene.add(A.root);
+  setWeapon(A, enemy ? (/watch|empty|fetch|towed|pickUp/.test(n) ? null : ENEMY_LOOK[enemy].weapon) : id); scene.add(A.root);
+  if (n.startsWith('quirk_')) dress({ rig: A, height: 1.6 }, DRESS[n.slice(6)], n);
   const an = createAnimator(A); let B = null, bn = null;
   if (isPair(c)) { B = createStickFigure({ color: ENEMY_LOOK.pawn.color, height: 1.6 }); scene.add(B.root); bn = createAnimator(B); B.root.rotation.y = Math.PI; B.root.position.set(0, 0, 1.1); bn.play(c.victim, { fade: 0 }); }
   an.play(isPair(c) ? c.attacker : c, { fade: 0, loop: false });

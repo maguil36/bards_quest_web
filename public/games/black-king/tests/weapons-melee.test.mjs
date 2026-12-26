@@ -12,8 +12,8 @@ import { dualKnife } from '../data/weapons/dualKnife.js';
 
 // Move keys as the data has them now (data/weapons/*.js). Polearm and dual knife differ from the axe's table.
 const KEYS = {
-  polearm: ['L1', 'L2', 'L3', 'L4', 'S1', 'W1', 'C1', 'V1', 'H1', 'H2', 'H3', 'LA', 'A1', 'A2', 'AS', 'SW'],
-  dualKnife: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'X1', 'X2', 'X3', 'X4', 'X5', 'Z1', 'H1', 'H2', 'LA', 'A1', 'A2', 'A3', 'AS', 'SW']
+  polearm: ['L1', 'L2', 'L3', 'L4', 'S1', 'W1', 'C1', 'V1', 'H1', 'H2', 'H3', 'LA', 'A1', 'A2', 'AS', 'SW', 'CO'],
+  dualKnife: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'X1', 'X2', 'X3', 'X4', 'X5', 'Z1', 'H1', 'H2', 'LA', 'A1', 'A2', 'A3', 'AS', 'SW', 'CO']
 };
 
 // A pawn with the contract's shape, frozen so only her attacks move things.

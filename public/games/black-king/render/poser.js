@@ -45,9 +45,10 @@ export function createPoser(clips) {
     if (ent.flying) return { base: m.speed > 6 ? 'fly_fast' : m.speed > 0.6 ? 'fly_move' : 'fly_idle' };
     const guard = ent.state === 'block';
     if (!ent.grounded) {
+      if (ent.drifting) return { base: pick(w, 'drift', 'jump'), over: guard ? own(w, 'guard') : null };
       if (guard || ent.gliding) return { base: pick(w, 'hover', 'fall'), over: own(w, 'guard') };
       if (ent.ninja) return { base: pick(w, 'ninja', 'run') };
-      return { base: ent.rising ? pick(w, 'rise', 'jump') : m.up > 0 ? pick(w, 'jump') : pick(w, 'fall') };
+      return { base: m.up > 0 ? pick(w, 'jump') : pick(w, 'fall') };
     }
     if (guard) return moving ? { base: pick(w, 'walk', 'run'), over: own(w, 'guard'), gait: true } : { base: pick(w, 'guard', 'block') };
     if (!moving) return { base: pick(w, 'idle') };

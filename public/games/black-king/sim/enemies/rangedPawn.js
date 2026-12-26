@@ -7,6 +7,7 @@ import { TUNING } from '../../data/tuning.js';
 import { statusFactor } from '../statusEffects.js';
 import { spawnProjectile } from '../projectiles.js';
 import { makePawnBrain, enter, steer, halt, faceTarget, planar, speedFor } from './pawn.js';
+import { idleActStep, bowFirst } from './acts.js';
 
 const kit = {
   noScatter: true,   // shoots her on walls and ceilings instead of scattering
@@ -44,7 +45,8 @@ function circle(world, e, dt) {
   const d = planar(e.pos, p);
   e.cooldown -= dt;
   e.wantsToken = e.cooldown <= 0 && d <= D.maxRange;
-  if (e.hasToken && d <= D.maxRange) { enter(world, e, 'windup'); return; }
+  if (e.hasToken && d <= D.maxRange) { if (!bowFirst(world, e)) enter(world, e, 'windup'); return; }
+  if (idleActStep(world, e, dt)) return;
   const want = e.antagonized ? D.enragedStandoff : ai.standoff;
   let rx = e.pos.x - p.x, rz = e.pos.z - p.z;
   const l = Math.hypot(rx, rz);
@@ -81,8 +83,9 @@ function fire(world, e) {
   const l = Math.hypot(dx, dy, dz);
   if (l < 1e-6) { dx = 0; dy = 0; dz = 1; } else { dx /= l; dy /= l; dz /= l; }
   const s = D.shotSpeed;
-  spawnProjectile(world, {
+  const pr = spawnProjectile(world, {
     owner: e.id, pos: from, vel: { x: dx * s, y: dy * s, z: dz * s },
     radius: PROJECTILE.radius, damage: D.shotDamage * (e.antagonized ? TUNING.antagonize.damage : 1) * statusFactor(e, 'damage'), type: D.shotType
   });
+  pr.onHit = () => { e.ai.hitLanded = true; };   // a shot that hits her counts for a gloat
 }

@@ -181,6 +181,7 @@ function applyHit(world, e, m, dx, dz) {
   e.ai.hitDone = true;
   const amount = m.damage * (e.antagonized ? TUNING.antagonize.damage : 1) * statusFactor(e, 'damage');
   const verdict = callHurt(world, { amount, from: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, sourceId: e.id });
+  if (verdict === 'hit') e.ai.hitLanded = true;
   if (verdict === 'hit' && m.knock) {
     const l = Math.hypot(dx, dz) || 1;
     world.player.vel.x += (dx / l) * m.knock;

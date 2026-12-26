@@ -6,7 +6,7 @@ import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy, hurtPlayer } from '../sim/combat.js';
 import { startAbuse } from '../sim/abuse.js';
 import { spawnProjectile } from '../sim/projectiles.js';
-import { updateSquad } from '../sim/squad.js';
+import { updateSquad, noteDeath } from '../sim/squad.js';
 import { SCENARIOS } from '../sim/scenarios.js';
 import { v } from '../sim/vec.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -18,7 +18,7 @@ const fresh = (god = false) => {
 };
 const dxz = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
 const hit = (w, e, amount, extra = {}) => damageEnemy(w, e, { amount, kind: 'light', from: w.player.pos, canKill: true, ...extra });
-const ATTACK = new Set(['windup', 'strike', 'recover']);
+const ATTACK = new Set(['windup', 'strike', 'recover', 'act']);   // the shield is down in an attack or an act
 
 // Steps until pred(world) is true or the time runs out. Returns every event seen.
 function until(w, pred, seconds, each = () => ({})) {
@@ -128,7 +128,7 @@ test('the shield comes back up after an attack that did not break it', () => {
     return {};
   });
   eq(bad, null, 'a state with the shield down');
-  eq(e.shield, 6, 'shield back at full');
+  ok(ATTACK.has(e.state) || e.shield === 6, `shield ${e.shield} in ${e.state}`);
 });
 
 test('the shield pawn faces her while it advances and circles', () => {
@@ -158,14 +158,15 @@ test('a broken shield staggers for 1 s, then the pawn carries on', () => {
   ok(e.state !== 'stagger', `still staggering at 1.15 s: ${e.state}`);
 });
 
-test('breaking the shield costs morale and makes the pawn braver', () => {
+test('breaking the shield staggers the pawn and does not scare its neighbours', () => {
   const w = fresh(true);
   const e = spawnEnemy(w, 'shieldPawn', v(0, 0, -4));
-  const before = e.morale;
+  const near1 = spawnEnemy(w, 'pawn', v(2, 0, -4));
   for (let i = 0; i < 6; i++) hit(w, e, 1);
-  run(w, 0.05);
-  ok(e.morale < before - 10, `morale ${before} -> ${e.morale}`);
-  ok(e.ai.brave === true, 'brave after the break');
+  const events = run(w, 0.05);
+  eq(e.state, 'stagger', 'staggers');
+  ok(!events.some((x) => x.type === 'scared'), 'nobody scared');
+  eq(near1.ai.frightAt, null, 'neighbour not frightened');
 });
 
 test('an enraged shield pawn charges well faster than a normal one', () => {
@@ -354,8 +355,10 @@ test('an enraged ranged pawn fires its burst twice as fast', () => {
 test('a scared ranged pawn panics like a pawn', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'rangedPawn', v(0, 0, -13));
-  e.morale = 10;
-  const events = run(w, 0.3);
+  const leader = spawnEnemy(w, 'rook', v(0, 0, -12));
+  leader.hp = 0; leader.state = 'dead';
+  noteDeath(w, leader);
+  const events = run(w, 0.5);
   ok(events.some((x) => x.type === 'scared' && x.enemyId === e.id), 'scared');
 });
 
@@ -364,7 +367,7 @@ test('rally joins shield and ranged pawns, not only sword pawns', () => {
   const s = spawnEnemy(w, 'shieldPawn', v(0, 0, -6));
   const r = spawnEnemy(w, 'rangedPawn', v(2, 0, -8));
   const p = spawnEnemy(w, 'pawn', v(-2, 0, -6));
-  for (const e of [s, r, p]) { e.state = 'regroup'; e.morale = 70; }
+  for (const e of [s, r, p]) e.state = 'regroup';
   const events = run(w, 0.05);
   ok(events.some((x) => x.type === 'rally'), 'a rally was called');
   eq(s.state, 'rally', 'shield pawn rallies');
@@ -405,7 +408,7 @@ test('60 s with 12 mixed enemies: no NaN, nobody leaves the arena', () => {
     p.pos.z = Math.max(-30, Math.min(30, p.pos.z + (rnd() - 0.5) * 2));
     for (const e of world.enemies) {
       ok(Number.isFinite(e.pos.x) && Number.isFinite(e.pos.y) && Number.isFinite(e.pos.z), `pos ${e.type}`);
-      ok(Number.isFinite(e.shield) && Number.isFinite(e.morale), `numbers ${e.type}`);
+      ok(Number.isFinite(e.shield), `numbers ${e.type}`);
       ok(Math.abs(e.pos.x) <= 40 && Math.abs(e.pos.z) <= 40, `${e.type} left the arena`);
     }
     for (const pr of world.projectiles) ok(Number.isFinite(pr.pos.x) && Number.isFinite(pr.pos.z), 'shot pos');

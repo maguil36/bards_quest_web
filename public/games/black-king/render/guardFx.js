@@ -178,7 +178,7 @@ export function createGuardFx(scene, shared) {
   scene.add(glint.mesh, shield.mesh, anger.mesh, streaks.mesh, orbitMesh);
 
   const pools = [glint, shield, anger];
-  let clock = 0, streakAcc = 0, glideAcc = 0, chargeAcc = 0;
+  let clock = 0, streakAcc = 0, glideAcc = 0, driftAcc = 0, chargeAcc = 0;
 
   function enemyOf(id, world) { return id != null ? world.enemies.find((x) => x.id === id) || null : null; }
   function chestOf(p, up, h = 0.95) { return { x: p.x + up.x * h, y: p.y + up.y * h, z: p.z + up.z * h }; }
@@ -294,8 +294,15 @@ export function createGuardFx(scene, shared) {
           shared.ring(at, PALE, 1.1, 0.25);
           break;
         }
-        case 'rise': {
-          shared.ring({ x: p.pos.x, y: p.pos.y + 0.05, z: p.pos.z }, PALE, 1.0, 0.32);
+        // Zero gravity: a ring round her as it starts. Stopping dead: the ring closes with a hard white star of puffs.
+        case 'drift': {
+          if (!e.on) break;
+          const at = chestOf(p.pos, p.up, 0.9);
+          shared.ring(at, e.stop ? WHITE : PALE, e.stop ? 1.9 : 1.2, e.stop ? 0.22 : 0.4);
+          if (e.stop) for (let i = 0; i < 10; i++) {
+            const a = (i / 10) * Math.PI * 2;
+            shared.dust(at.x, at.y, at.z, Math.cos(a) * 5, (Math.random() - 0.5) * 2, Math.sin(a) * 5, 0.35, 0xf4efff);
+          }
           break;
         }
         default: break;
@@ -343,6 +350,16 @@ export function createGuardFx(scene, shared) {
           streaks.spawn(o, { x: o.x, y: o.y + 0.6, z: o.z }, PALE, 0.25, 0.05, { x: 0, y: 1.5, z: 0 });
         }
       } else glideAcc = 0;
+      // Zero gravity: motes that hang in the air where she passed, and a streak down her path when she is fast.
+      if (p.drifting) {
+        driftAcc += dt;
+        while (driftAcc >= 0.045) {
+          driftAcc -= 0.045;
+          const o = { x: p.pos.x + (Math.random() - 0.5) * 1.3, y: p.pos.y + Math.random() * 1.8, z: p.pos.z + (Math.random() - 0.5) * 1.3 };
+          shared.spark(o.x, o.y, o.z, (Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4, 0.7, PALE);
+          if (Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 9) streaks.spawn(o, { x: o.x - p.vel.x * 0.09, y: o.y - p.vel.y * 0.09, z: o.z - p.vel.z * 0.09 }, PALE, 0.22, 0.05);
+        }
+      } else driftAcc = 0;
       // Dazed enemies: three stars circling the head.
       let k = 0;
       if (q) {
@@ -369,7 +386,7 @@ export function createGuardFx(scene, shared) {
       streaks.reset();
       for (let i = 0; i < 12; i++) orbitMesh.setMatrixAt(i, hidden);
       orbitMesh.instanceMatrix.needsUpdate = true;
-      clock = 0; streakAcc = 0; glideAcc = 0; chargeAcc = 0;
+      clock = 0; streakAcc = 0; glideAcc = 0; driftAcc = 0; chargeAcc = 0;
     }
   };
 }

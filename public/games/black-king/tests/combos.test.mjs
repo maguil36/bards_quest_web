@@ -3,7 +3,7 @@
 import { test, eq, ok, run } from './kit.mjs';
 import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
-import { startMove } from '../sim/combat.js';
+import { startMove, hurtPlayer } from '../sim/combat.js';
 import { v } from '../sim/vec.js';
 import { COMBOS } from '../data/combos.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -21,26 +21,35 @@ function dummy(w) {
 function placeDummy(w, e) {
   const p = w.player;
   const f = p.facing;
+  if (e.state === 'towed' || e.state === 'launched') return;   // on the whip, or thrown by it
   e.pos = v(p.pos.x + f.x * 1.8, 0, p.pos.z + f.z * 1.8);
   e.vel = v();
   e.grounded = true;
   if (e.state === 'dead') e.state = 'idle';
 }
 
+// Holds the guard past the parry window and lets the dummy hit it.
+function hurtPlayerInGuard(w, e, tick) {
+  for (let i = 0; i < sec(0.4); i++) tick({ held: { avenge: true } });
+  eq(hurtPlayer(w, { amount: 10, from: e.pos, sourceId: e.id, projectile: null }), 'blocked', 'blocked');
+}
+
 // Plays combo inputs (data/combos.js) through step(). Returns every event.
 // L/H: press, then wait for its swing (a chained press swings when its chain opens). ~: wait for the 'beat' event.
-// (L)/(H): hold until the charge is ready, then let go. vH: heavy with back. ^: in the air (set before the first token).
+// (L)/(H): hold until the charge is ready, then let go. vH: heavy with back. ^: in the air, 0: in zero gravity (set before the first token).
 function play(w, e, tokens) {
   const events = [];
   const tick = (input = {}) => {
     placeDummy(w, e);
-    step(w, { ...emptyInput(), ...input, pressed: input.pressed || {}, held: input.held || {} });
+    step(w, { ...emptyInput(), ...input, pressed: input.pressed || {}, held: { ...input.held, jump: !!w.player.drifting } });
     for (const ev of w.events) events.push({ ...ev });
   };
   const swingCount = () => events.filter((x) => x.type === 'swing').length;
   const until = (pred, max) => { for (let i = 0; i < max && !pred(); i++) tick(); return pred(); };
   for (const tok of tokens) {
     if (tok === '^') { w.player.grounded = false; w.player.pos.y = 2; continue; }
+    if (tok === '0') { Object.assign(w.player, { grounded: false, drifting: true, jumpWas: true }); w.player.pos.y = 2; continue; }
+    if (tok === 'B') { hurtPlayerInGuard(w, e, tick); continue; }
     if (tok === '~') {
       const mark = events.length;
       ok(until(() => events.slice(mark).some((x) => x.type === 'beat'), sec(3)), 'a beat came');
@@ -134,7 +143,7 @@ test('a bow tap fires nothing: no shot, no arrow, no swing', () => {
   eq(swings(ev).length, 0, 'no swing');
 });
 
-test('average time between light swings: knife < whip < polearm < axe', () => {
+test('average time between light swings: knife < whip < polearm, and the axe keeps up with the polearm', () => {
   const gap = (id) => {
     const w = createWorld({ seed: 1, scenario: 'empty' });
     w.player.weapon = id;
@@ -146,5 +155,5 @@ test('average time between light swings: knife < whip < polearm < axe', () => {
   };
   const g = { dualKnife: gap('dualKnife'), whip: gap('whip'), polearm: gap('polearm'), axe: gap('axe') };
   const line = Object.entries(g).map(([k, x]) => `${k} ${x.toFixed(3)}`).join(', ');
-  ok(g.dualKnife < g.whip && g.whip < g.polearm && g.polearm < g.axe, line);
+  ok(g.dualKnife < g.whip && g.whip < g.polearm && Math.abs(g.axe - g.polearm) < 0.08, line);
 });

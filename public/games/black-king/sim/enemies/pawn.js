@@ -1,21 +1,23 @@
-// pawn.js: the shared pawn brain. Pawn-core types (pawn, shieldPawn, rangedPawn) take their numbers from
-// ENEMIES[e.type] and share the morale, panic, scatter and attack states here. A type may add a kit
+// pawn.js: the shared pawn brain. Pawn-core types (pawn, shieldPawn, rangedPawn, leadPawn) take their numbers from
+// ENEMIES[e.type] and share the fear, scatter and attack states here. A type may add a kit
 // (see makePawnBrain) to override one state, add a hook, change how it strikes, or give it a move set (`moves`).
-// Morale and tokens: squad.js. Melee moves: pawnMoves.js. Slots, flanks, backoff: slots.js.
+// Fear and tokens: squad.js. Melee moves: pawnMoves.js. Slots, flanks, backoff: slots.js. Quirks and acts: acts.js.
 // Shared enemy rules (physics, stun, death): enemies/index.js.
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
 import { PAWN_AI, PAWN_MOVE_SETS } from '../../data/enemyAI.js';
+import { ACTS } from '../../data/quirks.js';
 import { livingAllies } from '../squad.js';
 import { beginWindup, moveWindup, moveStrike, recoverTime, approach } from './pawnMoves.js';
 import { slotPoint, backoffStep } from './slots.js';
+import { quirkOf, startAct, updateAct, idleActStep, bowFirst } from './acts.js';
 
 // Types that run on this brain. squad rally only joins these.
-export const PAWN_CORE_TYPES = new Set(['pawn', 'shieldPawn', 'rangedPawn']);
-// States where a sudden drop in morale makes the pawn panic.
-const PANIC_FROM = new Set(['idle', 'circle', 'advance', 'windup', 'recover']);
-// States that only exist because of morale. Antagonized pawns leave them at once.
-const MORALE_STATES = new Set(['scared', 'flee', 'regroup', 'rally']);
+export const PAWN_CORE_TYPES = new Set(['pawn', 'shieldPawn', 'rangedPawn', 'leadPawn']);
+// States a fright can start from. In any other state (flinch, launched, strike...) the fright waits.
+const FRIGHT_FROM = new Set(['idle', 'circle', 'advance', 'windup', 'recover', 'act']);
+// States that only exist because of a fright. Antagonized pawns leave them at once.
+const FEAR_STATES = new Set(['scared', 'flee', 'regroup', 'rally']);
 // States in which the attack owns the body (a shield is down here, for example).
 export const ATTACK_STATES = new Set(['windup', 'strike', 'recover']);
 // States in which a pawn holds its slot.
@@ -38,30 +40,26 @@ export function makePawnBrain(type, kit = NO_KIT) {
 export const pawnBrain = makePawnBrain('pawn', { moves: PAWN_MOVE_SETS.pawn });
 
 function initPawn(world, e) {
-  const D = ENEMIES[e.type], r = world.rng, ai = e.ai;
-  ai.trait = r.range(PAWN_AI.trait[0], PAWN_AI.trait[1]);
+  const D = ENEMIES[e.type], r = world.rng, ai = e.ai, q = quirkOf(e);
+  ai.trait = r.range(PAWN_AI.trait[0], PAWN_AI.trait[1]) * q.speed;
   ai.circleR = r.range(D.circleRadius[0], D.circleRadius[1]);
   ai.orbit = r.next() < 0.5 ? -1 : 1;
   ai.angle = r.range(0, Math.PI * 2);
-  ai.loneTime = 0; ai.fleeTime = 0; ai.landTimer = 0; ai.airborne = false;
-  ai.scatterTo = null; ai.scatterWait = 0; ai.desperate = false; ai.abuseNoted = false; ai.brave = false;
+  ai.fleeTime = 0; ai.landTimer = 0; ai.airborne = false;
+  ai.scatterTo = null; ai.scatterWait = 0; ai.regroupT = 0; ai.regroupTime = 0;
+  ai.frightAt = null; ai.abuseNoted = false;
   ai.slot = null; ai.flank = false; ai.backoff = 0; ai.rush = false;
-  ai.move = null; ai.step = 0; ai.hitDone = false; ai.moveHist = [];
-  e.cooldown = r.range(D.cooldown[0], D.cooldown[1]);
+  ai.move = null; ai.step = 0; ai.hitDone = false; ai.hitLanded = false; ai.moveHist = [];
+  ai.bowed = false; ai.actT = r.range(ACTS.first[0], ACTS.first[1]);
+  e.cooldown = r.range(D.cooldown[0], D.cooldown[1]) * q.cooldown;
 }
 
 function pawnUpdate(world, e, dt, kit) {
-  const ai = e.ai;
   const sq = world.squad;
   const unreach = !!(sq && sq.unreachable) && !kit.noScatter;
   const allies = livingAllies(world, e);
-  ai.loneTime = allies.length ? 0 : ai.loneTime + dt;
-  if (!ai.desperate && ai.loneTime >= PAWN_AI.loneDesperate) goDesperate(world, e);
-  if (e.antagonized && MORALE_STATES.has(e.state)) enter(world, e, 'circle');
-  if (!e.antagonized && !ai.desperate && e.morale < panicLine(e) && PANIC_FROM.has(e.state)) {
-    enter(world, e, 'scared');
-    return;
-  }
+  if (e.antagonized && FEAR_STATES.has(e.state)) enter(world, e, 'circle');
+  if (fright(world, e)) return;
   if (unreach && (e.state === 'circle' || e.state === 'advance' || e.state === 'idle')) {
     chooseScatter(world, e);
     enter(world, e, 'regroup');
@@ -71,6 +69,18 @@ function pawnUpdate(world, e, dt, kit) {
   if (kit.pre && kit.pre(world, e, dt) === true) return;
   dispatch(world, e, dt, kit, allies);
   if (kit.post) kit.post(world, e, dt);
+}
+
+// A leader died near this pawn (squad.js noteDeath). It is scared once it is free to be: in a state it can leave.
+// The fright is dropped when it is too old, or when the pawn is antagonized.
+function fright(world, e) {
+  const ai = e.ai;
+  if (ai.frightAt == null) return false;
+  if (e.antagonized || world.time - ai.frightAt > PAWN_AI.frightDrop) { ai.frightAt = null; return false; }
+  if (world.time < ai.frightAt || !FRIGHT_FROM.has(e.state)) return false;
+  ai.frightAt = null;
+  enter(world, e, 'scared');
+  return true;
 }
 
 // Runs the state: the kit's own handler if it has one, else the shared state machine.
@@ -106,14 +116,9 @@ function dispatch(world, e, dt, kit, allies) {
       halt(e, dt);
       if (e.stateTime >= PAWN_AI.rallyTime) enter(world, e, 'circle');
       break;
+    case 'act': updateAct(world, e, dt); break;
     default: break;
   }
-}
-
-// The morale line below which the pawn panics. A brave pawn (after a shield break) panics later.
-function panicLine(e) {
-  const D = ENEMIES[e.type];
-  return e.ai.brave && D.braveScaredBelow != null ? D.braveScaredBelow : D.morale.scaredBelow;
 }
 
 function strikeTime(kit, e) {
@@ -126,6 +131,7 @@ export function enter(world, e, state) {
   const kit = KITS[e.type] || NO_KIT;
   if (!SLOT_STATES.has(state)) { e.ai.slot = null; e.ai.flank = false; }
   if (state === 'windup') {
+    e.ai.hitLanded = false;
     if (kit.moves) {
       const m = beginWindup(world, e, kit.moves);
       world.events.push({ type: 'windup', time: world.time, enemyId: e.id, duration: m.windup, attack: e.ai.move });
@@ -141,6 +147,11 @@ export function enter(world, e, state) {
     if (e.grounded) e.vel.y = PAWN_AI.hopSpeed;
   } else if (state === 'flee') {
     e.ai.fleeTime = 0;
+  } else if (state === 'regroup') {
+    // Stored on entry: a lead pawn alive halves the wait.
+    const leader = world.enemies.some((o) => o.type === 'leadPawn' && o.state !== 'dead');
+    e.ai.regroupT = 0;
+    e.ai.regroupTime = world.rng.range(PAWN_AI.regroupTime[0], PAWN_AI.regroupTime[1]) * (leader ? PAWN_AI.leaderRegroupFactor : 1);
   }
   if (kit.enter) kit.enter(world, e, state);
 }
@@ -166,10 +177,14 @@ function reachOf(world, e) {
 }
 
 function circle(world, e, dt) {
-  if (e.hasToken) { enter(world, e, 'advance'); return; }
+  if (e.hasToken) {
+    if (!bowFirst(world, e)) enter(world, e, 'advance');
+    return;
+  }
   const p = world.player.pos, ai = e.ai;
   e.cooldown -= dt;
   e.wantsToken = e.cooldown <= 0;
+  if (idleActStep(world, e, dt)) return;
   ai.angle += ai.orbit * PAWN_AI.orbitSpeed * dt;
   const far = planar(e.pos, p) > PAWN_AI.runDistance;
   const f = far ? PAWN_AI.runFactor : PAWN_AI.circleSpeedFactor;
@@ -207,6 +222,8 @@ function flee(world, e, dt, allies) {
   if (ai.fleeTime >= PAWN_AI.fleeTime) enter(world, e, 'regroup');
 }
 
+// Scatters when she is out of reach. Then gathers with the squad, and rallies when the timer runs out or
+// enough pawns regroup within reach of each other.
 function regroup(world, e, dt, allies) {
   const ai = e.ai, D = ENEMIES[e.type];
   if (ai.scatterTo) {
@@ -222,13 +239,25 @@ function regroup(world, e, dt, allies) {
   }
   if (ai.scatterWait > 0) { ai.scatterWait -= dt; halt(e, dt); return; }
   if (world.squad && world.squad.unreachable && !KITS[e.type]?.noScatter) { chooseScatter(world, e); return; }
+  ai.regroupT += dt;
   let cx = e.pos.x, cz = e.pos.z;
   for (const o of allies) { cx += o.pos.x; cz += o.pos.z; }
   const n = allies.length + 1;
   cx /= n; cz /= n;
   if (Math.hypot(cx - e.pos.x, cz - e.pos.z) > PAWN_AI.regroupStop) steer(e, cx, cz, speedOf(e) * 0.8, dt);
   else halt(e, dt);
-  if (n >= D.morale.groupSize || e.morale > D.morale.rallyAt) rallyGroup(world, e);
+  if (ai.regroupT >= ai.regroupTime || regroupingNear(e, allies) >= PAWN_AI.groupSize) rallyGroup(world, e);
+}
+
+// The pawn itself plus the allies regrouping within groupReach of it.
+function regroupingNear(e, allies) {
+  const r2 = PAWN_AI.groupReach ** 2;
+  let n = 1;
+  for (const o of allies) {
+    if (o.state !== 'regroup') continue;
+    if ((o.pos.x - e.pos.x) ** 2 + (o.pos.z - e.pos.z) ** 2 <= r2) n++;
+  }
+  return n;
 }
 
 // The leader shouts once. Every regrouping pawn-core enemy joins in and attacks, within the token limits.
@@ -237,27 +266,28 @@ function rallyGroup(world, leader) {
   for (const o of world.enemies) {
     if (!PAWN_CORE_TYPES.has(o.type) || o.state !== 'regroup') continue;
     o.ai.scatterTo = null;
-    o.morale = Math.max(o.morale, ENEMIES[o.type].morale.rallyAt);
     o.cooldown = 0;
     enter(world, o, 'rally');
   }
 }
 
-function goDesperate(world, e) {
-  e.ai.desperate = true;
-  e.ai.loneTime = 0;
-  e.morale = Math.max(e.morale, ENEMIES[e.type].morale.rallyAt);
-  e.cooldown = 0;
-  if (MORALE_STATES.has(e.state) || e.state === 'idle') enter(world, e, 'circle');
-}
-
+// The attack is over. The pawn may gloat (it hit her) or trip (a swing that hit nothing), else it goes back to circling.
 function finishAttack(world, e) {
   const D = ENEMIES[e.type];
-  e.ai.desperate = false;
   e.hasToken = false;
   const r = world.rng;
-  e.cooldown = r.range(D.cooldown[0], D.cooldown[1]) * (e.antagonized ? TUNING.antagonize.cooldownFactor : 1);
-  enter(world, e, 'circle');
+  e.cooldown = r.range(D.cooldown[0], D.cooldown[1]) * quirkOf(e).cooldown * (e.antagonized ? TUNING.antagonize.cooldownFactor : 1);
+  if (!afterAttack(world, e)) enter(world, e, 'circle');
+}
+
+// Gloat or trip after an attack. True when it started an act.
+function afterAttack(world, e) {
+  const q = quirkOf(e), r = world.rng;
+  if (e.ai.hitLanded) {
+    return r.next() < q.gloat && startAct(world, e, 'gloat', ACTS.gloat[0], ACTS.gloat[1]);
+  }
+  if (!KITS[e.type]?.moves) return false;
+  return r.next() < q.trip && startAct(world, e, 'trip', ACTS.trip[0], ACTS.trip[1], 'none');
 }
 
 // A scatter point far from her, on the floor, inside the arena.

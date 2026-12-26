@@ -1,10 +1,11 @@
-// player.js: Alexis's movement, jumps, rise, wall attach, glide, flight, fall damage and respawn. Gravity and collision
-// are in gravity.js, the ninja run in ninja.js (spec section 2).
+// player.js: Alexis's movement, jumps, wall attach, glide, flight, fall damage and respawn. Gravity and collision are in
+// gravity.js, zero gravity in drift.js, the ninja run in ninja.js (spec section 2).
 import * as combat from './combat.js';
 import { TUNING } from '../data/tuning.js';
 import { v, dot, flat, norm } from './vec.js';
 import { statusFactor } from './statusEffects.js';
 import { integrate, touchingSurface, attachSurface, pushOffSurface, reprojectFacing, setPerpendicular, setUpSpeed } from './gravity.js';
+import { updateDrift, endDrift, driftsInto } from './drift.js';
 import { updateNinja, ninjaSpeed, ninjaAccel, ninjaTurnRate } from './ninja.js';
 
 const AXES = ['x', 'y', 'z'];
@@ -58,9 +59,8 @@ function canJump(p) {
   return p.state === 'attack' && !!p.attack && p.attack.phase === 'recovery';
 }
 
-// She can attach to a wall or ceiling, or rise, in these states.
+// She can attach to a wall or ceiling in these states.
 const canAttach = (p) => p.state === 'free' || p.state === 'block' || p.state === 'attack';
-const canRise = (p) => p.state === 'free' || p.state === 'block' || (p.state === 'attack' && !!p.attack && p.attack.phase === 'recovery');
 
 function doJump(world) {
   const p = world.player;
@@ -75,16 +75,11 @@ function doJump(world) {
   emit(world, 'jump', { air: false });
 }
 
-// Rise and glide end with the air: a landing, a respawn or a death. A held wall jump is not reset by a landing.
+// Zero gravity and the glide end with the air: a landing, a respawn or a death. A held wall jump is not reset by a landing.
 function resetAir(world, p) {
-  setRise(world, p, false);
+  endDrift(world, p);
+  p.driftEnd = null;   // a drift before the landing does not make the next one a stop
   p.gliding = false;
-}
-
-function setRise(world, p, on) {
-  if (!!p.rising === on) return;
-  p.rising = on;
-  emit(world, 'rise', { on });
 }
 
 // The respawn after an edge fall or a pit: back to the last safe ground, upright, 10 damage.
@@ -178,8 +173,7 @@ function flyStep(p, input, dir, mag, dt) {
   approach(p.vel, target, T.airAccel, dt, p.up, true);
 }
 
-// Jumps, the rise, the wall and ceiling attach. Order: a buffered press, a held jump on a surface, the rise (in the
-// old up), then the attach (in the new one).
+// Jumps, then the wall and ceiling attach. Order: a buffered press, a held jump on a surface, the attach.
 function updateJump(world, input, dir, dt) {
   const p = world.player;
   const T = TUNING.player;
@@ -213,22 +207,11 @@ function updateJump(world, input, dir, dt) {
     }
   }
 
-  // The rise: jump held in the air for riseDelay lifts her toward riseSpeed. Releasing ends it.
-  const air = !p.grounded && !p.flying;
-  p.jumpHold = air && input.held.jump ? (p.jumpHold || 0) + dt : 0;
-  // Upright only: on a wall or ceiling, holding jump pushes off instead (see holdJump).
-  const rising = !!(air && input.held.jump && p.jumpHold >= T.riseDelay && canRise(p) && p.up.y > 0.99);
-  setRise(world, p, rising);
-  if (rising) {
-    const cur = dot(p.vel, p.up);
-    const step = T.riseAccel * dt;
-    setUpSpeed(p, cur + Math.max(-step, Math.min(step, T.riseSpeed - cur)));
-  }
-
-  // Attach: holding jump in the air, a wall or the ceiling in touch becomes her down.
-  if (air && input.held.jump && !p.attachLock && canAttach(p)) {
-    const hit = touchingSurface(p, dir, !!p.rising);
-    if (hit) attachSurface(world, hit);
+  // Attach: holding jump in the air, a wall or the ceiling in touch becomes her down. In zero gravity she catches
+  // whatever she drifts into.
+  if (!p.grounded && !p.flying && input.held.jump && !p.attachLock && canAttach(p)) {
+    const hit = touchingSurface(p, dir, p.drifting ? (n) => driftsInto(p, n) : null);
+    if (hit) { resetAir(world, p); attachSurface(world, hit); }
   }
 }
 
@@ -262,14 +245,15 @@ export function updatePlayer(world, input, dt) {
   const mag = Math.min(1, m);
   const dir = v(right.x * mx + forward.x * my, right.y * mx + forward.y * my, right.z * mx + forward.z * my);
 
+  updateDrift(world, input);
   updateJump(world, input, dir, dt);
   updateNinja(world, input, mag > 0.1);
   updateGlide(world, input);
 
   if (p.flying) flyStep(p, input, dir, mag, dt);
-  else steer(world, p, dir, mag, dt);
-  // A glide eases the fall to glideSpeed at once. Rising and jumping are not touched.
-  if (p.gliding && dot(p.vel, p.up) < -TUNING.player.glideSpeed) setUpSpeed(p, -TUNING.player.glideSpeed);
+  else if (!p.drifting) steer(world, p, dir, mag, dt);
+  // A glide eases the fall to glideSpeed at once. A jump on its way up is not touched, nor is a drift.
+  if (p.gliding && !p.drifting && dot(p.vel, p.up) < -TUNING.player.glideSpeed) setUpSpeed(p, -TUNING.player.glideSpeed);
 
   // Free walking turns her to the move. In the guard she keeps facing the threat (avenge.js) and strafes.
   if (p.state === 'free' && mag > 0.1) turnFacing(p, dir, dt, ninjaTurnRate(p));

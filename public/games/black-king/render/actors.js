@@ -8,10 +8,13 @@ import { orientQuat } from './trails.js';
 import { PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS } from '../data/visuals.js';
 import { ENEMIES } from '../data/enemies.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
+import { dress } from './foeDress.js';
 import { createPoser } from './poser.js';
 
+const tetherAt = new THREE.Vector3();
 const DOWN_TIME = 0.7;   // s on the floor and getting up after a launch
-const INTERRUPTED = new Set(['flinch', 'launched', 'stagger', 'broken', 'dazed', 'enraged']);
+const DISARMED_CLIPS = { stare: 'pawn_empty', run: 'pawn_fetch', pick: 'pawn_pickUp' };
+const INTERRUPTED = new Set(['flinch', 'launched', 'stagger', 'broken', 'dazed', 'enraged', 'towed', 'disarmed']);
 
 const EYE_CLEAR = 0.9; // m from the camera to an enemy's surface before it is hidden
 const INK = new THREE.Color(COLORS.inkOutline);
@@ -20,6 +23,8 @@ const RED = new THREE.Color(COLORS.antagonized);
 const GOLD = new THREE.Color(COLORS.invincible);
 const tmpV = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
+const tmpE = new THREE.Euler();
+const FLAT_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const tmpC = new THREE.Color();
 const shadowGeo = new THREE.PlaneGeometry(1, 1);
 let shadowMat = null;
@@ -81,7 +86,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       overUntil: 0, chargeAt: 0, swat: 0   // upper-body layer: when its reaction ends, seconds into the charge, which hand swats next
     };
     const shadow = new THREE.Mesh(shadowGeo, getShadowMat());
-    shadow.rotation.x = -Math.PI / 2;
+    shadow.quaternion.copy(FLAT_Q);
     shadow.position.y = 0.02;
     shadow.scale.setScalar(vis.radius * 4.5);
     shadow.renderOrder = 1;
@@ -351,6 +356,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     const ent = vis.ent;
     if (!ent) return CLIP_NAMES.idle;
     const look = ENEMY_LOOK[ent.type] || {};
+    if (ent.state === 'act' && ent.ai?.act) return ent.ai.act.clip;
+    if (ent.state === 'disarmed' && ent.dropped) return DISARMED_CLIPS[ent.dropped.phase];
     const own = (ent.ai?.shieldBroken && look.brokenClips) || look.clips;
     const entry = (own && own[ent.state]) || ENEMY_CLIPS[ent.state] || ENEMY_CLIPS.idle;
     // A state that starts again (another hit during a flinch) draws a different clip, so every hit shows.
@@ -366,6 +373,18 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     if (!entry.move || horizSpeed(ent) <= 0.5) return oneOf(entry.clip, vis.roll);
     return (ent.antagonized && entry.enraged) || entry.move;
   }
+
+  // Where the end of her whip is held: a small one by the ankle, a big one round the chest (sim/tow.js).
+  function tetherOf(p) {
+    if (p.tetherId != null) return live.get(p.tetherId)?.root.position || null;
+    const v = p.tow ? live.get(p.tow.id) : null;
+    if (!v) return null;
+    const b = v.rig?.bones?.[p.tow.anchor ? 'chest' : 'foot.L'];
+    return b ? b.getWorldPosition(tetherAt) : v.root.position;
+  }
+
+  // Grabbed, disarmed, on the whip, or watching her with both hands busy: no weapon in its hand.
+  const unarmed = (ent) => ent.state === 'abused' || !!ent.dropped || ent.state === 'towed' || (ent.state === 'act' && ent.ai?.act?.name === 'watch');
 
   // Enemy legs follow the ground: step rate from speed, hips turned toward where it is really going.
   function walkLegs(vis, ent, clip, dt) {
@@ -438,6 +457,28 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     }
   }
 
+  // Zero gravity: her whole body turns slowly about its middle. It straightens for an attack, and when gravity is back.
+  function tumble(vis, ent, dt) {
+    const want = ent.drifting ? (ent.state === 'attack' ? 0.15 : 1) : 0;
+    const w = vis.tumble = (vis.tumble || 0) + (want - (vis.tumble || 0)) * (1 - Math.exp(-dt * (want < 0.5 ? 14 : 4)));
+    if (vis.rig) vis.rig.floating = !!ent.drifting;
+    vis.shadow.quaternion.copy(FLAT_Q);
+    if (w < 0.01) { vis.tumbleAt = 0; return; }
+    const t = vis.tumbleAt = (vis.tumbleAt || 0) + dt;
+    tmpE.set(w * (-0.2 + 0.34 * Math.sin(t * 1.1)), w * 0.3 * Math.sin(t * 0.6), w * 0.55 * Math.sin(t * 0.85));
+    tmpQ.setFromEuler(tmpE);
+    tmpV.set(0, 0.95, 0).applyQuaternion(vis.root.quaternion);
+    vis.root.position.add(tmpV);
+    vis.root.quaternion.multiply(tmpQ);
+    tmpV.set(0, 0.95, 0).applyQuaternion(vis.root.quaternion);
+    vis.root.position.sub(tmpV);
+    // The shadow hangs on the body, so the same turn is taken back out of it.
+    tmpQ.invert();
+    vis.shadow.position.set(0, vis.shadow.position.y - 0.95, 0).applyQuaternion(tmpQ);
+    vis.shadow.position.y += 0.95;
+    vis.shadow.quaternion.premultiply(tmpQ);
+  }
+
   function draw(vis, alpha, dt, now, animDt) {
     const ent = vis.ent;
     if (!ent || vis.cutHold) return;
@@ -451,9 +492,10 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     // The shadow stays on the floor below anyone in the air, and shrinks with height, so height can be read.
     if (vis.shadow) {
       const above = ent.up.y > 0.9 ? Math.max(0, vis.root.position.y) : 0;
-      vis.shadow.position.y = 0.02 - above;
+      vis.shadow.position.set(0, 0.02 - above, 0);
       vis.shadow.scale.setScalar(vis.radius * 4.5 * Math.max(0.35, 1 - above / 24));
     }
+    if (vis.kind === 'player') tumble(vis, ent, animDt);
     if (vis.overrideName && worldTime >= vis.overrideUntil) vis.overrideName = null;
     // An attack that was interrupted stops animating at once.
     if (vis.kind === 'enemy' && vis.overrideName !== '__pair' && INTERRUPTED.has(ent.state)) vis.overrideName = null;
@@ -474,7 +516,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       }
       if (vis.animator) walkLegs(vis, ent, clips[name], animDt);
     }
-    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : ent.state === 'abused' ? null : ENEMY_LOOK[vis.type]?.weapon || null);   // a grabbed enemy drops its weapon
+    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : unarmed(ent) ? null : ENEMY_LOOK[vis.type]?.weapon || null);
+    if (vis.kind === 'enemy') dress(vis, ent.quirk, ent.state === 'act' ? ent.ai?.act?.clip : null);
     if (vis.rig && vis.rig.setOffhand) vis.rig.setOffhand(vis.kind === 'enemy' && !ent.ai?.shieldBroken ? ENEMY_LOOK[vis.type]?.offhand || null : null);
     if (vis.animator && vis.animator.update) {
       const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
@@ -482,7 +525,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       keepOffFloor(vis.rig, vis.curUp, vis.overrideName === '__pair' ? null : ent.grounded ? vis.root.position.dot(vis.curUp) : vis.curUp.y > 0.9 ? 0 : null);
       if (vis.rig.setLoaded) vis.rig.setLoaded(!(vis.kind === 'player' && ent.attack && ent.attack.shot));   // no rocket on the tube once it has been fired
       // Her whip is tied to the enemy she swings (Vengeful Vibrato).
-      if (vis.kind === 'player') vis.rig.tether = ent.tetherId != null ? live.get(ent.tetherId)?.root.position || null : null;
+      if (vis.kind === 'player') vis.rig.tether = tetherOf(ent);
       if (vis.rig.update) vis.rig.update(poseDt, vis.animator); // the whip's rope, the ball's chain
     }
     updateTints(vis, ent, now);

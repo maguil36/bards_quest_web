@@ -7,14 +7,15 @@ export const ballAndChain = {
   id: 'ballAndChain', name: 'Ball and Chain', cancel: 0.1, beat: 0.4, chargeOnly: true, chargeWalk: 0.45,
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: null },
   moves: makeMoves('ballAndChain', {
-    L1: [0.16, 0.12, 0.7, 40, 6, 24, 8, 0, 0.3, 0.16, { ...BALL, charge: hold(0.6, 1.6), combo: 'ballAndChain-drop', next: { light: 'L2', heavy: 'H2' } }],
-    L2: [0.18, 0.12, 0.75, 50, 6, 24, 10, 0, 0.3, 0.2, { ...BALL, charge: hold(0.45, 1.2), opens: 'flung', combo: 'ballAndChain-wrecking-ball', next: { light: 'L3', heavy: 'H2' } }],
-    L3: [0.24, 0.14, 1, 70, 6.5, 24, 20, 6, 0.4, 0.32, { ...BALL, charge: hold(0.35, 0.9), opens: 'flung', combo: 'ballAndChain-demolition' }],
-    H1: [0.18, 0.12, 0.7, 34, 5, 26, 0, 12, 0.2, 0.15, { ...BALL, charge: hold(0.6, 1.5, 2), opens: 'launched', next: { light: 'D1', heavy: 'H2' } }],
-    H2: [0.2, 0.14, 0.8, 55, 5, 26, 0, 0, 0.2, 0.2, { ...BALL, charge: hold(0.5, 1.2, 2), opens: 'dazed', daze: 2.4, combo: 'ballAndChain-anchor' }],
-    D1: [0.2, 0.14, 0.95, 75, 5.5, 40, 0, -26, 0.2, 0.3, { ...BALL, charge: hold(0.3, 0.8, 1.8), opens: 'dazed', daze: 1.5, combo: 'ballAndChain-pendulum' }],
-    LA: [0.18, 0.12, 0.7, 34, 5, 26, 0, 13, 0, 0.15, { ...BALL, charge: hold(0.6, 1.5, 2), opens: 'launched', next: { light: 'D1' } }],
-    A1: [0.16, 0.14, 0.6, 38, 5.5, 30, 6, 2, 0.2, 0.15, { ...BALL, charge: hold(0.5, 1.3), next: { light: 'A1', heavy: 'AS' } }],
-    AS: [0.22, 0.18, 0.95, 70, 3.2, 60, 0, -26, 0, 0.3, { ...BALL, charge: hold(0.5, 1.3, 2), opens: 'dazed', daze: 1.5, combo: 'ballAndChain-meteor' }]
+    L1: [0.16, 0.12, 0.7, 54, 6, 24, 8, 0, 0.3, 0.16, { ...BALL, charge: hold(0.6, 1.6), combo: 'ballAndChain-drop', next: { light: 'L2', heavy: 'H2' } }],
+    L2: [0.18, 0.12, 0.75, 68, 6, 24, 10, 0, 0.3, 0.2, { ...BALL, charge: hold(0.45, 1.2), opens: 'flung', combo: 'ballAndChain-wrecking-ball', next: { light: 'L3', heavy: 'H2' } }],
+    L3: [0.24, 0.14, 1, 95, 6.5, 24, 20, 6, 0.4, 0.32, { ...BALL, charge: hold(0.35, 0.9), opens: 'flung', combo: 'ballAndChain-demolition' }],
+    H1: [0.18, 0.12, 0.7, 46, 5, 26, 0, 12, 0.2, 0.15, { ...BALL, charge: hold(0.6, 1.5, 2), opens: 'launched', next: { light: 'D1', heavy: 'H2' } }],
+    H2: [0.2, 0.14, 0.8, 74, 5, 26, 0, 0, 0.2, 0.2, { ...BALL, charge: hold(0.5, 1.2, 2), opens: 'dazed', daze: 2.4, combo: 'ballAndChain-anchor' }],
+    D1: [0.2, 0.14, 0.95, 100, 5.5, 40, 0, -26, 0.2, 0.3, { ...BALL, charge: hold(0.3, 0.8, 1.8), opens: 'dazed', daze: 1.5, combo: 'ballAndChain-pendulum' }],
+    CO: [0.14, 0.1, 0.5, 48, 3, 360, 0, 12, 0.6, 0.24, { breaksBlock: true, shieldCost: 3, opens: 'launched', combo: 'ballAndChain-counter', next: { light: 'D1', heavy: 'D1' } }],
+    LA: [0.18, 0.12, 0.7, 46, 5, 26, 0, 13, 0, 0.15, { ...BALL, charge: hold(0.6, 1.5, 2), opens: 'launched', next: { light: 'D1' } }],
+    A1: [0.16, 0.14, 0.6, 52, 5.5, 30, 6, 2, 0.2, 0.15, { ...BALL, charge: hold(0.5, 1.3), next: { light: 'A1', heavy: 'AS' } }],
+    AS: [0.22, 0.18, 0.95, 95, 3.2, 60, 0, -26, 0, 0.3, { ...BALL, charge: hold(0.5, 1.3, 2), opens: 'dazed', daze: 1.5, combo: 'ballAndChain-meteor' }]
   })
 };

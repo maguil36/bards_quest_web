@@ -64,7 +64,7 @@ function colored(g, c) {
 const X = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2); // Y axis to X axis
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 
-function weaponParts(id) {
+export function weaponParts(id) {
   const parts = [];
   const add = (g, c) => parts.push(colored(g, c));
   const grip = (len = 0.22) => add(segment(v(-0.02, 0, 0), v(len, 0, 0), 0.03), COL.dark);
@@ -546,7 +546,7 @@ function hangChain(c, ax, ay, az, fx, fz) {
 // One physics step of length h (seconds), with the anchor at (ax, ay, az) and the optional pin target.
 function stepChain(c, h, ax, ay, az, pinned) {
   const { P, Q, n, seg, spec } = c;
-  const g = spec.gravity * h * h, damp = 0.994;
+  const g = spec.gravity * h * h * (c.floating ? 0.05 : 1), damp = 0.994;
   const ballR = spec.ballR;
   P[0] = ax; P[1] = ay; P[2] = az; Q[0] = ax; Q[1] = ay; Q[2] = az;
   for (let i = 1; i < n; i++) {
@@ -615,7 +615,7 @@ function updateChain(rig, c, dt, anim) {
     else { _w.set(_tr.x, _tr.y, _tr.z); root.localToWorld(_w); }
     let dx = _w.x - ax, dy = _w.y - ay, dz = _w.z - az;
     const l = Math.hypot(dx, dy, dz);
-    if (l > c.spec.length) { const s = c.spec.length / l; dx *= s; dy *= s; dz *= s; }
+    if (l > c.spec.length && !tied) { const s = c.spec.length / l; dx *= s; dy *= s; dz *= s; }
     // A new clip takes the end over from where it is, so it never jumps.
     const cur = anim && (anim.track || anim.current);
     if (cur && c.clip !== cur) { c.clip = cur; c.blend = 1; c.from[0] = c.last[0]; c.from[1] = c.last[1]; c.from[2] = c.last[2]; }
@@ -632,13 +632,14 @@ function updateChain(rig, c, dt, anim) {
   const rest = c.spec.rest ?? 1;
   if (rest < 1) {
     // `taut` on the clip (she holds someone with it): the line is only as long as the pull.
-    const pull = tracked && (c.spec.taut || (anim && anim.current && anim.current.taut && anim.track === anim.current));
+    const pull = tied || tracked && (c.spec.taut || (anim && anim.current && anim.current.taut && anim.track === anim.current));
     if (pull) c.out = Math.max(0.12, Math.hypot(c.last[0], c.last[1], c.last[2]) / c.spec.length);
     else if (c.spec.taut) c.out += (rest - c.out) * Math.min(1, dt * 4);
     else c.out = tracked ? Math.min(1, c.out + dt / 0.08) : Math.max(rest, c.out - dt / 0.5);
     c.seg = c.full * c.out;
   }
   const h = Math.min(dt, 1 / 30);
+  c.floating = rig.floating;
   if (h > 0) {
     const steps = Math.min(4, Math.max(1, Math.ceil(h * 120)));
     for (let s = 0; s < steps; s++) stepChain(c, h / steps, ax, ay, az, tracked);

@@ -1,6 +1,8 @@
 // Avenge: block, parry, counters, reflected shots and the Tempest Tonic dodge.
 import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
+import { WEAPONS } from '../data/weapons.js';
+import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer, startMove, playerDamageFactor } from '../sim/combat.js';
 import { spawnProjectile } from '../sim/projectiles.js';
@@ -15,6 +17,7 @@ function foe(world, o = {}) {
   world.enemies.push(e);
   return e;
 }
+const once = (w, o) => run(w, 1 / 60, o);   // one step
 const hold = (w, s) => run(w, s, { held: { avenge: true } });
 const release = (w, s) => run(w, s, { held: {} });
 
@@ -26,18 +29,19 @@ test('holding avenge on her feet enters the block state, and letting go leaves i
   eq(w.player.state, 'free');
 });
 
-test('a front hit while blocking does 20 percent of its damage', () => {
+test('a hit on the guard does no damage at all', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   hold(w, 0.3);
   eq(hurtPlayer(w, { amount: 50, from: v(0, 0, -3) }), 'blocked');
-  eq(w.player.hp, 90);
+  eq(w.player.hp, 100);
 });
 
-test('a hit from behind is not blocked', () => {
+test('a hit from behind is blocked too, and she turns to it', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   hold(w, 0.3);
-  eq(hurtPlayer(w, { amount: 50, from: v(0, 0, 3) }), 'hit');
-  eq(w.player.hp, 50);
+  eq(hurtPlayer(w, { amount: 50, from: v(0, 0, 3) }), 'blocked');
+  eq(w.player.hp, 100);
+  near(w.player.facing.z, 1, 1e-6, 'turned round');
 });
 
 test('a pawn parried inside the window goes straight into an Abuse, with no damage', () => {
@@ -99,20 +103,19 @@ test('the counter window runs down over time', () => {
 });
 
 // The shot's own flight back is covered in integration.test.mjs.
-test('a projectile from behind is not parried', () => {
+test('a projectile from behind is parried too', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   hold(w, 0.05);
   const shot = { owner: 2, pos: v(0, 0, 3), vel: v(0, 0, -6), radius: 0.3, damage: 8, life: 2 };
-  eq(hurtPlayer(w, { amount: 8, from: shot.pos, projectile: shot }), 'hit');
-  eq(shot.owner, 2);
+  eq(hurtPlayer(w, { amount: 8, from: shot.pos, projectile: shot }), 'parried');
 });
 
-test('an idle enemy out of aim range behind her is not blocked', () => {
+test('a hit from out of aim range behind her is stopped too', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w, { pos: v(0, 0, 8) });
   hold(w, 0.05);
-  eq(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }), 'hit', 'behind her, nothing to turn to');
-  eq(e.state, 'idle');
+  ok(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }) !== 'hit', 'nothing gets through');
+  eq(w.player.hp, 100);
 });
 
 test('blocking from attack recovery cancels the attack', () => {
@@ -166,7 +169,7 @@ test('a melee hit from a winding-up enemy behind her is blocked, because the gua
   hold(w, 0.3);   // past the parry window, so it is a plain block
   near(w.player.facing.z, 1, 1e-6, 'turned to the threat');
   eq(hurtPlayer(w, { amount: 50, from: e.pos, sourceId: e.id }), 'blocked');
-  eq(w.player.hp, 90);
+  eq(w.player.hp, 100);
 });
 
 test('the guard turns to a shot coming at her', () => {
@@ -229,7 +232,66 @@ test('the guard strafes: moving sideways in block does not turn her', () => {
   near(w.player.facing.z, before.z, 1e-9, 'facing z kept');
 });
 
-test('a press during the attack start-up guards as soon as the attack ends', () => {
+test('a fresh press breaks off a swing in its start-up', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  ok(startMove(w, 'L1'));
+  once(w, { held: { avenge: true }, pressed: { avenge: true } });
+  eq(w.player.state, 'block');
+  eq(w.player.attack, null);
+});
+
+for (const weapon of Object.keys(WEAPONS)) {
+  test(`${weapon}: an attack with the guard still held after a block is its counter, at double damage`, () => {
+    const w = createWorld({ seed: 1, scenario: 'empty' });
+    w.player.weapon = weapon;
+    const e = foe(w, { pos: v(0, 0, 2) });   // behind her
+    e.hp = e.hpMax = 5000;
+    hold(w, 0.3);
+    eq(hurtPlayer(w, { amount: 50, from: e.pos, sourceId: e.id }), 'blocked');
+    const ev = run(w, 1.2, { held: { avenge: true }, pressed: { light: true } });
+    ok(ev.some((x) => x.type === 'counter' && x.enemyId === e.id), 'counter');
+    const m = WEAPONS[weapon].moves.CO;
+    near(5000 - e.hp, m.damage * (m.hits || 1) * 2, 0.5, 'damage');
+    eq(w.player.hp, 100);
+    eq(w.player.state, 'block', 'and the guard comes back up');
+  });
+}
+
+test('an attack from behind the guard with nothing blocked is a normal attack', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  hold(w, 0.3);
+  once(w, { held: { avenge: true, light: true }, pressed: { light: true } });
+  eq(w.player.attack && w.player.attack.key, 'L1');
+});
+
+test('the counter closes after riposteTime', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  const e = foe(w, { pos: v(0, 0, -2) });
+  hold(w, 0.3);
+  hurtPlayer(w, { amount: 50, from: e.pos, sourceId: e.id });
+  hold(w, TUNING.avenge.riposteTime + 0.05);
+  once(w, { held: { light: true }, pressed: { light: true } });
+  eq(w.player.attack && w.player.attack.key, 'L1');
+});
+
+test('held through a blow that lands, the guard comes up before the next one', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  startMove(w, 'L1');
+  run(w, 0.05, { held: { avenge: true } });
+  eq(hurtPlayer(w, { amount: 10, from: v(0, 0, -3) }), 'hit');
+  run(w, 0.15, { held: { avenge: true } });
+  eq(w.player.state, 'block');
+});
+
+test('a small attacker bounces off the guard', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  const e = foe(w, { pos: v(0, 0, -2) });
+  hold(w, 0.3);
+  hurtPlayer(w, { amount: 50, from: e.pos, sourceId: e.id });
+  ok(e.vel.z < -3, `knocked back ${e.vel.z}`);
+});
+
+test('holding through a whole swing guards as soon as it ends', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   ok(startMove(w, 'L1'));
   run(w, 1.2, { held: { avenge: true } });

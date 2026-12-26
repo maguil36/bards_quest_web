@@ -8,6 +8,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { ENEMIES } from '../data/enemies.js';
 import { orientQuat } from './trails.js';
 import { createGuardFx } from './guardFx.js';
+import { createFoeFx } from './foeFx.js';
 import { wallFocus } from './skaia.js';
 
 const PURPLE = 0xb35cff, GOLD = 0xffd34d, RED = 0xff4a4a, GREEN = 0x7dff9a, CYAN = 0x7de8ff, WHITE = 0xffffff;
@@ -398,12 +399,13 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     }
   }
   // Comic beats (render/guardFx.js) share the sparks, smoke and star pools above.
-  const guard = createGuardFx(scene, {
+  const pools = {
     spark: (x, y, z, vx, vy, vz, t, hex) => sparks.emit(x, y, z, vx, vy, vz, t, hex),
     puff: (x, y, z, vx, vy, vz, t, hex) => smoke.emit(x, y, z, vx, vy, vz, t, hex),
     dust: (x, y, z, vx, vy, vz, t, hex) => dust.emit(x, y, z, vx, vy, vz, t, hex),
     star: starBurst, ring, shock: shockRing
-  });
+  };
+  const guard = createGuardFx(scene, pools), foes = createFoeFx(scene, pools);
   const camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), hitDir = new THREE.Vector3();
 
   // Debug hitboxes: the current attack's reach and arc, and every actor's radius. One LineSegments, updated in place.
@@ -638,7 +640,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           case 'rageFull': case 'anthemFull': ring(playerPos(world), GOLD, 3, 0.5); break;
           case 'motifStart': ring(playerPos(world), GOLD, 5, 0.8); break;
           case 'motifEnd': ring(playerPos(world), WHITE, 4, 0.5); break;
-          default: guard.handle(e, world); break;
+          default: guard.handle(e, world); foes.handle(e, world); break;
         }
       }
     },
@@ -683,7 +685,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           sparks.emit(x, y, z, 0, up * (0.8 + Math.random() * 0.8), 0, 0.5, hex);
         }
       }
-      if (world) guard.update(dt, world, camRef);
+      if (world) { guard.update(dt, world, camRef); foes.update(dt, world, camRef); }
       if (world && hitboxes) { hbLines.visible = true; drawHitboxes(world); }
       else hbLines.visible = false;
     },
@@ -698,6 +700,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       for (const type of PROJ_TYPES) { projPools[type].mesh.visible = false; projPools[type].n = 0; }
       auras.clear();
       guard.reset();
+      foes.reset();
     }
   };
 }

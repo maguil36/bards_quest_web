@@ -3,6 +3,7 @@
 import { TUNING } from '../data/tuning.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP, WAVES } from '../data/waves.js';
+import { QUIRKS } from '../data/quirks.js';
 import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
 import { startMotif, arm, beginEnding } from './motifs/index.js';
@@ -41,8 +42,9 @@ export const SCENARIOS = {
     e.state = 'advance';
     e.hasToken = true;
   }),
-  'pawn-panic': plain('Six pawns with low morale. They panic at once.', (w) => {
-    for (const e of ring(w, SCENARIO_GROUP.panic, SCENARIO_GROUP.distance + 3)) e.morale = 20;
+  'pawn-panic': plain('Six pawns and a rook 5 m in front of her with 1 hp. Kill the rook and the pawns are scared.', (w) => {
+    ring(w, SCENARIO_GROUP.panic, SCENARIO_GROUP.distance + 3);
+    spawnEnemy(w, 'rook', v(0, 0, -5)).hp = 1;
   }),
   'rage-full': plain('Rage bar full, three pawns to fight.', (w) => {
     w.player.rage = TUNING.rage.max;
@@ -134,6 +136,21 @@ for (let n = 1; n <= WAVES.length; n++) {
 for (const [type, dist] of [['shieldPawn', 6], ['rangedPawn', 13], ['rook', 6], ['bishop', 10]]) {
   SCENARIOS[`spawn-${type}`] = plain(`One ${type}, ${dist} m in front of her. No waves.`, (w) => {
     spawnEnemy(w, type, v(0, 0, -dist));
+  });
+}
+
+SCENARIOS['spawn-leadPawn'] = plain('One lead pawn 6 m in front of her, with four pawns around it.', (w) => {
+  const lead = spawnEnemy(w, 'leadPawn', v(0, 0, -6));
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    spawnEnemy(w, 'pawn', v(lead.pos.x + Math.cos(a) * 2.5, 0, lead.pos.z + Math.sin(a) * 2.5));
+  }
+});
+
+// Three pawns with one quirk, 6 m away, their first idle act due in 0.5 s.
+for (const name of Object.keys(QUIRKS)) {
+  SCENARIOS[`quirk-${name}`] = plain(`Three pawns, all ${name}, 6 m in front of her. The first act is due at once.`, (w) => {
+    for (const e of ring(w, 3, 6)) { e.quirk = name; e.ai.actT = 0.5; }
   });
 }
 

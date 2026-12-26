@@ -1,14 +1,17 @@
-// squad.js: morale, attack tokens and squad rules for pawn-like enemies (any type with a `morale` entry in data/enemies.js).
-// Runs before enemies each step. Her reach state (world.squad.unreachable) is computed here too.
+// squad.js: attack tokens and squad rules for pawn-like enemies (any type with `squad: true` in data/enemies.js).
+// Fear: only a leader's death scares the squad near it (noteDeath). Runs before enemies each step. Her reach state
+// (world.squad.unreachable) is computed here too.
 import { ENEMIES, MAX_ATTACKERS, MAX_SHOOTERS } from '../data/enemies.js';
 import { PAWN_AI } from '../data/enemyAI.js';
 import { tactics } from './enemies/slots.js';
+import { startWatchers } from './enemies/acts.js';
+import { v } from './vec.js';
 
 // A token is held through the whole attack. Leaving these states (flinch, flee, death...) releases it.
 const TOKEN_STATES = new Set(['advance', 'windup', 'strike', 'recover']);
 
 export function isSquadMember(e) {
-  return e.kind === 'enemy' && e.state !== 'dead' && !!ENEMIES[e.type]?.morale;
+  return e.kind === 'enemy' && e.state !== 'dead' && !!ENEMIES[e.type]?.squad;
 }
 
 // Other living squad members, in arena order.
@@ -18,14 +21,13 @@ export function livingAllies(world, e) {
   return out;
 }
 
-const clampMorale = (x) => Math.max(0, Math.min(100, x));
 const planar2 = (a, b) => (a.pos.x - b.pos.x) ** 2 + (a.pos.z - b.pos.z) ** 2;
 
 export function updateSquad(world, dt) {
   const sq = world.squad || (world.squad = { unreachTime: 0, unreachable: false });
   updateReach(world, sq, dt);
   const list = world.enemies.filter(isSquadMember);
-  for (const e of list) updateMorale(world, e, list, dt);
+  startWatchers(world, sq);
   tactics(world, list);
   updateTokens(world, list);
 }
@@ -39,31 +41,18 @@ function updateReach(world, sq, dt) {
   sq.unreachable = sq.unreachTime >= PAWN_AI.unreachTime;
 }
 
-function updateMorale(world, e, list, dt) {
-  const m = ENEMIES[e.type].morale;
-  const ai = e.ai;   // hurt morale is applied by combat.damageEnemy
-  const r2 = m.nearRadius * m.nearRadius;
-  let near = false;
-  for (const o of list) if (o !== e && planar2(e, o) <= r2) { near = true; break; }
-  e.morale = clampMorale(e.morale + (m.regen + (near ? m.nearAlly : PAWN_AI.aloneDrain)) * dt);
-  if (e.state === 'abused' && !ai.abuseNoted) {
-    ai.abuseNoted = true;
-    dropAround(e, list, m.allyAbused, m.nearRadius * 2);
+// A leader died (a rook, a bishop or a lead pawn): every squad member near it may be scared. Each one a little apart,
+// so they do not all hop on the same frame. Antagonized, broken, abused and launched pawns keep their nerve.
+export function noteDeath(world, dead) {
+  if (!ENEMIES[dead.type]?.leader) return;
+  world.events.push({ type: 'leaderDied', time: world.time, enemyId: dead.id, pos: v(dead.pos.x, dead.pos.y, dead.pos.z), enemyType: dead.type });
+  const r2 = PAWN_AI.frightRadius ** 2;
+  for (const o of world.enemies) {
+    if (o === dead || !isSquadMember(o) || ENEMIES[o.type].leader) continue;
+    if (o.antagonized || o.broken || o.state === 'abused' || o.state === 'launched') continue;
+    if (planar2(o, dead) > r2) continue;
+    o.ai.frightAt = world.time + world.rng.range(0, PAWN_AI.frightSpread);
   }
-}
-
-// Adds `amount` (negative = a drop) to every squad member within `radius` of src, except src.
-function dropAround(src, list, amount, radius) {
-  const r2 = radius * radius;
-  for (const o of list) if (o !== src && planar2(o, src) <= r2) o.morale = clampMorale(o.morale + amount);
-}
-
-// A squad member died. Allies nearby lose morale; an Abuse kill counts as abused unless the Abuse was already noted.
-export function noteDeath(world, dead, abused = false) {
-  const m = ENEMIES[dead.type]?.morale;
-  if (!m) return;
-  const amount = abused && !dead.ai.abuseNoted ? m.allyAbused : m.allyDied;
-  dropAround(dead, world.enemies.filter(isSquadMember), amount, m.nearRadius * 2);
 }
 
 // Melee and ranged attackers hold separate token pools: a shooter never takes a melee slot.

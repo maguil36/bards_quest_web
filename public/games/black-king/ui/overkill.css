@@ -1,0 +1,62 @@
+/* overkill.css: the OVERKILL counter (right side, 38% down, tilted) and the finisher's title card (lower third, centred).
+   Comic look like hud.css: ink outlines, slanted caps, gold. Only transform and opacity animate. Never takes the mouse. */
+.bk-ok-stack {
+  position: absolute; right: 1.2em; top: 38%; pointer-events: none;
+  display: flex; flex-direction: column; align-items: flex-end;
+  font-family: Impact, "Arial Narrow", "Trebuchet MS", sans-serif; text-transform: uppercase;
+  font-size: 6vh; line-height: 1; letter-spacing: 0.02em;
+  transform: rotate(-4deg); transform-origin: right center;
+}
+.bk-ok {
+  opacity: 0; color: #fff7e0; text-align: right; white-space: nowrap;
+  transition: opacity 0.25s ease-out, transform 0.25s ease-out;
+  -webkit-text-stroke: 0.05em #120a1c;
+  text-shadow: 0.06em 0.06em 0 #120a1c, -0.04em 0 0 #120a1c, 0 -0.04em 0 #120a1c;
+}
+.bk-ok.bk-on { opacity: 1; }
+.bk-ok.bk-leave { opacity: 0; transform: translateX(3vw); }
+.bk-ok-label { font-size: 0.28em; letter-spacing: 0.14em; }
+.bk-ok-num { font-size: 0.72em; transform-origin: right center; }
+
+/* The tiers: white, yellow, orange, hot purple */
+.bk-ok.bk-ok-t1 { color: #ffe14a; }
+.bk-ok.bk-ok-t2 { color: #ff8a1f; }
+.bk-ok.bk-ok-t3 { color: #d23cff; text-shadow: 0.06em 0.06em 0 #120a1c, -0.04em 0 0 #120a1c, 0 -0.04em 0 #120a1c, 0 0 0.3em #b56cff; }
+
+/* MASH hint under the counter: a yellow tag with a pulsing ring */
+.bk-ok-mash {
+  display: none; position: relative; margin-top: 0.5em; padding: 0.1em 0.45em; font-size: 0.42em;
+  color: #120a1c; background: #ffe14a; border: 0.1em solid #120a1c; transform: skewX(-12deg);
+  -webkit-text-stroke: 0; text-shadow: none;
+}
+.bk-ok-mash.bk-on { display: block; }
+.bk-ok-mash::after {
+  content: ""; position: absolute; inset: -0.25em; border: 0.12em solid #ffe14a;
+  animation: bk-ok-ring 0.7s ease-out infinite;
+}
+@keyframes bk-ok-ring { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18); opacity: 0; } }
+
+/* The title card: a slanted dark brush bar with gold caps */
+.bk-ok-title {
+  position: absolute; left: 50%; top: 70%; pointer-events: none; display: none;
+  transform: translate(-50%, -50%) rotate(-4deg); max-width: 90vw; white-space: nowrap;
+  font-family: Impact, "Arial Narrow", "Trebuchet MS", sans-serif; text-transform: uppercase;
+  font-size: 8vh; line-height: 1; letter-spacing: 0.03em;
+  transition: transform 0.25s ease-in, opacity 0.25s ease-in;
+}
+.bk-ok-title.bk-on { display: block; }
+.bk-ok-title.bk-leave { opacity: 0; transform: translate(calc(-50% + 4vw), calc(-50% + 1.5vh)) rotate(-4deg); }
+.bk-ok-title-bar {
+  position: absolute; inset: -0.12em -0.7em; background: rgba(18, 10, 28, 0.93);
+  clip-path: polygon(3% 14%, 100% 0, 97% 86%, 0 100%);
+}
+.bk-ok-title-text {
+  position: relative; display: block; padding: 0.06em 0.5em 0.12em; color: #f2c14e;
+  -webkit-text-stroke: 0.08em #120a1c;
+  text-shadow: 0.06em 0.06em 0 #120a1c, -0.06em 0 0 #120a1c, 0 -0.06em 0 #120a1c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-ok, .bk-ok-title { transition: none; }
+  .bk-ok-mash::after { animation: none; opacity: 0.9; transform: none; }
+}

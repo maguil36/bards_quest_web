@@ -1,5 +1,5 @@
 // comboIcons.js: a combo's inputs drawn as button icons. Tokens come from data/combos.js: L, H, (L), (H), ~ (wait for the
-// beat), vH (back + heavy), ^ (in the air). Mouse icons on keyboard and mouse, X / Y and a stick on a controller.
+// beat), vH (back + heavy), ^ (in the air), 0 (in zero gravity), B (block a blow). Mouse icons on keyboard and mouse, X / Y and a stick on a controller.
 import { el } from './strifeCard.js';
 
 // A mouse with the pressed button in gold: side 'L' (left) or 'R' (right).
@@ -40,7 +40,9 @@ const MOUSE_KEYS = {
   '(H)': () => holdNode(keyNode({ name: 'mouse-r', svg: MOUSE('R'), title: 'Hold right click, then release' })),
   '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
   vH: () => { const w = el('span', 'bk-combo-pair'); w.append(keyNode({ name: 'key', text: 'S', title: 'S' }), keyNode({ name: 'mouse-r', svg: MOUSE('R'), title: 'S + right click' })); return w; },
-  '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' })
+  '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' }),
+  B: () => keyNode({ name: 'air', text: 'SHIFT: BLOCK A BLOW', title: 'Hold Shift and block a blow' }),
+  0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY', title: 'In zero gravity: double-tap jump and hold' })
 };
 const PAD_KEYS = {
   L: () => keyNode({ name: 'pad-x', text: 'X', title: 'X' }),
@@ -49,7 +51,9 @@ const PAD_KEYS = {
   '(H)': () => holdNode(keyNode({ name: 'pad-y', text: 'Y', title: 'Hold Y, then release' })),
   '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
   vH: () => { const w = el('span', 'bk-combo-pair'); w.append(keyNode({ name: 'stick', svg: STICK_DOWN, title: 'Stick down' }), keyNode({ name: 'pad-y', text: 'Y', title: 'Stick down + Y' })); return w; },
-  '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' })
+  '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' }),
+  B: () => keyNode({ name: 'air', text: 'RB: BLOCK A BLOW', title: 'Hold RB and block a blow' }),
+  0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY', title: 'In zero gravity: double-tap jump and hold' })
 };
 
 // The inputs of one combo as a row of icons. gamepad: draw the controller's buttons.
