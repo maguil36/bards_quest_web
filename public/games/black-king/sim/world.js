@@ -1,0 +1,82 @@
+// world.js: the whole game state and its fixed step. No rendering, audio, DOM or Math.random in sim/.
+// The full contract (state, events, who owns what) is docs/game-black-king-contracts.md.
+import { v } from './vec.js';
+import { createRng } from './rng.js';
+import { TUNING } from '../data/tuning.js';
+import { updatePlayer } from './player.js';
+import { updateCombat } from './combat.js';
+import { updateAvenge } from './avenge.js';
+import { updateAbuse } from './abuse.js';
+import { updateRage } from './rage.js';
+import { updateEnemies } from './enemies/index.js';
+import { updateSquad } from './squad.js';
+import { updateProjectiles } from './projectiles.js';
+import { updateMotifs } from './motifs/index.js';
+import { updateWaves } from './waves.js';
+import { applyScenario } from './scenarios.js';
+
+export const DT = 1 / 60;
+
+export function emptyInput() {
+  // move: x right, y forward, -1..1. look: camera forward (world). pressed: true only on the step a button goes down.
+  return { move: { x: 0, y: 0 }, look: v(0, 0, -1), pressed: {}, held: {} };
+}
+
+export function createPlayer() {
+  return {
+    kind: 'player', id: 0, pos: v(), vel: v(), up: v(0, 1, 0), facing: v(0, 0, -1), hp: TUNING.player.hp, maxHp: TUNING.player.hp,
+    grounded: true, safePos: v(), state: 'free', stateTime: 0, weapon: 'whip', attack: null, buffer: null, lockId: null,
+    invuln: 0, blocking: false, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0, anthem: 0, flying: false,
+    abuse: null, lastAbuse: {}, softLand: 0
+  };
+}
+
+export function createWorld({ seed = 1, scenario = 'sandbox' } = {}) {
+  const world = {
+    time: 0, tick: 0, seed, rng: createRng(seed), nextId: 1, player: createPlayer(), enemies: [], projectiles: [],
+    motif: null, wave: null, hitstop: 0, timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
+    debug: { god: false, freezeAI: false }, scenario
+  };
+  applyScenario(world, scenario);
+  return world;
+}
+
+export function emit(world, type, data = {}) {
+  world.events.push({ type, time: world.time, ...data });
+}
+
+// One fixed step. The caller reads world.events afterwards; the next step clears them.
+export function step(world, input) {
+  world.events.length = 0;
+  world.tick++;
+  if (world.hitstop > 0) {
+    // Buttons pressed during hit-stop must not be lost.
+    world.hitstop = Math.max(0, world.hitstop - DT);
+    bufferPress(world, input);
+    return world;
+  }
+  const dt = DT * world.timeScale;
+  const enemyDt = dt * world.enemyTimeScale;
+  world.time += dt;
+  bufferPress(world, input);
+  updateMotifs(world, input, dt);
+  updateRage(world, input, dt);
+  updateAvenge(world, input, dt);
+  updateAbuse(world, input, dt);
+  updateCombat(world, input, dt);
+  updatePlayer(world, input, dt);
+  updateSquad(world, enemyDt);
+  updateEnemies(world, enemyDt);
+  updateProjectiles(world, enemyDt);
+  updateWaves(world, dt);
+  return world;
+}
+
+// The last attack, jump or abuse press waits up to TUNING.input.buffer seconds for the player to be free.
+function bufferPress(world, input) {
+  const p = world.player;
+  if (p.buffer && (p.buffer.age += DT) > TUNING.input.buffer) p.buffer = null;
+  for (const button of ['light', 'heavy', 'abuse', 'jump']) {
+    if (input.pressed[button]) p.buffer = { button, age: 0, back: input.move.y < -0.5 };
+  }
+}
