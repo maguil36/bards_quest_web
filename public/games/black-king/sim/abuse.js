@@ -5,6 +5,7 @@ import { ABUSES } from '../data/abuses.js';
 import { setState } from './player.js';
 import { addRage } from './rage.js';
 import { killEnemy } from './combat.js';
+import { motifHook } from './motifs/index.js';
 
 const FACE_DIST = 1.1;       // m between her and the enemy during an abuse
 const FACING_WEIGHT = 1.5;   // how much a turned-away enemy costs when picking the best target
@@ -106,6 +107,7 @@ function finishAbuse(world, enemy) {
   if (p.hp > before) emit(world, 'heal', { amount: p.hp - before });
   p.idleTime = 0;
   emit(world, 'abuseEnd', { enemyId: id });
+  motifHook(world, 'abuse', { enemy });
 }
 
 const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && p.attack.phase !== 'startup');
@@ -116,6 +118,8 @@ export function updateAbuse(world, input, dt) {
     if (p.state === 'abuse') setState(p, 'free');
     // A buffered press starts an Abuse when she is free, and cancels any attack that is past its wind-up.
     if (p.buffer && p.buffer.button === 'abuse' && canStart(p)) {
+      // A fraymotif may use the press for something of its own (true = used).
+      if (motifHook(world, 'abusePress', { input }) === true) { p.buffer = null; return; }
       const target = findBroken(world);
       if (target && startAbuse(world, target)) p.buffer = null;
     }

@@ -4,6 +4,7 @@ import { WAVES, WAVE_TIMING } from '../data/waves.js';
 import { TUNING } from '../data/tuning.js';
 import { spawnEnemy } from './enemies/index.js';
 import { setState } from './player.js';
+import { endMotif } from './motifs/flow.js';
 import { v, copy } from './vec.js';
 
 // world.wave = { n, active, queue, breakTime, restartIn, spawnTimer, won }. n is the wave being fought (or just cleared).
@@ -70,6 +71,7 @@ function clearWave(world, w) {
   if (w.n >= WAVES.length) {
     w.won = true;
     world.events.push({ type: 'gameWon', time: world.time });
+    endMotif(world, false);
   } else if (!w.single) {
     w.breakTime = WAVE_TIMING.breakTime;
   }

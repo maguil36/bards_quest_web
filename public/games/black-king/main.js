@@ -9,6 +9,9 @@ import { addLights } from './render/toon.js';
 import { createActors } from './render/actors.js';
 import { createEffects } from './render/effects.js';
 import { createTrails } from './render/trails.js';
+import { createTempestFx } from './render/tempestFx.js';
+import { abortMotif } from './sim/motifs/index.js';
+import { FRAYMOTIFS } from './data/fraymotifs.js';
 import { BUDGET } from './data/visuals.js';
 
 // The enemy spawner is loaded lazily, so the page still starts while the sim's enemy module is incomplete.
@@ -65,6 +68,7 @@ async function boot() {
   const camera = createCamera(view.camera);
   const effects = createEffects(view.scene, view.camera, { numbers, domLayer: document.getElementById('fx-layer') });
   const trails = createTrails(view.scene);
+  const tempestFx = createTempestFx(view.scene);
   const actors = createActors({
     scene: view.scene,
     rig: mods.rig,
@@ -76,7 +80,14 @@ async function boot() {
   const crosshair = mods.crosshair && mods.crosshair.createCrosshair ? mods.crosshair.createCrosshair() : null;
   const audio = mods.audio && mods.audio.createAudio ? mods.audio.createAudio() : null;
 
-  let world = createWorld({ seed, scenario: sceneName });
+  // Countdown length of each fraymotif: the track's length, read from the audio module.
+  function motifLengths() {
+    const out = {};
+    for (const id of Object.keys(FRAYMOTIFS)) out[id] = audio ? audio.motifDuration(id) : undefined;
+    return out;
+  }
+
+  let world = createWorld({ seed, scenario: sceneName, motifDurations: motifLengths() });
   let acc = 0;
   let speed = 1;
   let paused = false;
@@ -129,6 +140,8 @@ async function boot() {
     const sampled = input ? input.sample(camera.forward()) : null;
     const inp = sampled || emptyInput();
     if (inp.pressed && inp.pressed.pause) { onPausePress(); return; }
+    // Track lengths are read while no motif runs, so each countdown is fixed when it starts.
+    if (audio && !world.motif) Object.assign(world.motifDurations, motifLengths());
     step(world, inp);
     const events = world.events;
     effects.handle(events, world);
@@ -219,17 +232,23 @@ async function boot() {
     actors.render(alpha, realDt, now / 1000, animDt);
     effects.update(realDt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
     trails.update(realDt, world);
+    tempestFx.update(realDt, world, view.camera);
     view.render();
   }
 
   function restart(name = sceneName) {
-    world = createWorld({ seed, scenario: name });
+    // The old world's motif ends first, so its finish runs. The music then goes back to the battle loop.
+    const wasMotif = motifActive;
+    if (world.motif) abortMotif(world);
+    motifActive = false;
+    if (wasMotif && audio) { audio.stopMotif(); resumeMusic(); }
+    world = createWorld({ seed, scenario: name, motifDurations: motifLengths() });
     acc = 0;
     victoryShown = false;
-    motifActive = false;
     document.getElementById('victory').hidden = true;
     actors.reset();
     effects.reset();
+    tempestFx.reset();
     camera.reset();
     return world;
   }

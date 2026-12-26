@@ -10,6 +10,7 @@ import { rageFactor } from './rage.js';
 import { statusFactor } from './statusEffects.js';
 import * as squad from './squad.js';
 import { storeLook, updateAim, updateHeavyHold, fireOnActive } from './ranged.js';
+import { motifHook, endMotif } from './motifs/index.js';
 
 // Gameplay numbers that have no home in data/tuning.js yet. Move them there when the main agent next edits it.
 const HIT_HEIGHT = 2.5;   // m above or below her, along her up, that a hit still reaches
@@ -429,11 +430,15 @@ export function damageEnemy(world, e, opts = {}) {
   emit(world, 'hit', { enemyId: e.id, amount: dealt, pos: copyV(e.pos), weapon, heavy, hitstop, kind });
   addHitstop(world, hitstop);
   if (dealt > 0) {
-    const before = p.anthem;
-    p.anthem = Math.min(ANTHEM_MAX, p.anthem + (ANTHEM_MAX * dealt) / TUNING.anthem.full);
-    if (before < ANTHEM_MAX && p.anthem >= ANTHEM_MAX) emit(world, 'anthemFull', {});
+    // A running fraymotif holds the Anthem: damage does not charge it until the motif ends.
+    if (!world.motif) {
+      const before = p.anthem;
+      p.anthem = Math.min(ANTHEM_MAX, p.anthem + (ANTHEM_MAX * dealt) / TUNING.anthem.full);
+      if (before < ANTHEM_MAX && p.anthem >= ANTHEM_MAX) emit(world, 'anthemFull', {});
+    }
     world.stats.damage += dealt;
     p.idleTime = 0;
+    motifHook(world, 'damage', { enemy: e, amount: dealt, weapon, counter: p.counter > 0 });
   }
   if (e.hp <= 0) {
     killEnemy(world, e, false);
@@ -461,7 +466,7 @@ export function hurtPlayer(world, hit) {
   const p = world.player;
   if (p.state === 'dead') return 'immune';
   const verdict = judgeHit(world, hit);
-  if (verdict === 'parried' || verdict === 'dodged') return verdict;
+  if (verdict === 'parried' || verdict === 'dodged' || verdict === 'immune') return verdict;
   if (world.debug.god || p.invincible || p.invuln > 0 || p.state === 'abuse') return 'immune';
   const amount = Math.max(0, hit.amount || 0);
   p.hp = Math.max(0, p.hp - amount);
@@ -476,6 +481,8 @@ export function hurtPlayer(world, hit) {
   if (p.hp <= 0) {
     cancelAttack(p);
     setState(p, 'dead');
+    // A motif ends where the death happens, so it cannot run on for a step.
+    endMotif(world, false);
     emit(world, 'playerDied', {});
   }
   return verdict;

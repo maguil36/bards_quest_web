@@ -77,15 +77,15 @@
 .bk-slot-name { left: 0; right: 0; bottom: 0.05em; text-align: center; font-size: 0.5em; white-space: nowrap; overflow: hidden; }
 .bk-slot.bk-on .bk-slot-name { color: var(--ink); text-shadow: none; }
 
-/* Fraymotif panel: top centre */
+/* Fraymotif panel: right side, below the wave count */
 .bk-motif {
-  right: 1.2em; top: 5.2em; width: min(34vw, 320px); display: none;
+  right: 1.2em; top: 8.6em; width: min(34vw, 320px); display: none;
   background: var(--rage); border: 0.2em solid var(--ink); padding: 0.4em 0.6em 0.5em;
   box-shadow: 0.25em 0.25em 0 var(--ink); text-align: center;
 }
 .bk-motif.bk-show { display: block; }
 .bk-motif.bk-ending { animation: bk-flicker 0.2s steps(2) infinite; background: var(--gold); color: var(--ink); text-shadow: none; }
-.bk-motif.bk-ending .bk-motif-time, .bk-motif.bk-ending .bk-motif-name { color: var(--ink); }
+.bk-motif.bk-ending .bk-motif-time, .bk-motif.bk-ending .bk-motif-name, .bk-motif.bk-ending .bk-motif-counter { color: var(--ink); }
 .bk-motif.bk-ending .bk-motif-fill { background: var(--ink); }
 .bk-motif.bk-ending .bk-motif-cond-fill { background: var(--rage); }
 .bk-motif-name { font-size: 1.3em; line-height: 1.1; -webkit-text-stroke: 0.03em var(--ink); }
@@ -95,6 +95,21 @@
 .bk-motif-cond { margin-top: 0.35em; font-size: 0.95em; }
 .bk-motif-cond-bar { height: 0.35em; }
 .bk-motif-cond-fill { background: var(--paper); }
+
+/* Tempest Tonic wash: multiply over the scene, under the panels. The ending is stronger. */
+.bk-tint { left: 0; top: 0; right: 0; bottom: 0; background: #6fb0ff; mix-blend-mode: multiply; opacity: 0; transition: opacity 0.4s; }
+.bk-tint.bk-on { opacity: 0.22; }
+.bk-tint.bk-end { opacity: 0.42; }
+.bk-motif-counter { display: none; margin-top: 0.35em; font-size: 0.95em; color: var(--paper); }
+.bk-motif-counter.bk-show { display: block; }
+
+/* Fraymotifs ready to start (Anthem full). Under the top-left bars, as an overlay. */
+.bk-ready {
+  left: 1.2em; top: 6.6em; display: none; white-space: pre-line; text-align: left; line-height: 1.4;
+  background: var(--ink); color: var(--paper); border: 0.16em solid var(--gold); padding: 0.35em 0.6em;
+  font-size: 0.9em; text-shadow: none;
+}
+.bk-ready.bk-show { display: block; }
 
 /* Prompts near the middle bottom */
 .bk-prompt {

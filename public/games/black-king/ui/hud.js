@@ -2,6 +2,8 @@
 // Writes to the DOM only when a value changes. The pure view functions at the top are testable in Node.
 import { TUNING } from '../data/tuning.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
+import { FRAYMOTIFS } from '../data/fraymotifs.js';
+import { MOTIFS } from '../sim/motifs/index.js';
 
 export const WEAPON_NAMES = {
   whip: 'Whip', polearm: 'Polearm', dualKnife: 'Dual Knife', rpg: 'RPG', bow: 'Bow', ballAndChain: 'Ball & Chain', axe: 'Axe'
@@ -16,6 +18,8 @@ export const ARMED_TEXT = {
   'raucous-ritardando': 'ANNIHILATE NOW', 'discordant-crescendo': 'RAGE MODE WHEN TIME RUNS OUT'
 };
 export const RAGE_FLAME_AT = 85; // flames show from this much Rage
+const MOTIF_IDS = Object.keys(FRAYMOTIFS);       // motif1..motif5, in this order
+const PAD_LABELS = ['A', 'B', 'X', 'Y', 'RB'];   // the controller button for each motif slot
 
 const isAlive = (e) => e && e.state !== 'dead' && e.hp > 0;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
@@ -48,11 +52,12 @@ export function isBetweenWaves(world) {
   return !anyAlive && !waveRunning;
 }
 
-// What the fraymotif panel shows. Null when no motif runs.
+// What the fraymotif panel shows. Null when no motif runs. In the ending the time shown is the ending's time left.
 export function motifView(motif) {
   if (!motif) return null;
-  const duration = motif.duration || 0;
-  const left = Math.max(0, duration - (motif.time || 0));
+  const ending = !!motif.ending;
+  const duration = (ending ? motif.endingDuration : motif.duration) || 0;
+  const left = Math.max(0, ending ? (motif.endingTime || 0) : duration - (motif.time || 0));
   const goal = motif.goal || 0;
   const progress = Math.min(goal || Infinity, motif.progress || 0);
   return {
@@ -64,8 +69,21 @@ export function motifView(motif) {
     goal,
     progressFrac: goal ? Math.max(0, Math.min(1, progress / goal)) : 0,
     armed: !!motif.armed,
-    ending: !!motif.ending
+    ending,
+    counterDamage: (motif.data && motif.data.counterDamage) || 0
   };
+}
+
+// The fraymotifs she can start now, one line each, with the button that starts it. Built motifs only. '' when none.
+export function readyList(gamepad) {
+  const lines = [];
+  MOTIF_IDS.forEach((id, i) => {
+    if (!MOTIFS[id]) return;
+    const key = gamepad ? PAD_LABELS[i] : String(i + 1);
+    lines.push(`${key}  ${MOTIF_NAMES[id] || id}`);
+  });
+  if (!lines.length) return '';
+  return [gamepad ? 'HOLD D-PAD LEFT + A B X Y RB' : 'HOLD R + 1-5', ...lines].join('\n');
 }
 
 // Plain-language fields for the heal prompt.
@@ -145,6 +163,9 @@ export function createHud(root) {
   });
   bottom.append(q.weaponName, q.strip);
 
+  // Blue wash over the scene during Tempest Tonic, stronger in its ending. First child, so the panels sit above it.
+  q.tint = h('div', 'bk-tint');
+
   const motif = h('div', 'bk-motif');
   q.motifName = h('div', 'bk-motif-name', '');
   q.motifTime = h('div', 'bk-motif-time', '');
@@ -155,7 +176,9 @@ export function createHud(root) {
   q.motifCondBar = h('div', 'bk-motif-cond-bar');
   q.motifCondFill = bar('bk-motif-cond-fill');
   q.motifCondBar.append(q.motifCondFill);
-  motif.append(q.motifName, q.motifTime, motifBar, q.motifCond, q.motifCondBar);
+  q.motifCounter = h('div', 'bk-motif-counter', '');
+  motif.append(q.motifName, q.motifTime, motifBar, q.motifCond, q.motifCondBar, q.motifCounter);
+  q.ready = h('div', 'bk-ready', '');
 
   q.abuse = h('div', 'bk-prompt bk-abuse', '');
   q.heal = h('div', 'bk-prompt bk-heal', '');
@@ -180,7 +203,7 @@ export function createHud(root) {
   q.pause = pause;
 
   root.classList.add('bk-hud');
-  root.append(top, topRight, bottom, motif, q.abuse, q.heal, q.lock, q.banner, q.toast, pause);
+  root.append(q.tint, top, topRight, bottom, motif, q.ready, q.abuse, q.heal, q.lock, q.banner, q.toast, pause);
   pause.style.display = 'none';
 
   let projector = null;
@@ -245,6 +268,11 @@ export function createHud(root) {
     });
 
     const mv = motifView(world.motif);
+    const tempest = !!mv && mv.id === 'tempest-tonic';
+    put(cache, 'tint', q.tint, (el, t) => { el.className = `bk-tint${t ? ` bk-${t}` : ''}`; }, !tempest ? '' : mv.ending ? 'end' : 'on');
+    // Anthem full and no motif running: the list of fraymotifs she can start. An overlay, so nothing around it moves.
+    const readyText = anthemFrac >= 1 && !world.motif ? readyList(usingGamepad) : '';
+    put(cache, 'ready', q.ready, (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, readyText);
     put(cache, 'motifOn', motif, (el, on) => { el.classList.toggle('bk-show', on); }, !!mv);
     if (mv) {
       put(cache, 'motifName', q.motifName, (el, t) => { el.textContent = t; }, mv.name);
@@ -254,6 +282,8 @@ export function createHud(root) {
       put(cache, 'motifCond', q.motifCond, (el, t) => { el.textContent = t; }, condText);
       put(cache, 'motifCondFill', q.motifCondFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.progressFrac);
       put(cache, 'motifEnd', motif, (el, on) => { el.classList.toggle('bk-ending', on); }, mv.ending);
+      const counterText = tempest ? `COUNTER ${Math.round(mv.counterDamage)}` : '';
+      put(cache, 'motifCounter', q.motifCounter, (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, counterText);
     }
 
     const target = abuseTarget(world);

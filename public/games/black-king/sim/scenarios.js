@@ -5,6 +5,7 @@ import { WEAPON_ORDER } from '../data/weapons.js';
 import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP } from '../data/waves.js';
 import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
+import { startMotif } from './motifs/index.js';
 import { v } from './vec.js';
 
 // Pawns on a ring around the player's floor position, all facing her.
@@ -40,6 +41,17 @@ export const SCENARIOS = {
   'anthem-full': plain('Anthem full, three pawns to fight.', (w) => {
     w.player.anthem = 100;
     ring(w, SCENARIO_GROUP.rage, 8);
+  }),
+  'motif-tempest-tonic': plain('Anthem full, Tempest Tonic starts at once, three pawns to fight.', (w) => {
+    w.player.anthem = 100;
+    ring(w, SCENARIO_GROUP.rage, 8);
+    startMotif(w, 'tempest-tonic');
+  }),
+  'motif-tempest-ending': plain('Tempest Tonic four seconds before its end, so it is already armed. Three pawns to fight.', (w) => {
+    w.player.anthem = 100;
+    ring(w, SCENARIO_GROUP.rage, 8);
+    startMotif(w, 'tempest-tonic');
+    w.motif.time = w.motif.duration - 4;
   })
 };
 

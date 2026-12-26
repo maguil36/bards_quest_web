@@ -27,13 +27,14 @@ Enemy: `{ kind: 'enemy', id, type, pos, vel, up, facing, hp, maxHp, state, state
 | `player.js` | `updatePlayer(world, input, dt)`, `setState(p, state)`, `moveBasis(p, look)` -> `{ forward, right }` in the plane of `p.up` |
 | `gravity.js` | `integrate(world, actor, dt)` (gravity along `-up`, floor/wall/ceiling collision, sets `grounded`; returns landing speed or 0), `pressGravity(world)` |
 | `combat.js` | `updateCombat`, `startMove(world, moveKey, weapon?)`, `cancelAttack(p)`, `swapWeapon(world, id)`, `damageEnemy(world, enemy, { amount, kind, knock, lift, from, hitstop, canKill })`, `hurtPlayer(world, { amount, from, sourceId, projectile })` -> `'hit' \| 'blocked' \| 'parried' \| 'dodged' \| 'immune'`, `playerDamageFactor(world)`, `attackSpeed(world)` |
-| `avenge.js` | `updateAvenge`, `judgeHit(world, hit)` -> same strings (called first by `hurtPlayer`) |
+| `avenge.js` | `updateAvenge`, `judgeHit(world, hit)` -> same strings (called first by `hurtPlayer`). Dodge: 0.15 s recovery (`dodge.recover`), one perfect per dodge |
 | `abuse.js` | `updateAbuse`, `startAbuse(world, enemy, { forced })`, `findBroken(world)`, `isBroken(enemy)` |
 | `rage.js` | `updateRage`, `addRage(world, n)`, `spendRage(world, n)` -> bool, `antagonize(world, enemy)`, `inEncounter(world)` |
 | `squad.js` | `updateSquad` (morale, attack tokens), `noteDeath(world, enemy, abused)` |
 | `enemies/index.js` | `updateEnemies`, `spawnEnemy(world, type, pos)`, `BRAINS` (type -> `update(world, enemy, dt)`) |
 | `projectiles.js` | `updateProjectiles`, `spawnProjectile(world, { owner, pos, vel, radius, damage, blast, life, type })` |
-| `motifs/index.js` | `updateMotifs`, `startMotif(world, id)`, `motifHook(world, name, data)` |
+| `motifs/index.js` | `updateMotifs`, `startMotif(world, id)`, `motifHook(world, name, data)`, `abortMotif(world)`, `MOTIFS` (registry) |
+| `motifs/flow.js` | `arm`, `disarm`, `beginEnding(world, seconds)`, `endMotif(world, success)` (for modules) |
 | `waves.js` | `updateWaves`, `startWave(world, n)`, `restartWave(world)` |
 | `scenarios.js` | `applyScenario(world, name)`, `SCENARIOS` |
 
@@ -41,7 +42,7 @@ Hit test: an enemy is hit when it is within `reach` + its radius of the player a
 Damage dealt = move damage x rage factor. It charges `player.anthem` (`100 * damage / TUNING.anthem.full`). `damageEnemy` clamps nothing: a broken enemy dies to a normal hit.
 
 ## Events
-`swing {weapon, move, clip, duration}` · `hit {enemyId, amount, pos, weapon, heavy, hitstop}` · `enemyDied {enemyId, abused, pos}` · `enemyBroken {enemyId}` · `playerHurt {amount}` · `blocked {pos}` · `parry {enemyId, pos}` · `dodge {perfect}` · `abuseStart {enemyId, clip, duration}` · `abuseHit {enemyId, pos}` · `abuseEnd {enemyId}` · `weaponSwap {from, to}` · `jump {air}` · `land {speed, soft}` · `surface {up}` · `fallCancel` · `antagonized {enemyId}` · `scared {enemyId}` · `rally {enemyId}` · `windup {enemyId, duration}` · `enemySwing {enemyId}` · `invincible {on}` · `heal {amount}` · `rageFull` · `anthemFull` · `motifStart/motifArmed/motifEnding/motifEnd {id}` · `shot {shotType, pos}` · `explosion {pos, radius}` · `waveStart/waveClear {n}` · `playerDied` · `gameWon`
+`swing {weapon, move, clip, duration}` · `hit {enemyId, amount, pos, weapon, heavy, hitstop}` · `enemyDied {enemyId, abused, pos}` · `enemyBroken {enemyId}` · `playerHurt {amount}` · `blocked {pos}` · `parry {enemyId, pos}` · `dodge {perfect, sourceId}` · `abuseStart {enemyId, clip, duration}` · `abuseHit {enemyId, pos}` · `abuseEnd {enemyId}` · `weaponSwap {from, to}` · `jump {air}` · `land {speed, soft}` · `surface {up}` · `fallCancel` · `antagonized {enemyId}` · `scared {enemyId}` · `rally {enemyId}` · `windup {enemyId, duration}` · `enemySwing {enemyId}` · `invincible {on}` · `heal {amount}` · `rageFull` · `anthemFull` · `motifStart {id}` · `motifArmed {id}` · `motifEnding {id}` · `motifExtend {id, seconds}` · `motifCounter {amount, total}` · `motifEnd {id, success}` · `shot {shotType, pos}` · `explosion {pos, radius}` · `waveStart/waveClear {n}` · `playerDied` · `gameWon`
 
 ## Animation
 - `render/rig.js`: `createStickFigure({ color, scale, height })` -> `{ root, bones, setColor }`, `loadCharacter(name)` (uses `models/<name>.glb` if present, else the stick figure), `exportRig(name)`.
@@ -52,6 +53,26 @@ Damage dealt = move damage x rage factor. It charges `player.anthem` (`100 * dam
 - Attack clips stretch to `startup + active + recovery`; `t` 0.35 is the start of contact and 0.5 its end, and the animator maps the real phases onto those marks. Actors play the contact part over the last 28% of the start-up, so the blade meets the enemy on the first active step, where damage and hit-stop land.
 - Abuse clips are pairs: `{ duration, attacker, victim, offset: [x, y, z], hits: [t, ...] }`.
 - `render/animator.js`: `createAnimator(rig)` -> `{ play(clip, { duration, fade, phases }), update(dt), current }`. `anims/index.js` exports `CLIPS` (name -> clip).
+
+## Fraymotifs (sim/motifs/, data/fraymotifs.js)
+- `data/fraymotifs.js`: `FRAYMOTIFS` (kebab-case id -> `{ name, duration, goal, ... }`; `duration: null` means the track's length, else `DEFAULT_DURATION` = 30), `EXTEND = { cost: 25, countdown: 5, ending: 3 }`. Tempest also has `lastWindow: 5, slow: 0.2, endingTime: 10`.
+- `world.motif` = `null` or `{ id, time, duration, progress, goal, armed, ending, endingTime, endingDuration, data: {} }`. Countdown: `duration - time` left. Ending: `endingTime` left of `endingDuration`. `data` belongs to the module.
+- `world.motifDurations`: id -> track seconds, set by `createWorld({ motifDurations })` and refreshed by main.js while no motif runs. The sim only reads it.
+- Start: `startMotif(world, id)` needs Anthem at 100, no motif running, a living player and a built module. It sets Anthem to 0 and emits `motifStart`. Unbuilt ids do nothing and spend nothing.
+- Each step (`updateMotifs`, first in `step`): start on `pressed.motif1..5`; Extend (`pressed.extend`, needs 25 Rage, else no effect): +5 s to the countdown, or +3 s to the ending once it begins, emits `motifExtend`; then the clock; then the module; then the expiry: countdown runs out -> `endMotif(false)`, ending runs out -> `endMotif(true)`.
+- Death (`hurtPlayer`) and the win (`waves.js`) call `endMotif(world, false)` where they happen; `updateMotifs` checks again as a safety net. `abortMotif(world)` is for restart.
+- Anthem does not charge while a motif runs (`damageEnemy`).
+- Module interface (all optional, in `sim/motifs/<id>.js`, default export, registered in `motifs/index.js` `MOTIFS`):
+  - `start(world, m)`: set up `m.data`.
+  - `update(world, m, input, dt)`: each countdown step.
+  - `updateEnding(world, m, input, dt)`: each ending step.
+  - `hook(world, m, name, data)`: `'damage'` `{ enemy, amount, weapon, counter }` from `damageEnemy` (`counter` = counter window open, `amount` = damage to health); `'dodge'` `{ perfect, sourceId }` from `judgeHit`; `'judge'` `{ hit, front }` before `judgeHit` decides (answer `'immune' | 'parried' | 'dodged' | 'blocked' | 'hit'` to decide the hit yourself, or nothing); `'abusePress'` `{ input }` when a buffered Abuse press could start (answer `true` to use it up); `'abuse'` `{ enemy }` after a finished Abuse.
+  - `beginEnding(world, m)`: the ending starts (after `m.ending` is set, before `motifEnding`).
+  - `finish(world, m)`: runs exactly once, after `world.motif` is cleared and before `motifEnd`. Undo everything the motif changed here.
+- Helpers (`motifs/flow.js`): `arm(world)` (emits `motifArmed` once per arming), `disarm(world)` (no event), `beginEnding(world, seconds)` (emits `motifEnding`), `endMotif(world, success)`. Modules import these only, so there is no import cycle.
+- Tempest Tonic (`motifs/tempest-tonic.js`): the countdown arms in the last 5 s and disarms again if Extend pushes the time left above 5 s. A hit during a dodge opens the counter window (1 s). Damage dealt while it is open goes into `data.counterDamage` and emits `motifCounter`. A perfect dodge while armed sets progress to 1 and begins the ending: `world.enemyTimeScale = 0.2` for 10 s, she stays at full speed; `finish` sets it back to 1.
+- `render/tempestFx.js`: rain and wind streaks (one `LineSegments`), three afterimages per dodge. Shown only while `world.motif.id === 'tempest-tonic'`; drops hang almost still in the ending. `ui/hud.js`: the blue wash (`.bk-tint`), the counter line, and the ready list (`readyList(gamepad)`, shown when Anthem is full and no motif runs; built motifs only).
+- Scenarios: `motif-tempest-tonic` (Anthem full, motif starts at once, three pawns), `motif-tempest-ending` (starts 4 s before the end, so it is armed).
 
 ## Tests
 `npm run test:king -- <suite>` runs `tests/<suite>.test.mjs`; no name runs all. Each file uses `import { test, eq, ok, near, run } from './kit.mjs'`; `run(world, seconds, inputFnOrObject)` steps the world and returns every event emitted.

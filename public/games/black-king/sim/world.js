@@ -28,14 +28,15 @@ export function createPlayer() {
     kind: 'player', id: 0, pos: v(), vel: v(), up: v(0, 1, 0), facing: v(0, 0, -1), hp: TUNING.player.hp, maxHp: TUNING.player.hp,
     grounded: true, safePos: v(), state: 'free', stateTime: 0, weapon: 'whip', attack: null, buffer: null, lockId: null,
     invuln: 0, blocking: false, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0, anthem: 0, flying: false,
-    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, avengeReleasedAt: null, healed: 0
+    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0, avengeReleasedAt: null, healed: 0
   };
 }
 
-export function createWorld({ seed = 1, scenario = 'sandbox' } = {}) {
+// motifDurations: track length in seconds per fraymotif id, from the page. The sim only reads it.
+export function createWorld({ seed = 1, scenario = 'sandbox', motifDurations = {} } = {}) {
   const world = {
     time: 0, tick: 0, seed, rng: createRng(seed), nextId: 1, player: createPlayer(), enemies: [], projectiles: [], startEvents: [],
-    motif: null, wave: null, hitstop: 0, timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
+    motif: null, motifDurations: { ...motifDurations }, wave: null, hitstop: 0, timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
     debug: { god: false, freezeAI: false }, scenario
   };
   applyScenario(world, scenario);

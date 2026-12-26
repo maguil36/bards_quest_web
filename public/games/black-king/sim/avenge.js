@@ -4,6 +4,7 @@ import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
 import { setState, moveBasis } from './player.js';
 import { startAbuse } from './abuse.js';
+import { motifHook } from './motifs/index.js';
 
 const REPRESS_WINDOW = 0.3;   // s after a release in which a new press gets no fresh parry window
 const DODGE_DEADZONE = 0.2;   // stick deflection below which the dodge goes straight back
@@ -57,15 +58,18 @@ function startDodge(p, input) {
   const vy = dot(p.vel, p.up);
   p.vel = add(scale(dir, TUNING.dodge.speed), scale(p.up, vy));
   p.dodgeTime = 0;
+  p.dodgeScored = false;
   p.blocking = false;
   setState(p, 'dodge');
 }
 
 export function updateAvenge(world, input, dt) {
   const p = world.player;
+  if (p.dodgeRecover > 0) p.dodgeRecover = Math.max(0, p.dodgeRecover - dt);
   if (p.state === 'dodge') {
     p.dodgeTime += dt;
-    if (p.dodgeTime >= TUNING.dodge.time) setState(p, 'free');
+    // The recovery stops dodge from being pressed nonstop for free immunity.
+    if (p.dodgeTime >= TUNING.dodge.time) { setState(p, 'free'); p.dodgeRecover = TUNING.dodge.recover; }
     return;
   }
   if (p.state === 'block') {
@@ -76,7 +80,7 @@ export function updateAvenge(world, input, dt) {
   if (!canAct(p)) return;
   // In Tempest Tonic, avenge is a dodge on press and never a block.
   if (world.motif && world.motif.id === 'tempest-tonic') {
-    if (input.pressed.avenge) startDodge(p, input);
+    if (input.pressed.avenge && p.dodgeRecover <= 0) startDodge(p, input);
     return;
   }
   if (input.held.avenge) enterBlock(world, p);
@@ -86,10 +90,17 @@ export function updateAvenge(world, input, dt) {
 export function judgeHit(world, hit) {
   const p = world.player;
   const pos = copyV(hit.from || p.pos);
+  // A fraymotif may decide the hit itself by answering with a verdict.
+  const verdict = motifHook(world, 'judge', { hit, front: inFront(p, hit.from) });
+  if (verdict) return verdict;
   if (p.state === 'dodge') {
-    const perfect = p.dodgeTime <= TUNING.dodge.perfectWindow;
+    // Only the first hit in a dodge can be perfect, so one dodge cannot pay out twice.
+    const perfect = !p.dodgeScored && p.dodgeTime <= TUNING.dodge.perfectWindow;
+    p.dodgeScored = true;
     p.counter = Math.max(p.counter, TUNING.dodge.counterTime);
-    emit(world, 'dodge', { perfect });
+    const sourceId = hit.sourceId ?? null;
+    emit(world, 'dodge', { perfect, sourceId });
+    motifHook(world, 'dodge', { perfect, sourceId });
     return 'dodged';
   }
   if (p.state !== 'block' || !inFront(p, hit.from)) return 'hit';
