@@ -13,6 +13,7 @@ import { endTurnMethods } from './battleCombatEndTurn.js';
 import { turnMethods } from './battleCombatTurns.js';
 import { blockMethods } from './battleCombatBlocks.js';
 import { confusionMethods } from './battleCombatConfusion.js';
+import { roundHookMethods } from './battleCombatRoundHooks.js';
 import { windUpMethods } from './battleCombatWindUp.js';
 import { enemyItemMethods } from './battleCombatEnemyItems.js';
 import { bossMethods } from './battleCombatBoss.js';
@@ -277,6 +278,6 @@ class PokemonCombatSystem {
 
 }
 
-Object.assign(PokemonCombatSystem.prototype, bossMethods, ddMethods, jackMethods, damageMethods, movesMethods, strifeMethods, strifeStatusMethods, endTurnMethods, turnMethods, blockMethods, confusionMethods, windUpMethods, enemyItemMethods, squadMethods);
+Object.assign(PokemonCombatSystem.prototype, bossMethods, ddMethods, jackMethods, damageMethods, movesMethods, strifeMethods, strifeStatusMethods, endTurnMethods, turnMethods, blockMethods, confusionMethods, windUpMethods, enemyItemMethods, squadMethods, roundHookMethods);
 
 export { PokemonCombatSystem };

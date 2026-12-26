@@ -3,6 +3,7 @@
 
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
 import { missingPartners, partnerNames, pooledCharge } from './battleFraymotifData.js';
+import { fraymotifPlainText, fraymotifTextTokens } from './fraymotifs/registry.js';
 
 // A strife option's tooltip appears after this long on the button (the CSS shine in css/switch-battle-fx.css runs for the same 2 s).
 export const TOOLTIP_DELAY_MS = 2000;
@@ -88,51 +89,42 @@ export const badgeMethods = {
     return `<div class="battler-badges battler-badges-${side}">${shown.join('')}</div>`;
   },
 
-  getFraymotifTooltip(ability, charge) {
-    const categoryLabels = { physical: 'Physical', special: 'Special', status: 'Status' };
-    const category = categoryLabels[ability.category] || ability.category || 'Move';
-    const partners = ability.partners || [];
-    const lines = [
-      ability.name.toUpperCase(),
-      `Cost: ${ability.cost} charge`,
-      `Type: ${category}`,
-      `Power: ${this.describeFraymotifPower(ability)}`
+  // The fraymotif tooltip rows: Who, Does, If, Reward. If and Reward are left out when there is no condition. The text keeps its
+  // {kind:text} highlight tokens here; the callers strip or colour them.
+  fraymotifTooltipRows(ability) {
+    const partners = ability.partners;
+    let who = 'Solo';
+    if (partners === 'party') who = 'Whole party';
+    else if (Array.isArray(partners) && partners.length) who = `With ${partnerNames(partners)}`;
+    const rows = [
+      { key: 'who', label: 'Who', text: who, plain: true },
+      { key: 'does', label: 'Does', text: ability.base || '' }
     ];
-    if (partners.length) lines.push(`With ${partnerNames(partners)}: needs them in the strife, pools their charge`);
-    lines.push(ability.description);
-    if (charge !== undefined) {
-      const allies = this.strifeAllies();
-      const missing = missingPartners(ability, allies);
-      const pool = pooledCharge(ability, charge, allies);
-      // A joint fraymotif shows whose charge goes in: "Charge: 700 + Chloe 300 = 1000".
-      if (partners.length && !missing.length) {
-        const lent = partners.map((id) => allies.find((b) => b && b.id === id && b.hp > 0))
-          .filter(Boolean).map((b) => ` + ${partnerNames([b.id])} ${b.fraymotifCharge || 0}`).join('');
-        lines.push(`Charge: ${charge}${lent} = ${pool}`);
-      }
-      if (missing.length) lines.push(`Needs ${partnerNames(missing)} in the strife`);
-      else if (pool < ability.cost) lines.push(`Need ${ability.cost - pool} more charge`);
-      else lines.push('Ready to use');
+    const hasCondition = !!ability.condition && ability.condition !== 'none';
+    if (hasCondition) {
+      rows.push({ key: 'if', label: 'If', text: ability.condition });
+      if (ability.bonus && ability.bonus !== 'none') rows.push({ key: 'reward', label: 'Reward', text: ability.bonus });
     }
-    return lines.join('\n');
+    const blocked = this.fraymotifBlockedReason ? this.fraymotifBlockedReason(ability) : '';
+    if (blocked) rows.push({ key: 'blocked', label: 'Unavailable', text: blocked, plain: true });
+    return rows;
   },
 
-  describeFraymotifPower(ability) {
-    const power = ability.power;
-    if (!power) return 'none';
+  // The plain-text tooltip (no highlights): one "Label: text" line per row. Kept on data-tooltip for the tests and any plain reader.
+  getFraymotifTooltip(ability) {
+    return this.fraymotifTooltipRows(ability)
+      .map((row) => `${row.label}: ${row.plain ? row.text : fraymotifPlainText(row.text)}`)
+      .join('\n');
+  },
 
-    switch (power.type) {
-      case 'weapon':
-        return `${power.multiplier}x weapon power`;
-      case 'fixed':
-        return `${power.amount} fixed power`;
-      case 'damageScaling':
-        return `${power.multiplier}x missing HP`;
-      case 'animalCompanion':
-        return `${power.multiplier}x companion power`;
-      default:
-        return power.multiplier ? `${power.type} ${power.multiplier}x` : power.type;
-    }
+  // The same rows as HTML for the tooltip box: each label in its own colour (.fm-label-<key>), and each {kind:text} token as a
+  // highlighted span (.fm-tok-<kind>). Stored on the button as data-tooltip-html and shown by displayTooltip.
+  getFraymotifTooltipHtml(ability) {
+    const renderText = (text) => fraymotifTextTokens(text)
+      .map((part) => (part.kind === 'plain' ? escapeHtml(part.text) : `<span class="fm-tok fm-tok-${part.kind}">${escapeHtml(part.text)}</span>`))
+      .join('');
+    // No whitespace between the rows: the tooltip is pre-line, so stray newlines would show as blank lines.
+    return this.fraymotifTooltipRows(ability).map((row) => `<div class="fm-row fm-row-${row.key}"><span class="fm-label fm-label-${row.key}">${row.label}:</span> <span class="fm-value">${row.plain ? escapeHtml(row.text) : renderText(row.text)}</span></div>`).join('');
   },
 
   // Shows the tooltip of the focused or hovered button. A strife option's tooltip waits TOOLTIP_DELAY_MS of continuous hover or
@@ -185,7 +177,12 @@ export const badgeMethods = {
       return;
     }
 
-    tip.textContent = text;
+    // A fraymotif carries its coloured rows as HTML (data-tooltip-html); every other tooltip is plain text.
+    if (button.dataset.tooltipHtml) tip.innerHTML = button.dataset.tooltipHtml;
+    else tip.textContent = text;
+    // A fraymotif's row labels (Who / Does / If / Reward) are in the caster's colour.
+    if (button.dataset.fmColor) tip.style.setProperty('--fm-label', button.dataset.fmColor);
+    else tip.style.removeProperty('--fm-label');
     tip.style.display = 'block';
 
     const frame = frameEl.getBoundingClientRect();

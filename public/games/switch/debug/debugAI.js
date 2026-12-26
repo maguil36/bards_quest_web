@@ -3,6 +3,8 @@ import { ENEMY_TYPE_IDS, enemyMoveList } from '../battle/battleCombatData.js';
 import { hasEnemyKit } from '../battle/battleEnemyItems.js';
 import { isBoss } from '../battle/battleBossData.js';
 import { pickEnemyMoveIndex } from '../battle/battleAI.js';
+import { koOptions, phaseTwoFocus, planMinions, planRound } from '../battle/battleBossDDBrain.js';
+import { guardTakesShield } from '../battle/battleEnemyAI.js';
 
 const TICK_MS = 1000 / 60;
 
@@ -203,7 +205,9 @@ export function createAI(game, core) {
                 p.hp = Math.max(1, Math.round(p.maxHp * php));
                 const mates = [];
                 e.group = () => ({ allies: [p], enemies: [e, ...mates] });
+                const saved = { allies: cs.allies, enemies: cs.enemies, isSquad: cs.isSquad };
                 if (setup) setup(e, p, mates);
+                if (enemy === 'dd') squadRoster(e, p, mates);
                 const counts = {};
                 for (let i = 0; i < n; i++) {
                     if (reset) reset(e);
@@ -215,61 +219,210 @@ export function createAI(game, core) {
                 rec.scenarios.push({ label, moves: top.map(([id, c]) => ({ name: moves.find(m => m.itemId === id).name, share: Math.round(c / n * 1000) / 10 })) });
                 if (expect && (counts[expect] || 0) < n) rec.problems.push(`${label}: expected ${expect} every time, got ${JSON.stringify(counts)}`);
                 for (const f of forbid) if (counts[f]) rec.problems.push(`${label}: ${f} must not be chosen (${counts[f]}x)`);
+                Object.assign(cs, saved);
             };
+            // A squad for the Dignitary: the party (p and p.partners), the enemy side (e and mates), and the combat link the AI reads.
+            const squadRoster = (e, p, mates) => {
+                cs.isSquad = true;
+                cs.allies = [p, ...(p.partners || [])];
+                cs.enemies = [e, ...mates];
+                Object.defineProperty(e, 'combat', { value: cs, configurable: true, writable: true });
+            };
+            // A direct check of a planning function (no picks): fn runs with the squad roster and returns a problem string or null.
+            const direct = (label, setup, fn) => {
+                const e = cs.initBattler(false, null, { id: enemy, name: enemy });
+                const p = cs.initBattler(true, 'opal');
+                cs.initBoss(e);
+                cs.setBossMoves(e);
+                e.hp = e.maxHp;
+                p.hp = p.maxHp;
+                const mates = [];
+                const saved = { allies: cs.allies, enemies: cs.enemies, isSquad: cs.isSquad };
+                if (setup) setup(e, p, mates);
+                squadRoster(e, p, mates);
+                try {
+                    const problem = fn(e, p, mates);
+                    if (problem) rec.problems.push(`${label}: ${problem}`);
+                } catch (err) {
+                    rec.problems.push(`${label}: exception ${err.message}`);
+                } finally { Object.assign(cs, saved); }
+            };
+            const harmless = (e, p) => { p.attack = 1; p.specialAttack = 1; p.speed = 1; };
+            const minionOf = (e, pl, mates) => mates.push(cs.initBattler(false, null, { id: 'derseAgent', name: 'agent' }));
             const withItems = (e, items) => { e.itemUses = {}; e.itemTotal = 0; items.forEach(id => { e.itemUses[id] = (e.itemUses[id] || 0) + 1; e.itemTotal++; }); e.lastItem = items[items.length - 1] || null; };
             if (enemy === 'derseGuard') {
-                scen('alone, full HP', 1, 1, null, null, ['shield']);
-                scen('alone, 25% HP', 0.25, 1, null, 'shield');
-                scen('alone, 25% HP, Shield up', 0.25, 1, (e) => { e.statusEffects.shield = { turnsLeft: 2, reduction: 0.4 }; }, 'baton', ['shield']);
-                scen('alone, 25% HP, shielded last round', 0.25, 1, (e) => withItems(e, ['shield']), 'baton', ['shield']);
-                scen('ally hurt (50%)', 1, 1, (e, p, mates) => { mates.push({ hp: 150, maxHp: 450, stages: {}, statusEffects: {} }); }, 'shield');
+                scen('alone, full HP', 1, 1, null, null, ['riotAct']);
+                scen('alone, 25% HP', 0.25, 1, null, 'riotAct');
+                scen('alone, 25% HP, Shield up', 0.25, 1, (e) => { e.statusEffects.shield = { turnsLeft: 2, reduction: 0.4 }; }, 'beatStick', ['riotAct']);
+                scen('alone, 25% HP, shielded last round', 0.25, 1, (e) => withItems(e, ['riotAct']), 'beatStick', ['riotAct']);
+                scen('ally hurt (50%)', 1, 1, (e, p, mates) => { mates.push({ hp: 150, maxHp: 450, stages: {}, statusEffects: {} }); }, 'riotAct');
             } else if (enemy === 'derseAgent') {
-                scen('opening', 1, 1, null, 'flashlight');
-                scen('opening, target accuracy already down', 1, 1, (e, p) => { p.stages.accuracy = -1; }, null, ['flashlight']);
-                scen('after the opening, healthy target', 1, 1, (e) => withItems(e, ['flashlight']), null, ['flashlight', 'knife']);
-                scen('after the opening, target 20%', 1, 0.2, (e) => withItems(e, ['flashlight']), 'knife');
-                scen('aimed (after Scope)', 1, 1, (e) => { withItems(e, ['flashlight', 'scope']); e.statusEffects.aim = {}; }, 'pistol');
+                scen('opening', 1, 1, null, 'lightInterrogation');
+                scen('opening, target accuracy already down', 1, 1, (e, p) => { p.stages.accuracy = -1; }, null, ['lightInterrogation']);
+                scen('after the opening, healthy target', 1, 1, (e) => withItems(e, ['lightInterrogation']), null, ['lightInterrogation', 'letterOfTheLaw']);
+                scen('after the opening, target 20%', 1, 0.2, (e) => withItems(e, ['lightInterrogation']), 'letterOfTheLaw');
             } else if (enemy === 'cd') {
-                // Courtyard Droll (battleBossAI.js cdItem): a raised stat on Tyson brings the Crook; the Hat leaves DEF at +2 alone;
-                // one C4 and one Time Bomb pending at a time; the Golf Club cools him off for a turn.
+                // Courtyard Droll (battleBossAI.js cdItem). Phase 1 and 3: close to uniform over the loadout. Phase 2: Gummy Bears
+                // under 40% (or a predicted danger), never above 70%; the bombs only on a plant turn (bossTurn + 1 even), so the
+                // detonation falls on the odd turn the amulet's random2 holds for; the blast is x2 on a charged round (bombCharged).
                 const ph = (k) => (e) => { e.bossPhase = k; cs.setBossMoves(e); };
                 const both = (...fns) => (e, pl, mates) => fns.forEach(f => f(e, pl, mates));
-                scen('phase 1, Tyson has a raised stage', 1, 1, both(ph(1), (e, pl) => { pl.stages.attack = 1; }), 'crook');
-                scen('phase 1, DEF already +2', 1, 1, both(ph(1), (e) => { e.stages.defense = 2; }), null, ['hat']);
-                scen('phase 2, C4 pending', 1, 1, both(ph(2), (e) => { e.bombPending = true; }), null, ['c4']);
-                scen('phase 2, Time Bomb pending', 1, 1, both(ph(2), (e) => { e.timeBombPending = true; }), null, ['timeBomb']);
-                scen('phase 1, DEF at 0: the Hat is one of the choices', 1, 1, ph(1), null, []);
-                scen('phase 2, below 45%, Gummy Bears left', 0.4, 1, ph(2), 'gummy', []);
-                scen('phase 3, cooling off (Golf Club)', 0.2, 1, both(ph(3), (e) => { e.cooling = true; }), 'golf');
-                scen('phase 3, normal turn', 0.2, 1, ph(3), null, ['umbrella', 'hat', 'billyClub']);
+                const shareOf = (label, id) => {
+                    const sc = rec.scenarios.find(x => x.label === label);
+                    const name = moves.find(m => m.itemId === id)?.name;
+                    const m = sc && sc.moves.find(x => x.name === name);
+                    return m ? m.share : 0;
+                };
+                const uniform = (label, ids) => ids.forEach(id => {
+                    const sh = shareOf(label, id);
+                    if (sh < 12 || sh > 28) rec.problems.push(`${label}: ${id} at ${sh}% (uniform is 20%)`);
+                });
+                scen('phase 1, uniform', 1, 1, ph(1), null, []);
+                uniform('phase 1, uniform', ['crook', 'billyClub', 'hat', 'bat', 'umbrella']);
+                scen('phase 3, uniform', 0.2, 1, ph(3), null, ['gummy']);
+                uniform('phase 3, uniform', ['crook', 'bpc', 'c4', 'tnt', 'golf']);
+                scen('phase 2, under 40%: Gummy Bears', 0.35, 1, ph(2), 'gummy', []);
+                scen('phase 2, healthy: never Gummy Bears', 0.8, 1, ph(2), null, ['gummy']);
+                scen('phase 2, odd turn: no bomb planted', 1, 1, ph(2), null, ['c4', 'timeBomb'], (e) => { e.bossTurn = 0; });
+                scen('phase 2, even turn: bombs planted', 1, 1, ph(2), null, [], (e) => { e.bossTurn = 1; });
+                if (shareOf('phase 2, even turn: bombs planted', 'c4') === 0 || shareOf('phase 2, even turn: bombs planted', 'timeBomb') === 0) rec.problems.push('phase 2, even turn: a bomb is never planted');
+                scen('phase 2, C4 pending', 1, 1, both(ph(2), (e) => { e.bombPending = true; e.bossTurn = 1; }), null, ['c4']);
+                scen('phase 2, Time Bomb pending', 1, 1, both(ph(2), (e) => { e.timeBombPending = true; e.bossTurn = 1; }), null, ['timeBomb']);
+                direct('blast on a charged round is x2 (bombCharged)', (e) => { e.bossPhase = 2; cs.setBossMoves(e); e.bossTurn = 3; e.amulet = { glow: false, held: false, firedAt: 3 }; },
+                    (e) => (cs.bombCharged(e) ? null : 'the amulet fired this turn but the blast is not charged'));
+                direct('blast on an uncharged round is x1', (e) => { e.bossPhase = 2; cs.setBossMoves(e); e.bossTurn = 4; e.amulet = { glow: false, held: false, firedAt: 3 }; },
+                    (e) => (cs.bombCharged(e) ? 'the amulet did not fire this turn but the blast is charged' : null));
+                direct('phase 3 blasts are always charged (stuck amulet)', (e) => { e.bossPhase = 3; cs.setBossMoves(e); e.bossTurn = 9; },
+                    (e) => (cs.bombCharged(e) ? null : 'the stuck amulet did not charge the blast'));
             } else if (enemy === 'hb') {
-                // Hegemonic Brute (battleBossAI.js hbItem): the Spare Hat at DEF -2; Wax Lips below 45%; Red Cheeks once per phase;
-                // phase 2 the charge (the windup) is the item already charging. Phase 3 is the escalating strikes (no pick here).
-                const ph = (k) => (e) => { e.bossPhase = k; cs.setBossMoves(e); };
+                // Hegemonic Brute (battleBossAI.js hbItem, plain if-statements): Wax Lips on the fight's first turn and under 45%;
+                // a Spare Hat at a lowered DEF or SP.DEF; Red Cheeks once per phase; a member under 30%: his strongest item, or the
+                // TV Antenna if that member acts before him; phase 3 the Executioner's Axe from the third turn of the phase.
+                const ph = (k) => (e) => { e.bossPhase = k; e.bossTurn = 1; cs.setBossMoves(e); };
                 const both = (...fns) => (e, pl, mates) => fns.forEach(f => f(e, pl, mates));
-                scen('phase 1, DEF at -2: Spare Hat', 0.9, 1, both(ph(1), (e) => { e.stages.defense = -2; }), 'spareHat');
+                scen('opening: Wax Lips on the first turn', 1, 1, (e) => { e.bossTurn = 0; }, 'waxLips');
+                scen('phase 1, DEF at -1: Spare Hat', 0.9, 1, both(ph(1), (e) => { e.stages.defense = -1; }), 'spareHat');
                 scen('phase 1, 40% HP: Wax Lips', 0.4, 1, ph(1), 'waxLips');
                 scen('phase 1, healthy: no Hat, no Lips', 0.9, 1, ph(1), null, ['spareHat', 'waxLips']);
+                scen('phase 1, a member under 30%: Battle Axe', 0.9, 0.2, both(ph(1), (e, p) => { e.speed = 999; p.speed = 1; }), 'battleAxe', ['antenna']);
+                scen('phase 1, a member under 30% that acts first: TV Antenna', 0.9, 0.2, both(ph(1), (e, p) => { e.speed = 1; p.speed = 999; }), 'antenna');
                 scen('phase 2, Red Cheeks not yet used', 0.5, 1, ph(2), 'redCheeks', [], (e) => { e.cheeksPhase = 0; });
                 scen('phase 2, 40% HP: Wax Lips', 0.4, 1, both(ph(2), (e) => { e.cheeksPhase = 2; }), 'waxLips');
-                // Phase 3: the strike picks (battleBossAI.js pickStrikeItem), one per strike.
-                scen('phase 3, the strike picks', 0.2, 1, ph(3), null, []);
                 scen('phase 2, the charge (TV Antenna charging)', 0.5, 1, both(ph(2), (e) => { e.charging = { itemId: 'antenna', target: null }; }), 'antenna');
                 scen('phase 2, healthy, Red Cheeks used: the attacks', 0.8, 1, both(ph(2), (e) => { e.cheeksPhase = 2; }), null, ['redCheeks', 'waxLips'], (e) => { e.cheeksPhase = 2; });
+                scen('phase 3, the third turn: the Executioner\'s Axe', 0.5, 1, both(ph(3), (e) => { e.phaseTurn = 2; }), 'executionersAxe');
+                scen('phase 3, the first two turns: no Axe', 0.5, 1, both(ph(3), (e) => { e.phaseTurn = 1; }), null, ['executionersAxe']);
             } else if (enemy === 'dd') {
-                // Draconian Dignitary (battleBossAI.js ddItem): the Spare Suit at two lowered stages; the Cuestick every fourth turn
-                // of phase 1 or when no minion is left; the Machine Gun first in phase 3 and for its turns after that.
-                const ph = (k) => (e) => { e.bossPhase = k; cs.setBossMoves(e); };
+                // Draconian Dignitary (battleBossDDBrain.js ddItem, koOptions, phaseTwoFocus, planMinions, planRound; battleBossDD.js).
+                // Survival (Spare Suit, Swedish Fish), a KO on a weak member before it acts, then the phase's list: phase 1 the Gray
+                // Ladies (to flinch a member he outspeeds) or the Ten-Four Radio (a free slot); the Machine Gun first in phase 3.
+                const ph = (k) => (e) => { e.bossPhase = k; e.bossTurn = 1; cs.setBossMoves(e); };
                 const both = (...fns) => (e, pl, mates) => fns.forEach(f => f(e, pl, mates));
-                const minion = (e, pl, mates) => mates.push({ hp: 100, maxHp: 100, stages: {}, statusEffects: {} });
-                scen('phase 1, no minion left: Cuestick', 1, 1, ph(1), 'cuestick');
-                scen('phase 1, with a minion: Ladies or Radio', 1, 1, both(ph(1), minion), null, ['cuestick', 'spareSuit']);
+                const minion = (e, pl, mates) => mates.push(cs.initBattler(false, null, { id: 'derseAgent', name: 'agent' }));
+                const strong = { itemId: 'strike', name: 'Strike', type: 'physical', power: 100, accuracy: 100 };
+                scen('phase 1, a free slot, a harmless party: Radio', 1, 1, both(ph(1), harmless), 'radio', ['ladies', 'cuestick']);
+                scen('phase 1, full slots, a harmless party: Gray Ladies', 1, 1, both(ph(1), harmless, minion, minion, minion), 'ladies', ['radio']);
+                scen('phase 1, a dangerous member he outspeeds: Gray Ladies (the flinch)', 1, 1, both(ph(1), (e, p) => { p.attack = 5000; p.speed = 1; e.speed = 300; }), 'ladies', ['radio']);
+                scen('phase 1, a KO on a member at 1 HP', 1, 0.01, ph(1), null, ['ladies', 'radio', 'spareSuit']);
                 scen('phase 1, two lowered stages: Spare Suit', 1, 1, both(ph(1), minion, (e) => { e.stages.attack = -1; e.stages.defense = -1; }), 'spareSuit');
                 scen('phase 2, 40% HP: Swedish Fish', 0.4, 1, ph(2), 'fish');
-                scen('phase 2, healthy: Sniper, Pistol or Cuestick', 0.8, 1, ph(2), null, ['ladies', 'radio', 'machineGun']);
+                scen('phase 2, healthy: Sniper, Assault or Cuestick', 0.8, 1, ph(2), null, ['ladies', 'radio', 'machineGun', 'fish', 'spareSuit']);
                 scen('phase 3, the Machine Gun starts the phase', 0.2, 1, ph(3), 'machineGun');
                 scen('phase 3, the Machine Gun is firing', 0.2, 1, both(ph(3), (e) => { e.sprayStarted = true; e.sprayLeft = 1; }), 'machineGun');
-                scen('phase 3, after it, the last was the Cuestick', 0.2, 1, both(ph(3), (e) => { e.sprayStarted = true; e.lastPick = 'cuestick'; }), null, ['cuestick'], (e) => { e.lastPick = 'cuestick'; });
+                scen('phase 3, after it: Dual Wield or Pistol, never the Cuestick twice', 0.2, 1, both(ph(3), (e) => { e.sprayStarted = true; e.sprayLeft = 0; e.lastPick = 'cuestick'; }), null, ['cuestick', 'machineGun'], (e) => { e.lastPick = 'cuestick'; });
+                direct('KO planning: the weak member is the KO target', (e, p) => { p.hp = 1; }, (e, p) => {
+                    const o = koOptions(cs, e);
+                    return o.length && o[0].target === p ? null : `the first KO option is not the member at 1 HP (${o.length} options)`;
+                });
+                direct('coordination: no overkill, the next minion goes to the next target', (e, p, mates) => {
+                    p.hp = 2;
+                    p.partners = [cs.initBattler(true, 'alexis')];
+                    mates.push(cs.initBattler(false, null, { id: 'derseAgent', name: 'a' }), cs.initBattler(false, null, { id: 'derseAgent', name: 'b' }));
+                }, (e, p, mates) => {
+                    const alexis = p.partners[0];
+                    cs.lastActions = new Map([[p.partners[0], 'avenge']]);
+                    const plan = planMinions(cs, p, [{ battler: mates[0], move: strong }, { battler: mates[1], move: strong }]);
+                    cs.lastActions = undefined;
+                    if (plan.get(mates[0]) !== p) return 'the first minion is not on the focus';
+                    if (plan.get(mates[1]) !== alexis) return 'the second minion piled onto the covered focus (overkill)';
+                    return null;
+                });
+                // Isabela and Alexis are avoided unless the block was used last round; with no one else left they are targeted normally.
+                const isabelaPartner = (e, p) => { p.id = 'isabela'; p.hp = Math.round(p.maxHp * 0.1); const a2 = cs.initBattler(true, 'alexis'); a2.hp = Math.round(a2.maxHp * 0.6); p.partners = [a2]; };
+                direct('phase 2 focus avoids Isabela when no ABJURE last round', (e, p) => { isabelaPartner(e, p); p.partners.push(cs.initBattler(true, 'opal')); }, (e, p) => {
+                    cs.lastActions = new Map();
+                    const focus = phaseTwoFocus(cs);
+                    cs.lastActions = undefined;
+                    return focus === p.partners[1] ? null : 'the focus is Isabela or Alexis without their block last round';
+                });
+                direct('phase 2 focus: Isabela is valid the round after ABJURE', isabelaPartner, (e, p) => {
+                    cs.lastActions = new Map([[p, 'abjure']]);
+                    const focus = phaseTwoFocus(cs);
+                    cs.lastActions = undefined;
+                    return focus === p ? null : 'Isabela is not the focus in the round after ABJURE';
+                });
+                direct('Isabela is targeted normally when she is the only one left', (e, p) => { isabelaPartner(e, p); p.partners[0].hp = 0; }, (e, p) => (cs.enemyTargetPool().includes(p) ? null : 'the last member is not targetable'));
+                direct('Alexis is avoided unless AVENGE last round', (e, p) => { isabelaPartner(e, p); p.id = 'opal'; p.partners[0].hp = p.partners[0].maxHp; }, (e, p) => {
+                    const alexis = p.partners[0];
+                    cs.lastActions = new Map();
+                    const avoided = !cs.enemyTargetPool().includes(alexis);
+                    cs.lastActions = new Map([[alexis, 'avenge']]);
+                    const after = cs.enemyTargetPool().includes(alexis);
+                    cs.lastActions = undefined;
+                    return avoided && after ? null : 'Alexis avoidance is wrong (avoided without AVENGE, targetable the round after)';
+                });
+                // Guard duty (boss fights): one Shield a round, passing in slot order; one guard alternates Shield and Baton.
+                const rotation = (label, guardCount, expect, between = null) => direct(label, (e, p, mates) => {
+                    for (let i = 0; i < guardCount; i++) mates.push(cs.initBattler(false, null, { id: 'derseGuard', name: 'guard' }));
+                }, (e, p, mates) => {
+                    const seq = [];
+                    for (let r = 1; r <= 6; r++) {
+                        if (between) between(r, mates);
+                        cs.squadRound = r;
+                        cs.assignGuardDuty();
+                        const group = { enemies: cs.enemies, round: r, dutyGuard: cs.dutyGuard };
+                        const shield = mates.map((g, i) => [g, i]).filter(([g]) => guardTakesShield(g, group));
+                        if (guardCount === 1) seq.push(shield.length ? 'S' : 'B');
+                        else seq.push(shield.length === 1 ? String.fromCharCode(65 + shield[0][1]) : '-');
+                    }
+                    const got = seq.join('');
+                    return got === expect ? null : `got ${got}, expected ${expect}`;
+                });
+                rotation('guards: two guards alternate A, B, A, B, A, B', 2, 'ABABAB');
+                rotation('guards: one guard alternates Shield and Baton', 1, 'SBSBSB');
+                rotation('guards: a fallen duty guard passes the duty the same round (then one guard alternates)', 2, 'A-B-B-', (r, mates) => { if (r === 2) mates[0].hp = 0; });
+                direct('arrivals come in at the round end, not mid-round', (e) => { e.bossPhase = 1; }, (e) => {
+                    const before = cs.livingEnemies().length;
+                    cs.queueArrival();
+                    if (cs.livingEnemies().length !== before) return 'a queued arrival showed up mid-round';
+                    cs.flushArrivals();
+                    return cs.livingEnemies().length === before + 1 ? null : 'the arrival did not come in at the round end';
+                });
+                direct('Gray Ladies flinch the focus (planRound)', (e, p) => {
+                    e.bossPhase = 1;
+                    cs.setBossMoves(e);
+                    e.roundMove = e.moves.findIndex(m => m.itemId === 'ladies');
+                }, (e, p) => {
+                    cs.squadRound = 1;
+                    planRound(cs, e);
+                    if (cs.allies.some(a => a.marked)) return 'the Gray Ladies left a persistent mark (only phase 2 marks)';
+                    return cs.flinchFocus === cs.focus && cs.focus ? null : 'the Gray Ladies do not flinch the focus';
+                });
+                direct('spawn schedule: phase 2 every other round', (e) => { e.bossPhase = 2; }, (e) => {
+                    cs.squadRound = 1;
+                    if (cs.reinforcementDue()) return 'phase 2 spawns on an odd round';
+                    cs.squadRound = 2;
+                    return cs.reinforcementDue() ? null : 'phase 2 does not spawn on an even round';
+                });
+                direct('phase 3 start: one minion gone, the empty slots fill up', (e, p, mates) => { e.bossPhase = 3; e.fillSlots = true; mates.push(cs.initBattler(false, null, { id: 'derseAgent', name: 'agent' })); mates[0].hp = 0; }, (e) => {
+                    cs.flushArrivals();
+                    return cs.livingEnemies().length === 4 ? null : `slots not full (${cs.livingEnemies().length} of 4)`;
+                });
+                direct('phase 3 start: no free slot, nothing spawns', (e, p, mates) => { e.bossPhase = 3; e.fillSlots = true; mates.push(cs.initBattler(false, null, { id: 'derseAgent', name: 'a' }), cs.initBattler(false, null, { id: 'derseAgent', name: 'b' }), cs.initBattler(false, null, { id: 'derseAgent', name: 'c' })); }, (e) => {
+                    const before = cs.livingEnemies().length;
+                    cs.flushArrivals();
+                    return cs.livingEnemies().length === before ? null : 'a minion spawned into a full side';
+                });
             } else if (enemy === 'ss') {
                 // Jack Noir: phase 1 Switchblade 3 : Wit 1 (one Scotty Dog below 70%); phase 2 the stance his read of the player's
                 // last three actions calls for (70%), one Scotty Dog below 45%; phase 3 the Hitcher.
@@ -290,10 +443,10 @@ export function createAI(game, core) {
                 scen('phase 2, below 45%, a Dog left', 0.4, 1, ph(2), 'scotty', [], (e) => { e.dogPhase = undefined; });
                 scen('phase 3, the Hitcher', 0.2, 1, ph(3), 'hitcher', []);
             } else if (enemy === 'derseArchagent') {
-                scen('opening', 1, 1, null, 'poisonGas');
-                scen('poisoned already, 40% HP', 0.4, 1, (e) => withItems(e, ['poisonGas']), 'smokeGrenade');
-                scen('poisoned already, healthy target, smoke up', 1, 1, (e, p) => { withItems(e, ['poisonGas']); p.statusEffects.smoke = { turnsLeft: 2 }; }, 'bastardSword', ['smokeGrenade']);
-                scen('target at 50%', 1, 0.5, (e) => withItems(e, ['poisonGas']), 'tommyGun');
+                scen('opening', 1, 1, null, 'gaslighter');
+                scen('Gaslighter already used, 40% HP', 0.4, 1, (e) => withItems(e, ['gaslighter']), 'smokeAndMirrors');
+                scen('Gaslighter already used, healthy target, smoke up', 1, 1, (e, p) => { withItems(e, ['gaslighter']); p.statusEffects.smoke = { turnsLeft: 2 }; }, 'swordOfDamocles', ['smokeAndMirrors']);
+                scen('target at 50%', 1, 0.5, (e) => withItems(e, ['gaslighter']), 'chicagoTypewriter');
             }
             const missing = moves.filter(m => !chosen.has(m.itemId)).map(m => m.name);
             if (missing.length) rec.problems.push(`never chosen in any scenario: ${missing.join(', ')}`);

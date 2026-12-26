@@ -6,8 +6,19 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Minimal DOM shim, installed BEFORE any game module is imported. The game code reads the DOM at import time
+// (e.g. map/mapCharacters.js reads CSS variables through getComputedStyle), and Node has no DOM.
+// Everything below is set first, and the game modules are loaded with dynamic import() after it.
+globalThis.document ??= {
+    documentElement: {}, addEventListener() {}, removeEventListener() {},
+    createElement: () => ({ style: {}, appendChild() {}, setAttribute() {} }), body: { appendChild() {} }
+};
+globalThis.getComputedStyle ??= () => ({ getPropertyValue: () => '' });
+// Node 22+ has a built-in localStorage getter that warns when read, so define the property directly instead of reading it.
+Object.defineProperty(globalThis, 'localStorage', { value: { getItem: () => null, setItem() {}, removeItem() {} }, configurable: true, writable: true });
+globalThis.window ??= globalThis;
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../public/games/switch/');
-globalThis.window = globalThis;
 const { PokemonCombatSystem } = await import(path.join(root, 'battle/battleCombat.js'));
 const { getCombatantData, CHARACTER_STATS } = await import(path.join(root, 'battle/battleCombatData.js'));
 const { getFraymotifAbilities } = await import(path.join(root, 'battle/battleFraymotifData.js'));
@@ -29,7 +40,7 @@ function mulberry32(seed) {
     };
 }
 
-const DAMAGE_RANK = { annihilate: 2, assail: 1.75, assault: 1.5, adjudge: 1.2, aggrieve: 1 };
+const DAMAGE_RANK = { annihilate: 2, assail: 1.75, assault: 1.5, ambush: 1.2, aggrieve: 1 };
 
 function fakeState(weapons = {}) {
     return {
@@ -76,7 +87,7 @@ export function simulate({ allyIds, enemyTypes, hpScale = 1, seed = 1, maxRounds
                 cmds.set(ally, { act, target });
                 const fray = act.kind === 'fray' ? getFraymotifAbilities(ally.id)[act.index] : null;
                 entries.push({ id: ally.id, side: 'player', battler: ally, foeId: `e${cs.enemies.indexOf(target)}`,
-                    action: act.kind === 'fray' ? { type: 'fraymotif', priority: (fray.effect?.priority || 0) } : { type: act.id } });
+                    action: act.kind === 'fray' ? { type: 'fraymotif', priority: (fray.priority || 0) } : { type: act.id } });
             }
             for (const enemy of cs.livingEnemies()) {
                 const targetAlly = chooseAllyTarget(cs.allies, rng);

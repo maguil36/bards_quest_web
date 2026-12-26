@@ -78,6 +78,12 @@ class SwitchGame {
             this.battleUI = new BattleUI(this.gameState);
 
             this.battleAudio = new BattleAudio();
+            // One volume for all music: the settings slider and mute drive the battle music and jingle too.
+            this.audioManager.onVolumeChange((v, muted) => {
+                this.battleAudio.syncVolume(v, muted);
+                const tb = this.endingManager && this.endingManager.timeBreak;
+                if (tb && tb.sfx) tb.sfx.volume = muted ? 0 : v;
+            });
 
             this.renderer = new GameRenderer();
 

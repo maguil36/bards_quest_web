@@ -416,14 +416,14 @@ export function installPartyBattleTests() {
         const [tyson, alexis] = c.allies;
         const enemy = c.enemies[0];
         c.setActors(tyson, enemy);
-        const base = c.calculateWeaponDamage(tyson, enemy, 120, 1, false);
+        const base = c.calculateWeaponDamage(tyson, enemy, 95, 1, false);
         c.executeStrifeOption('abstain', {});
-        expect(r, c.calculateWeaponDamage(tyson, enemy, 120, 1, false) === base, 'ABSTAIN\'s own turn is already tripled');
+        expect(r, c.calculateWeaponDamage(tyson, enemy, 95, 1, false) === base, 'ABSTAIN\'s own turn is already tripled');
         c.handleEndOfTurn({ part: 'ally' });
-        const tripled = c.calculateWeaponDamage(tyson, enemy, 120, 1, false);
+        const tripled = c.calculateWeaponDamage(tyson, enemy, 95, 1, false);
         expect(r, tripled === base * 3, `next turn: ${tripled}, expected ${base * 3}`);
         c.handleEndOfTurn({ part: 'ally' });
-        expect(r, c.calculateWeaponDamage(tyson, enemy, 120, 1, false) === base, 'the wind-up lasted past its turn');
+        expect(r, c.calculateWeaponDamage(tyson, enemy, 95, 1, false) === base, 'the wind-up lasted past its turn');
         // Alexis with the stolen Inferior Ball and Chain: AVENGE works even as a 3rd block in a row, blocks 50, no counter.
         alexis.weapon = 'inferiorBallAndChain';
         c.setActors(alexis, enemy);
@@ -461,7 +461,7 @@ export function installPartyBattleTests() {
         c.setActors(austine, agent);
         const before = agent.stages.attack;
         c.executeStrifeOption('accost', {});
-        // Tactician doubles the stat change Austine herself makes, on her target only.
+        // Tactician only makes Austine's own stat RAISES bigger; a drop she causes is not changed.
         expect(r, agent.stages.attack - before <= -2 || agent.stages.defense <= -2 || agent.stages.attack < before, `Austine's stat change on the target: ${JSON.stringify(agent.stages)}`);
         expect(r, guard.stages.defense === 0, 'Austine\'s change hit the wrong enemy');
         expect(r, alexis.stages.attack === 1, 'Austine\'s action changed Alexis (Opportunist must only react to Alexis\'s own actions)');
@@ -763,7 +763,8 @@ export function installPartyBattleTests() {
         expect(r, await poll(() => btn(vein)?.classList.contains('is-ready'), 2000), 'Vein Vibrato not ready with the pooled 1000'); // painted after insertion
         const cantata = fd.getFraymotifAbilities('isabela').findIndex((a) => a.id === 'crimson_cantata');
         expect(r, !btn(cantata)?.classList.contains('is-ready'), 'Crimson Cantata (needs Alexis) shows ready without her');
-        expect(r, /Charge: 700 \+ Chloe 300 = 1000/.test(btn(vein)?.dataset.tooltip || ''), `tooltip: ${btn(vein)?.dataset.tooltip}`);
+        // The detail names the partner ("Who: With Chloe", then Does); the charge split is on the bar below.
+        expect(r, /^Who: With Chloe\nDoes: /.test(btn(vein)?.dataset.tooltip || ''), `tooltip: ${btn(vein)?.dataset.tooltip}`);
         const bar = ui().container.querySelector(`[data-fraymotif-charge="${vein}"]`);
         const parts = [...(bar?.children || [])].map((p) => `${p.dataset.id} ${p.style.width} ${p.style.background}`);
         expect(r, parts.length === 2 && /^isabela 70% rgb\(186, 16, 22\)/.test(parts[0]) && /^chloe 30% rgb\(114, 235, 52\)/.test(parts[1]) && bar.classList.contains('is-full'),
@@ -796,8 +797,8 @@ export function installPartyBattleTests() {
         const res = cs().executeFraymotif(vein);
         expect(r, !res.success && /Needs Chloe in the strife/.test(res.message), `vein vibrato alone: ${JSON.stringify(res)}`);
         expect(r, cs().player.fraymotifCharge === 1000, 'charge spent on a refused cast');
-        const solo = fd.getFraymotifAbilities('isabela').findIndex((a) => !a.partners?.length);
-        expect(r, solo >= 0 && cs().strifeBlockReason('anthem') === '', 'ANTHEM blocked with a full charge');
+        // Every Isabela fraymotif is joint now (Bloodborne Ballad takes the party), so ANTHEM itself is what stays open.
+        expect(r, cs().strifeBlockReason('anthem') === '', 'ANTHEM blocked with a full charge');
     }));
 
     const names = Object.keys(tests);

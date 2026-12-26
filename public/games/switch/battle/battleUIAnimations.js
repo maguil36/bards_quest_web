@@ -5,6 +5,13 @@
 import { playStrifeAnimation } from './strifeAnims/index.js';
 import { startBossVsScreen, strongestBoss } from './battleVsScreen.js';
 import { characterDisplayName } from './battleNames.js';
+import { playSpriteAnim, preloadAnims, isSpriteAnimReady } from './battleSpriteAnim.js';
+import { playItemFx } from './battleEnemyFx.js';
+
+// Damaging strife options that strike with the weapon: its frame animation plays alongside the option's own sequence.
+const WEAPON_STRIFE = new Set(['aggrieve', 'assault', 'assail', 'annihilate']);
+// Start of an attack to its impact when no frame animation plays (the 5 frames of battleAnimations.js).
+const IMPACT_MS = 200;
 
 export const animationMethods = {
   // A strife option's own animation (battle/strifeAnims/), played before its result shows. `done({ cancelled })` runs once:
@@ -12,6 +19,7 @@ export const animationMethods = {
   // closed (hidden, or a new battle opened) is `done` not passed on: that turn is over, it must not carry on into the next.
   playStrifeAnimation(id, info, done) {
     const serial = this.battleSerial;
+    this.playWeaponStrifeAnim(id);
     return playStrifeAnimation(this, id, info, (r) => {
       if (r && r.cancelled && (!this.isVisible || serial !== this.battleSerial)) return;
       if (done) done(r);
@@ -22,6 +30,9 @@ export const animationMethods = {
   // go straight to the intro.
   playIntroAnimation(callback) {
     this.animations.setBattleUI(this);
+    // The frame animations of everyone in the fight load now, so the first attack can play them (battleSpriteAnim.js).
+    const squad = this.squadView ? [...this.squadView.allies, ...this.squadView.enemies] : [];
+    preloadAnims([...squad, this.combatData.player, this.combatData.enemy].filter(Boolean).map((b) => b.id));
     const playerName = this.combatData.player.name || this.combatData.player.id;
     const startIntro = () => this.animations.playIntroAnimation(
       callback,
@@ -62,10 +73,101 @@ export const animationMethods = {
     this.animations.playDamageAnimation(isPlayer);
   },
 
+  // The acting sprite of a side: the 1 vs 1 sprite, or the acting pair's sprite in a squad battle (battleUIParty.js).
+  actingSpriteImg(isPlayer) {
+    return this.container ? this.container.querySelector(isPlayer ? '.player-sprite img' : '.enemy-sprite img') : null;
+  },
+
+  // The frame animation key of an attack: an enemy item's id, the player's 'rpg' (Alexis's RPG weapon equipped) or 'attack'.
+  // A plain enemy move has none.
+  attackAnimKey(battler, moveData, isPlayer) {
+    if (!battler) return null;
+    if (moveData && moveData.itemId !== undefined) return moveData.itemId;
+    if (isPlayer) return battler.weapon === 'rpg' ? 'rpg' : 'attack';
+    return null;
+  },
+
+  // { img, id, key, battler } when this attack has a frame animation ready to play now, else null. Damaging moves and items only.
+  attackSpritePlan(isPlayer, moveData) {
+    const isItem = !isPlayer && !!moveData && moveData.itemId !== undefined;
+    if (!isItem && !(moveData && moveData.power > 0)) return null;
+    const battler = this.combatData && this.combatData[isPlayer ? 'player' : 'enemy'];
+    const key = this.attackAnimKey(battler, moveData, isPlayer);
+    if (!key) return null;
+    const img = this.actingSpriteImg(isPlayer);
+    return img && isSpriteAnimReady(battler.id, key) ? { img, id: battler.id, key, battler } : null;
+  },
+
+  // An enemy item's effect (battleEnemyFx.js) at its strike. A failure only skips the picture; it never reaches the battle.
+  fireItemFx(moveData, isPlayer, extra = {}) {
+    const battler = this.combatData && this.combatData[isPlayer ? 'player' : 'enemy'];
+    if (isPlayer || !battler || typeof playItemFx !== 'function') return;
+    const target = this.container ? this.container.querySelector('.player-sprite img') : null;
+    try {
+      const p = playItemFx({
+        itemId: moveData.itemId,
+        enemyId: battler.id,
+        userEl: this.actingSpriteImg(false),
+        targetEls: target ? [target] : [],
+        crit: !!extra.crit,
+        hits: extra.hits || 1,
+        phase: extra.charging ? 'charge' : 'strike',
+      });
+      if (p && typeof p.catch === 'function') p.catch((err) => console.error('[ENEMY FX]', err));
+    } catch (err) {
+      console.error('[ENEMY FX]', err);
+    }
+  },
+
   // A move's attack animation; a miss also plays the dodge (fxMiss). The callback runs when the animation ends.
-  playAttackAnimationWithResult(isPlayer = false, moveData = null, didHit = true, callback) {
+  // extra (optional): { crit, hits, charging, land }. land() runs at the impact when a frame animation plays (the HP change then
+  // lands with the hit); it is not called without one, so the battle keeps its old timing. A charging item (a sniper's windup) only
+  // plays its pose.
+  playAttackAnimationWithResult(isPlayer = false, moveData = null, didHit = true, callback, extra = {}) {
     if (!didHit) this.fxMiss(isPlayer);
-    this.animations.playAttackAnimationWithResult(isPlayer, moveData, didHit, callback);
+    const done = callback || (() => {});
+    const isItem = !isPlayer && !!moveData && moveData.itemId !== undefined;
+    const plan = this.attackSpritePlan(isPlayer, moveData);
+
+    if (isItem && extra.charging) {
+      if (plan) playSpriteAnim(plan.img, plan.id, plan.key, { onStrike: () => this.fireItemFx(moveData, isPlayer, extra) }).then(done);
+      else { this.fireItemFx(moveData, isPlayer, extra); done(); }
+      return;
+    }
+
+    // An item that does no damage: its pose is the animation. A stat change it makes follows as before.
+    if (isItem && plan && !(moveData.power > 0)) {
+      playSpriteAnim(plan.img, plan.id, plan.key, { onStrike: () => this.fireItemFx(moveData, isPlayer, extra) }).then(() => {
+        if (moveData.effect && moveData.effect.type === 'statChange') this.animations.playAttackAnimationWithResult(isPlayer, moveData, didHit, done);
+        else done();
+      });
+      return;
+    }
+
+    let strike = null;
+    if (plan) {
+      // The impact (flash, knock, damage shake) and the HP change land on the strike frame.
+      strike = (hit) => playSpriteAnim(plan.img, plan.id, plan.key, {
+        onStrike: () => {
+          hit();
+          if (isItem) this.fireItemFx(moveData, isPlayer, extra);
+          if (extra.land) extra.land();
+        },
+      });
+    } else if (isItem) {
+      strike = (hit) => setTimeout(() => { hit(); this.fireItemFx(moveData, isPlayer, extra); }, IMPACT_MS);
+    }
+    this.animations.playAttackAnimationWithResult(isPlayer, moveData, didHit, done, strike);
+  },
+
+  // A damaging strife option with the weapon: its weapon frame animation plays alongside the option's own sequence
+  // (battle/strifeAnims/), which keeps its own timing.
+  playWeaponStrifeAnim(id) {
+    if (!WEAPON_STRIFE.has(id)) return;
+    const battler = this.combatData && this.combatData.player;
+    const key = this.attackAnimKey(battler, null, true);
+    const img = this.actingSpriteImg(true);
+    if (battler && key && img && isSpriteAnimReady(battler.id, key)) playSpriteAnim(img, battler.id, key);
   },
 
   waitForInput(callback, timeout = 5000) {

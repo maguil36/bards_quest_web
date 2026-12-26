@@ -56,9 +56,11 @@ supercharge.
 
 Recommended loadouts (5 each):
 
-- **Phase 1, Playing around:** Crook, Billy club, Backup Hat, Baseball Bat, Umbrella.
-- **Phase 2, The joke's on you:** Crook, BPC, Time Bomb, Demolition C4, Licorice Gummy Bears.
-- **Phase 3, Overcharged:** Crook, BPC, C-4, Demolition TNT, Golf Club. All supercharged and burning him, as now.
+- **Phase 1, Playing around:** Crook, Billy club, Backup Hat, Baseball Bat, Umbrella. In phase 1 attacks super charge every 3 turns. Supercharged means his attacks x2 damage or stat effects.
+- **Phase 2, The joke's on you:** Crook, BPC, Time Bomb, Demolition C4, Licorice Gummy Bears. In phase 2 his attacks super charge every 2 turns 50% of the time. Also in phase 2 his defences are doubled.
+- **Phase 3, Overcharged:** Crook, BPC, C-4, Demolition TNT, Golf Club. Every attack is now supercharged, but he also takes 6% of his health at the end of every turn's attack. Double defence now stops.
+
+In this battle CD is only going against Tyson and it should feel impossible to beat. CD's attacks need to feel oppressive once he jumps into phase 2 especially his bombs. His attack AI should feel a bit funny and random, but also a bit scary. Playing around he really should just be throwing things at the wall, but by the time he gets to jokes on you, he should be timing throwing his C4 and time bomb in such a way that ther eis a chance it'll blow up (and thus get the x2 damage) on the supercharged turn. He should also time in a smart way his gummy bears.
 
 ---
 
@@ -67,23 +69,25 @@ Recommended loadouts (5 each):
 Character: cool, lazy, precise, sadistic, a gun man. His deck holds **unlimited extra suits and guns**, so his
 gimmick is that he never runs out: empty weapons get swapped for fresh ones.
 
-| Item                          | Source        | What it does (recommendation)                                                                                                               |
-| ----------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Gray Ladies               | [wiki]        | Minions and self get ATK +1, all minion AI will use physical attacks this turn.                                                             |
-| Ten-Four Radio                | [wiki]        | Minions and self get SpAtk +1, all minion AI will coordinate this turn.                                                                     |
-| Spare Suit                    | [wiki]        | Changes into a fresh suit: clears his debuffs and statuses that are negative. Heals 10%.                                                    |
-| Pistol                        | [you]         | Priority 1. Special, power 60,                                                                                                              |
-| Sniper Rifle                  | [you]         | Power 120. Takes a turn to charge. Cannot miss. +1 to critical hit.                                                                         |
-| Assault Rifle                 | [you]         | 2-5 hits of power 30.                                                                                                                       |
-| Full-Auto Mounted Machine Gun | [you]         | Takes a turn to charge, afterwords 2 to 3 consecutive turns must use this. Power 40. 5-15 hits, 80% accuracy. One time use start of phase 3 |
-| Ultra-Violence Cuestick       | [ours]/[wiki] | Power 60 on every party member.                                                                                                             |
-| Swedish Fish                  | [wiki]        | Heals 20%. Priority 2. Has 3.                                                                                                               |
+| Item                          | Source        | What it does (recommendation)                                                                                                                       |
+| ----------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Gray Ladies               | [wiki]        | Minions and self get ATK +1, all minion AI will coordinate this turn on as if in phase 2. On targeted enemy flinches.                               |
+| Ten-Four Radio                | [wiki]        | Summons another minion and minions and self get SpAtk +1, all minion AI will coordinate this turn on as if in phase 2.                              |
+| Spare Suit                    | [wiki]        | Changes into a fresh suit: clears his debuffs and statuses that are negative. Heals 10%.                                                            |
+| Pistol                        | [you]         | Priority 1. Special, power 60,                                                                                                                      |
+| Sniper Rifle                  | [you]         | Special Power 120. Takes a turn to charge. Cannot miss. +1 to critical hit.                                                                         |
+| Assault Rifle                 | [you]         | 2-5 hits of special power 30. Accuracy 95%.                                                                                                         |
+| Dual Wield Assault Rifle      | [you]         | Target 2 enemies, 2-5 hits each special power 30. Accuracy 80%.                                                                                     |
+| Full-Auto Mounted Machine Gun | [you]         | Takes a turn to charge, afterwords 2 to 3 consecutive turns must use this. Special power 40. 5-15 hits, 90% accuracy. One time use start of phase 3 |
+| Ultra-Violence Cuestick       | [ours]/[wiki] | Power 100. Ignores all defensive modifiers.                                                                                                         |
+| Swedish Fish                  | [wiki]        | Heals 20%. Priority 2. Has 3.                                                                                                                       |
 
-Recommended loadouts:
+Loadouts:
 
-- **Phase 1, Lazy:** Gray Ladies, Radio, Spare Suit, Cuestick, Swedish Fish.
-- **Phase 2, Analytical:** Sniper Rifle, Pistol, Cuestick, Spare Suit, Swedish Fish. The mark drives his targeting.
-- **Phase 3, All out:** Mounted Machine Gun, Assault Rifle, Cuestick, Pistol, Spare Suit. Starts with mounted machine gun, moves on afterwords to other weapons.
+- **Phase 1, Lazy:** Gray Ladies, Radio, Spare Suit, Cuestick, Pistol. Every turn a new enemy appears if there is an open spot, 60% chance its a guard, 30% chance its a agent, 10% chance its a high agent.
+- **Phase 2, Analytical:** Sniper Rifle, Assault Rifle, Cuestick, Spare Suit, Swedish Fish. Every other turn a new enemy appears if an open spot is up. Start of every turn DD targets weakest enemy, but only Isabela/Alexis if she used abjourn/avenge last turn. All enemies will target that character starting then, and hitting that target will deal 1.2x damage.
+- **Phase 3, All out:** Mounted Machine Gun, Dual Wield Assault Rifle, Cuestick, Pistol, Spare Suit. At the start of this phase if there are no allies to DD new ones spawn in till all slots are full. His first turn in phase 1 must be starts with mounted machine gun, moves on afterwords to other weapons. He is no longer coordinating at this point, and allies still spawn every other turn. All his attacks now get a 1.5x boost.
+  In this battle you will struggle to get past the guards in time to hurt DD as he either coordinates or is attacking you. In this battle we need to get teh enemy AI right, as DD must have his own AI that makes extremely good choices on what move to use next, picking off weak enemies before they can hit him, calculating who is next, the order of who he can probably KO, and calculating how much damage he can deal. When he coordinates all the AI should work together to calculate who is the best target and how they can KO them. The other part we need to make sure we get right is that DD must also live long enough that he can use all his tricks. He needs to know when to time a new suite vs using swedish fish. We also need to get right having guards shield and thus soaking up the damage and hit from DD so that he can heal and coordinate, and DD needs to be able ot make the call when to use radio vs flinching high damage dealers eh can outspeed on phase 1. On phase 3 he just needs to pull out the big guns and have his allies soak up damage. Again the most import part is making sure guards coordinate with one another to be annoying.
 
 ---
 
@@ -109,9 +113,11 @@ the next one.
 
 Recommended loadouts:
 
-- **Phase 1, Tough:** TV Antenna, Spare hat, Waxed Lips, Mace, battle axe. Plus his 25-damage block.
-- **Phase 2, Enraged:** TV Antenna, red cheeks, waxed lips, double axe, morning star. Every attack charges first and does x1.5.
-- **Phase 3, Berserk:** TV Antenna, Spiked Club, Morning Star, War Hammer, Executioner's Axe. Escalating strikes: turn 1 hits 2 times, turn 2 hits 3 times, and so on.
+- **Phase 1, Tough:** TV Antenna, Spare hat, Waxed Lips, Mace, battle axe. Plus his 50-damage block.
+- **Phase 2, Enraged:** TV Antenna, red cheeks, waxed lips, double axe, morning star. Every attack charges first so he doesn't attack for a turn and does x2.5. Plus a 25-damage block.
+- **Phase 3, Berserk:** TV Antenna, Spiked Club, Morning Star, War Hammer, Executioner's Axe. Escalating strikes: turn 1 he attacks 2 times (always the same attack), turn 2 he attacks 3 times, and so on.
+
+HB should feel like a tank, everything about him should just make him feel like he can take on your entire group together. His AI shouldn't be as calculated at DD, but should be able to time his heals well, and make good calls on what weapons to use. He should always start with waxed lips on opening, and if he thinks he can KO someone he should use the best weapon to do so, keeping in mind their turn order. On other other hand unlike DD he shouldn't do the math on the damage range, and instead should just have some if statements that allow him to eyeball the conditions. When he gets to phase 3 if he get to turn 3 of phase 3 he should just start spaming the Executioner's Axe.
 
 ---
 

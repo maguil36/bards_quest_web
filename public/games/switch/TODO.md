@@ -220,3 +220,47 @@ A one-on-one fight, like CD.
   twice, turn 2 three times, turn 3 four times...), so he has to be taken out as fast as possible. Tuning: per-hit
   damage set so about 3-4 phase-3 turns is the budget; saving a fraymotif for phase 3 should be the winning play.
 - Open: which character fights him.
+
+## Section 8: Art and animation (added 2026-12-20)
+
+Code-drawn pixel art from `tools/character-art/`, written straight over the game's placeholder files (user approved;
+the old art is in git). One builder per part, working in parallel.
+
+Done:
+- [x] Boss rework stages 6-8: loadouts, HB phases, DD spawns/mark/brain, guard rotation, Isabela/Alexis avoidance,
+      round-end arrivals, phase 3 refill, no threshold clamp, no party-size HP (bosses use base HP).
+
+In progress:
+- [~] STOPPED 2026-12-20 (user: the code-drawn art looked bad; the original art is restored). Player characters: battle idle, 7 map frames, 9 portraits each. Trolls; god tiers (Opal, Alexis, Tyson,
+      Victor) in class/aspect outfits; Derse dream selves (Isabela, Austine, Chloe, Nicholas) in Derse pajamas.
+- [~] STOPPED (same reason). Player weapon attack frames, one weapon each (polearm, whip and RPG, ball and chain, axe, dual knives,
+      crossbow, rifle, glitch disc). The idle holds the weapon.
+- [~] STOPPED (same reason). Enemy sprites (guard, agent, high agent, CD, DD, HB, Jack): black and green Dersite carapacians.
+      Battle idle, map sprites in 4 directions x 2 frames (wired into drawGuard), and attack frames per item.
+- [ ] Battle frame-animation player: manifest, frame swapping on attack, hit timed to the strike frame, players and
+      enemies, squads.
+- [ ] Enemy item effects: melee, shot, burst, throw (bombs, TNT, smoke, gas), buffs, statuses. Boss specials:
+      amulet glow, supercharge lightning, HB wind-up and strike count, Executioner KO, DD tripod, reinforcement puff.
+- [ ] Final test pass (Sonnet): the full suite, screenshots, frame captures.
+
+## Section 9: Balance pass: fraymotifs, weapons, characters, strife options (added 2026-12-20)
+
+**The full sheet to edit is `docs/game-switch-balance-sheet.md`**: every character's stats, every weapon, every strife
+option and every fraymotif, plus my recommendations. Edit it and hand it back.
+
+Some fraymotifs, weapons and strife options are too strong right now, and others need fixing. The user sets the
+values. Claude builds tools and fixes bugs, and doesn't tune for win rates unless asked.
+
+- [ ] Fraymotifs: review all 35 (docs/game-switch-battle-fraymotifs.md). Mark the ones that are too strong, too weak
+      or broken, then fix the broken ones and adjust the numbers the user picks.
+- [ ] Weapons: review WEAPON_DATABASE (battle/battleCombatData.js): power, accuracy and the on-hit effects of each
+      character's weapons, their inferior copies and the stolen versions.
+- [ ] Characters: review CHARACTER_STATS (same file), the base stats per character. Known: Nicholas is the weakest
+      1v1 (HP 278, low ATK and DEF, and his rifle halves accuracy); Austine can't charge a damage fraymotif inside one
+      fight; Isabela has the lowest SP.DEF.
+- [ ] Strife options: review STRIFE_OPTIONS per character (power, effects, cooldowns, priority). List the ones that
+      are too good and the ones that need fixing.
+- [ ] Bosses: set HP and item numbers after playtesting (docs/game-switch-battle-enemies.md). Bosses use their base
+      HP, with no party scaling.
+- [ ] Tooling: the simulator runs again (`node tools/switch-test/lib/squadSim.mjs <trials>` from public/games/switch)
+      and can produce a stats table to help the review.

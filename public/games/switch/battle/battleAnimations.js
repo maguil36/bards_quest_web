@@ -294,7 +294,8 @@ class BattleAnimations {
     clock.start();
   }
 
-  playAttackAnimationWithResult(isPlayer = false, moveData = null, didHit = true, callback) {
+  // strike (optional): schedules the impact, see strikeGate. Without it the impact comes 5 frames in, as before.
+  playAttackAnimationWithResult(isPlayer = false, moveData = null, didHit = true, callback, strike) {
 
     if (!this.container) {
       if (callback) callback();
@@ -317,6 +318,8 @@ class BattleAnimations {
     if (moveData && moveData.effect && moveData.effect.type === 'statChange') {
       // A stat move: the stepped raise / lower effect on whoever it changes (battleStatFx.js).
       const stats = moveData.effect.stats || {};
+      // A status item's raise has no impact of its own: the strike (if any) fires at once so its effect still plays.
+      if (strike) strike(() => {});
       if (moveData.effect.target === 'self') {
         this.statFx(attacker, Object.keys(stats).length ? stats : { stat: 1 }, callback);
       } else if (moveData.effect.target === 'enemy') {
@@ -325,18 +328,21 @@ class BattleAnimations {
         if (callback) callback();
       }
     } else if (moveData && moveData.type === 'special' && moveData.power > 0) {
-      this.playRangedAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, callback);
+      this.playRangedAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, callback, strike);
     } else if (moveData && moveData.type === 'physical' && moveData.power > 0) {
-      this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, didHit, callback);
+      this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, didHit, callback, strike);
     } else {
-      this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, didHit, callback);
+      this.playPhysicalAttackAnimation(attacker, defender, defenderPanelEl, isPlayer, didHit, callback, strike);
     }
   }
 
   // The melee hit, timed in 25 fps frames (40 ms) like the Homestuck strife flash: a short wind-up (a step back and a squash), a snap
   // dash to the target in 2 frames, the impact (the whole frame flashes white, the target is knocked back and recoils in 3 stepped
   // frames), a short hold, then the attacker hops back in 3 stepped frames. Every pose is a stepped transform, no easing.
-  playPhysicalAttackAnimation(attacker, defender, defenderPanel, isPlayer, didHit = true, callback) {
+  // `strike(hit)` schedules the impact: by default 5 frames in; the sprite frame animation (battleUIAnimations.js) passes its own,
+  // which calls hit at the strike frame and may return a Promise for the animation's end. The impact and everything after it is timed
+  // from the impact, and the callback waits for the animation to end too.
+  playPhysicalAttackAnimation(attacker, defender, defenderPanel, isPlayer, didHit = true, callback, strike) {
 
     if (!attacker) {
       console.error('[ANIMATION] Attacker element not found!');
@@ -367,46 +373,69 @@ class BattleAnimations {
     later(FRAME, () => pose(attacker, `translate(${Math.round(-dir.x * 12)}px, ${Math.round(-dir.y * 12)}px) scale(1.06, 0.92)`));
     // The dash: 2 frames, half way then there, stretched along the way.
     later(FRAME * 3, () => { pose(attacker, at(0.55, 0, 0, ' scale(1.18, 1.0)')); attacker.style.filter = 'brightness(1.3)'; });
-    const tHit = FRAME * 5;
-    later(tHit, () => {
-      pose(attacker, at(1, 0, 0, ' scale(1.1)'));
-      if (!didHit) return;
-      this.playHitFlash();
-      if (defender) {
-        defender.style.animation = 'none';
-        defender.style.transition = 'none';
-        defender.style.filter = 'brightness(1.5) saturate(1.5)';
-        const knock = (d, tilt) => pose(defender, `translate(${Math.round(dir.x * d)}px, ${Math.round(dir.y * d * 0.3)}px) rotate(${tilt}deg)`);
-        knock(14, dir.x >= 0 ? 4 : -4);
-        later(FRAME, () => knock(28, dir.x >= 0 ? 9 : -9));
-        later(FRAME * 2, () => knock(34, dir.x >= 0 ? 12 : -12));
-        // The target recovers, 3 stepped frames, after the attacker has started back.
-        later(FRAME * 7, () => knock(22, dir.x >= 0 ? 7 : -7));
-        later(FRAME * 8, () => knock(10, dir.x >= 0 ? 3 : -3));
-        later(FRAME * 9, () => { defender.style.transform = ''; defender.style.filter = ''; });
-      }
-      if (defenderPanel) defenderPanel.classList.add('damage-shake');
-    });
-    // The attacker holds the contact for 4 frames (a miss gets away at once), then hops back: 3 frames with a small arc.
-    const tBack = tHit + (didHit ? FRAME * 4 : FRAME);
-    later(tBack, () => { pose(attacker, at(0.66, 0, -10, ' scale(1.05)')); attacker.style.filter = ''; });
-    later(tBack + FRAME, () => pose(attacker, at(0.33, 0, -14)));
-    later(tBack + FRAME * 2, () => pose(attacker, at(0.08, 0, -5)));
-    later(tBack + FRAME * 3, () => pose(attacker, originalTransform || ''));
 
-    later(Math.max(tBack + FRAME * 4, tHit + FRAME * 10) + 200, () => {
-      if (defender) {
-        defender.style.animation = '';
-        defender.style.transition = '';
-        defender.style.transform = '';
-        defender.style.filter = '';
+    // The impact. Everything after it is timed from here.
+    const hit = () => {
+      pose(attacker, at(1, 0, 0, ' scale(1.1)'));
+      if (didHit) {
+        this.playHitFlash();
+        if (defender) {
+          defender.style.animation = 'none';
+          defender.style.transition = 'none';
+          defender.style.filter = 'brightness(1.5) saturate(1.5)';
+          const knock = (d, tilt) => pose(defender, `translate(${Math.round(dir.x * d)}px, ${Math.round(dir.y * d * 0.3)}px) rotate(${tilt}deg)`);
+          knock(14, dir.x >= 0 ? 4 : -4);
+          later(FRAME, () => knock(28, dir.x >= 0 ? 9 : -9));
+          later(FRAME * 2, () => knock(34, dir.x >= 0 ? 12 : -12));
+          // The target recovers, 3 stepped frames, after the attacker has started back.
+          later(FRAME * 7, () => knock(22, dir.x >= 0 ? 7 : -7));
+          later(FRAME * 8, () => knock(10, dir.x >= 0 ? 3 : -3));
+          later(FRAME * 9, () => { defender.style.transform = ''; defender.style.filter = ''; });
+        }
+        if (defenderPanel) defenderPanel.classList.add('damage-shake');
       }
-      if (defenderPanel) defenderPanel.classList.remove('damage-shake');
-      attacker.style.transition = '';
-      attacker.style.animation = originalAnimation;
-      if (slot) slot.classList.remove('sq-acting');
-      if (callback) callback();
-    });
+      // The attacker holds the contact for 4 frames (a miss gets away at once), then hops back: 3 frames with a small arc.
+      const tBack = didHit ? FRAME * 4 : FRAME;
+      later(tBack, () => { pose(attacker, at(0.66, 0, -10, ' scale(1.05)')); attacker.style.filter = ''; });
+      later(tBack + FRAME, () => pose(attacker, at(0.33, 0, -14)));
+      later(tBack + FRAME * 2, () => pose(attacker, at(0.08, 0, -5)));
+      later(tBack + FRAME * 3, () => pose(attacker, originalTransform || ''));
+      later(Math.max(tBack + FRAME * 4, FRAME * 10) + 200, () => whenDone(() => {
+        if (defender) {
+          defender.style.animation = '';
+          defender.style.transition = '';
+          defender.style.transform = '';
+          defender.style.filter = '';
+        }
+        if (defenderPanel) defenderPanel.classList.remove('damage-shake');
+        attacker.style.transition = '';
+        attacker.style.animation = originalAnimation;
+        if (slot) slot.classList.remove('sq-acting');
+        if (callback) callback();
+      }));
+    };
+    const whenDone = this.strikeGate(strike, hit, FRAME * 5);
+  }
+
+  // Schedules an attack's impact (`hit`) through `strike`, or by default after `defaultMs`. Returns whenDone(fn): runs fn at once, or
+  // once the strike's animation has ended when it returned a Promise (so an attack never ends before its own frames).
+  strikeGate(strike, hit, defaultMs) {
+    let animDone = true;
+    const waiting = [];
+    const whenDone = (fn) => { if (animDone) fn(); else waiting.push(fn); };
+    if (strike) {
+      const pending = strike(hit);
+      if (pending && typeof pending.then === 'function') {
+        animDone = false;
+        pending.then(() => {
+          animDone = true;
+          waiting.splice(0).forEach((fn) => fn());
+        });
+      }
+    } else {
+      setTimeout(hit, defaultMs);
+    }
+    return whenDone;
   }
 
   // The impact flash: the whole frame washes toward white for a 25 fps frame, then once more, weaker (css/switch-battle-motion.css;
@@ -433,7 +462,8 @@ class BattleAnimations {
     return { x: Math.round(dx * f), y: Math.round(dy * f) };
   }
 
-  playRangedAttackAnimation(attacker, defender, defenderPanel, isPlayer, callback) {
+  // The projectile flies for 400 ms; the impact comes with `strike` (default: 400 ms in), and the callback waits for its animation.
+  playRangedAttackAnimation(attacker, defender, defenderPanel, isPlayer, callback, strike) {
     const attackerRect = attacker.getBoundingClientRect();
     const defenderRect = defender ? defender.getBoundingClientRect() : null;
 
@@ -473,7 +503,7 @@ class BattleAnimations {
       attacker.style.transform = '';
     }, 100);
 
-    setTimeout(() => {
+    const impact = () => {
       projectile.style.opacity = '0';
       projectile.style.transform = 'scale(2)';
       projectile.style.transition = 'opacity 0.2s, transform 0.2s';
@@ -482,14 +512,15 @@ class BattleAnimations {
       if (defenderPanel) defenderPanel.classList.add('damage-shake');
       this.playHitFlash();
 
-      setTimeout(() => {
+      setTimeout(() => whenDone(() => {
         document.body.removeChild(projectile);
         if (defender) defender.classList.remove('damage-shake');
         if (defenderPanel) defenderPanel.classList.remove('damage-shake');
         attacker.style.transition = '';
         if (callback) callback();
-      }, 300);
-    }, 400);
+      }), 300);
+    };
+    const whenDone = this.strikeGate(strike, impact, 400);
   }
 
   playDamageAnimation(isPlayer = false) {

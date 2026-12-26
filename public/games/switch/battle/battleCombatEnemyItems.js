@@ -5,6 +5,7 @@
 
 import { battlerName } from './battleNames.js';
 import { isBoss } from './battleBossData.js';
+import { playFlinch, fxElsOf } from './battleEnemyFx.js';
 
 // Damage over time, ticked at the end of each turn for the battler it sits on (both sides). residualDamage is the fraymotif
 // status (Opal's Vortex Valse); bleed and poison come from enemy items.
@@ -19,7 +20,7 @@ export const enemyItemMethods = {
   // side, which the item AI reads. Called for every enemy the fight starts with and every squad member added to it.
   attachEnemyGroup(enemy) {
     Object.defineProperty(enemy, 'group', {
-      value: () => ({ allies: this.allies, enemies: this.enemies, round: this.squadRound || 0, ladyRound: !!this.ladyRound }),
+      value: () => ({ allies: this.allies, enemies: this.enemies, round: this.squadRound || 0, ladyRound: !!this.ladyRound, dutyGuard: this.dutyGuard || null }),
       enumerable: false,
       configurable: true,
       writable: true
@@ -32,6 +33,32 @@ export const enemyItemMethods = {
   shieldMultiplier(defender) {
     const shield = defender && defender.statusEffects && defender.statusEffects.shield;
     return shield ? 1 - shield.reduction : 1;
+  },
+
+  // The damage multiplier of ABJURE on a hit landing on `defender` (1 when it is not up). ABJURE cuts damage by its reduction.
+  abjureMultiplier(defender) {
+    const abjure = defender && defender.statusEffects && defender.statusEffects.abjure;
+    return abjure ? 1 - abjure.reduction : 1;
+  },
+
+  // Everything that scales the damage a defender takes from a hit: its Shield and ABJURE.
+  incomingDamageMultiplier(defender) {
+    return this.shieldMultiplier(defender) * this.abjureMultiplier(defender);
+  },
+
+  // Case Closed (breaksBlock): the target's block is broken before the hit, so it lands in full. Takes down ABJURE, AVENGE and
+  // a Shield (its own turn's block is spent). Returns the log lines.
+  breakBlocks(defender) {
+    const lines = [];
+    const broken = [];
+    for (const key of ['abjure', 'avenge', 'shield']) {
+      if (defender.statusEffects[key]) {
+        delete defender.statusEffects[key];
+        broken.push(key === 'abjure' ? 'ABJURE' : key === 'avenge' ? 'AVENGE' : 'Shield');
+      }
+    }
+    if (broken.length) lines.push(`${battlerName(defender)}'s ${broken.join(' and ')} was broken!`);
+    return lines;
   },
 
   // Squad only: a hit aimed at another enemy is redirected onto a living enemy that holds a Shield (null when none).
@@ -56,6 +83,7 @@ export const enemyItemMethods = {
       if (rider.type === 'flinch') {
         defender.flinched = true;
         results.messages.push(`${battlerName(defender)} flinched!`);
+        try { playFlinch(fxElsOf(this, defender)[0]); } catch (err) { /* an effect never breaks the battle */ }
       } else if (rider.type === 'resetPositive') {
         this.resetPositiveStages(defender, results);
       } else if (rider.type === 'lower') {
@@ -92,6 +120,15 @@ export const enemyItemMethods = {
         for (const member of this.partyMembers()) {
           results.messages.push(...this.changeStats(member, effect.stats, null, effect.turns));
           member.statusEffects.smoke = { turnsLeft: effect.turns };
+        }
+        return true;
+
+      // Gaslighter: every party member is confused for effect.turns of its own turns (battleCombatConfusion.js).
+      case 'confuseParty':
+        results.messages.push('A gaslighting mist settles over the party!');
+        for (const member of this.partyMembers()) {
+          if (Math.random() >= effect.chance) continue;
+          results.messages.push(...this.applyConfusion(member, effect.turns));
         }
         return true;
 

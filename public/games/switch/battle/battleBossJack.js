@@ -7,13 +7,13 @@ import { battlerName } from './battleNames.js';
 import { MARKED_SCALE } from './battleBossDD.js';
 
 // Strife options that deal damage (for the counter's read of the player's action; fraymotifs and damaging moves count too).
-const DAMAGE_STRIFE = ['aggrieve', 'assault', 'assail', 'adjudge', 'annihilate', 'abuse', 'accost', 'antagonize', 'afflict'];
+const DAMAGE_STRIFE = ['aggrieve', 'assault', 'assail', 'ambush', 'annihilate', 'abuse', 'accost', 'antagonize', 'afflict'];
 const CUT_BACK = 0.45;       // Occam's Razor: the parry's cut-back, times the damage the hit would have done
 const SWORD_POWER = 30;      // Double-Edged Sword: the strike that answers a non-damage action
 
 export const jackMethods = {
-  // Scale on a hit's damage: a boss's phase 1 speed bonus (Jack faster than the defender; the line once per fight), the Dignitary's
-  // phase 3 weapons (battleBossDD.js ddPowerScale), and every enemy's hit on the marked party member (MARKED_SCALE, battleBossDD.js).
+  // Scale on a hit's damage: a boss's phase speed bonus (Jack faster than the defender; the line once per fight), a phase's
+  // damageBoost (the Dignitary's phase 3), and every enemy's hit on the focused party member (MARKED_SCALE, battleBossDD.js).
   bossDamageScale(attacker, defender, move, results) {
     let scale = 1;
     if (this.isBossBattler(attacker)) {
@@ -25,9 +25,10 @@ export const jackMethods = {
           results.messages.push(`${battlerName(attacker)} is too fast!`);
         }
       }
-      scale *= this.ddPowerScale(attacker, move);
+      // A phase's damageBoost (the Dignitary's phase 3: all his attacks x1.5, battleBossDD.js DD_PHASE3_SCALE).
+      if (flags.damageBoost) scale *= flags.damageBoost;
     }
-    if (defender.marked && this.enemies.includes(attacker)) scale *= MARKED_SCALE;
+    if ((defender.marked || defender === this.focus) && this.enemies.includes(attacker)) scale *= MARKED_SCALE;
     return scale;
   },
 
@@ -68,14 +69,17 @@ export const jackMethods = {
     if (!stance) return null;
     const kind = this.actionKind(action);
     if (stance === 'razor' && kind === 'damage') {
-      const cut = Math.max(1, Math.round(this.estimateHit(action, boss) * CUT_BACK));
+      const shield = { messages: [] };
+      const cut = this.bloodborneBlock(this.player, Math.max(1, Math.round(this.estimateHit(action, boss) * CUT_BACK)), shield);
       this.player.hp = Math.max(0, this.player.hp - cut);
-      return { stopped: true, messages: ['Jack Noir parries!', `Jack Noir cuts back for ${cut} damage!`] };
+      return { stopped: true, messages: ['Jack Noir parries!', ...shield.messages, `Jack Noir cuts back for ${cut} damage!`] };
     }
     if (stance === 'sword' && kind === 'other') {
       const dmg = Math.max(1, this.calculateDamage(boss, this.player, { type: 'physical', power: SWORD_POWER, accuracy: null }, false));
-      this.player.hp = Math.max(0, this.player.hp - dmg);
-      return { stopped: true, messages: [`${battlerName(this.player)}'s move is cut off!`, `Jack Noir strikes for ${dmg} damage!`] };
+      const shield = { messages: [] };
+      const hit = this.bloodborneBlock(this.player, dmg, shield);
+      this.player.hp = Math.max(0, this.player.hp - hit);
+      return { stopped: true, messages: [`${battlerName(this.player)}'s move is cut off!`, ...shield.messages, `Jack Noir strikes for ${hit} damage!`] };
     }
     // A wrong guess: the action goes on; against a damage action Jack is open (the next hit is a critical).
     if (kind !== 'damage') return null;

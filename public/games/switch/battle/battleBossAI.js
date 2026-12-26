@@ -4,6 +4,7 @@
 // an item not in the current phase's five is never picked. Phase numbers are 1-based (battler.bossPhase).
 
 import { BOSS_THRESHOLDS } from './battleBossData.js';
+import { ddItem } from './battleBossDDBrain.js';
 
 const frac = (b) => (b && b.maxHp ? b.hp / b.maxHp : 1);
 const hasRaised = (b) => Object.values(b.stages || {}).some(v => v > 0);
@@ -42,89 +43,71 @@ function pickWeighted(weights) {
 // The item's weight this turn: its aiWeight (battleBossData.js) times `mult`, when the condition holds and the phase has the item.
 const weigh = (boss, id, cond = true, mult = 1) => (cond && has(boss, id) ? aiWeight(boss, id) * mult : 0);
 
-// Courtyard Droll. A raised stat on Tyson: Crook first. Otherwise the phase's items by weight: Hat while DEF is below +2, Umbrella
-// and BPC while the target is not already lowered, one C-4 and one Time Bomb pending at a time, Gummy Bears below 45% HP, and
-// the Golf Club and TNT weighted up in phase 3 (the supercharged turns).
-function cdItem(boss, player) {
-  if (boss.cooling) return has(boss, 'golf') ? 'golf' : 'crook';
-  if (hasRaised(player) && has(boss, 'crook')) return 'crook';
-  // Gummy Bears are a treat (aiWeight 0): picked directly below 45% HP while uses are left.
-  if (frac(boss) < 0.45 && has(boss, 'gummy') && usesLeft(boss, 'gummy') > 0) return 'gummy';
-  const lowered = (player.stages.attack || 0) < 0 || (player.stages.specialAttack || 0) < 0;
-  const dropped = (player.stages.defense || 0) < 0 || (player.stages.specialDefense || 0) < 0;
-  const phase3 = boss.bossPhase === 3;
-  const weights = {
+// Expected damage of an attacker's physical hit of `power` on `defender` at the average roll (a rough estimate, the stages left out).
+function expectedHit(attacker, defender, power) {
+  if (!attacker || !defender) return 0;
+  const level = attacker.level || 50;
+  const defense = Math.max(1, defender.defense || 1);
+  return Math.floor(((level * 2 / 5) + 2) * power * ((attacker.attack || 1) / defense) / 50 * 0.925);
+}
+
+// Courtyard Droll. Phase 1 ('Playing around') and phase 3 ('Overcharged'): close to uniform over the loadout (every item weighs the
+// same). Phase 2 ('The joke's on you'): smart. Gummy Bears when HP is under 40%, or when his next hit would take him under 25%, and
+// never above 70%. The bombs (C4, Time Bomb) only on a plant turn: his turn count is even (bossTurn + 1), so the detonation lands on
+// the odd turn, which the Ability Amulet's random2 charge fires on (battleCombatBoss.js bossAmulet) when the even turn did not fire.
+function cdItem(boss, target) {
+  if (boss.bossPhase !== 2) return pickWeighted(Object.fromEntries(boss.moves.map(m => [m.itemId, usesLeft(boss, m.itemId) > 0 && m.itemId !== 'gummy' ? 1 : 0])));
+  const f = frac(boss);
+  const danger = f <= 0.7 && f - expectedHit(target, boss, 60) / Math.max(1, boss.maxHp) < 0.25;
+  if (f <= 0.7 && usesLeft(boss, 'gummy') > 0 && (f < 0.4 || danger)) return 'gummy';
+  const plant = ((boss.bossTurn || 0) + 1) % 2 === 0;
+  const lowered = !!target && (target.stages?.defense || 0) < 0;
+  return pickWeighted({
     crook: weigh(boss, 'crook'),
-    billyClub: weigh(boss, 'billyClub'),
-    bat: weigh(boss, 'bat'),
-    hat: weigh(boss, 'hat', (boss.stages.defense || 0) < 2),
-    umbrella: weigh(boss, 'umbrella', !lowered),
-    bpc: weigh(boss, 'bpc', !dropped),
-    c4: weigh(boss, 'c4', !boss.bombPending),
-    timeBomb: weigh(boss, 'timeBomb', !boss.timeBombPending),
-    golf: weigh(boss, 'golf', true, phase3 ? 2 : 1),
-    tnt: weigh(boss, 'tnt', true, phase3 ? 2 : 1)
-  };
-  return pickWeighted(weights);
+    bpc: weigh(boss, 'bpc', !lowered),
+    c4: weigh(boss, 'c4', plant && !boss.bombPending),
+    timeBomb: weigh(boss, 'timeBomb', plant && !boss.timeBombPending)
+  }) || boss.moves[0].itemId;
 }
 
-// Hegemonic Brute. Phase 1: Spare Hat when his DEF or SP.DEF stage is -2 or lower, Wax Lips below 45%, else the TV Antenna 2 :
-// Mace 1 : Battle Axe 1. Phase 2: Red Cheeks once per phase, Wax Lips below 45%, else TV Antenna 2 : Double Axe 1 : Morning Star 1
-// (every one charges first, battleCombatBoss.js). Phase 3: no choice here: each strike of his turn is picked by pickStrikeItem.
-function hbItem(boss) {
+// Hegemonic Brute (plain if-statements, no damage math). Every phase: Wax Lips on the fight's first turn, and whenever his HP is
+// under 45% (uses left). Phase 1: a Spare Hat when his DEF or SP.DEF stage is lowered; a member under 30% HP: the TV Antenna if it
+// acts before him, else his strongest item (Battle Axe); otherwise TV Antenna 2 : Mace 1 : Battle Axe 1. Phase 2: Red Cheeks once
+// (every attack charges first, battleCombatBoss.js); a member under 30%: the TV Antenna if it acts before him, else the Double Axe;
+// otherwise TV Antenna 2 : Double Axe 1 : Morning Star 1. Phase 3: from his third turn of the phase, the Executioner's Axe every
+// turn; before that the turn's item by pickStrikeItem (no Axe in the first two turns).
+function hbItem(boss, target) {
   const stage = boss.stages || {};
-  if (boss.bossPhase === 1) {
-    if ((stage.defense || 0) <= -2 || (stage.specialDefense || 0) <= -2) {
-      if (has(boss, 'spareHat')) return 'spareHat';
-    }
-    if (frac(boss) < 0.45 && usesLeft(boss, 'waxLips') > 0) return 'waxLips';
-    return pickWeighted({ antenna: weigh(boss, 'antenna'), mace: weigh(boss, 'mace'), battleAxe: weigh(boss, 'battleAxe') });
+  const phase = boss.bossPhase;
+  if (phase === 3 && (boss.phaseTurn || 0) >= 2) return 'executionersAxe';
+  if (boss.bossTurn === 0 && has(boss, 'waxLips') && usesLeft(boss, 'waxLips') > 0) return 'waxLips';
+  if (frac(boss) < 0.45 && usesLeft(boss, 'waxLips') > 0) return 'waxLips';
+  if (phase === 1 && ((stage.defense || 0) < 0 || (stage.specialDefense || 0) < 0) && has(boss, 'spareHat')) return 'spareHat';
+  if (phase === 2 && boss.cheeksPhase !== boss.bossPhase && has(boss, 'redCheeks')) {
+    boss.cheeksPhase = boss.bossPhase;
+    return 'redCheeks';
   }
-  if (boss.bossPhase === 2) {
-    if (boss.cheeksPhase !== boss.bossPhase && has(boss, 'redCheeks')) {
-      boss.cheeksPhase = boss.bossPhase;
-      return 'redCheeks';
-    }
-    if (frac(boss) < 0.45 && usesLeft(boss, 'waxLips') > 0) return 'waxLips';
-    return pickWeighted({ antenna: weigh(boss, 'antenna'), doubleAxe: weigh(boss, 'doubleAxe'), morningStar: weigh(boss, 'morningStar') });
+  if (phase === 3) return pickStrikeItem(boss, true);
+  const low = !!target && target.hp > 0 && frac(target) < 0.3;
+  if (low) {
+    const first = (target.speed || 0) > (boss.speed || 0);
+    if (first && has(boss, 'antenna')) return 'antenna';
+    return phase === 1 ? 'battleAxe' : 'doubleAxe';
   }
-  return pickStrikeItem(boss, false);
+  if (phase === 1) return pickWeighted({ antenna: weigh(boss, 'antenna'), mace: weigh(boss, 'mace'), battleAxe: weigh(boss, 'battleAxe') });
+  return pickWeighted({ antenna: weigh(boss, 'antenna'), doubleAxe: weigh(boss, 'doubleAxe'), morningStar: weigh(boss, 'morningStar') });
 }
 
-// Hegemonic Brute's phase 3 strike: one damage item by weight (TV Antenna 2, Spiked Club 1, Morning Star 1, War Hammer 1, and the
-// Executioner's Axe 1 while it has not come up this turn: koUsed).
-export function pickStrikeItem(boss, koUsed) {
+// Hegemonic Brute's strike item for a turn (weights: TV Antenna 2, Spiked Club 1, Morning Star 1, War Hammer 1, and the Executioner's
+// Axe 1 unless noAxe).
+export function pickStrikeItem(boss, noAxe) {
   return pickWeighted({
     antenna: weigh(boss, 'antenna'),
     spikedClub: weigh(boss, 'spikedClub'),
     morningStar: weigh(boss, 'morningStar'),
     warHammer: weigh(boss, 'warHammer'),
-    executionersAxe: koUsed ? 0 : weigh(boss, 'executionersAxe')
+    executionersAxe: noAxe ? 0 : weigh(boss, 'executionersAxe')
   }) || boss.moves[0].itemId;
-}
-
-// Draconian Dignitary. The Spare Suit when he has two or more lowered stages or a negative status (any phase), Swedish Fish below
-// 45% with uses left. Phase 1 (lazy): the Cuestick every fourth turn or when no minion is left, else the Gray Ladies and the Radio
-// evenly. Phase 2: Sniper Rifle 2 : Pistol 2 : Cuestick 1. Phase 3: the Machine Gun first (it fires for its 2 or 3 turns once it has
-// started), then Assault Rifle 2 : Pistol 1 : Cuestick 1, never the Cuestick twice running.
-function ddItem(boss) {
-  const minions = boss.group ? boss.group().enemies.filter(e => e !== boss && e.hp > 0).length : 0;
-  if (boss.sprayLeft > 0) return 'machineGun';
-  if (boss.bossPhase === 3 && has(boss, 'machineGun') && !boss.sprayStarted) return 'machineGun';
-  if (has(boss, 'spareSuit') && (negativeStages(boss) >= 2 || hasNegativeStatus(boss))) return 'spareSuit';
-  if (frac(boss) < 0.45 && usesLeft(boss, 'fish') > 0 && has(boss, 'fish')) return 'fish';
-  if (boss.bossPhase === 1) {
-    if (((boss.phaseTurn || 0) + 1) % 4 === 0 || minions === 0) return 'cuestick';
-    return pickWeighted({ ladies: weigh(boss, 'ladies'), radio: weigh(boss, 'radio') });
-  }
-  if (boss.bossPhase === 2) {
-    return pickWeighted({ sniper: weigh(boss, 'sniper'), pistol: weigh(boss, 'pistol'), cuestick: weigh(boss, 'cuestick') });
-  }
-  return pickWeighted({
-    assault: weigh(boss, 'assault'),
-    pistol: weigh(boss, 'pistol'),
-    cuestick: boss.lastPick === 'cuestick' ? 0 : weigh(boss, 'cuestick')
-  });
 }
 
 // Jack Noir: phase 1 Switchblade 3 : Wit 1, one Scotty Dog below 70%. Phase 2 one Scotty Dog below 45%, else a stance: the one that

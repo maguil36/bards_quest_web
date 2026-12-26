@@ -42,15 +42,15 @@ export const BOSS_ITEMS = {
       action: { type: 'physical', power: 95, accuracy: 95, riders: [{ type: 'resetPositive', chance: 1 }] } },
     { id: 'billyClub', name: 'Billy club', kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 60, accuracy: 95, riders: [{ type: 'flinch', chance: 0.3 }] } },
-    { id: 'bat', name: 'Baseball Bat', kind: 'weapon', aiWeight: 1,
+    { id: 'bat', name: "Batty Bat", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 75, accuracy: 95, critBonus: 1 } },
-    { id: 'golf', name: 'Golf Club', kind: 'weapon', aiWeight: 1,
+    { id: 'golf', name: "Fore-Gone Conclusion", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 150, accuracy: 90, cooldown: true } },
     { id: 'bpc', name: 'BPC', kind: 'tool', aiWeight: 1,
       action: { type: 'physical', power: 10, accuracy: 95, riders: [
         { type: 'lower', stat: 'defense', stages: -1, chance: 1, turns: 4 },
         { type: 'lower', stat: 'specialDefense', stages: -1, chance: 1, turns: 4 }] } },
-    { id: 'umbrella', name: 'Umbrella', kind: 'tool', aiWeight: 1,
+    { id: 'umbrella', name: "Rain Check", kind: 'tool', aiWeight: 1,
       action: { type: 'status', accuracy: null, effect: { type: 'statChange', target: 'enemy', stats: { attack: -1, specialAttack: -1 },
         line: 'does a funny little dance!' } } },
     { id: 'hat', name: 'Backup Hat', kind: 'tool', aiWeight: 1,
@@ -67,22 +67,24 @@ export const BOSS_ITEMS = {
   // Draconian Dignitary (Diamonds Droog, the Brawlsoleum). His suits and guns never run out, so the Spare Suit is always in his hand.
   dd: [
     { id: 'ladies', name: 'The Gray Ladies', kind: 'tool', aiWeight: 1,
-      action: { type: 'status', accuracy: null, effect: { type: 'ladies' } } },
+      action: { type: 'status', accuracy: null, priority: 1, effect: { type: 'ladies' } } },
     { id: 'radio', name: 'the Ten-Four Radio', kind: 'tool', aiWeight: 1,
       action: { type: 'status', accuracy: null, effect: { type: 'radio' } } },
     { id: 'spareSuit', name: 'Spare Suit', kind: 'tool', aiWeight: 0,
       action: { type: 'status', accuracy: null, effect: { type: 'resetStages', stats: 'negative', clearStatus: true, heal: 10, line: 'changes into a fresh suit!' } } },
-    { id: 'pistol', name: 'Pistol', kind: 'weapon', aiWeight: 2,
+    { id: 'pistol', name: "Shot in the Dark", kind: 'weapon', aiWeight: 2,
       action: { type: 'special', power: 60, accuracy: 95, priority: 1 } },
-    { id: 'sniper', name: 'Sniper Rifle', kind: 'weapon', aiWeight: 2,
+    { id: 'sniper', name: "Long Shot", kind: 'weapon', aiWeight: 2,
       action: { type: 'special', power: 120, accuracy: null, critBonus: 1, charge: true, windup: 'takes aim!' } },
-    { id: 'assault', name: 'Assault Rifle', kind: 'weapon', aiWeight: 2,
-      action: { type: 'physical', power: 30, accuracy: 95, effect: { type: 'multihit', min: 2, max: 5 } } },
-    { id: 'machineGun', name: 'Full-Auto Mounted Machine Gun', kind: 'weapon', aiWeight: 0, uses: 1,
-      action: { type: 'physical', power: 50, accuracy: 80, charge: true, windup: 'sets up the Mounted Machine Gun!',
+    { id: 'assault', name: "Assault and Battery", kind: 'weapon', aiWeight: 2,
+      action: { type: 'special', power: 30, accuracy: 95, effect: { type: 'multihit', min: 2, max: 5 } } },
+    { id: 'dualWield', name: "Double Jeopardy", kind: 'weapon', aiWeight: 1,
+      action: { type: 'special', power: 30, accuracy: 80, effect: { type: 'dualWield', min: 2, max: 5 } } },
+    { id: 'machineGun', name: "Bullet Points", kind: 'weapon', aiWeight: 0, uses: 1,
+      action: { type: 'special', power: 40, accuracy: 90, charge: true, windup: 'sets up Bullet Points on a tripod!',
         effect: { type: 'spray', min: 5, max: 15, perStrikeAccuracy: true } } },
     { id: 'cuestick', name: 'Ultra-Violence Cuestick', kind: 'weapon', aiWeight: 1,
-      action: { type: 'physical', power: 70, accuracy: null, sweep: true } },
+      action: { type: 'physical', power: 100, accuracy: null, ignoresDefenseStages: true } },
     { id: 'fish', name: 'Swedish Fish', kind: 'treat', aiWeight: 0, uses: 3,
       action: { type: 'status', accuracy: null, priority: 2, effect: { type: 'heal', percent: 20 } } }
   ],
@@ -106,19 +108,19 @@ export const BOSS_ITEMS = {
   hb: [
     { id: 'antenna', name: 'TV Antenna', kind: 'weapon', aiWeight: 2,
       action: { type: 'physical', power: 90, accuracy: 95, priority: 1, windup: 'winds up the TV Antenna!' } },
-    { id: 'spikedClub', name: 'Spiked Club', kind: 'weapon', aiWeight: 1,
+    { id: 'spikedClub', name: "Spiked Punch", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 60, accuracy: 80, riders: [{ type: 'lower', stat: 'defense', stages: -1, chance: 1, turns: 4 }] } },
-    { id: 'battleAxe', name: 'Battle Axe', kind: 'weapon', aiWeight: 1,
+    { id: 'battleAxe', name: "Axe of Aggression", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 100, accuracy: 80, critBonus: 1 } },
-    { id: 'doubleAxe', name: 'Double Axe', kind: 'weapon', aiWeight: 1,
+    { id: 'doubleAxe', name: "Double Cross", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 120, accuracy: 95, recoil: 10 } },
-    { id: 'mace', name: 'Mace', kind: 'weapon', aiWeight: 1,
+    { id: 'mace', name: "In-Your-Face Mace", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 80, accuracy: 85, riders: [{ type: 'lower', stat: 'speed', stages: -1, chance: 1, turns: 4 }] } },
-    { id: 'warHammer', name: 'War Hammer', kind: 'weapon', aiWeight: 1,
+    { id: 'warHammer', name: "Get Hammered", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 150, accuracy: 50, missRecoil: 10 } },
-    { id: 'morningStar', name: 'Morning Star', kind: 'weapon', aiWeight: 1,
+    { id: 'morningStar', name: "Mourning Star", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 80, accuracy: 85, ignoresPositiveDefense: true } },
-    { id: 'executionersAxe', name: "Executioner's Axe", kind: 'weapon', aiWeight: 1,
+    { id: 'executionersAxe', name: "Axe-ecutive Order", kind: 'weapon', aiWeight: 1,
       action: { type: 'physical', power: 0, accuracy: 30, ko: true } },
     { id: 'spareHat', name: 'Spare Hat', kind: 'tool', aiWeight: 0,
       action: { type: 'status', accuracy: null, effect: { type: 'resetStages', stats: ['defense', 'specialDefense'], line: 'puts on a spare hat!' } } },
@@ -132,11 +134,10 @@ export const BOSS_ITEMS = {
 export const BOSS_DEFS = {
   dd: {
     name: 'Draconian Dignitary',
-    partyHp: { 4: 1.8 },
     phases: [
-      { name: 'Lazy', line: 'Boys. Handle this.', items: ['ladies', 'radio', 'spareSuit', 'cuestick', 'fish'], flags: { lazy: true } },
-      { name: 'Analytical', line: "Fine. Let's see.", items: ['sniper', 'pistol', 'cuestick', 'spareSuit', 'fish'], flags: { mark: true, innateEvasion: 1 } },
-      { name: 'All out', line: 'No more games.', items: ['machineGun', 'assault', 'cuestick', 'pistol', 'spareSuit'], flags: { innateEvasion: 1, lowPowerBoost: 1.5, priorityBoost: 1 } }
+      { name: 'Lazy', line: 'Boys. Handle this.', items: ['ladies', 'radio', 'spareSuit', 'cuestick', 'pistol'], flags: { lazy: true } },
+      { name: 'Analytical', line: "Fine. Let's see.", items: ['sniper', 'assault', 'cuestick', 'spareSuit', 'fish'], flags: { mark: true, innateEvasion: 1 } },
+      { name: 'All out', line: 'No more games.', items: ['machineGun', 'dualWield', 'cuestick', 'pistol', 'spareSuit'], flags: { innateEvasion: 1, damageBoost: 1.5 } }
     ]
   },
   ss: {
@@ -150,34 +151,22 @@ export const BOSS_DEFS = {
   cd: {
     name: 'Courtyard Droll',
     // Supercharge multiplier of a damage item (power) by phase.
-    superMult: [2.5, 2.5, 1.8],
+    superMult: [2, 2, 2],
     phases: [
       { name: 'Playing around', line: "Heh. Let's play!", items: ['crook', 'billyClub', 'hat', 'bat', 'umbrella'], flags: { amulet: 'cycle3' } },
-      { name: "The joke's on you", line: "You're not laughing!", items: ['crook', 'bpc', 'timeBomb', 'c4', 'gummy'], flags: { amulet: 'random2' } },
-      { name: 'Overcharged', line: "It won't stop glowing!", items: ['crook', 'bpc', 'c4', 'tnt', 'golf'], flags: { amulet: 'stuck', drain: 7 } }
+      { name: "The joke's on you", line: "You're not laughing!", items: ['crook', 'bpc', 'timeBomb', 'c4', 'gummy'], flags: { amulet: 'random2', doubleDefense: true } },
+      { name: 'Overcharged', line: "It won't stop glowing!", items: ['crook', 'bpc', 'c4', 'tnt', 'golf'], flags: { amulet: 'stuck', drain: 6 } }
     ]
   },
   hb: {
     name: 'Hegemonic Brute',
     phases: [
-      { name: 'Tough', line: '...', items: ['antenna', 'spareHat', 'waxLips', 'mace', 'battleAxe'], flags: { flatBlock: 25, doubleDefDrop: true, speedMult: 0.75 } },
-      { name: 'Enraged', line: 'HNNNG.', items: ['antenna', 'redCheeks', 'waxLips', 'doubleAxe', 'morningStar'], flags: { charge: true, chargeMult: 1.5 } },
+      { name: 'Tough', line: '...', items: ['antenna', 'spareHat', 'waxLips', 'mace', 'battleAxe'], flags: { flatBlock: 50, speedMult: 0.75 } },
+      { name: 'Enraged', line: 'HNNNG.', items: ['antenna', 'redCheeks', 'waxLips', 'doubleAxe', 'morningStar'], flags: { flatBlock: 25, charge: true, chargeMult: 2.5 } },
       { name: 'Berserk', line: 'RAAAAGH!', items: ['antenna', 'spikedClub', 'morningStar', 'warHammer', 'executionersAxe'], flags: { escalate: true } }
     ]
   }
 };
-
-// Party-size HP scale for the bosses that fight with a party (hb, dd; the solo ones are always 1 v 1). The boss's leaderHp
-// (the floor data) is multiplied by this for the party's size (the player plus allies). A boss's own `partyHp` replaces an entry.
-// Tuned by the squad sim (see docs/game-switch-battle-enemies.md, "Final numbers (stage 4)"): HB at leaderHp 4.2 and DD at 5.5.
-export const BOSS_PARTY_HP = { 1: 1, 2: 0.8, 3: 1, 4: 1.3 };
-
-// The scale for a boss fight with `heroCount` party members (player included).
-export function bossPartyScale(id, heroCount) {
-  const own = BOSS_DEFS[id] && BOSS_DEFS[id].partyHp;
-  if (own && own[heroCount] !== undefined) return own[heroCount];
-  return BOSS_PARTY_HP[heroCount] ?? 1;
-}
 
 export function isBoss(id) {
   return Object.prototype.hasOwnProperty.call(BOSS_DEFS, id);

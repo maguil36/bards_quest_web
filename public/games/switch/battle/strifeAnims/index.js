@@ -27,7 +27,7 @@ export const STRIFE_ANIMATIONS = {
   annihilate: ANNIHILATE,
   ameliorate: AMELIORATE,
   avoid: AVOID,
-  adjudge: ADJUDGE,
+  ambush: ADJUDGE,
   abstain: ABSTAIN,
   apologize: APOLOGIZE,
   abscond: ABSCOND,

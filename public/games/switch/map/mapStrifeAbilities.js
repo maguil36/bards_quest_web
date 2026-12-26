@@ -34,7 +34,8 @@ function onHitParts(weapon) {
   for (const [stat, n] of Object.entries(hit.enemyStats || {})) {
     const s = STAT_NAME[stat] || stat;
     const k = Math.abs(n);
-    parts.push(`${n < 0 ? 'Lowers' : 'Raises'} the enemy's ${s} by ${k} stage${k === 1 ? '' : 's'} on hit`);
+    const chance = hit.chance !== undefined && hit.chance < 1 ? ` (${Math.round(hit.chance * 100)}% chance)` : '';
+    parts.push(`${n < 0 ? 'Lowers' : 'Raises'} the enemy's ${s} by ${k} stage${k === 1 ? '' : 's'} on hit${chance}`);
   }
   if (hit.critStage) parts.push(`+${hit.critStage} crit stage on hit`);
   if (hit.maxHpDamage) parts.push(`Burns the enemy for ${Math.round(hit.maxHpDamage * 100)}% of its max HP on hit`);

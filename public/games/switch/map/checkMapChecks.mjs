@@ -323,9 +323,9 @@ export function checkSquads(m) {
             if (!SQUAD_TYPES.includes(type)) fail(`guard ${where}: squad member '${type}' is not a known enemy type (${SQUAD_TYPES.join(', ')})`);
         }
         if (a.squadHp !== undefined && !(a.squadHp > 0.1 && a.squadHp <= 1.5)) fail(`guard ${where}: squadHp must be between 0.1 and 1.5`);
-        // The party bosses (hb, dd) carry a leader HP above 1 (the party-size scale multiplies it, battleBossData.js).
-        const leaderMax = BOSSES.includes(a.type) ? 10 : 1.5;
-        if (a.leaderHp !== undefined && !(a.leaderHp > 0.1 && a.leaderHp <= leaderMax)) fail(`guard ${where}: leaderHp must be between 0.1 and ${leaderMax}`);
+        // A boss fights at its base HP (battleSquad.js squadFightData), so a boss guard takes no leaderHp.
+        if (a.leaderHp !== undefined && !(a.leaderHp > 0.1 && a.leaderHp <= 1.5)) fail(`guard ${where}: leaderHp must be between 0.1 and 1.5`);
+        if (BOSSES.includes(a.type) && a.leaderHp !== undefined && a.leaderHp !== (a.squadHp ?? 1)) fail(`guard ${where}: a boss takes no leaderHp (it fights at its base HP)`);
         if (1 + squad.length > 4) fail(`guard ${where}: ${1 + squad.length} enemies in the fight (at most 4)`);
         const petWing = placeOf(m, at(m, a)) === PET_WING_GUARD.place;
         if (petWing) {

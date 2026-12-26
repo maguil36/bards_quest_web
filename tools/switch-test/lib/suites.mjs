@@ -228,6 +228,34 @@ async function fraymotifs(ctx, emit) {
     const out = [];
     const chars = ctx.args.char ? [ctx.args.char] : PLAYABLE;
     const list = await s.page.evaluate((cs) => cs.map((c) => [c, getFraymotifAbilities(c).map((a) => ({ id: a.id, name: a.name }))]), chars);
+    // The registry (battle/fraymotifs): every entry has a runner, a valid targeting kind and its three tooltip texts.
+    const registry = await s.page.evaluate(async () => {
+        const fd = await import('/games/switch/battle/battleFraymotifData.js');
+        const reg = await import('/games/switch/battle/fraymotifs/registry.js');
+        const kinds = ['none', 'enemy', 'ally', 'any', 'ordered3', 'bolts4', 'potionThenEnemy', 'blast'];
+        const problems = [];
+        const seen = new Set();
+        for (const [c, list] of Object.entries(fd.FRAYMOTIF_ABILITIES)) {
+            for (const a of list) {
+                if (seen.has(a.id)) problems.push(`${c}: duplicate id ${a.id}`);
+                seen.add(a.id);
+                if (typeof reg.getFraymotifRunner(a.id) !== 'function') problems.push(`${a.id}: no runner`);
+                if (!kinds.includes(a.targeting)) problems.push(`${a.id}: targeting '${a.targeting}'`);
+                // base is always written; condition and bonus are '' (or 'none') when the fraymotif has none.
+                if (typeof a.base !== 'string' || !a.base) problems.push(`${a.id}: no base text`);
+                for (const k of ['condition', 'bonus']) if (typeof a[k] !== 'string') problems.push(`${a.id}: ${k} is not a string`);
+                // Every {kind:text} token must use a known kind; a stray brace is a typo.
+                for (const k of ['base', 'condition', 'bonus']) {
+                    const stray = String(a[k] || '').replace(/\{(dmg|up|down|heal|turn|status):[^{}]+\}/g, '');
+                    if (/[{}]/.test(stray)) problems.push(`${a.id}: bad token in ${k}`);
+                }
+            }
+        }
+        if (seen.size !== 35) problems.push(`expected 35 fraymotifs, found ${seen.size}`);
+        return { name: 'registry: runner, targeting and tooltip text for every fraymotif', ok: problems.length === 0, ms: 0, problems, errors: [], cspViolations: [], log: [], numbers: [], returnedToMenu: false, stalled: false };
+    });
+    out.push(registry);
+    emit(registry);
     const wantShots = !!ctx.args.shots;
     const frames = {};
     if (wantShots) {

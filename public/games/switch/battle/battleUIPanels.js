@@ -67,6 +67,8 @@ export const panelMethods = {
       return this.renderFragmotifSelection(player, aspectColor);
     } else if (this.currentPhase === 'potion') {
       return this.renderPotionSelection(player);
+    } else if (this.currentPhase === 'potionTarget') {
+      return this.renderPotionTargets();
     } else if (this.currentPhase === 'alternate') {
       return this.renderAlternateSelection();
     } else if (this.currentPhase === 'animating') {

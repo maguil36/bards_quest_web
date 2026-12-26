@@ -54,6 +54,22 @@
   justify-content: flex-end;
 }
 .sq-ally .sq-unit { height: var(--sq-ally-h); }
+/* Austine's amulet: the ally this enemy has locked on for the round (battleUIParty.js syncTargetLabel). */
+.sq-target-label {
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 1px 5px;
+  font-size: 11px;
+  line-height: 14px;
+  color: #ffe08a;
+  background: rgba(20, 16, 40, 0.85);
+  border: 1px solid #ffe08a;
+  pointer-events: none;
+  z-index: 3;
+}
 .sq-enemy .sq-unit { height: var(--sq-enemy-h); }
 .battle-screen.squad .battle-sprite-img { width: 72px; }
 /* The idle (stepped, like the strife flash) is in css/switch-battle-motion.css. */
@@ -228,3 +244,8 @@
   .sq-mark .sq-arrow, .sq-mark .sq-reticle, .sq-mark .sq-unit::after, .sq-mark .sq-unit .battle-sprite-img { animation: none; }
   .sq-mark .sq-unit .battle-sprite-img { filter: drop-shadow(1px 0 0 var(--sq-mark)) drop-shadow(-1px 0 0 var(--sq-mark)) drop-shadow(0 1px 0 var(--sq-mark)) drop-shadow(0 -1px 0 var(--sq-mark)); }
 }
+
+/* Blast preview (Cosmic Canon's radius, battleUIParty.js setBlastPreview): the centre and the enemies 1 and 2 slots away. */
+.sq-slot.sq-blast-0 { filter: brightness(1.35) drop-shadow(0 0 6px #ffd700); }
+.sq-slot.sq-blast-1 { filter: brightness(1.15) drop-shadow(0 0 4px #ffd700aa); }
+.sq-slot.sq-blast-2 { filter: brightness(1.05) drop-shadow(0 0 2px #ffd70066); }

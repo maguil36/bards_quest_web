@@ -11,6 +11,7 @@ import { missingPartners, partnerNames, pooledCharge } from './battleFraymotifDa
 import { fraymotifNeedsTarget } from './battleSquad.js';
 import { turnFlowMethods } from './battleControllerTurns.js';
 import { partyFlowMethods } from './battleControllerParty.js';
+import { fraymotifTargetMethods } from './battleControllerFraymotifTargets.js';
 import { bossFlowMethods } from './battleControllerBoss.js';
 import { strifeAnimBefore, strifeAnimInfo } from './strifeAnims/index.js';
 
@@ -86,14 +87,14 @@ export class BattleController {
         };
 
         this.battleUI.onFragmotifSelected = (abilityIndex) => {
-            this._withTarget(this._fraymotifTargeted(abilityIndex), () => this.useFraymotif(abilityIndex));
+            this._withFraymotifTargets(abilityIndex, (picks) => this.useFraymotif(abilityIndex, picks));
         };
 
         // Escape in the menu: the previous ally chooses again (squad battles).
         this.battleUI.onCancelCommand = () => this.combatSystem.isSquad && this.cmds && this._cancelCommand();
 
-        this.battleUI.onPotionSelected = (potionId) => {
-            this.usePotion(potionId);
+        this.battleUI.onPotionSelected = (potionId, targetId) => {
+            this.usePotion(potionId, targetId);
         };
 
         this.battleUI.onAlternateSelected = (choiceId) => {
@@ -116,21 +117,11 @@ export class BattleController {
         return abbreviations[stat] || stat.toUpperCase();
     }
 
-    // Discordant Crescendo locks Alexis in: until it ends, every action she picks is the next (free) cast of it.
-    // Returns the Fraymotif index to cast, or -1 when the player is not locked in.
-    _crescendoLockIndex(player) {
-        if (!player || !player.statusEffects || !player.statusEffects.crescendoLocked) return -1;
-        return window.getFraymotifAbilities(player.id).findIndex(a => a.effect && a.effect.type === 'crescendo');
-    }
-
     useCombatMove(moveIndex) {
         const player = this.combatSystem.player;
         const enemy = this.combatSystem.enemy;
         // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
         if (!player || !enemy) return;
-
-        const lockedCast = this._crescendoLockIndex(player);
-        if (lockedCast >= 0) { this.useFraymotif(lockedCast); return; }
 
         const playerMove = player.moves[moveIndex];
         if (!playerMove) return;
@@ -152,6 +143,10 @@ export class BattleController {
             this.battleUI.noteAttackResult(result);
             this._saveCombatSnapshot();
             const didHit = !(result.messages && result.messages.some(msg => msg.includes('missed')));
+            // With a frame animation the HP change lands on its strike (battleUIAnimations.js); a multi-hit keeps its own steps.
+            const strikeExtra = { land: result.multiHitData && result.multiHitData.length > 0 ? null : () => this.battleUI.updateCombatData({
+                player: this.combatSystem.player, enemy: this.combatSystem.enemy
+            }) };
 
             this.battleUI.playAttackAnimationWithResult(true, playerMove, didHit, () => {
                 if (result.success) {
@@ -206,7 +201,7 @@ export class BattleController {
                 if (this._enemyDown(enemy)) return;
 
                 this._beatThen(() => this._nextInTurn());
-            });
+            }, strikeExtra);
         }, 300));
     }
 
@@ -217,10 +212,7 @@ export class BattleController {
         // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
         if (!player || !enemy) return;
 
-        const lockedCast = this._crescendoLockIndex(player);
-        if (lockedCast >= 0) { this.useFraymotif(lockedCast); return; }
-
-        // An option that cannot be used (ALTERNATE with one weapon, ADJUDGE with the companion exhausted, ...) must not cost the turn: it is
+        // An option that cannot be used (ALTERNATE with one weapon, ...) must not cost the turn: it is
         // checked before the turn is committed, because a faster enemy acts first and the action must not fail after that.
         const blocked = this.combatSystem.strifeBlockReason(action);
         if (blocked) {
@@ -289,7 +281,7 @@ export class BattleController {
                 return;
             }
 
-            // An option that could not be used (ALTERNATE with one weapon, ADJUDGE with the companion exhausted, ...) must not
+            // An option that could not be used (ALTERNATE with one weapon, ...) must not
             // cost the turn: say why and give the menu back.
             if (!result.success && !result.openFraymotif) {
                 const reason = (result.messages || []).filter(m => !m.includes(' used ')).pop() || 'That cannot be used right now!';
@@ -409,23 +401,26 @@ export class BattleController {
         });
 
         if (this._enemyDown(enemy)) return;
+        // Tyson's amulet cost (applyAmuletStrife) can knock him out on his own action.
+        if (player.hp <= 0 && this._allyDown(player)) return;
 
         this._beatThen(() => this._nextInTurn());
     }
 
     // Isabela drinks a potion from the potion menu (battleUIPotions.js). The combat side decides whether the drink
     // works (drinkPotion); only then is the potion spent, and the turn goes on to the enemy like a status move.
-    usePotion(potionId) {
+    // targetId: the ally the potion goes to (a squad's target step); null means the drinker herself.
+    usePotion(potionId, targetId = null) {
         const player = this.combatSystem.player;
         const enemy = this.combatSystem.enemy;
         // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
         if (!player || !enemy) return;
 
-        const lockedCast = this._crescendoLockIndex(player);
-        if (lockedCast >= 0) { this.useFraymotif(lockedCast); return; }
+        const giveTo = targetId ? this.combatSystem.allies.find(a => a.id === targetId && a.hp > 0) : player;
+        if (!giveTo) { this.battleUI.showPotionUI('That ally is down!'); return; }
 
         // Checked before the turn is committed (a faster enemy would otherwise act first and the drink could then fail).
-        const blocked = this.battleUI.potionBlockReason(potionId);
+        const blocked = this.battleUI.potionBlockReason(potionId, giveTo);
         if (blocked || this.gameState.usablePotion(potionId) <= 0) {
             this.battleUI.showPotionUI(blocked || 'No potion left!');
             return;
@@ -440,7 +435,8 @@ export class BattleController {
         this._commitTurn({ type: 'potion' }, () => setTimeout(() => {
             // The acting pair is read when the action plays: in a squad battle the turn order has swapped it by then.
             const player = this.combatSystem.player, enemy = this.combatSystem.enemy;
-            const result = this.combatSystem.drinkPotion(potionId);
+            const receiver = targetId ? (this.combatSystem.allies.find(a => a.id === targetId) || player) : player;
+            const result = this.combatSystem.drinkPotion(potionId, receiver);
             if (!result.success) {
                 this._playerActionFailed(result.messages[result.messages.length - 1] || 'That cannot be drunk right now!',
                     () => this.battleUI.showPotionUI(result.messages[result.messages.length - 1] || 'That cannot be drunk right now!'));
@@ -453,7 +449,7 @@ export class BattleController {
 
             // ALCHEMIZE's drinking animation, then the stat raise (or, for the heal, the HP filling) as before.
             this.battleUI.playStrifeAnimation('alchemize', { potion: POTIONS[potionId].accent }, () => {
-                this.battleUI.animations.playStatWaveEffect(player, result.statChanges, true, () => {
+                this.battleUI.animations.playStatWaveEffect(receiver, result.statChanges, receiver === player, () => {
                     this.battleUI.updateCombatData({
                         player: this.combatSystem.player,
                         enemy: this.combatSystem.enemy
@@ -475,6 +471,8 @@ export class BattleController {
 
     // A new player turn: plan the enemy's next move first (so the preview matches it), then open the strife menu.
     _beginPlayerTurn() {
+        // A new round: the fraymotif round snapshots, counters and hooks (battleCombatRoundHooks.js beginRound).
+        this.combatSystem.beginRound();
         if (this.combatSystem.isSquad) { this._beginSquadRound(); return; }
         const enemy = this.combatSystem.enemy;
         const player = this.combatSystem.player;
@@ -491,26 +489,19 @@ export class BattleController {
         this.battleUI.render();
     }
 
-    useFraymotif(abilityIndex) {
+    // picks (optional): the targets the player chose (battleControllerFraymotifTargets.js).
+    useFraymotif(abilityIndex, picks = null) {
         const player = this.combatSystem.player;
         const enemy = this.combatSystem.enemy;
         // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
         if (!player || !enemy) return;
 
         const fraymotifAbilities = window.getFraymotifAbilities(player.id);
-        // Locked into Discordant Crescendo: whatever was picked, this is the next (free) cast of it.
-        const lockedCast = this._crescendoLockIndex(player);
-        if (lockedCast >= 0) abilityIndex = lockedCast;
         const chosen = fraymotifAbilities[abilityIndex];
-        // A joint fraymotif's partners must still be in the strife and alive (checked before the turn is committed).
-        const missing = chosen ? missingPartners(chosen, this.combatSystem.allies) : [];
-        if (missing.length) {
-            this._returnToFraymotifMenu(`Needs ${partnerNames(missing)} in the strife!`);
-            return;
-        }
-        // The charge: the caster's own, plus a joint fraymotif's partners'.
-        if (chosen && lockedCast < 0 && pooledCharge(chosen, player.fraymotifCharge, this.combatSystem.allies) < chosen.cost) {
-            this._returnToFraymotifMenu('Not enough charge for that FRAYMOTIF!');
+        // Partners, charge and the usable(ctx) hook are checked before the turn is committed (a refusal returns to the menu).
+        const why = chosen ? this.combatSystem.fraymotifBlockReason(abilityIndex) : 'Fraymotif not found!';
+        if (why !== true) {
+            this._returnToFraymotifMenu(why);
             return;
         }
 
@@ -543,7 +534,7 @@ export class BattleController {
                 playerHp: player.hp, enemyHp: enemy.hp,
                 playerStages: { ...player.stages }, enemyStages: { ...enemy.stages }
             };
-            const result = this.combatSystem.executeFraymotif(abilityIndex);
+            const result = this.combatSystem.executeFraymotif(abilityIndex, picks);
 
             if (!result.success) {
                 this._playerActionFailed(result.message || 'That FRAYMOTIF cannot be used!',
@@ -771,4 +762,4 @@ export class BattleController {
     }
 }
 
-Object.assign(BattleController.prototype, turnFlowMethods, partyFlowMethods, bossFlowMethods);
+Object.assign(BattleController.prototype, turnFlowMethods, partyFlowMethods, bossFlowMethods, fraymotifTargetMethods);

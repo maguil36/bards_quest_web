@@ -9,6 +9,7 @@
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
 import { escapeHtml } from './battleUIShared.js';
+import { battlerName } from './battleNames.js';
 import { vialMarkup, setVial, paintVial } from './battleVial.js';
 import { chargeColor } from './fraymotifStyle.js';
 
@@ -28,6 +29,19 @@ export const partyMethods = {
   setSquadView(allies, enemies) {
     this.squadView = allies ? { allies, enemies } : null;
     this.targetMode = null;
+  },
+
+  // Lights the enemies in a blast's radius around `centre` (an enemy battler, or null to clear): 1 slot away is .sq-blast-1,
+  // 2 slots away is .sq-blast-2, the centre is .sq-blast-0 (Cosmic Canon). Cleared on every call first.
+  setBlastPreview(centre) {
+    if (!this.container) return;
+    const slots = this.container.querySelectorAll('.sq-slot[data-side="enemy"]');
+    const centreSlot = centre && this.squadView ? this.squadView.enemies.indexOf(centre) : -1;
+    slots.forEach((el) => {
+      el.classList.remove('sq-blast-0', 'sq-blast-1', 'sq-blast-2');
+      const d = centreSlot < 0 ? -1 : Math.abs(Number(el.dataset.slot) - centreSlot);
+      if (d >= 0 && d <= 2) el.classList.add(`sq-blast-${d}`);
+    });
   },
 
   // The acting pair changed (the next ally is commanded, an action of another combatant starts): the big stage and the
@@ -50,7 +64,7 @@ export const partyMethods = {
   // The marker is shown while a menu or the target step is open, not while a turn plays out.
   squadMarks() {
     const phase = this.currentPhase;
-    return { ally: ['selecting', 'target', 'potion', 'alternate'].includes(phase), enemy: phase === 'target' };
+    return { ally: ['selecting', 'target', 'potion', 'potionTarget', 'alternate'].includes(phase), enemy: phase === 'target' };
   },
 
   // The battlefield of a squad battle: everyone on the stage. Replaces renderBattleField's two-sprite field.
@@ -130,6 +144,7 @@ export const partyMethods = {
       }
       el.classList.toggle('sq-down', b.hp <= 0);
       el.style.setProperty('--sq-mark', markColor(b, kind));
+      if (kind === 'enemy') this.syncTargetLabel(el, live);
       const panel = el.querySelector('.sq-panel');
       const badges = panel.querySelector('.battler-badges');
       const html = this.renderBattlerBadges(b, actor ? side : 'mini');
@@ -137,6 +152,22 @@ export const partyMethods = {
       else if (badges) badges.remove();
       else if (html) panel.insertAdjacentHTML('beforeend', html);
     });
+  },
+
+  // Austine's amulet: the ally an enemy has locked on for this round, shown as "→ Name" under the enemy (CSS .sq-target-label).
+  syncTargetLabel(el, enemy) {
+    const unit = el.querySelector('.sq-unit');
+    if (!unit) return;
+    const target = enemy.lockedTarget && enemy.lockedTarget.hp > 0 && enemy.hp > 0 ? enemy.lockedTarget : null;
+    let label = unit.querySelector('.sq-target-label');
+    if (!target) { if (label) label.remove(); return; }
+    if (!label) {
+      label = document.createElement('div');
+      label.className = 'sq-target-label';
+      unit.appendChild(label);
+    }
+    const text = `\u2192 ${battlerName(target)}`;
+    if (label.textContent !== text) label.textContent = text;
   },
 
   // ---- The target step ----

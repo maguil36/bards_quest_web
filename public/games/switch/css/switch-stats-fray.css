@@ -18,7 +18,7 @@
   transition: none;
 }
 
-/* Dark panel over the background, gold frame (battle .fraymotif-panel), fills the whole area. */
+/* Dark panel over the background, frame in the caster's colour (battle .fraymotif-panel), fills the whole area. */
 #characterStatsModal .stats-area-fraymotifs .fraymotif-panel {
   position: relative;
   left: auto;
@@ -33,7 +33,7 @@
   flex-direction: column;
   gap: 8px;
   background: rgba(0, 0, 0, 0.85);
-  border: 3px solid #ffd700;
+  border: 3px solid var(--fm-panel, transparent);
   transition: none;
 }
 

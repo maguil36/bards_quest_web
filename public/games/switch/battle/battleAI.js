@@ -101,7 +101,7 @@ const DEFENSIVE_OPTION_IDS = ['abjure', 'avenge', 'avoid', 'apparate', 'abscond'
 // Options that lower the enemy's attack stats (stat keys as used by the combat engine).
 const ENEMY_ATTACK_DOWN_OPTIONS = { accost: ['attack'], apologize: ['attack', 'specialAttack'] };
 // Damage ranking: rough power times hit count. ANTHEM ranks top, but only with a full fraymotif charge.
-const DAMAGE_RANK = { annihilate: 2, assault: 1.5, assail: 1.75, aggrieve: 1, adjudge: 1, anthem: 3 };
+const DAMAGE_RANK = { annihilate: 2, assault: 1.5, assail: 1.75, aggrieve: 1, ambush: 1.2, anthem: 3 };
 const FRAYMOTIF_CHARGE_FULL = 1000;
 // Options that raise the player's own stats (stat keys as used by the combat engine; 'crit' is critStage).
 const SELF_BUFF_OPTIONS = { aggress: 'attack', accuse: 'specialAttack', analyze: 'crit' };

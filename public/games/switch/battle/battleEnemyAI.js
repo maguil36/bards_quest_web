@@ -14,45 +14,47 @@ function bossFight(group) {
   return !!group && group.enemies.some(e => isBoss(e.id) && e.hp > 0);
 }
 
-// Boss fights: the Derse Guards take turns shielding the boss, one guard a round (the rotation counts squad rounds, group.round).
-// A lone guard alternates: Shield on odd rounds, Baton on even ones. The Shield lasts that round (battleCombatEnemyItems.js).
-function guardTakesShield(enemy, group) {
-  const guards = group.enemies.filter(e => e.id === 'derseGuard' && e.hp > 0);
-  const round = group.round || 0;
-  if (guards.length <= 1) return round % 2 === 1;
-  return guards[round % guards.length] === enemy;
+// Boss fights: the guard on duty raises its Shield every round (deterministic; battleBossDD.js assignGuardDuty sets group.dutyGuard).
+// With two or more guards the duty passes each round, so they alternate. With one guard it alternates Shield and Baton by round
+// (Shield on odd squad rounds). The Shield lasts its round only (turnsLeft 1 in a boss fight, battleCombatEnemyItems.js).
+export function guardTakesShield(enemy, group) {
+  if (group.dutyGuard !== enemy || enemy.hp <= 0) return false;
+  const living = group.enemies.filter(e => e.id === 'derseGuard' && e.hp > 0).length;
+  if (living <= 1) return (group.round || 0) % 2 === 1;
+  return true;
 }
 
-// Derse Guard: Shield for an ally that is hurt (below 60%), or 30% on the first round; alone, Shield below 40% HP.
-// Never two Shields in a row (lastItem). Otherwise Baton. In a boss fight the rotation rules instead (guardTakesShield).
+// Derse Guard: Riot Act (a Shield) for an ally that is hurt (below 60%), or 30% on the first round; alone, Riot Act below 40% HP.
+// Never two Riot Acts in a row (lastItem). Otherwise Beat Stick. In a boss fight the rotation rules instead (guardTakesShield).
 function guardRule(enemy, target, party, mates, group) {
-  if (bossFight(group)) return guardTakesShield(enemy, group) ? 'shield' : 'baton';
-  if (enemy.statusEffects.shield || enemy.lastItem === 'shield') return 'baton';
+  if (bossFight(group)) return guardTakesShield(enemy, group) ? 'riotAct' : 'beatStick';
+  if (enemy.statusEffects.shield || enemy.lastItem === 'riotAct') return 'beatStick';
   if (mates.length > 0) {
-    if (mates.some(m => frac(m) < 0.6)) return 'shield';
-    if (!enemy.itemTotal && Math.random() < 0.3) return 'shield';
-    return 'baton';
+    if (mates.some(m => frac(m) < 0.6)) return 'riotAct';
+    if (!enemy.itemTotal && Math.random() < 0.3) return 'riotAct';
+    return 'beatStick';
   }
-  return frac(enemy) < 0.4 ? 'shield' : 'baton';
+  return frac(enemy) < 0.4 ? 'riotAct' : 'beatStick';
 }
 
-// Derse Agent: Flashlight on the first action if the target's accuracy is not lowered; a Scope is always followed by the
-// Pistol; Knife when the target is below 35% HP; otherwise Pistol, with a Scope now and then.
+// Derse Agent: Light Interrogation on the first action if the target's accuracy is not lowered; Letter of the Law when the
+// target is below 35% HP; otherwise Piece of Mind, with a Scope Creep now and then.
 function agentRule(enemy, target) {
-  if (!enemy.itemTotal && (target.stages.accuracy || 0) >= 0) return 'flashlight';
-  if (enemy.statusEffects.aim) return 'pistol';
-  if (frac(target) < 0.35) return 'knife';
-  return Math.random() * 3.6 < 3 ? 'pistol' : 'scope';
+  if (!enemy.itemTotal && (target.stages.accuracy || 0) >= 0) return 'lightInterrogation';
+  if (frac(target) < 0.35) return 'letterOfTheLaw';
+  return Math.random() * 3.6 < 3 ? 'pieceOfMind' : 'scopeCreep';
 }
 
-// Derse High Agent: Poison Gas once early, while nobody is poisoned; Smoke Grenade below 50% HP while no smoke is up;
-// Bastard Sword against a healthy target (above 60%); otherwise the Tommy Gun.
+// Derse High Agent: Gaslighter once early, while nobody is confused; Case Closed against a blocking target (ABJURE or AVENGE);
+// Smoke and Mirrors below 50% HP while no smoke is up; Sword of Damocles against a healthy target (above 60%); otherwise the
+// Chicago Typewriter.
 function archagentRule(enemy, target, party) {
   const used = (enemy.itemUses || {});
-  if (!used.poisonGas && (enemy.itemTotal || 0) < 3 && !party.some(p => p.statusEffects.poison)) return 'poisonGas';
-  if (frac(enemy) < 0.5 && !party.some(p => p.statusEffects.smoke)) return 'smokeGrenade';
-  if (frac(target) > 0.6) return 'bastardSword';
-  return 'tommyGun';
+  if (!used.gaslighter && (enemy.itemTotal || 0) < 3 && !party.some(p => p.statusEffects.confusion)) return 'gaslighter';
+  if (target.statusEffects.abjure || target.statusEffects.avenge) return 'caseClosed';
+  if (frac(enemy) < 0.5 && !party.some(p => p.statusEffects.smoke)) return 'smokeAndMirrors';
+  if (frac(target) > 0.6) return 'swordOfDamocles';
+  return 'chicagoTypewriter';
 }
 
 const RULES = { derseGuard: guardRule, derseAgent: agentRule, derseArchagent: archagentRule };
@@ -77,7 +79,8 @@ export function pickKitMoveIndex(enemy, target, group = null) {
   const party = group ? group.allies.filter(a => a.hp > 0) : (target && target.hp > 0 ? [target] : []);
   const mates = group ? group.enemies.filter(e => e !== enemy && e.hp > 0) : [];
   // The Gray Ladies' round (battleControllerBoss.js): every minion uses its first physical damage item if it has one.
-  if (group && group.ladyRound) {
+  // A guard on duty raises its Shield even in a Gray Ladies round (guardTakesShield), so the rotation holds every round.
+  if (group && group.ladyRound && !(enemy.id === 'derseGuard' && guardTakesShield(enemy, group))) {
     const physical = enemy.moves.findIndex(m => m.itemId && m.type === 'physical' && m.power > 0);
     if (physical >= 0) return physical;
   }

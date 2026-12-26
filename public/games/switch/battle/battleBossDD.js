@@ -1,28 +1,20 @@
 // battleBossDD.js: Draconian Dignitary's squad tactics (docs/game-switch-battle-enemies.md, "Draconian Dignitary"). Reinforcements
-// (every other round, into a free slot), The Gray Ladies (ATK +1 and physical minions), the Ten-Four Radio (SP.ATK +1 and the called
-// target), the mark (phases 2 and 3), the Cuestick sweep and the Mounted Machine Gun's strikes. Methods are mixed into
-// PokemonCombatSystem.prototype by battleCombat.js; `this` is the combat system. The round-start work (marks, the called target,
-// reinforcements) is in battleControllerBoss.js (_bossRoundSetup).
+// (phase 1 every round, phases 2 and 3 every other round, and a fill at the start of phase 3), the Gray Ladies (ATK +1 and the
+// coordinated focus, flinching it), the Ten-Four Radio (SP.ATK +1, a summoned minion and the coordinated focus), the phase 2 focus
+// (the weakest member, every turn), the Cuestick (one target, ignoring its defensive stages), the Dual Wield Assault Rifle (two
+// targets) and the Mounted Machine Gun's strikes. Methods are mixed into PokemonCombatSystem.prototype by battleCombat.js; `this` is
+// the combat system. The decisions (which item, which focus, who attacks whom) are in battleBossDDBrain.js; the round start is in
+// battleControllerBoss.js (_bossRoundSetup).
 
 import { battlerName, enemyDisplayName } from './battleNames.js';
 import { getCombatantData } from './battleCombatData.js';
+import { playArrival, playMarked, fxElsOf } from './battleEnemyFx.js';
 import { MAX_SIDE, SQUAD_HP_SCALE, nameDuplicates } from './battleSquad.js';
 
-const BUFF_CAP = 3;          // The Gray Ladies and the Radio: +1 per use, at most +3 from each source per battler
+const BUFF_CAP = 3;               // The Gray Ladies and the Radio: +1 per use, at most +3 from each source per battler
 export const REINFORCE_EVERY = 2; // phases 2 and 3: a reinforcement on every second squad round (2, 4, 6...). Phase 1: every round.
-export const MARKED_SCALE = 1.2;  // every enemy's hit on the marked party member (the mark, phase 2)
-const LOW_POWER = 60;             // phase 3 weapons of this power or less get the phase's lowPowerBoost (Pistol, Assault, Machine Gun)
-
-// The mark's score, one weight per term. The higher the score, the more likely the member is to fall, so the Dignitary marks it.
-// Edit these to change who he picks. Ties go to the first in party order.
-export const MARK_WEIGHTS = {
-  lowHp: 10,      // x (1 - HP fraction): the lower the HP, the higher the score
-  lowDefense: 1,  // per stage that DEF and SP.DEF are below 0 (both added): a weakened member is a better target
-  threat: 1,      // per stage that ATK and SP.ATK are above 0 (both added): a hard hitter is worth marking
-  blocking: -8    // this round's action is a block (ABJURE, APPARATE, AVENGE): it will not take the hit, so pick someone else
-};
-// The block actions the mark looks for (battleControllerBoss.js fills roundActions before the mark is scored).
-const BLOCK_ACTIONS = ['abjure', 'apparate', 'avenge'];
+export const MARKED_SCALE = 1.2;  // every enemy's hit on the focused party member (the phase 2 focus, the coordinated focus)
+export const DD_PHASE3_SCALE = 1.5; // phase 3: every one of the Dignitary's own attacks (flags.damageBoost, battleBossJack.js)
 
 // The reinforcement's type roll: 60% Derse Guard, 30% Derse Agent, 10% Derse High Agent.
 function reinforcementType() {
@@ -33,6 +25,10 @@ function reinforcementType() {
 }
 
 const frac = (b) => (b && b.maxHp ? b.hp / b.maxHp : 1);
+
+// The Dignitary's fight avoids Isabela (ABJURE) and Alexis (AVENGE) unless the block was used last round (lastActions): that round
+// she is a valid target, and may be preferred. If they are the only living party members, they are targeted normally.
+const AVOID_UNLESS = { isabela: 'abjure', alexis: 'avenge' };
 
 export const ddMethods = {
   // The living Draconian Dignitary (a boss in the enemy list), or null.
@@ -47,33 +43,68 @@ export const ddMethods = {
     return best;
   },
 
-  // The mark's score for one living member (MARK_WEIGHTS). The member's chosen action this round is known before the enemies act.
-  markScore(ally) {
-    const stage = ally.stages || {};
-    const lowDefense = Math.max(0, -(stage.defense || 0)) + Math.max(0, -(stage.specialDefense || 0));
-    const threat = Math.max(0, stage.attack || 0) + Math.max(0, stage.specialAttack || 0);
-    const action = this.roundActions ? this.roundActions.get(ally) : undefined;
-    let score = MARK_WEIGHTS.lowHp * (1 - frac(ally)) + MARK_WEIGHTS.lowDefense * lowDefense + MARK_WEIGHTS.threat * threat;
-    if (BLOCK_ACTIONS.includes(action)) score += MARK_WEIGHTS.blocking;
-    return score;
+  // Sets the round's focus: the member every enemy's damage hits this round (x MARKED_SCALE, battleBossJack.js). Only the phase 2
+  // focus is a persistent mark (persistent: the MARKED chip, `marked`, and the "marks X!" line). The Gray Ladies and the Radio
+  // focus for their round only: no chip, no line.
+  setFocus(focus, persistent = false) {
+    this.focus = focus || null;
+    for (const a of this.allies) a.marked = persistent && a === focus;
+    if (persistent && focus && focus !== this.lastMark) {
+      this.noteRound(`Draconian Dignitary marks ${battlerName(focus)}!`);
+      try { playMarked(fxElsOf(this, focus)[0]); } catch (err) { /* an effect never breaks the battle */ }
+    }
+    this.lastMark = persistent && focus ? focus : null;
   },
 
-  // The mark (phase 2 only: flags.mark): re-scored at the start of each round, the living member with the highest markScore.
-  // Called at the start of each round; a change logs its line for the round.
-  refreshMarks() {
-    const dd = this.ddBoss();
-    this.markActive = !!(dd && this.bossPhaseDef(dd).flags.mark);
-    let mark = null;
-    if (this.markActive) {
-      let best = -Infinity;
-      for (const a of this.livingAllies()) {
-        const s = this.markScore(a);
-        if (s > best) { best = s; mark = a; }
-      }
+  // Whether the Dignitary's side avoids this member (AVOID_UNLESS): a boss fight, the block not used last round, and another living
+  // member the side does not avoid. A member the side avoids is still a target when nobody else is left.
+  avoidsAlly(a) {
+    const need = AVOID_UNLESS[a.id];
+    if (!need || !this.isSquad || !this.ddBoss()) return false;
+    if (this.lastActions && this.lastActions.get(a) === need) return false;
+    const basic = (o) => !!AVOID_UNLESS[o.id] && !(this.lastActions && this.lastActions.get(o) === AVOID_UNLESS[o.id]);
+    return this.livingAllies().some(o => o !== a && !basic(o));
+  },
+
+  // The members the Dignitary's side picks from this round (every enemy's target, the focus, the brain's KO options).
+  enemyTargetPool() {
+    const all = this.livingAllies();
+    const pool = all.filter(a => !this.avoidsAlly(a));
+    return pool.length ? pool : all;
+  },
+
+  // The guard on duty this round (boss fights): exactly one guard raises its Riot Act (a Shield) each round. The duty passes to the next living
+  // guard in slot order every round. A guard that is flinched keeps the duty for the next round. If the duty guard has died, the
+  // next living guard takes it the same round. With one guard left it alternates Riot Act and Beat Stick (guardTakesShield).
+  assignGuardDuty() {
+    const prev = this.dutyGuard || null;
+    const bossFight = this.isSquad && this.enemies.some(e => this.isBossBattler(e) && e.hp > 0);
+    if (!bossFight) { this.dutyGuard = null; return; }
+    if (prev && prev.hp > 0 && prev.flinched && this.enemies.includes(prev)) return;
+    const n = this.enemies.length;
+    const slot = prev ? this.enemies.indexOf(prev) : -1;
+    let next = null;
+    for (let k = 1; k <= n && !next; k++) {
+      const e = this.enemies[(slot + k + n) % n];
+      if (e && e.id === 'derseGuard' && e.hp > 0) next = e;
     }
-    for (const a of this.allies) a.marked = a === mark;
-    if (mark && mark !== this.lastMark) this.noteRound(`Draconian Dignitary marks ${battlerName(mark)}!`);
-    this.lastMark = mark;
+    this.dutyGuard = next;
+  },
+
+  // Arrivals (a reinforcement on its schedule, or a Radio summon) are queued and come in at the end of the round, after every
+  // action and end-of-turn effect (flushArrivals). Nothing appears mid-round.
+  queueArrival() {
+    this.arrivalsQueued = (this.arrivalsQueued || 0) + 1;
+  },
+
+  // The end of a squad round: the phase 3 fill (when DD is alone at the start of phase 3), then the queued arrivals.
+  flushArrivals() {
+    const dd = this.ddBoss();
+    if (!dd) { this.arrivalsQueued = 0; return; }
+    this.fillSlotsIfEmpty(dd);
+    const n = this.arrivalsQueued || 0;
+    this.arrivalsQueued = 0;
+    for (let i = 0; i < n; i++) this.reinforce(dd);
   },
 
   // A line for the start of the round (the battle log shows it with the first action).
@@ -83,9 +114,9 @@ export const ddMethods = {
   },
 
   // A new enemy (reinforcementType) takes the first fainted slot (or a new one) at the squad's HP scale for four enemies.
-  // Skipped when the four slots are full. Runs in every phase (battleControllerBoss.js _bossRoundSetup).
+  // Skipped when the four slots are full. Runs in every phase (battleControllerBoss.js _bossRoundSetup) and from the Radio.
   reinforce(dd) {
-    if (this.livingEnemies().length >= MAX_SIDE) return;
+    if (this.livingEnemies().length >= MAX_SIDE) return false;
     const type = reinforcementType();
     const base = getCombatantData(type);
     const maxHealth = Math.round(base.maxHealth * SQUAD_HP_SCALE[MAX_SIDE]);
@@ -99,6 +130,8 @@ export const ddMethods = {
     nameDuplicates(this.enemies);
     this.noteRound(`Reinforcements arrive: a ${enemyDisplayName(type)}!`);
     if (this.onRosterChange) this.onRosterChange();
+    try { playArrival(fxElsOf(this, foe)[0]); } catch (err) { /* an effect never breaks the battle */ }
+    return true;
   },
 
   // Phase 1: a reinforcement every round. Phases 2 and 3: every REINFORCE_EVERY-th round.
@@ -109,11 +142,12 @@ export const ddMethods = {
     return this.squadRound > 0 && this.squadRound % REINFORCE_EVERY === 0;
   },
 
-  // Phase 3 weapons of power 60 or less (the Pistol, the Assault Rifle per hit, the Machine Gun per hit) get the phase's
-  // lowPowerBoost. Other items (the Cuestick's 70, the Sniper's charged 120) keep their damage.
-  ddPowerScale(attacker, move) {
-    const boost = this.bossPhaseDef(attacker).flags.lowPowerBoost || 0;
-    return boost && move.power > 0 && move.power <= LOW_POWER ? boost : 1;
+  // Phase 3 start (once; bossAdvance sets dd.fillSlots): every empty slot is refilled, at the round's end (flushArrivals). If any
+  // minion is gone, reinforcements spawn until all four slots are full; with no free slot nothing spawns.
+  fillSlotsIfEmpty(dd) {
+    if (!dd || !dd.fillSlots) return;
+    dd.fillSlots = false;
+    while (this.livingEnemies().length < MAX_SIDE && this.reinforce(dd)) { /* each call adds one */ }
   },
 
   // One buff of a stat for the Dignitary and every living minion, at most BUFF_CAP from this source each (lady or radio).
@@ -129,37 +163,34 @@ export const ddMethods = {
     }
   },
 
-  // The Gray Ladies: ATK +1 for the Dignitary and every living minion (at most +3 each from this source). This round the minions
-  // use their physical damage items (battleEnemyAI.js, group.ladyRound); the flag is set in _bossRoundSetup.
+  // The Gray Ladies: ATK +1 for the Dignitary and every living minion (at most +3 each from this source). The minions use their
+  // physical damage items this round (battleEnemyAI.js, group.ladyRound) and go for the coordinated focus (battleBossDDBrain.js).
+  // The focus flinches if it has not acted yet (flinchFocus, battleControllerParty.js _squadNext).
   ladiesBuff(dd, results) {
     this._squadBuff('ladyBuffs', 'attack', results);
   },
 
-  // The Ten-Four Radio: SP.ATK +1 for the Dignitary and every minion (at most +3 each from this source). The called target
-  // (this.calledTarget, set at the round start) is the one every single-target damage item hits this round.
+  // The Ten-Four Radio: a minion summoned into a free slot (reinforce, 60/30/10), then SP.ATK +1 for the Dignitary and every
+  // minion (at most +3 each from this source). The minions go for the coordinated focus (battleBossDDBrain.js).
   radioBuff(dd, results) {
+    this.queueArrival();
     this._squadBuff('radioBuffs', 'specialAttack', results);
-    const called = this.calledTarget;
-    if (called && called.hp > 0) results.messages.push(`${battlerName(dd)} calls the shots: ${battlerName(called)}!`);
   },
 
-  // The target an enemy's single-target damage move is forced onto this round: the mark (phases 2 and 3), or the called member
-  // (the Radio, phase 1). null keeps the enemy's own pick. Sweeps and status items keep their logic.
+  // The Cuestick's target: the Dignitary's single-target hit (battleBossDDBrain.js handles the plan; this is the move's own check).
+  // Returns the planned target of an enemy's damage move this round, or null to keep the enemy's own pick. Sweeps and status
+  // items keep their logic. Every enemy's damage goes to the planned target while a plan is set (phase 2 and coordinated rounds).
   forcedTargetFor(enemy, move) {
     if (!this.isSquad || !move || !(move.power > 0) || move.sweep) return null;
-    if (this.markActive) {
-      const marked = this.livingAllies().find(a => a.marked);
-      if (marked) return marked;
-    }
-    if (this.calledTarget && this.calledTarget.hp > 0 && enemy.id !== 'dd') return this.calledTarget;
-    return null;
+    const planned = this.coordPlan && this.coordPlan.get(enemy);
+    return planned && planned.hp > 0 ? planned : null;
   },
 
-  // The Cuestick: one hit on every living party member (its power, the usual damage formula each).
+  // The Cuestick's sweep (the Dignitary's sweeps: none; Courtyard Droll's TNT in CD's battleBossData.js still sweeps).
   bossSweep(attacker, move, results) {
     let total = 0;
     for (const ally of this.livingAllies()) {
-      const dmg = Math.max(0, Math.round(this.calculateDamage(attacker, ally, move, false) * this.bossDamageScale(attacker, ally, move, null)));
+      const dmg = this.bloodborneBlock(ally, Math.max(0, Math.round(this.calculateDamage(attacker, ally, move, false) * this.bossDamageScale(attacker, ally, move, null))), results);
       ally.hp = Math.max(0, ally.hp - dmg);
       total += dmg;
       results.messages.push(`Hits ${battlerName(ally)} for ${dmg}!`);
@@ -167,8 +198,34 @@ export const ddMethods = {
     results.damage = total;
   },
 
-  // The Mounted Machine Gun: 5 to 15 hits of power 50 in one turn, each with its own 80% accuracy (move.accuracy), each hit at a
-  // random living party member.
+  // The Dual Wield Assault Rifle: two different living party members (one if only one is left), 2 to 5 hits on each, each hit
+  // with its own accuracy (move.accuracy).
+  bossDualWield(attacker, move, results) {
+    const { min, max } = move.effect;
+    const pool = this.livingAllies();
+    const picks = [];
+    while (pool.length && picks.length < 2) {
+      picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    }
+    let total = 0;
+    for (const target of picks) {
+      const hits = min + Math.floor(Math.random() * (max - min + 1));
+      let landed = 0;
+      for (let i = 0; i < hits && target.hp > 0; i++) {
+        if (Math.random() * 100 >= (move.accuracy ?? 100)) continue;
+        const dmg = this.bloodborneBlock(target, Math.max(0, Math.round(this.calculateDamage(attacker, target, move, false) * this.bossDamageScale(attacker, target, move, null))), results);
+        target.hp = Math.max(0, target.hp - dmg);
+        landed += dmg;
+      }
+      total += landed;
+      results.messages.push(`Hits ${battlerName(target)} for ${landed}!`);
+    }
+    results.damage = total;
+    results.messages.push(`Fires on ${picks.length === 2 ? 'two' : 'one'} target${picks.length === 2 ? 's' : ''}!`);
+  },
+
+  // The Mounted Machine Gun: 5 to 15 hits in one turn, each with its own accuracy (move.accuracy), each hit at a random living
+  // party member. Every hit is its own roll (no coordinated focus in this turn).
   bossSpray(attacker, move, results) {
     const { min, max } = move.effect;
     const hits = min + Math.floor(Math.random() * (max - min + 1));
@@ -180,7 +237,7 @@ export const ddMethods = {
       const hitRoll = Math.random() * 100;
       if (hitRoll >= (move.accuracy ?? 100)) continue;
       const target = pool[Math.floor(Math.random() * pool.length)];
-      const dmg = Math.max(0, Math.round(this.calculateDamage(attacker, target, move, false) * this.bossDamageScale(attacker, target, move, null)));
+      const dmg = this.bloodborneBlock(target, Math.max(0, Math.round(this.calculateDamage(attacker, target, move, false) * this.bossDamageScale(attacker, target, move, null))), results);
       target.hp = Math.max(0, target.hp - dmg);
       total += dmg;
       landed.set(target, (landed.get(target) || 0) + dmg);

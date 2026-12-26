@@ -51,6 +51,7 @@ export class BattleAudio {
             this.hasStarted = false;
 
             this.audio.currentTime = loopStart;
+            this.audio.volume = this.isMuted ? 0 : this.volume;
 
             const playPromise = this.audio.play();
             if (playPromise && typeof playPromise.catch === 'function') {
@@ -162,9 +163,21 @@ export class BattleAudio {
     
     setVolume(volume) {
         this.volume = Math.max(0, Math.min(1, volume));
-        if (!this.isMuted) {
-            this.audio.volume = this.volume;
-        }
+        this.applyVolume();
+    }
+
+    // Follows the game's volume slider and mute (AudioManager.onVolumeChange, wired in game.js): the battle music
+    // and a playing victory jingle change right away.
+    syncVolume(volume, muted) {
+        this.volume = Math.max(0, Math.min(1, volume));
+        this.isMuted = !!muted;
+        this.applyVolume();
+    }
+
+    applyVolume() {
+        const v = this.isMuted ? 0 : this.volume;
+        this.audio.volume = v;
+        if (this.victoryJingle && !this.victoryJingle.paused) this.victoryJingle.volume = v;
     }
     
     toggleMute() {

@@ -6,6 +6,7 @@
 import { playBossPhaseCutIn } from './battleBossCutin.js';
 import { BOSS_DEFS } from './battleBossData.js';
 import { logColor } from './battleNames.js';
+import { planRound } from './battleBossDDBrain.js';
 
 export const bossFlowMethods = {
   // The boss's next action was picked in the old phase: pick it again from the new item list. Covers its turn in a 1 vs 1 fight
@@ -24,28 +25,32 @@ export const bossFlowMethods = {
     }
   },
 
-  // Start of a squad round, before the minions choose: the round count, a reinforcement on every second round (the Dignitary,
-  // any phase), the marks (phases 2 and 3), the Ladies' physical minions and the Radio's called member (phase 1), and the
-  // Dignitary's own move, picked here so the call holds for the minions this round.
+  // Start of a squad round, before the minions choose: the round count, the last round's and this round's chosen party actions
+  // (the focus rule reads them), the innate evasion, the phase 3 fill, a reinforcement when due, the Dignitary's own move (picked
+  // here so the call holds for the minions this round), and the round's plan (battleBossDDBrain.js planRound: the focus, the flinch,
+  // and each minion's target).
   _bossRoundSetup() {
     const cs = this.combatSystem;
     cs.roundNotes = [];
     cs.squadRound = (cs.squadRound || 0) + 1;
     cs.ladyRound = false;
-    cs.calledTarget = null;
-    // The round's chosen party actions are known before the enemies act: the mark reads them (battleBossDD.js markScore).
+    cs.lastActions = cs.roundActions || new Map();
     cs.roundActions = new Map();
     for (const [ally, cmd] of this.cmds) cs.roundActions.set(ally, cmd.action?.type);
-    cs.refreshMarks();
     this._syncBossBanner();
+    // The guard on duty is set for every boss fight (Hegemonic Brute's lone guard too), before anything else this round.
+    cs.assignGuardDuty();
     const dd = cs.ddBoss();
-    if (!dd) return;
+    if (!dd) { cs.setFocus(null); return; }
+    // The item AI (battleBossDDBrain.js) reads the combat system through the Dignitary (not enumerable, so saves ignore it).
+    Object.defineProperty(dd, 'combat', { value: cs, configurable: true, writable: true, enumerable: false });
     cs.applyInnateEvasion(dd);
-    if (cs.reinforcementDue()) cs.reinforce(dd);
+    // Arrivals are queued and come in at the round's end (battleBossDD.js flushArrivals); the guard on duty is set now.
+    if (cs.reinforcementDue()) cs.queueArrival();
     dd.roundMove = this.battleAI.selectEnemyMove(dd, cs.livingAllies()[0]);
     const effect = dd.moves[dd.roundMove].effect;
     if (effect?.type === 'ladies') cs.ladyRound = true;
-    if (effect?.type === 'radio') cs.calledTarget = cs.weakestAlly();
+    planRound(cs, dd);
   },
 
   // The round's notes (the marks) go in the log with its first action.

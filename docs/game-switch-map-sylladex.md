@@ -135,7 +135,7 @@ The jam rule (`isJammed`, `jamDeck` in `binary.js`; `jamCheck`, `jamCheckAll` in
 ### Fetchable, usable, given
 
 - `canFetch(char, item)`: the item is in a hand, or in an occupied slot whose gate output is 1.
-- `canUseItem(char, item)`: the item is in the character's hand (`deck.hand`), not in a slot. Only the Ability Amulet's power uses it (Austine's seal reading and Chloe's heal); a fetchable slot does not count.
+- `canUseItem(char, item)`: the item is in the character's hand (`deck.hand`), not in a slot. Only the Ability Amulet's power uses it (Austine's seal reading, Chloe's heal and Tyson's strife cost); a fetchable slot does not count.
 - Quest `give_item` steps and the amulet hand-over use `canFetch`. Giving from a fetchable slot fetches the card first (its bit becomes 0) and then gives it from the hand; giving from a hand just gives it.
 - Quest `item` steps that only ask whether a character holds an item still use `hasInInventory`.
 

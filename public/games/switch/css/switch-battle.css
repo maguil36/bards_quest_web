@@ -186,7 +186,7 @@
   flex-direction: column;
   gap: 6px;
   background: rgba(0, 0, 0, 0.85);
-  border: 3px solid #ffd700;
+  border: 3px solid var(--fm-panel, transparent);
   z-index: 10;
 }
 
@@ -309,6 +309,21 @@
   font: 9px/15px 'Press Start 2P', monospace;
   white-space: pre-line;
 }
+
+/* Fraymotif tooltip rows (battleUIBadges.js getFraymotifTooltipHtml): a labelled line each, labels in their own colour. */
+.battle-tooltip .fm-row { display: block; margin-bottom: 4px; white-space: normal; }
+.battle-tooltip .fm-label { font-weight: bold; }
+/* Who / Does / If / Reward: the caster's colour (--fm-label, set by displayTooltip from the button's data-fm-color). */
+.battle-tooltip :is(.fm-label-who, .fm-label-does, .fm-label-if, .fm-label-reward) { color: var(--fm-label, #ffffff); }
+.battle-tooltip .fm-label-blocked { color: #ff6b6b; }
+/* Highlighted amounts in the text: damage and power, stat raises and drops, healing, durations, statuses. */
+.battle-tooltip .fm-tok { font-weight: bold; }
+.battle-tooltip .fm-tok-dmg { color: #ff6a3d; }
+.battle-tooltip .fm-tok-up { color: #5aa9ff; }
+.battle-tooltip .fm-tok-down { color: #c48bff; }
+.battle-tooltip .fm-tok-heal { color: #5dff7a; }
+.battle-tooltip .fm-tok-turn { color: #9fe8ff; }
+.battle-tooltip .fm-tok-status { color: #ffd84a; }
 
 .continue-prompt {
   position: absolute;

@@ -258,13 +258,39 @@ export function createBattle(game, core) {
         try { return await fn(); } finally { ui.cooldownDuration = was; core.flags.god = god; }
     }
 
+    // The partners a cast brings into the fight. A joint fraymotif brings its named partners; a 'party' one brings up to three
+    // other playable characters (the caster is never its own partner; Victor has no module and is not in the party pool).
+    function partnersFor(charId, partners) {
+        if (partners === 'party') return PLAYABLE.filter((id) => id !== charId).slice(0, 3);
+        return partners || [];
+    }
+
+    // Picks the cast's targets through the real pick UI while the cast waits for them: the first enemy (the first living ally for
+    // 'ally'). For potionThenEnemy it clicks the first stat potion of the potion menu (not heal) first. Returns the stop function.
+    function startTargetPicks(targeting) {
+        const tick = setInterval(() => {
+            if (ui.potionPick) {
+                const potion = ui.container.querySelector('[data-potion-id]:not([data-potion-id="heal"]):not(.is-empty):not(.is-capped)');
+                if (potion) potion.click();
+                return;
+            }
+            const tm = ui.targetMode;
+            if (!tm || !tm.candidates.length) return;
+            const pick = targeting === 'ally'
+                ? tm.candidates.find((b) => !cs.enemies.includes(b))
+                : tm.candidates.find((b) => cs.enemies.includes(b));
+            ui.pickTarget(pick || tm.candidates[0]);
+        }, 40);
+        return () => clearInterval(tick);
+    }
+
     // Real menu path: ANTHEM button, then the fraymotif button. opts.shots: fractions of the animation to screenshot
     // (needs window.__dbgShot, which the CLI provides).
     function runFraymotif(charId, fraymotifId, opts = {}) {
         const index = getFraymotifAbilities(charId).findIndex((a) => a.id === fraymotifId);
         if (index < 0) throw new Error(`no fraymotif '${fraymotifId}' for ${charId}`);
-        // A joint fraymotif brings its partners into the fight (opts.battle.allies overrides).
-        const allies = getFraymotifAbilities(charId)[index].partners || [];
+        const def = getFraymotifAbilities(charId)[index];
+        const allies = partnersFor(charId, def.partners);
         return withFastUi(() => runTest(`fraymotif:${charId}:${fraymotifId}`, baseOpts({ character: charId, charge: 1000, allies, ...opts.battle }), async (rec) => {
             await clickWhenReady('[data-action="anthem"]');
             const open = await pollUntil(() => phase() === 'fraymotif' && ui.container.querySelector(`[data-fraymotif-index="${index}"]`), 3000);
@@ -285,6 +311,9 @@ export function createBattle(game, core) {
                 rec.animMs = Math.round(dur);
             };
             if (wantShots) { core.clock.install(); obs.observe(ui.fxLayer(), { childList: true, subtree: true }); }
+            // potionThenEnemy needs stock to drink from (the potion step ignores an empty menu).
+            if (def.targeting === 'potionThenEnemy') core.setPotions(2);
+            const stopPicks = startTargetPicks(def.targeting);
             open.value.click();
             // A squad battle (a joint fraymotif's partners came along): every other ally picks AGGRIEVE so the round runs.
             for (let i = 0; i < 6 && cs.isSquad && game.inCombat; i++) {
@@ -294,6 +323,7 @@ export function createBattle(game, core) {
                 await sleep(80);
             }
             await drive(rec, 60000);
+            stopPicks();
             if (shots) await shots;
             obs.disconnect();
             core.clock.resume();
@@ -311,7 +341,7 @@ export function createBattle(game, core) {
 
     // One strife option through its real button. APPARATE and ABSCOND end the battle; ANTHEM opens the fraymotif menu.
     // Every option but ANTHEM must play its own animation (battle/strifeAnims) when it is used.
-    // An option refused before the turn (ALTERNATE with one weapon, ADJUDGE with the companion exhausted, ...) plays nothing.
+    // An option refused before the turn (ALTERNATE with one weapon, ...) plays nothing.
     function expectStrifeAnim(rec, action) {
         if (action === 'anthem' || rec.refused || rec.strifeAnims.includes(action)) return rec;
         rec.problems.push(`no ${action} animation played (saw ${rec.strifeAnims.join(', ') || 'none'})`);
@@ -408,12 +438,12 @@ export function createBattle(game, core) {
         // A boss item runs in the phase that holds it (battler.moves is that phase's list); a charge takes two rounds.
         // The Dignitary fights with his minions (a squad: the Radio has a slot to fill); Jack Noir fights alone.
         const squadOpts = enemy === 'dd' ? { squad: ['derseGuard', 'derseAgent'] } : enemy === 'ss' ? { solo: true } : {};
-        // A boss starts with HP that leaves its phase unchanged (phase 1 full, later phases at 50%). Healing needs room to show.
+        // A boss starts with HP that leaves its phase unchanged (phase 1 full, phase 2 just under 66%, phase 3 at 30%; no damage clamp, so leave room before the next line). Healing needs room to show.
         const bossMax = CHARACTER_STATS[enemy] ? CHARACTER_STATS[enemy].maxHp : 0;
         // Phase 1 starts full: a player hit must not cross the 66% line before the forced move runs.
         // A heal needs room below the top (80% HP, still above 66%). A phase 3 strike run starts with the player at full HP, so Jack's first turns do not end the fight.
         const phase1Hp = eff.type === 'heal' ? 0.8 : 1;
-        const enemyHp = move.bossPhase ? Math.round(bossMax * (move.bossPhase === 1 ? phase1Hp : 0.5)) : Math.round(BIG_HP * 0.6);
+        const enemyHp = move.bossPhase ? Math.round(bossMax * (move.bossPhase === 1 ? phase1Hp : move.bossPhase === 2 ? 0.64 : 0.3)) : Math.round(BIG_HP * 0.6);
         const playerHpOpt = move.bossPhase === 3 ? { playerHp: CHARACTER_STATS[charId].maxHp } : {};
         const startOpts = baseOpts({ character: charId, enemy, enemyHp, seed: 3 + moveIndex, phase: move.bossPhase, ...squadOpts, ...playerHpOpt });
         return withFastUi(() => runTest(`enemy:${enemy}:${move.name}`, startOpts, async (rec) => {
@@ -425,7 +455,8 @@ export function createBattle(game, core) {
             try {
                 for (let r = 0; r < rounds; r++) {
                     // Phase 3 starts Jack at 33%: an AGGRIEVE crit would end the fight before his strikes, so the player does a non-damage action.
-                    await clickWhenReady(`[data-action="${move.bossPhase === 3 ? 'aggress' : 'aggrieve'}"]`);
+                    // Tyson's non-damage option is APOLOGIZE (his AGGRESS became ABJURE); the others use AGGRESS.
+                    await clickWhenReady(move.bossPhase === 3 ? '[data-action="aggress"], [data-action="apologize"]' : '[data-action="aggrieve"]');
                     // A squad asks for a target: the first living enemy.
                     await pollUntil(() => ui.targetMode, 2500);
                     if (ui.targetMode) ui.pickTarget(ui.targetMode.candidates[0]);
@@ -495,8 +526,8 @@ export function createBattle(game, core) {
             if (cs.bossPhasePending() === boss) rec.problems.push('phase 3 is due again');
             const ids = boss.moves.map(m => m.itemId);
             if (!ids.includes('golf') || ids.includes('timeBomb')) rec.problems.push(`phase 3 loadout not in place: ${ids.join(',')}`);
-            // The battle goes on from here: the player's AGGRESS, then the rest of the fight (drive) so the record closes.
-            await clickWhenReady('[data-action="aggress"]');
+            // The battle goes on from here: Tyson's APOLOGIZE (a non-damage action), then the rest of the fight (drive) so the record closes.
+            await clickWhenReady('[data-action="apologize"]');
             await drive(rec, 60000);
             return { driven: true };
         }));

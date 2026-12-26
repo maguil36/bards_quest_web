@@ -4,7 +4,8 @@ import { battlerName } from './battleNames.js';
 //
 // A block is up for the turn it is used (handleEndOfTurn takes it down). Priority 3 (battleTurnOrder.js) puts it before the
 // enemy's attack.
-//   ABJURE: every attack on the user this turn is blocked completely (in a squad battle, each enemy's).
+//   ABJURE: every attack on the user this turn deals only 1 - ABJURE_REDUCTION (25%) of its damage (in a squad battle, each enemy's). It does
+//           not stop an attack; Case Closed breaks it.
 //   AVENGE: up to AVENGE_BLOCK_MAX damage of the enemy's attack is absorbed; if the user is faster than the enemy, it
 //           then counters with a 0.5x weapon-power attack (AVENGE_COUNTER_MULTIPLIER).
 //           With a ball and chain (ability 'windUp') AVENGE is a plain guard: it always blocks its 50 (the consecutive-use
@@ -12,6 +13,7 @@ import { battlerName } from './battleNames.js';
 // Consecutive use (any block move, tracked in this.blockStreak): the 1st use works, the 2nd fails 75% of the time, the 3rd
 // and later always fail. Using any other action resets the count (resetBlockStreak).
 
+export const ABJURE_REDUCTION = 0.75; // the blocker takes only 25% of each hit
 export const AVENGE_BLOCK_MAX = 50;
 export const AVENGE_COUNTER_MULTIPLIER = 0.5;
 export const BLOCK_SECOND_USE_FAIL_CHANCE = 0.75;
@@ -39,8 +41,8 @@ export const blockMethods = {
       return results;
     }
 
-    this.player.statusEffects.abjure = true;
-    results.messages.push(`${battlerName(this.player)} is preparing to block every attack this turn!`);
+    this.player.statusEffects.abjure = { reduction: ABJURE_REDUCTION };
+    results.messages.push(`${battlerName(this.player)} is preparing to block this turn! Incoming attacks deal only ${Math.round((1 - ABJURE_REDUCTION) * 100)}% damage.`);
     return results;
   },
 
@@ -75,7 +77,17 @@ export const blockMethods = {
 
   // Called by handleDamageMove for each hit on `defender`. Returns the damage that still goes through (AVENGE absorbs up to
   // what is left of its 50); the lines are added to results.messages and results.blocked counts what was absorbed.
+  // Bloodborne Ballad's shield (fraymotifs/isabela.js): while the flag is up, an enemy's hit on the battler does 0 damage.
+  // Every enemy hit on a party battler goes through this (absorbWithAvenge, the boss sweep / spray / dual wield, bombs, Jack's
+  // stance), so a shielded hit logs once and KO checks see 0. The flag is cleared at round end.
+  bloodborneBlock(defender, damage, results) {
+    if (damage <= 0 || !(defender && defender.statusEffects && defender.statusEffects.bloodborneShield)) return damage;
+    if (results && results.messages) results.messages.push(`${battlerName(defender)} is shielded by Isabela's blood!`);
+    return 0;
+  },
+
   absorbWithAvenge(defender, damage, results) {
+    damage = this.bloodborneBlock(defender, damage, results);
     const block = defender.statusEffects && defender.statusEffects.avenge;
     if (!block || damage <= 0 || block.remaining <= 0) return damage;
     const absorbed = Math.min(block.remaining, damage);

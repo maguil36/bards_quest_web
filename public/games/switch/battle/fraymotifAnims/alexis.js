@@ -386,21 +386,10 @@ const ritardando = {
 };
 
 // ---------------------------------------------------------------------------------------------
-// Discordant Crescendo: a hairpin widens across the field and a 3-pip meter tracks the lock-in; each turn plays its stage.
+// Discordant Crescendo: a hairpin widens across the field; each turn plays its stage.
 // ---------------------------------------------------------------------------------------------
 const DC_HIT = [1300, 1580, 2020], DC_END = [2070, 2420, 2970];
 const DC_HALF = [8, 22, 80], DC_BUILD = [280, 280, 360];
-
-function pip(g, x, y, on, flare, a) {
-  g.rect(x - 1, y - 1, 11, 11, R.void, 0.9 * a);
-  g.rect(x, y, 9, 9, on ? R.mid : R.dark, a);
-  if (on) { g.rect(x + 1, y + 1, 7, 7, R.hi, a); g.rect(x + 2, y + 2, 3, 3, PAL.white, a); }
-  if (flare > 0) { g.rect(x - 2, y - 2, 13, 13, PAL.white, 0.9 * flare * a); g.star(x + 4, y + 4, 3, PAL.white, flare * a); }
-}
-function lockIcon(g, x, y, a) {
-  g.rect(x + 1, y, 5, 1, R.pale, a); g.rect(x + 1, y + 1, 1, 3, R.pale, a); g.rect(x + 5, y + 1, 1, 3, R.pale, a);
-  g.rect(x - 1, y + 4, 9, 6, R.hi, a); g.rect(x - 1, y + 4, 9, 1, PAL.white, a); g.px(x + 3, y + 6, R.void, a, 2);
-}
 
 const crescendo = {
   get duration() { return DC_END[this._st]; },
@@ -428,14 +417,6 @@ const crescendo = {
     const build = ease.out(prog(t, 500, 500 + DC_BUILD[st] + 520));
     const glitch = Math.floor(t / (st === 1 ? 70 : 45));
     const jr = rng(glitch * 7 + 1);
-    // The 3-pip meter above her head, with the lock; this turn's pip flares as it fills.
-    const mx = p.x - 17, my = p.top - 14;
-    lockIcon(g, mx - 14, my + 1, fade);
-    for (let i = 0; i < 3; i++) {
-      const on = i < st || (i === st && t > 600);
-      const flare = i === st ? clamp(1 - Math.abs(t - 680) / 160) : 0;
-      pip(g, mx + i * 13, my, on, flare, fade);
-    }
     // The hairpin: two lines opening from her to the enemy, widest where it meets the target. Stage 1 jitters and splits colour; stage 2 grows past the screen.
     const half = lerp(1.5, DC_HALF[st], build);
     const jag = st === 0 ? 0 : st === 1 ? 2.2 : 4.5;
