@@ -65,7 +65,7 @@ Every strife option has its own short sequence (ANTHEM excepted: it opens the Fr
 - AVENGE's counter attack (in `_enemyPhaseDone`, after the enemy's hit) plays the AVENGE counter cut (`{ counter: true }`) instead of the generic melee.
 - A failed block (`result.blockFailed`, the 2nd or 3rd AVENGE / ABJURE in a row) plays the guard cracking instead of holding.
 - A miss (`didHit: false`): no flash or knock; the engine calls `fxMiss` at the sequence's `hitAt`, so the dodge and MISS land with the strike.
-- An option that cannot be used (ALTERNATE with one weapon, ADJUDGE with the companion exhausted, ...) is refused before anything plays.
+- An option that cannot be used (ALTERNATE with one weapon, ...) is refused before anything plays.
 
 **The sequences** (times at 25 fps, 40 ms frames; `s.sc` scales every size to the sprite, 1 in a 1 vs 1 and 0.56 on the squad stage):
 
@@ -76,7 +76,7 @@ Every strife option has its own short sequence (ANTHEM excepted: it opens the Fr
 | ASSAULT | Heavy charge: a 7-frame crouch with a flickering red rim and dust behind, a 3-frame charge trailing a long red bar, a big flash, a white and a red shockwave ring, a screen shake and a long knock. | 1120 |
 | ASSAIL | Flurry: a crouch, a white blink onto the target (an afterimage where it stood), then one strike per hit (`hits`, 2 to 5): a slash at a new angle, white or yellow, a star spark and a target jolt, alternating poses; a flash on the last, a hop back. | 200 + 160 per hit + 280 |
 | ANNIHILATE | Big wind-up beam: a yellow rim flickers while an orb grows at the weapon in 12 steps and two waves of sparks are drawn into it, then an orange beam with a white core crosses to the target (its thickness pulses), the attacker recoils, an explosion burst, flash and shake. A miss passes over the head. | 1180 |
-| ADJUDGE | The companion attacks: a pixel beast (two running poses) bounds in from behind the user, pounces onto the target and rakes three red claw marks (flash, knock), then leaps back out past the user. | 1120 |
+| AMBUSH (the companion pounce art) | The companion attacks: a pixel beast (two running poses) bounds in from behind the user, pounces onto the target and rakes three red claw marks (flash, knock), then leaps back out past the user. | 1120 |
 | AGGRESS | Power-up flex: squash, stretch up, a flexing jitter with a flickering orange-red rim, eight rays burst out, two waves of flame tongues rise from the feet, "POWER UP". | 920 |
 | ACCOST | Menace: a lean-in toward the target (closer, bigger, tilted), two waves of three jagged yellow shout lines fly at it, a shaking red "!!" overhead, the target flinches back and shrinks. | 920 |
 | ABUSE | Armour shatter: a short jab, six steel plates lock round the target two by two, flash white, crack, then fly off spinning and falling with shards (DEF drop). | 1000 |
@@ -182,10 +182,81 @@ Every Fraymotif plays its own finisher after the name banner. Visual only: the r
 4. Import and spread them in `index.js` (`FRAYMOTIF_ANIMATIONS`, `FRAYMOTIF_AURAS`). Keep each file under about 1000 lines.
 5. Test with the harness idea used for Opal: give the player full charge, open the menu, pick the move, screenshot across the run; also check a miss (`enemy.stages.evasion = 6`, `Math.random` high), `prefers-reduced-motion`, and a kill.
 
+## Enemy item effects (`battleEnemyFx.js`)
+
+Every enemy and boss item (`ENEMY_ITEMS` in `battleEnemyItems.js`, `BOSS_ITEMS` in `battleBossData.js`) has a picture when it strikes. One table, `ENEMY_ITEM_FX`, maps each item id to an effect kind:
+
+| Kind | Items | Effect |
+|---|---|---|
+| melee | baton, clubs, axes, maces, hammer, crook, cuestick, antenna, sword, knife, and the other weapons | Impact star and slash arc on the target, hit flash. Heavy weapons (`HEAVY`) shake the screen; a crit gets a bigger star and more speed lines. |
+| shot | pistol | Tracer from user to target, then a spark. |
+| sniper | sniper | On the charge turn (`phase` 'charge' or 'windup'): a thin red aim laser and a dot on the target. On the strike: a thick tracer, a star, a shake. |
+| burst | tommyGun, assault, dualWield, machineGun | One tracer per hit (`hits`, capped at 15), staggered. The machine gun picks a random target per hit. |
+| throw | c4, timeBomb, tnt, smokeGrenade, poisonGas | An arc to the target. C-4 and Time Bomb stick with a blinking light. TNT bursts on every target and a small blast on the user. Smoke leaves grey clouds; gas leaves green clouds and a green tint on the targets. |
+| buff | shield, scope, razor, hat, spareHat, spareSuit, ladies, radio, redCheeks, waxLips, gummy, fish, scotty | A gold aura and sparkles or up arrows on the user. Gray Ladies: magazine pages flutter down. Radio: static rings. |
+| debuff | flashlight, umbrella, bpc | A beam from user to target (the Umbrella's dance bounces the user instead), then down arrows on the target. |
+
+`playItemFx({ itemId, enemyId, userEl, targetEls, crit, hits, phase, speed })` is the entry point. It returns a Promise that resolves when the effect is over (300 to 700 ms), never throws, and reads an optional `speed` (default 1, or the value set by `setEnemyFxSpeed`). The effect is a group in `#efxLayer` (a fixed overlay on the body, so the scaled game stage does not move it), removed when it ends. Styles and keyframes: `css/switch-battle-enemyfx.css`.
+
+Boss specials, called from the combat code at the event (each hook is a guarded `try` one-liner):
+
+| Special | Shown for | Hook |
+|---|---|---|
+| `playDetonation(targetEls)` | C-4 or Time Bomb goes off | `battleCombatEndTurn.js` (the delayed bomb) |
+| `playBossAura(bossEl, 'amulet' \| 'supercharge' \| 'windup')` | Amulet glow; the amulet firing; the HB charge windup | `battleCombatBoss.js` (the amulet block and the windup) |
+| `playStrikeCount(bossEl, n)` | Hegemonic Brute's escalating strikes; Jack's n strikes | `battleCombatBoss.js` |
+| `playExecutionKO(targetEl)` | Executioner's Axe KO | `battleCombatMoves.js` |
+| `playTripod(bossEl)` | Mounted Machine Gun set-up (the spray windup) | `battleCombatBoss.js` (the windup) |
+| `playArrival(enemyEl)` | A reinforcement arrives | `battleBossDD.js` `reinforce` |
+| `playMarked(targetEl)` | The Dignitary marks a member | `battleBossDD.js` `setFocus` |
+| `playFlinch(targetEl)` | A flinch rider lands | `battleCombatEnemyItems.js` `applyItemRiders` |
+
+`fxElsOf(combat, battler)` finds the battler's element: the squad slot (`.sq-slot[data-side][data-slot]`, the index in `combat.allies` / `combat.enemies`) or the 1 vs 1 sprite. The effects never change combat data, and a missing element just skips the picture.
+
+Rule for CSS: an animation's `transform` replaces an inline rotation on the same element. Angles go on a wrapper, and the keyframes go on the child.
+
+## Sprite attack animations (`battle/battleSpriteAnim.js`)
+
+Frame-by-frame weapon motion on the battle sprite: a player's weapon swing (their main weapon, or Alexis's RPG when it is the equipped weapon), a damaging strife option's swing, and an enemy item's pose (its raise, stance or strike). Drawn art only: the animation swaps the sprite's `src` frame by frame; it never moves the sprite by code.
+
+**Format.** Frames are `battle_sprites/anim/<id>/<animKey>_<n>.png`, `n` from 0, one PNG per frame. `battle_sprites/anim/manifest.json` lists them:
+
+```json
+{ "alexis": { "attack": { "frames": 3, "ms": [110, 170, 110], "strike": 1 } },
+  "derseGuard": { "baton": { "frames": 3, "ms": [150, 150, 150], "strike": 1 } } }
+```
+
+- `frames`: the frame count. `ms`: how long each frame shows (40 ms when missing). `strike`: the frame index of the impact.
+- Player ids use `attack` (the main weapon) or `rpg`. Enemy ids use the item id of the move (`itemId`, e.g. `baton`, `tommyGun`).
+- A missing manifest is `{}`. A missing entry, or a frame that fails to load (2 s timeout), means no animation: the battle runs as if there were none.
+
+**API** (`battleSpriteAnim.js`, an ES module):
+
+| Export | What it does |
+|--------|--------------|
+| `loadAnimManifest()` | Fetches the manifest once and caches it. Resolves `{}` when missing. |
+| `preloadAnims(ids)` | Loads every frame of those battler ids. Called when the intro starts (`BattleUI.playIntroAnimation`). |
+| `isSpriteAnimReady(id, key)` | True when the entry exists and all its frames are loaded. The attack code asks this so it never waits on a load. |
+| `playSpriteAnim(img, id, key, { onStrike, speed })` | Plays the frames on an `<img>`: calls `onStrike` when the strike frame shows, restores the idle `src` at the end, resolves. No entry (or a failed load): `onStrike` runs at once and it resolves. A key press or click during it runs the rest at `FAST_SPEED` (3.5x, as the intro does). Starting a new one on the same sprite cuts the old one off (its strike still fires). |
+
+**Wiring.**
+
+- `BattleUI` (`battle/battleUIAnimations.js`: `attackSpritePlan`, `playAttackAnimationWithResult`, `playWeaponStrifeAnim`) is the only caller. The acting sprite is `.player-sprite img` / `.enemy-sprite img`, which in a squad battle is the acting pair (`battleUIParty.js`), so an ally's attack animates the same way as the 1 vs 1 player.
+- **Player attacks** (`useCombatMove` in `battleController.js`, which a squad ally's move also uses): a damaging move plays `attack` (or `rpg`) on the player's sprite. The impact (hit flash, defender knock, damage shake) lands on `onStrike`, and so does the HP change (`extra.land`; not for a multi-hit move, which keeps its own steps). The attack's callback waits for both the timeline and the animation.
+- **Strife options** (`aggrieve`, `assault`, `assail`, `annihilate`): the weapon swing plays alongside the option's own sequence (`battle/strifeAnims/`), which keeps its timing. The HP change still lands when that sequence ends. Known gap: that sequence's hit is not on `onStrike`.
+- **Enemy items** (`_enemyPhase` in `battleControllerTurns.js`): the item's id plays on the enemy's sprite. A damaging item lands its impact and HP change on `onStrike`. A status item (a shield, a raise) plays its pose alone, then its stat change if it has one. A boss's charge turn plays the pose only. Every enemy item calls `playItemFx` (`battle/battleEnemyFx.js`) at its strike with `{ itemId, enemyId, userEl, targetEls, crit, hits, phase }`, `phase` being `'charge'` or `'strike'`. Plain enemy moves have no frame animation.
+- **Fraymotifs** keep their own animations (`fraymotifAnims/`); nothing here plays for them.
+- **No frames:** the attack keeps its old timing (impact 200 ms in, HP change after the animation). Only `playItemFx` is added, at an item's strike.
+
+`strikeGate(strike, hit, defaultMs)` in `battleAnimations.js` is the shared piece: `playPhysicalAttackAnimation` and `playRangedAttackAnimation` take an optional `strike(hit)` that schedules the impact, and everything after the impact is timed from it.
+
+**Testing.** Stub the manifest and the PNGs in a page with Playwright's `route`, then watch `src` changes on `.player-sprite img` and `.enemy-sprite img` with a `MutationObserver`: frames 0, 1 and 2 swap at the manifest's `ms`, the flash and the HP float come at frame 1 (the strike), and the idle `src` returns after the last frame.
+
 ## Files
 
 | File | What it does |
 |------|--------------|
+| `battle/battleSpriteAnim.js` | The frame-by-frame sprite attack animation: manifest, preload, `playSpriteAnim` (see "Sprite attack animations"). |
 | `battle/battleAnimations.js` | Classic script. `BattleAnimations`: intro, attack (physical, ranged, hit or miss; enemy moves), damage, health bar, the stat effect hook (`statFx`, set to `playStatFx` by `battleUI.js`, since this file is a classic script). |
 | `battle/battleUIAnimations.js` | `BattleUI` mixin: wrappers over `BattleAnimations`, the boss VS screen before the intro (`playIntroAnimation`, `cancelBossVs`), `playStrifeAnimation` (the strife option animations), multi-hit messages, input wait, button cooldown. |
 | `battle/battleVsScreen.js` | The boss VS screen: `startBossVsScreen` (canvas plus DOM, own clock, cancel), `strongestBoss`. About 400 lines, classes in `css/switch-battle-vs.css`. |
@@ -196,7 +267,7 @@ Every Fraymotif plays its own finisher after the name banner. Visual only: the r
 | `battle/strifeAnims/index.js` | Registry `STRIFE_ANIMATIONS` (option id to sequence), `resolveStrifeAnimation` (the wound-up chain smash, AVENGE's counter), `playStrifeAnimation`, `stopStrifeFx`, `strifeAnimBefore` / `strifeAnimInfo` (the info from the result). |
 | `battle/strifeAnims/shared.js` | The engine: stage, geometry, stepped frames and poses, flash, shake, seeded rng, cleanup and the once-only `done`, reduced motion. |
 | `battle/strifeAnims/art.js` | Pixel pictures as SVG data URIs. |
-| `battle/strifeAnims/attacks.js` | AGGRIEVE, the wound-up chain smash (`CHAIN_SMASH`), ASSAULT, ASSAIL, ANNIHILATE, ADJUDGE (and the `knockback`, `hopBack`, `slash` helpers). |
+| `battle/strifeAnims/attacks.js` | AGGRIEVE, the wound-up chain smash (`CHAIN_SMASH`), ASSAULT, ASSAIL, ANNIHILATE, the companion pounce (AMBUSH's follow-up) (and the `knockback`, `hopBack`, `slash` helpers). |
 | `battle/strifeAnims/status.js` | AGGRESS, ACCOST, ABUSE, AVOID, ALIGN, ANALYZE, AMELIORATE, ANTAGONIZE, APOLOGIZE, ABSTAIN, ACCUSE, AFFLICT. |
 | `battle/strifeAnims/utility.js` | AVENGE (and its counter), ABJURE, APPARATE, ABSCOND, ALTERNATE, ALCHEMIZE. |
 | `css/switch-battle-vs.css` | The boss VS screen: halves, sprites, names, the VS mark, flashes. |
@@ -206,4 +277,6 @@ Every Fraymotif plays its own finisher after the name banner. Visual only: the r
 | `css/switch-battle-fx.css` | Feedback CSS: stat and status chips, floating numbers, sprite motion, faint state, reduced-motion rules. |
 | `battle/fraymotifAnims/` | Fraymotif finisher animations and auras (see above). |
 | `css/switch-fraymotif-fx.css` | Overlay canvas and sprite-hide states for the Fraymotif animations. |
+| `battle/battleEnemyFx.js` | Enemy and boss item effects, boss specials, `fxElsOf` (see "Enemy item effects"). |
+| `css/switch-battle-enemyfx.css` | Styles and keyframes for those effects. |
 | `battle/battleTextRenderer.js` | Typewriter and input wait used by the animation wrappers (see the UI doc). |

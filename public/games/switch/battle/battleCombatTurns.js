@@ -7,7 +7,8 @@ import { getFraymotifAbilities, missingPartners, partnerNames, pooledCharge } fr
 export const turnMethods = {
   // Uses the fraymotif. Does NOT run the enemy's turn: the controller does that, so the
   // enemy's attack is shown on screen like any other turn.
-  executeFraymotif(abilityIndex) {
+  // picks (optional): the player's targets { target, targets, ally } for the targeting kinds (battleFraymotifCtx.js).
+  executeFraymotif(abilityIndex, picks = null) {
     if (!this.inCombat || !this.player) {
       return { success: false, message: 'Not in combat!' };
     }
@@ -24,16 +25,15 @@ export const turnMethods = {
     if (missing.length) {
       return { success: false, message: `Needs ${partnerNames(missing)} in the strife!` };
     }
-    // Later casts of a locked-in Discordant Crescendo are free (see the executor). A joint one pools its partners' charge.
-    const lockedIn = !!this.player.statusEffects.crescendoLocked && ability.effect?.type === 'crescendo';
-    if (!lockedIn && pooledCharge(ability, this.player.fraymotifCharge, this.allies) < ability.cost) {
+    // A joint one pools its partners' charge.
+    if (pooledCharge(ability, this.player.fraymotifCharge, this.allies) < ability.cost) {
       return { success: false, message: 'Not enough charge!' };
     }
 
     this.opportunistUsed = false;
     this.resetBlockStreak();
     const logStart = this.battleLog.length;
-    const result = this.fraymotifExecutor.executeFraymotif(ability.id, this.player, this.enemy, this.allies);
+    const result = this.fraymotifExecutor.executeFraymotif(ability.id, this.player, this.enemy, this.allies, picks);
 
     if (!result.success) {
       return result;
@@ -55,5 +55,16 @@ export const turnMethods = {
       playerHp: this.player.hp,
       enemyHp: this.enemy.hp
     };
+  },
+
+  // true when the ability at abilityIndex can be cast now (partners, charge and its usable(ctx) hook), else the reason.
+  // The fraymotif menu greys an unusable one out with this reason. Charge and partners are the same checks as the cast.
+  fraymotifBlockReason(abilityIndex) {
+    const ability = getFraymotifAbilities(this.player.id)[abilityIndex];
+    if (!ability) return 'Fraymotif not found!';
+    const missing = missingPartners(ability, this.allies);
+    if (missing.length) return `Needs ${partnerNames(missing)} in the strife!`;
+    if (pooledCharge(ability, this.player.fraymotifCharge, this.allies) < ability.cost) return 'Not enough charge!';
+    return this.fraymotifExecutor.fraymotifUsableReason(ability, this.player, this.enemy);
   }
 };

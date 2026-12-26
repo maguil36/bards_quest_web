@@ -19,7 +19,7 @@ const CASES = [
     ['avenge', 'avenge', {}], ['avenge (failed)', 'avenge', { failed: true }], ['avenge (counter)', 'avenge', { counter: true }],
     ['aggress', 'aggress', {}], ['accost', 'accost', {}], ['assail', 'assail', { hits: 4 }], ['apparate', 'apparate', {}], ['align', 'align', {}],
     ['accuse', 'accuse', {}], ['afflict', 'afflict', {}], ['annihilate', 'annihilate', {}], ['ameliorate', 'ameliorate', {}], ['avoid', 'avoid', {}],
-    ['adjudge', 'adjudge', {}], ['abstain', 'abstain', {}], ['apologize', 'apologize', {}],
+    ['ambush', 'ambush', {}], ['abstain', 'abstain', {}], ['apologize', 'apologize', {}],
     ['abscond', 'abscond', {}], ['abjure', 'abjure', {}], ['abjure (failed)', 'abjure', { failed: true }], ['alchemize', 'alchemize', { potion: 'ruby' }],
     ['analyze', 'analyze', {}], ['assault', 'assault', {}]
 ];
@@ -181,6 +181,8 @@ export async function strifeFxTests({ t, page, s, freshBattle }) {
             else if (st.phase === 'target') await page.keyboard.press('Enter');
             else if (st.phase === 'alternate') await page.click('.alt-button:not(.is-current)');
             else if (st.phase === 'potion') await page.click('[data-potion-id="atk"]');
+            // A squad asks who gets the potion (ALCHEMIZE targets self or an ally): Isabela herself.
+            else if (st.phase === 'potionTarget') await page.click(`[data-potion-target-id="${me}"]`);
             else if (st.phase === 'selecting' && !st.cool) {
                 if (st.who === me && resolving) break;
                 if (st.who === me && !clicked) { await page.click(`[data-action="${id}"]`); clicked = true; }
@@ -200,9 +202,9 @@ export async function strifeFxTests({ t, page, s, freshBattle }) {
         ['opal', ['aggrieve', 'aggress', 'accost', 'assail', 'apparate']],
         ['alexis', ['antagonize', 'abuse', 'avenge']],
         ['nicholas', ['align', 'accuse', 'afflict', 'annihilate']],
-        ['chloe', ['ameliorate', 'avoid', 'adjudge']],
+        ['chloe', ['ameliorate', 'avoid', 'ambush']],
         // ABSTAIN winds up the ball and chain, so the AGGRIEVE after it plays the x3 smash.
-        ['tyson', ['abstain', 'aggrieve', 'aggress', 'apologize', 'abscond']],
+        ['tyson', ['abstain', 'aggrieve', 'abjure', 'apologize', 'abscond']],
         ['isabela', ['abjure', 'alchemize', 'analyze', 'assault']],
         ['austine', ['alternate']]
     ];
@@ -215,7 +217,7 @@ export async function strifeFxTests({ t, page, s, freshBattle }) {
             await freshBattle({ character: char, allies: [partner], enemy: 'derseAgent', squad: ['derseGuard'] });
             const notes = [];
             for (const id of ids) {
-                // The guard's Baton may make this character flinch (it loses the action, so no animation): not what is tested here.
+                // The guard's Beat Stick may make this character flinch (it loses the action, so no animation): not what is tested here.
                 // The flinch is then logged for the character; press the same button again (up to 4 tries).
                 let res = await round(id);
                 for (let tries = 0; tries < 3 && res.clicked && !res.ended && !res.seen.includes(id)

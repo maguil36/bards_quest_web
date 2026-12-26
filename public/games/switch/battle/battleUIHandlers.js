@@ -21,7 +21,7 @@ export const handlerMethods = {
     // its BACK TO STRIFE button does. Capture phase and stopped, so the same press does not also open the settings
     // window. On the main menu Esc is left alone: the global listener (gameInput.js) opens the settings window (in a
     // squad, battleUIParty.js first takes it to undo the previous ally's pick). The target step has its own Esc.
-    const backToStrife = { fraymotif: () => this.closeFraymotifMenu(), potion: () => this.closePotionMenu(), alternate: () => this.closeAlternateMenu() };
+    const backToStrife = { fraymotif: () => this.closeFraymotifMenu(), potion: () => this.closePotionMenu(), alternate: () => this.closeAlternateMenu(), potionTarget: () => this.closePotionMenu() };
     document.addEventListener('keydown', (e) => {
       if (!this.isVisible || e.key !== 'Escape' || this.targetMode) return;
       const close = backToStrife[this.currentPhase];
@@ -110,6 +110,7 @@ export const handlerMethods = {
     }
 
     this.attachPotionHandlers();
+    this.attachPotionTargetHandlers();
     this.attachAlternateHandlers();
   },
 

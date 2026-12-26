@@ -56,7 +56,7 @@ export function gristType(id) {
 // Each recipe names the battle stage key it raises (keys of battler.stages, see battle/battleCombat.js), or `heal`
 // (a share of max HP). The cost is paid when the potion is alchemized or duplicated (mapAlchemy.js).
 export const POTIONS = {
-  heal: { id: 'heal', name: 'Garnet Restorative', stat: 'HEAL 50% HP', stage: null, heal: 0.5, accent: 'garnet', ingredient: 'bandage', cost: { build: 1000, garnet: 1000 } },
+  heal: { id: 'heal', name: 'Garnet Restorative', stat: 'HEAL 25% HP', stage: null, heal: 0.25, accent: 'garnet', ingredient: 'bandage', cost: { build: 1000, garnet: 1000 } },
   atk: { id: 'atk', name: 'Ruby Draught', stat: '+1 ATK', stage: 'attack', accent: 'ruby', ingredient: 'chainsaw', cost: { build: 1000, ruby: 1500 } },
   def: { id: 'def', name: 'Shale Tonic', stat: '+1 DEF', stage: 'defense', accent: 'shale', ingredient: 'turtleShell', cost: { build: 1000, shale: 1500 } },
   spatk: { id: 'spatk', name: 'Amber Elixir', stat: '+1 SP.ATK', stage: 'specialAttack', accent: 'amber', ingredient: 'blowTorch', cost: { build: 1000, amber: 1500 } },

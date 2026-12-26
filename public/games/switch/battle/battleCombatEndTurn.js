@@ -3,6 +3,7 @@
 
 import { ENDTURN_HEAL_DIVISOR, decrementStageModifiers } from './battleCombatShared.js';
 import { battlerName } from './battleNames.js';
+import { playDetonation, fxElsOf } from './battleEnemyFx.js';
 
 export const endTurnMethods = {
   // opts.part: 'ally' runs only the effects on this.player, 'enemy' only the ones on this.enemy (and the delayed moves);
@@ -102,6 +103,7 @@ export const endTurnMethods = {
       dm.turnsLeft--;
       if (dm.turnsLeft <= 0) {
         if (dm.bomb) {
+          try { playDetonation(fxElsOf(this, dm.defender)); } catch (err) { /* an effect never breaks the battle */ }
           messages.push(...this.detonateBomb(dm));
           return false;
         }

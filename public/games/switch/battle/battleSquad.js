@@ -1,3 +1,4 @@
+import { isBoss } from './battleBossData.js';
 // battleSquad.js: the pure rules of a party / squad battle (up to 4 allies against up to 4 enemies): who joins, which
 // actions need a target, how an enemy picks which ally to hit, and the HP scaling of the extra enemies.
 // No combat-system or DOM state here, so the headless balance sim (tools/switch-test/lib/squadSim.mjs) shares it.
@@ -13,18 +14,13 @@ export const SQUAD_HP_SCALE = { 1: 1, 2: 0.6, 3: 0.3, 4: 0.25 };
 // Strife options that act on the user (or open a menu) and so never ask for a target.
 export const SELF_STRIFE_IDS = ['abjure', 'avenge', 'apparate', 'abscond', 'abstain', 'ameliorate', 'avoid', 'aggress', 'accuse',
   'analyze', 'align', 'alternate', 'alchemize', 'anthem'];
-// Fraymotif effect types that only change the caster.
-const SELF_FRAYMOTIF_TYPES = ['statBoost', 'defenseDouble', 'regeneration', 'heal', 'doubleStages', 'priorityBoost',
-  'temporaryAccuracyCrit', 'alternateStatCalculation', 'animalCompanion'];
-
 export function strifeNeedsTarget(actionId) {
   return !SELF_STRIFE_IDS.includes(actionId);
 }
 
+// Whether a fraymotif asks the player for a target (its `targeting`, battle/fraymotifs/README.md): anything but 'none'.
 export function fraymotifNeedsTarget(ability) {
-  const effect = (ability && ability.effect) || {};
-  if (effect.target === 'self') return false;
-  return !SELF_FRAYMOTIF_TYPES.includes(effect.type) || effect.target === 'enemy';
+  return !!ability && !!ability.targeting && ability.targeting !== 'none';
 }
 
 // Followers that join an encounter: the ids of party members in mode 'follow', on the player's floor, within
@@ -74,14 +70,16 @@ export function randomLiving(list, rng = Math.random) {
 }
 
 // Enemy data (the combatant-data shape: health, maxHealth, ...) for a whole fight: `types[0]` is the map guard, the rest its
-// squad (at most MAX_SIDE in all; unknown types are dropped). Every enemy's HP is scaled by SQUAD_HP_SCALE for the fight's size.
-// `squadScale` is the guard's `squadHp` (floor data) and applies to the squad members only; `leaderScale` is its
-// `leaderHp` and applies to the guard (the first entry). `getData(type)` is getCombatantData.
-export function squadFightData(types, getData, squadScale = 1, leaderScale = 1) {
+// squad (at most MAX_SIDE in all; unknown types are dropped). Minions are scaled by SQUAD_HP_SCALE for the fight's size and the
+// guard's `squadHp`. A boss (isBoss) always fights at its base HP from battleCombatData.js: no size scale, no squadHp or leaderHp.
+// `getData(type)` is getCombatantData.
+export function squadFightData(types, getData, squadScale = 1) {
   const datas = (types || []).slice(0, MAX_SIDE).map(type => getData(type)).filter(Boolean);
   const count = SQUAD_HP_SCALE[datas.length] ?? 1;
+  const bossLead = !!types && isBoss(types[0]);
   return datas.map((base, i) => {
-    const own = i === 0 ? leaderScale : squadScale;
+    if (i === 0 && bossLead) return { ...base, health: base.maxHealth, maxHealth: base.maxHealth };
+    const own = i === 0 ? 1 : squadScale;
     const maxHealth = Math.round(base.maxHealth * count * (own > 0 ? own : 1));
     return { ...base, health: maxHealth, maxHealth };
   });

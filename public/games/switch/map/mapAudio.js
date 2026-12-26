@@ -194,8 +194,25 @@ class AudioManager {
     // Set volume (0.0 to 1.0)
     setVolume(volume) {
         this.volume = Math.max(0, Math.min(1, volume));
-        this.backgroundMusic.volume = this.isMuted ? 0 : this.volume;
+        this.applyVolume();
         this.saveSettings();
+    }
+
+    // Pushes the current volume (0 while muted) to every music element: the map music, the encounter track and
+    // every listener (battle music, victory jingle, time-break static: see onVolumeChange).
+    applyVolume() {
+        const v = this.isMuted ? 0 : this.volume;
+        if (!this.isFading) this.backgroundMusic.volume = v;
+        this.encounterAudio.volume = v;
+        for (const fn of this.volumeListeners || []) {
+            try { fn(this.volume, this.isMuted); } catch (_) {}
+        }
+    }
+
+    // Registers fn(volume, isMuted), called on every volume or mute change and once right away.
+    onVolumeChange(fn) {
+        (this.volumeListeners = this.volumeListeners || []).push(fn);
+        fn(this.volume, this.isMuted);
     }
 
     // Get current volume
@@ -206,7 +223,7 @@ class AudioManager {
     // Toggle mute
     toggleMute() {
         this.isMuted = !this.isMuted;
-        this.backgroundMusic.volume = this.isMuted ? 0 : this.volume;
+        this.applyVolume();
         this.saveSettings();
         return this.isMuted;
     }

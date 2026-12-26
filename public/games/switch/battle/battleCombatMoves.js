@@ -1,4 +1,5 @@
 import { battlerName } from './battleNames.js';
+import { playExecutionKO, fxElsOf } from './battleEnemyFx.js';
 // battleCombatMoves.js: regular move execution (status moves and damaging moves) for player and enemy.
 // Methods are mixed into PokemonCombatSystem.prototype by battleCombat.js; `this` is the combat system.
 
@@ -6,7 +7,21 @@ export const movesMethods = {
   // One move by `attacker`. A flinched battler loses it; a confused one may hurt itself instead (battleCombatConfusion.js:
   // result.selfHit). Confusion lines that come before the move are in result.confusionMessages, the snap-out line after
   // it in result.confusionAfter.
+  // One move, plus the round bookkeeping the fraymotif hooks read (battleCombatRoundHooks.js trackAction).
   executeMove(attacker, defender, moveIndex) {
+    const hpBefore = defender.hp;
+    const results = this.executeMoveUntracked(attacker, defender, moveIndex);
+    const move = attacker.moves && attacker.moves[moveIndex];
+    this.trackAction(attacker, defender, {
+      hpBefore,
+      missed: !!results.missed,
+      skipped: !results.success || !!results.flinched,
+      targetsEnemy: !!move && move.type !== 'status'
+    });
+    return results;
+  },
+
+  executeMoveUntracked(attacker, defender, moveIndex) {
     if (moveIndex < 0 || moveIndex >= attacker.moves.length) {
       return { success: false, message: 'Invalid move!' };
     }
@@ -75,7 +90,7 @@ export const movesMethods = {
       bossLines = act.lines;
       if (act.strikes) {
         results.messages.push(`${battlerName(attacker)} strikes ${act.strikes} times!`);
-        this.bossEscalate(attacker, target, act.strikes, results);
+        this.bossEscalate(attacker, target, act.strikes, results, move);
         return results;
       }
     }
@@ -92,8 +107,9 @@ export const movesMethods = {
     const accuracy = move.accuracy === null ? null : (Number.isFinite(move.accuracy) ? move.accuracy : 100);
     if (aimed) delete attacker.statusEffects.aim;
     // Jack's strikes roll their own accuracy (handleDamageMove).
-    if (accuracy !== null && !aimed && !move.effect?.perStrikeAccuracy && !this.checkAccuracy(attacker, defender, accuracy)) {
+    if (accuracy !== null && !aimed && !move.effect?.perStrikeAccuracy && !this.checkAccuracy(attacker, defender, accuracy, { ignoreEvasion: !!move.ignoresEvasion })) {
       results.messages.push(`The attack missed!`);
+      results.missed = true;
       // War Hammer: a miss costs the user a share of its max HP (battleCombatBoss.js bossRecoil).
       if (move.missRecoil && this.isBossBattler(attacker)) this.bossRecoil(attacker, move.missRecoil, results);
       return results;
@@ -168,13 +184,11 @@ export const movesMethods = {
 
   handleDamageMove(attacker, defender, move, results) {
     const defenderName = battlerName(defender);
-    if (defender.statusEffects.abjure) {
-      // The block stays up for the whole turn (handleEndOfTurn takes it down), so every attack this turn is blocked,
-      // in a squad battle each enemy's.
-      results.messages.push(`${defenderName} blocked the attack with ABJURE!`);
-      results.blockedByAbjure = true;
-      return;
+    // Case Closed breaks the target's block first (ABJURE, AVENGE, a Shield), so the hit lands in full.
+    if (move.breaksBlock) {
+      results.messages.push(...this.breakBlocks(defender));
     }
+    // ABJURE does not stop the attack: it cuts the damage taken (incomingDamageMultiplier in battleCombatDamage.js).
 
     if (defender.statusEffects.apparate) {
       results.messages.push(`${defenderName} evaded the attack with APPARATE!`);
@@ -184,6 +198,11 @@ export const movesMethods = {
     // The Mounted Machine Gun's strikes (battleBossDD.js bossSpray).
     if (move.effect?.type === 'spray') {
       this.bossSpray(attacker, move, results);
+      return;
+    }
+    // The Dual Wield Assault Rifle (battleBossDD.js bossDualWield): two targets.
+    if (move.effect?.type === 'dualWield') {
+      this.bossDualWield(attacker, move, results);
       return;
     }
 
@@ -225,11 +244,12 @@ export const movesMethods = {
       results.hits = landed;
       if (landed) results.messages.push(`Hit ${landed} time(s)!`);
       else results.messages.push(`The attack missed!`);
-    } else if (move.ko) {
+    } else if (move.ko && !defender.statusEffects?.bloodborneShield) {
       // Executioner's Axe: a hit KOs the target outright.
       results.damage = defender.hp;
       defender.hp = 0;
       results.messages.push(`${battlerName(defender)} is KO'd outright!`);
+      try { playExecutionKO(fxElsOf(this, defender)[0]); } catch (err) { /* an effect never breaks the battle */ }
     } else {
       const damage = this.bossCap(defender, this.absorbWithAvenge(defender, Math.round(this.calculateDamage(attacker, defender, move, checkCrit) * scale), results));
       defender.hp = Math.max(0, defender.hp - damage);

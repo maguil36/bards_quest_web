@@ -16,13 +16,14 @@ export const BLOCK_OPTION_IDS = ['abjure', 'avenge'];
 export const PRIORITY_3_OPTION_IDS = ['abjure', 'avenge', 'apparate'];
 // Strife options that act after others: Tyson's ABSTAIN (he holds back to wind up his ball and chain).
 export const PRIORITY_MINUS_1_OPTION_IDS = ['abstain'];
+// Strife options at priority 1: Chloe's AMBUSH (her animal companion follows at the same priority).
+export const PRIORITY_1_OPTION_IDS = ['ambush'];
 // Strife options that are weapon attacks (the Polearm's +1 priority applies to these).
-export const WEAPON_ATTACK_IDS = ['aggrieve', 'assault', 'assail', 'annihilate'];
+export const WEAPON_ATTACK_IDS = ['aggrieve', 'assault', 'assail', 'annihilate', 'ambush'];
 
-// A Fraymotif's own priority: effect.priority (Blinding Bolero 3) plus a priorityBoost bonus (Tempest Tonic +2).
+// A Fraymotif's own priority: the `priority` field of its entry (battle/fraymotifs/<character>.js). 0 when none.
 export function fraymotifPriority(ability) {
-  const effect = (ability && ability.effect) || {};
-  return (effect.priority || 0) + (effect.type === 'priorityBoost' ? (effect.bonus || 0) : 0);
+  return (ability && Number.isFinite(ability.priority)) ? ability.priority : 0;
 }
 
 // Priority of one combatant's action. opponentAction is the action of the combatant it is facing (null when unknown).
@@ -32,6 +33,7 @@ export function getActionPriority(battler, action, opponentAction, ctx) {
 
   if (PRIORITY_3_OPTION_IDS.includes(action.type)) priority += 3;
   if (PRIORITY_MINUS_1_OPTION_IDS.includes(action.type)) priority -= 1;
+  if (PRIORITY_1_OPTION_IDS.includes(action.type)) priority += 1;
   if (Number.isFinite(action.priority)) priority += action.priority;
   if (action.move && Number.isFinite(action.move.priority)) priority += action.move.priority;
 

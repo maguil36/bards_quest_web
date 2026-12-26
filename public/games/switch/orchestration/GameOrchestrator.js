@@ -5,7 +5,7 @@ import { BattleOrchestrator } from '../battle/BattleOrchestrator.js';
 import { DialogueOrchestrator } from '../dialogue/DialogueOrchestrator.js';
 import { CHARACTER_STATS, getCombatantData } from '../battle/battleCombatData.js';
 import { pickBattleAllies, squadFightData } from '../battle/battleSquad.js';
-import { isBoss, bossPartyScale, BOSS_DEFS } from '../battle/battleBossData.js';
+import { BOSS_DEFS } from '../battle/battleBossData.js';
 import { SYLLADEX_ITEMS } from '../map/sylladex/items.js';
 import { debugLog } from '../constants.js';
 
@@ -163,10 +163,8 @@ export class GameOrchestrator extends BaseOrchestrator {
         // A restored fight keeps the allies and squad it was saved with.
         // A solo guard (Jack Noir) fights alone: no followers join, and nothing is restored from a save.
         const allyIds = agent.solo ? [] : (isRestore && Array.isArray(pc.allyIds) ? pc.allyIds : pickBattleAllies(this.game));
-        const fight = squadFightData([enemyName, ...(agent.squad || [])], getCombatantData, agent.squadHp, agent.leaderHp);
-        // A boss's HP follows the party's size (battleBossData.js BOSS_PARTY_HP); a restored fight keeps the saved HP.
-        const partyScale = !isRestore && isBoss(enemyName) ? bossPartyScale(enemyName, allyIds.length + 1) : 1;
-        if (fight[0] && partyScale !== 1) { fight[0].health = Math.round(fight[0].health * partyScale); fight[0].maxHealth = Math.round(fight[0].maxHealth * partyScale); }
+        // A boss fights at its base HP (squadFightData); minions and a regular guard scale with the squad.
+        const fight = squadFightData([enemyName, ...(agent.squad || [])], getCombatantData, agent.squadHp);
         const squadEnemies = fight.slice(1);
         if (isRestore && Array.isArray(pc.squadEnemies)) {
             squadEnemies.forEach((data, i) => {
@@ -175,7 +173,7 @@ export class GameOrchestrator extends BaseOrchestrator {
             });
         }
         // The map guard's own HP is scaled with its squad (a restored fight keeps the saved HP).
-        const guardScaled = !isRestore && (squadEnemies.length || agent.leaderHp !== 1 || partyScale !== 1) && fight[0]
+        const guardScaled = !isRestore && (squadEnemies.length || agent.leaderHp !== 1) && fight[0]
             ? { id: enemyName, name: fight[0].name, health: fight[0].health, maxHealth: fight[0].maxHealth } : null;
 
         this.battleOrchestrator.startBattle({

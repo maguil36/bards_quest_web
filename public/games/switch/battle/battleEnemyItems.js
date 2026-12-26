@@ -8,39 +8,46 @@ import { BOSS_DEFS, BOSS_ITEMS, isBoss } from './battleBossData.js';
 // Effect types an item action may use (the engine reads them in battleCombatMoves.js / battleCombatEnemyItems.js):
 //   statChange {target: 'enemy'|'self', stats, (duration)}  the usual timed stage change
 //   partyStatChange {stats, turns}                          the same on every party member, with a smoke status
-//   poisonParty {percent, turns}                            poison (residual damage per turn) on every party member
 //   shield {turns, reduction}                               the user takes less damage; squad hits on its allies are redirected
 //   aim                                                     the next damaging move cannot miss and is a critical hit
-//   multihit {min, max}                                     2 to 4 hits (the Tommy Gun)
-// Riders (move.riders) apply after a damage hit that landed: { type: 'flinch', chance } or { type: 'bleed', chance, percent, turns }.
-// move.priority adds to the action's priority (Knife +1); move.critBonus raises the critical stage for that hit (Bastard Sword).
+//   multihit {min, max}                                     2 to 5 hits (the Chicago Typewriter)
+//   confuseParty {chance, turns}                            every party member becomes confused (Gaslighter)
+//   ignoresEvasion / breaksBlock (move fields)              Case Closed: the target's evasion does not count; its ABJURE, AVENGE or
+//                                                           Riot Act is broken first and the hit lands in full
+// Riders (move.riders) apply after a damage hit that landed: { type: 'flinch', chance }.
+// move.priority adds to the action's priority (Letter of the Law +1); move.critBonus raises the critical stage for that hit (Sword of Damocles).
 
 export const ENEMY_ITEMS = {
   derseGuard: [
-    { id: 'baton', name: 'Baton', kind: 'weapon', aiWeight: 1,
-      action: { type: 'physical', power: 90, accuracy: 95, riders: [{ type: 'flinch', chance: 0.3 }] } },
-    { id: 'shield', name: 'Shield', kind: 'tool', aiWeight: 0,
-      action: { type: 'status', accuracy: null, priority: 3, effect: { type: 'shield', turns: 2, reduction: 0.4 } } }
+    { id: 'beatStick', name: 'Beat Stick', kind: 'weapon', aiWeight: 1,
+      action: { type: 'physical', power: 60, accuracy: 95, riders: [{ type: 'flinch', chance: 0.3 }] } },
+    { id: 'riotAct', name: 'Riot Act', kind: 'tool', aiWeight: 0,
+      action: { type: 'status', accuracy: null, priority: 3, effect: { type: 'shield', turns: 2, reduction: 0.5 } } }
   ],
   derseAgent: [
-    { id: 'pistol', name: 'Pistol', kind: 'weapon', aiWeight: 3,
-      action: { type: 'special', power: 85, accuracy: 95 } },
-    { id: 'scope', name: 'Scope', kind: 'tool', aiWeight: 0.6,
-      action: { type: 'status', accuracy: null, effect: { type: 'aim' } } },
-    { id: 'flashlight', name: 'Flashlight', kind: 'tool', aiWeight: 0,
-      action: { type: 'status', accuracy: 90, effect: { type: 'statChange', target: 'enemy', stats: { accuracy: -1 } } } },
-    { id: 'knife', name: 'Knife', kind: 'weapon', aiWeight: 0.4,
-      action: { type: 'physical', power: 55, accuracy: 100, priority: 1, riders: [{ type: 'bleed', chance: 0.3, percent: 6, turns: 3 }] } }
+    { id: 'pieceOfMind', name: 'Piece of Mind', kind: 'weapon', aiWeight: 3,
+      action: { type: 'special', power: 60, accuracy: 95 } },
+    { id: 'scopeCreep', name: 'Scope Creep', kind: 'tool', aiWeight: 0.6,
+      action: { type: 'status', accuracy: null, effect: { type: 'statChange', target: 'self', stats: { accuracy: 1 }, turns: 4 } } },
+    { id: 'lightInterrogation', name: 'Light Interrogation', kind: 'tool', aiWeight: 0,
+      action: { type: 'status', accuracy: 90, effect: { type: 'statChange', target: 'enemy', stats: { accuracy: -1 }, turns: 4 } } },
+    { id: 'letterOfTheLaw', name: 'Letter of the Law', kind: 'weapon', aiWeight: 0.4,
+      action: { type: 'physical', power: 55, accuracy: 100, priority: 1 } },
+    { id: 'redTape', name: 'Red Tape', kind: 'tool', aiWeight: 0.5,
+      action: { type: 'status', accuracy: 95, effect: { type: 'statChange', target: 'enemy', stats: { speed: -1 }, turns: 4 } } }
   ],
   derseArchagent: [
-    { id: 'tommyGun', name: 'Tommy Gun', kind: 'weapon', aiWeight: 3,
-      action: { type: 'special', power: 40, accuracy: 90, effect: { type: 'multihit', min: 2, max: 4 } } },
-    { id: 'smokeGrenade', name: 'Smoke Grenade', kind: 'tool', aiWeight: 0,
-      action: { type: 'status', accuracy: null, effect: { type: 'partyStatChange', stats: { accuracy: -1 }, turns: 3 } } },
-    { id: 'bastardSword', name: 'Bastard Sword', kind: 'weapon', aiWeight: 0,
-      action: { type: 'physical', power: 140, accuracy: 85, critBonus: 1 } },
-    { id: 'poisonGas', name: 'Poison Gas', kind: 'tool', aiWeight: 0,
-      action: { type: 'status', accuracy: null, effect: { type: 'poisonParty', percent: 6, turns: 4 } } }
+    { id: 'chicagoTypewriter', name: 'Chicago Typewriter', kind: 'weapon', aiWeight: 3,
+      action: { type: 'special', power: 30, accuracy: 90, effect: { type: 'multihit', min: 2, max: 5 } } },
+    { id: 'smokeAndMirrors', name: 'Smoke and Mirrors', kind: 'tool', aiWeight: 0,
+      action: { type: 'status', accuracy: null, effect: { type: 'partyStatChange', stats: { accuracy: -1 }, turns: 4 } } },
+    { id: 'swordOfDamocles', name: 'Sword of Damocles', kind: 'weapon', aiWeight: 0,
+      action: { type: 'physical', power: 80, accuracy: 85, critBonus: 1 } },
+    { id: 'gaslighter', name: 'Gaslighter', kind: 'tool', aiWeight: 0,
+      action: { type: 'status', accuracy: null, effect: { type: 'confuseParty', chance: 1.0, turns: 4 } } },
+    // Ignores the target's evasion and breaks its block (ABJURE, AVENGE, a Riot Act shield); the hit then lands in full.
+    { id: 'caseClosed', name: 'Case Closed', kind: 'weapon', aiWeight: 0,
+      action: { type: 'physical', power: 100, accuracy: 95, ignoresEvasion: true, breaksBlock: true } }
   ]
 };
 

@@ -1,0 +1,276 @@
+/* switch-battle-enemyfx.css: the visual effects of enemy and boss items (battle/battleEnemyFx.js). Flat MS Paint style: white
+   flashes, black outlines, speed lines, stepped motion. Every effect lives in #efxLayer (fixed over the page, so the scaled game
+   stage does not move it). Positions and rotations are set with CSSOM (el.style.x), never with a style attribute. */
+
+#efxLayer {
+  position: fixed;
+  inset: 0;
+  /* Above the battle (#combatUI 110), below the Settings and other menus (120 and up), the VS screen (205) and the boss cut-in (9500). */
+  z-index: 111;
+  pointer-events: none;
+  overflow: hidden;
+}
+.efx-group { position: absolute; inset: 0; pointer-events: none; }
+.efx-abs { position: absolute; pointer-events: none; }
+
+/* ---- Shapes ---- */
+.efx-svg { position: absolute; width: 100%; height: 100%; overflow: visible; animation: efx-pop 0.42s step-end both; }
+.efx-slash {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 100%;
+  background: #fff;
+  box-shadow: 0 0 0 2px #000;
+  transform-origin: 0 50%;
+  animation: efx-slash-draw 0.22s steps(3, end) both;
+}
+.efx-speed {
+  position: absolute;
+  height: 4px;
+  background: #fff;
+  box-shadow: 0 0 0 1px #000;
+  transform-origin: 0 50%;
+  animation: efx-fade 0.35s steps(2, end) both;
+}
+.efx-sprite-flash { animation: efx-sprite-flash 0.18s steps(4, end) both; }
+.efx-flash { position: absolute; inset: 0; background: #fff; animation: efx-fade 0.2s steps(2, end) both; }
+.efx-puff {
+  position: absolute;
+  border-radius: 50%;
+  background: #f4f4f4;
+  box-shadow: 0 0 0 3px #000;
+  animation: efx-cloud 0.5s ease-out both;
+}
+.efx-cloud-grey { background: #9e9e9e; }
+.efx-cloud-green { background: #7cb342; }
+.efx-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 4px solid #000;
+  box-shadow: inset 0 0 0 3px #fff;
+  animation: efx-ring 0.5s steps(4, end) both;
+}
+.efx-ring.static { border-color: #fff; box-shadow: 0 0 0 3px #000; }
+.efx-aura {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0%, #ffe082 35%, rgba(255, 224, 130, 0) 70%);
+  animation: efx-pulse 0.6s steps(3, end) both;
+}
+.efx-glow {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.9) 0%, rgba(255, 213, 79, 0.85) 45%, rgba(255, 213, 79, 0) 70%);
+  animation: efx-glow-pulse 0.7s steps(4, end) both;
+}
+.efx-glow.amulet { background: radial-gradient(circle, #fff 0%, #ffd54f 40%, rgba(255, 213, 79, 0) 70%); }
+.efx-bolt {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  animation: efx-flicker 0.6s steps(1, end) both;
+}
+.efx-bolt polyline { fill: none; stroke: #000; stroke-width: 9; stroke-linejoin: miter; }
+.efx-bolt polyline.core { stroke: #7cff5a; stroke-width: 4; }
+
+/* Arrows (up: efx-up; a down arrow is the wrapper turned 180 degrees). */
+.efx-arrow-wrap { position: absolute; }
+.efx-arrow {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(50% 0, 100% 45%, 70% 45%, 70% 100%, 30% 100%, 30% 45%, 0 45%);
+  background: #42a5f5;
+  box-shadow: inset 0 0 0 2px #000;
+  animation: efx-up 0.6s steps(6, end) both;
+}
+.efx-arrow.debuff { background: #ab47bc; }
+.efx-arrow-outline { filter: drop-shadow(0 0 0 #000) drop-shadow(2px 0 0 #000) drop-shadow(-2px 0 0 #000) drop-shadow(0 2px 0 #000) drop-shadow(0 -2px 0 #000); }
+
+/* Beams: a black bar with a coloured core, one piece from user to target. */
+.efx-beam-wrap { position: absolute; background: #000; transform-origin: 0 50%; animation: efx-fade 0.45s steps(3, end) both; }
+.efx-beam-wrap.thick { animation-duration: 0.45s; }
+.efx-beam { position: absolute; left: 0; right: 0; top: 2px; bottom: 2px; background: #fff59d; transform-origin: 0 50%; animation: efx-grow-x 0.14s steps(3, end) both; }
+.efx-beam-wrap.purple .efx-beam { background: #ce93d8; }
+.efx-beam-wrap.laser { background: transparent; animation: efx-blink 0.12s steps(1, end) 4; }
+.efx-beam-wrap.laser .efx-beam { background: #ff1744; top: 0; bottom: 0; animation: none; }
+.efx-beam-wrap.blue .efx-beam { background: #90caf9; }
+
+/* Thrown things. */
+.efx-proj {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  background: #fff;
+  box-shadow: 0 0 0 3px #000;
+}
+.efx-proj.round { border-radius: 50%; }
+.efx-proj.bomb { background: #424242; }
+.efx-proj.stuck { animation: efx-blink 0.2s steps(1, end) infinite; }
+.efx-light {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ff1744;
+  box-shadow: 0 0 0 3px #000;
+  animation: efx-blink 0.22s steps(1, end) infinite;
+}
+
+/* Callouts. */
+.efx-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  font: 900 30px/1 "Arial Black", Impact, sans-serif;
+  color: #fff;
+  text-shadow: 3px 0 #000, -3px 0 #000, 0 3px #000, 0 -3px #000, 2px 2px #000, -2px -2px #000;
+  white-space: nowrap;
+  animation: efx-tag 0.8s steps(5, end) both;
+}
+.efx-marker {
+  position: absolute;
+  border-radius: 50%;
+  border: 4px solid #ff1744;
+  box-shadow: 0 0 0 3px #000;
+  animation: efx-pulse 0.7s steps(3, end) both;
+}
+.efx-marker::before, .efx-marker::after {
+  content: "";
+  position: absolute;
+  background: #ff1744;
+  box-shadow: 0 0 0 2px #000;
+}
+.efx-marker::before { left: 50%; top: -14px; bottom: -14px; width: 4px; margin-left: -2px; }
+.efx-marker::after { top: 50%; left: -14px; right: -14px; height: 4px; margin-top: -2px; }
+.efx-tripod {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  animation: efx-drop 0.7s steps(7, end) both;
+}
+.efx-tripod i {
+  position: absolute;
+  left: 21px;
+  top: 0;
+  width: 5px;
+  height: 46px;
+  background: #424242;
+  box-shadow: 0 0 0 2px #000;
+  transform-origin: 50% 0;
+}
+.efx-page {
+  position: absolute;
+  width: 22px;
+  height: 30px;
+  background: #fff;
+  box-shadow: 0 0 0 3px #000, inset 0 -8px 0 #ef9a9a;
+  animation: efx-flutter 0.6s steps(6, end) both;
+}
+
+/* Strike shake on the whole battle screen. */
+.efx-shake { animation: efx-shake 0.36s steps(6, end) both; }
+.efx-shake-hard { animation: efx-shake-hard 0.5s steps(8, end) both; }
+
+/* Target and user states. */
+.efx-bounce { animation: efx-jiggle 0.5s steps(4, end) both; }
+.efx-gas-tint { animation: efx-gas-tint 0.55s steps(4, end) both; }
+.efx-arrive { animation: efx-arrive 0.5s steps(5, end) both; }
+.efx-stung { animation: efx-blink 0.18s steps(1, end) 3; }
+
+/* ---- Keyframes (stepped, 25 fps feel) ---- */
+@keyframes efx-pop {
+  0%   { transform: scale(0.2); opacity: 1; }
+  40%  { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@keyframes efx-slash-draw {
+  0%   { transform: scaleX(0); opacity: 1; }
+  70%  { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+@keyframes efx-sprite-flash {
+  0%, 75% { filter: brightness(0) invert(1); }
+  25%, 100% { filter: none; }
+}
+@keyframes efx-fade { 0% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes efx-grow-x { 0% { transform: scaleX(0); } 100% { transform: scaleX(1); } }
+@keyframes efx-cloud {
+  0%   { transform: scale(0.4); opacity: 0.95; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+@keyframes efx-ring {
+  0%   { transform: scale(0.2); opacity: 1; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes efx-pulse {
+  0%   { transform: scale(1.5); opacity: 0.4; }
+  35%  { transform: scale(1); opacity: 1; }
+  70%  { transform: scale(1.1); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@keyframes efx-glow-pulse {
+  0%   { transform: scale(0.8); opacity: 0.2; }
+  50%  { transform: scale(1.15); opacity: 1; }
+  100% { transform: scale(1); opacity: 0; }
+}
+@keyframes efx-flicker {
+  0%, 100% { opacity: 1; }
+  20%  { opacity: 0.2; }
+  40%  { opacity: 1; }
+  60%  { opacity: 0.3; }
+  80%  { opacity: 1; }
+}
+@keyframes efx-up {
+  0%   { transform: translateY(14px); opacity: 0; }
+  25%  { transform: translateY(6px); opacity: 1; }
+  100% { transform: translateY(-30px); opacity: 0; }
+}
+@keyframes efx-blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.15; } }
+@keyframes efx-tag {
+  0%   { transform: translate(-50%, -100%) scale(2.2); opacity: 0; }
+  25%  { transform: translate(-50%, -100%) scale(1); opacity: 1; }
+  80%  { transform: translate(-50%, -100%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -130%) scale(1); opacity: 0; }
+}
+@keyframes efx-drop {
+  0%   { transform: translateY(-70px); }
+  60%  { transform: translateY(0); }
+  75%  { transform: translateY(-6px); }
+  100% { transform: translateY(0); }
+}
+@keyframes efx-flutter {
+  0%   { transform: translate(0, 0) rotate(0deg); opacity: 1; }
+  100% { transform: translate(-30px, 44px) rotate(-70deg); opacity: 0; }
+}
+@keyframes efx-shake {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-6px, 3px); }
+  40% { transform: translate(5px, -3px); }
+  60% { transform: translate(-3px, 2px); }
+  80% { transform: translate(2px, -1px); }
+}
+@keyframes efx-shake-hard {
+  0%, 100% { transform: translate(0, 0); }
+  12% { transform: translate(-12px, 6px); }
+  25% { transform: translate(10px, -8px); }
+  37% { transform: translate(-9px, -4px); }
+  50% { transform: translate(8px, 7px); }
+  62% { transform: translate(-6px, 2px); }
+  75% { transform: translate(4px, -3px); }
+  88% { transform: translate(-2px, 1px); }
+}
+@keyframes efx-jiggle {
+  0%, 100% { transform: translateY(0); }
+  25% { transform: translateY(-8px); }
+  50% { transform: translateY(0); }
+  75% { transform: translateY(-8px); }
+}
+@keyframes efx-gas-tint {
+  0%, 100% { filter: none; }
+  30%, 70% { filter: sepia(1) hue-rotate(50deg) saturate(5); }
+}
+@keyframes efx-arrive {
+  0%   { opacity: 0; }
+  50%  { opacity: 1; }
+  100% { opacity: 1; }
+}

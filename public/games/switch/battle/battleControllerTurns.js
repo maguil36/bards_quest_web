@@ -22,7 +22,7 @@ export const turnFlowMethods = {
     const player = this.combatSystem.player;
     // Jack Noir's stance and his read are per round: the last round's stance ends here (battleControllerBoss.js _jackWrap).
     if (enemy.id === 'ss') { enemy.stance = null; enemy.openForCrit = false; }
-    // A flinched player loses this action (an enemy's Baton or Knife); the enemy still acts.
+    // A flinched player loses this action (an enemy's Beat Stick or Letter of the Law); the enemy still acts.
     if (player.flinched) {
       playerAction = { type: 'flinch' };
       runPlayer = () => this._playerFlinched(player);
@@ -142,12 +142,27 @@ export const turnFlowMethods = {
     const didHit = !(enemyResult.messages && enemyResult.messages.some(msg => msg.includes('missed')));
 
     // A flinched or self-hitting (confused) enemy does not attack the player, and a boss's charge turn (windup) is no attack yet: no attack animation.
+    // A boss's charge turn (windup) plays the item's pose only (battleUIAnimations.js), then the line and the turn go on.
+    if (enemyResult.charging && enemyMove.itemId !== undefined && !enemyResult.flinched && !enemyResult.selfHit) {
+      this.battleUI.playAttackAnimationWithResult(false, enemyMove, true, () => {
+        this._logEnemyResult(enemy, enemyMove, enemyResult);
+        this._enemyPhaseDone();
+      }, { charging: true });
+      return;
+    }
+
     if (enemyResult.flinched || enemyResult.selfHit || enemyResult.charging) {
       this._logEnemyResult(enemy, enemyMove, enemyResult);
       this._enemyPhaseDone();
       return;
     }
 
+    // With a frame animation the HP change lands on its strike; a multi-hit keeps its own steps (battleUIAnimations.js).
+    const strikeExtra = {
+      crit: !!enemyResult.critical,
+      hits: (enemyResult.multiHitData && enemyResult.multiHitData.length) || enemyResult.hits || 1,
+      land: enemyResult.multiHitData && enemyResult.multiHitData.length > 0 ? null : () => this.battleUI.updateCombatData({ player: this.combatSystem.player, enemy }),
+    };
     this.battleUI.playAttackAnimationWithResult(false, enemyMove, didHit, () => {
       (enemyResult.confusionMessages || []).forEach(msg => this.battleUI.addLogMessage(msg, ec));
 
@@ -168,7 +183,7 @@ export const turnFlowMethods = {
 
       if (enemyResult.success) this._logEnemyResult(enemy, enemyMove, enemyResult, { skipConfusion: true });
       this._enemyPhaseDone({ counter: enemyResult.counter });
-    });
+    }, strikeExtra);
   },
 
   // The player's action is lost to a flinch: the line, then the turn goes on.
@@ -259,8 +274,15 @@ export const turnFlowMethods = {
     const player = this.combatSystem.player;
 
     this.battleUI.clearMessages();
+    // Every battler has acted: the fraymotif round-end hooks run before the end-of-turn effects (battleCombatRoundHooks.js).
+    this.combatSystem.fireRoundEnd();
     const endOfTurnMessages = this.combatSystem.isSquad ? this.combatSystem.handleEndOfTurnSquad() : this.combatSystem.handleEndOfTurn();
     endOfTurnMessages.forEach(msg => this.battleUI.addLogMessage(msg, '#fff'));
+    // Arrivals (reinforcements, Radio summons, the phase 3 fill) come in after the round's last action and end-of-turn effects.
+    if (this.combatSystem.isSquad) {
+      this.combatSystem.flushArrivals();
+      this._flushRoundNotes('#fff');
+    }
     // Residual damage and regen show as their own ticks, at the moment their log lines appear.
     this.battleUI.updateCombatData({ player, enemy }, { tick: true });
     this._saveCombatSnapshot();

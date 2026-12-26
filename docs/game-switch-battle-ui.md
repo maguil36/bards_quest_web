@@ -99,7 +99,9 @@ The target step (`beginTargetSelect`, phase `target`) hides the strife menu and 
 
 ## Potion menu (ALCHEMIZE)
 
-Six rows, one per potion in `POTION_IDS` (`map/mapGrist.js`), then BACK. The rows are 30px high so the menu fits the 640x480 stage under the strife notice line. Each row shows the name, the effect (`HEAL 50% HP`, `+1 ATK`, ...) and the count held (`x2`). The row's border colour comes from the potion's `accent` (`potion-garnet`, `potion-ruby`, and so on).
+In a squad with two or more living allies, picking a potion opens a target step first: one button per living ally (`potionTarget` phase, `renderPotionTargets`, `attachPotionTargetHandlers`), then BACK to the potions. The potion goes to the ally picked (`drinkPotion(id, target)`). In a 1 vs 1 fight it goes to Isabela.
+
+Six rows, one per potion in `POTION_IDS` (`map/mapGrist.js`), then BACK. The rows are 30px high so the menu fits the 640x480 stage under the strife notice line. Each row shows the name, the effect (`HEAL 25% HP`, `+1 ATK`, ...) and the count held (`x2`). The row's border colour comes from the potion's `accent` (`potion-garnet`, `potion-ruby`, and so on).
 
 A row is dimmed (`is-empty` with no potion held, `is-capped` when the drink would do nothing) by colour and saturation, not opacity, so its text stays readable, and its tooltip gives the reason. Names and effects stay on one line; the count is plain `xN`, and the tooltip says how many can be drunk now when some need a partner. `potionBlockReason(id)` gives that reason: no potion held, the stage at +6, or HP already full for the heal. A dimmed row still takes the click, shows the reason in the menu notice and does not use the turn.
 

@@ -53,18 +53,20 @@ export const damageMethods = {
   },
 
   // Light Destroyer halves the accuracy of weapon strikes only; Fraymotifs pass { ignoreAbility: true }.
-  checkAccuracy(attacker, defender, moveAccuracy, { ignoreAbility = false } = {}) {
+  // ignoreEvasion (Case Closed): the defender's evasion stage does not count.
+  checkAccuracy(attacker, defender, moveAccuracy, { ignoreAbility = false, ignoreEvasion = false } = {}) {
     let effectiveMoveAccuracy = Number.isFinite(moveAccuracy) ? moveAccuracy : 100;
+    const evasionStage = ignoreEvasion ? 0 : defender.stages.evasion;
 
     if (!ignoreAbility && attacker.ability && attacker.ability.effect === 'lowAccuracyHighDamage') {
       effectiveMoveAccuracy = Math.floor(effectiveMoveAccuracy / 2);
     }
 
-    if (effectiveMoveAccuracy === 100 && attacker.stages.accuracy === 0 && defender.stages.evasion === 0) {
+    if (effectiveMoveAccuracy === 100 && attacker.stages.accuracy === 0 && evasionStage === 0) {
       return true;
     }
 
-    const accuracyMult = this.getAccuracyEvasionMultiplier(attacker.stages.accuracy, defender.stages.evasion);
+    const accuracyMult = this.getAccuracyEvasionMultiplier(attacker.stages.accuracy, evasionStage);
     const finalAccuracy = effectiveMoveAccuracy * accuracyMult;
 
     return Math.random() * 100 < finalAccuracy;
@@ -102,7 +104,8 @@ export const damageMethods = {
     return Math.random() < critChance;
   },
 
-  calculateDamage(attacker, defender, move, isCritical = false) {
+  // deterministic (fraymotif expectedDamage): no random spread, the mean factor 0.925 instead.
+  calculateDamage(attacker, defender, move, isCritical = false, deterministic = false) {
     // A move without a numeric power (or a status move) deals no damage. Never return NaN.
     const power = Number.isFinite(move.power) ? move.power : 0;
     if (power <= 0) return 0;
@@ -118,7 +121,8 @@ export const damageMethods = {
     const attackStage = isPhysical ? attacker.stages.attack : attacker.stages.specialAttack;
     // Morning Star: the target's positive DEF / SP.DEF stages do not count for this hit (battleCombatBoss.js bossBeginAction).
     const rawDefenseStage = isPhysical ? defender.stages.defense : defender.stages.specialDefense;
-    const defenseStage = move.ignoresPositiveDefense && rawDefenseStage > 0 ? 0 : defenseStageFor(this.getWeapon(attacker), rawDefenseStage);
+    // The Cuestick ignores the target's defensive stages altogether (ignoresDefenseStages).
+    const defenseStage = move.ignoresDefenseStages ? 0 : (move.ignoresPositiveDefense && rawDefenseStage > 0 ? 0 : defenseStageFor(this.getWeapon(attacker), rawDefenseStage));
 
     if (!isCritical || attackStage > 0) {
       attack *= this.getStatStageMultiplier(attackStage);
@@ -138,7 +142,7 @@ export const damageMethods = {
 
     let damage = Math.floor(((level * 2 / 5) + 2) * power * (attack / defense) / 50);
 
-    const randomFactor = 0.85 + Math.random() * 0.15;
+    const randomFactor = deterministic ? 0.925 : 0.85 + Math.random() * 0.15;
     damage = Math.floor(damage * randomFactor);
 
     if (isCritical) {
@@ -152,7 +156,7 @@ export const damageMethods = {
     // The ball and chain's wind-up (battleCombatWindUp.js): x3 on the turn after ABSTAIN / AVENGE.
     damage = Math.floor(damage * this.windUpMultiplier(attacker, defender));
     // A Shield (battleCombatEnemyItems.js) takes a share off the hit.
-    damage = Math.floor(damage * this.shieldMultiplier(defender));
+    damage = Math.floor(damage * this.incomingDamageMultiplier(defender));
 
     if (!Number.isFinite(damage)) return 0;
     return Math.max(1, damage);
@@ -160,8 +164,6 @@ export const damageMethods = {
 
   // `duration` is the turns the change lasts (4 unless an item says otherwise: Smoke Grenade's accuracy is 3).
   changeStats(target, statChanges, sourceAbility = null, duration = 4) {
-    // A boss's DEF drops can count double (battleCombatBoss.js bossStatChanges).
-    statChanges = this.bossStatChanges(target, statChanges);
     const messages = [];
     let changedEnemy = false;
     // A weapon with protectStats (Diamond Axe) stops its wielder's stats from dropping.
@@ -169,8 +171,8 @@ export const damageMethods = {
     const protectedStats = targetWeapon?.protectStats || [];
     // Bloodborne Ballad (regeneration with statProtection) stops every drop for as long as it lasts.
     const shielded = !!target.statusEffects?.regeneration?.statProtection;
-    // Tactician (Austine) doubles the stat changes she makes herself, not the ones the enemy's moves make.
-    const doubled = !this.enemyActing && this.player?.ability?.effect === 'doubleStatChanges';
+    // Tactician (Austine, effect raiseBonus): every stat RAISE she gets is 1 stage bigger. Drops are not changed.
+    const raiseBonus = target === this.player && this.player?.ability?.effect === 'raiseBonus' ? 1 : 0;
 
     for (const [stat, change] of Object.entries(statChanges)) {
       let actualChange = change;
@@ -185,8 +187,8 @@ export const damageMethods = {
         continue;
       }
 
-      if (doubled) {
-        actualChange = change * 2;
+      if (raiseBonus && change > 0) {
+        actualChange = change + raiseBonus;
       }
 
       const oldStage = target.stages[stat];
@@ -235,8 +237,9 @@ export const damageMethods = {
 
     const level = attacker.level || 50;
     const isPhysical = weapon.type === 'physical';
-    // Green crossbow bolts (hitsSpecialDef) strike with Attack but are resisted by Sp. Defense.
-    const againstSpecialDef = !isPhysical || weapon.ability === 'hitsSpecialDef';
+    // Green crossbow bolts (hitsSpecialDef) strike with Attack but are resisted by Sp. Defense. Yellow bolts (hitsDef) are
+    // special but are resisted by Defense.
+    const againstSpecialDef = weapon.ability === 'hitsDef' ? false : (!isPhysical || weapon.ability === 'hitsSpecialDef');
 
     let attack = isPhysical ? attacker.attack : attacker.specialAttack;
     let defense = againstSpecialDef ? defender.specialDefense : defender.defense;
@@ -260,7 +263,9 @@ export const damageMethods = {
       defense *= defender.statusEffects.defenseDouble.multiplier;
     }
 
-    let damage = Math.floor(((level * 2 / 5) + 2) * weaponPower * (attack / defense) / 50);
+    // strifePowerMult: Tyson's amulet power (1.3) while his damaging strife option runs (executeStrifeOption).
+    const power = weaponPower * (this.strifePowerMult || 1);
+    let damage = Math.floor(((level * 2 / 5) + 2) * power * (attack / defense) / 50);
 
     const randomFactor = 0.85 + Math.random() * 0.15;
     damage = Math.floor(damage * randomFactor);
@@ -280,7 +285,7 @@ export const damageMethods = {
     }
 
     damage = Math.floor(damage * this.windUpMultiplier(attacker, defender));
-    damage = Math.floor(damage * this.shieldMultiplier(defender));
+    damage = Math.floor(damage * this.incomingDamageMultiplier(defender));
 
     return Math.max(1, damage);
   }

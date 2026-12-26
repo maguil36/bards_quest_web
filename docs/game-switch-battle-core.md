@@ -99,7 +99,7 @@ While Austine fights holding the Ability Amulet (`BattleController._enemyPreview
 
 `bestCounterOption(player, enemy, plannedMove, options)` in `battleAI.js` is pure and deterministic. It returns the strife option to highlight:
 
-1. A heal: the strongest damage option (`DAMAGE_RANK`: ANNIHILATE, ASSAIL, ASSAULT, then AGGRIEVE and ADJUDGE; AVENGE is a block now and is not ranked).
+1. A heal: the strongest damage option (`DAMAGE_RANK`: ANNIHILATE, ASSAIL, ASSAULT, then AGGRIEVE and AMBUSH; AVENGE is a block now and is not ranked).
 2. Any other move with no `power` (a stat move) leaves a free turn: a self-buff (`SELF_BUFF_OPTIONS`: AGGRESS for ATK, ACCUSE for SP.ATK, ANALYZE for crit) whose stage is still below +2, in list order, else the strongest damage option.
 3. A damaging move while the player is at or below 35% HP (`PLAYER_LOW_HP`): a defensive option the character has (`abjure`, `avenge`, `avoid`, `apparate`, `abscond`; block moves fail when used repeatedly, but the preview does not track that), else the strongest damage option.
 4. A damaging move while the player is healthy: an option that lowers the matching enemy attack (`accost` and `apologize` for ATK, and for a special move SP.ATK), if that stage is above -2. Otherwise the strongest damage option.

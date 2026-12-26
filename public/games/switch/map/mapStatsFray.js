@@ -2,7 +2,9 @@
 // map/mapStatsAreas.js. Styles: css/switch-stats-fray.css. No inline style attributes (CSP): CSSOM only.
 // Look copied from the battle's Fraymotif menu (battle/battleUIFraymotif.js, battle/battleUI.js, css/switch-battle.css).
 import { FRAYMOTIF_ABILITIES, getFraymotifBackground, fraymotifCast, partnerNames, missingPartners, pooledCharge, chargeShares } from '../battle/battleFraymotifData.js';
-import { paintFraymotifButton, paintChargeBar, buildPartnerHexes } from '../battle/fraymotifStyle.js';
+import { fraymotifPlainText } from '../battle/fraymotifs/registry.js';
+import { isPartyFraymotif } from '../battle/battleFraymotifData.js';
+import { paintFraymotifButton, paintChargeBar, buildPartnerHexes, chargeColor } from '../battle/fraymotifStyle.js';
 import { el } from './mapStrifeUI.js';
 
 // Same value as FRAYMOTIF_CHARGE_MAX in battle/battleUIFraymotif.js (not imported: that module pulls in battleUIShared.js).
@@ -39,6 +41,7 @@ export function fraymotifAreaEl(ui, characterId) {
   wrap.append(...buildPartnerHexes(characterId, BACKGROUND_DIR));
 
   const panel = el('div', 'fraymotif-panel');
+  panel.style.setProperty('--fm-panel', chargeColor(characterId));
   wrap.append(panel);
 
   const fraymotifs = FRAYMOTIF_ABILITIES[characterId] || [];
@@ -80,7 +83,8 @@ export function fraymotifAreaEl(ui, characterId) {
     paintFraymotifButton(button, fraymotifCast(ability, characterId), {
       ready: !missing.length && pool >= ability.cost,
       name: ability.name,
-      makeCanvas: nameCanvas
+      makeCanvas: nameCanvas,
+      party: isPartyFraymotif(ability)
     });
 
     const showAbility = () => {
@@ -93,8 +97,8 @@ export function fraymotifAreaEl(ui, characterId) {
         : `${charge}`;
       head.append(el('span', 'fraymotif-desc-cost', `Charge: ${sum}/${ability.cost}`));
       const text = joint
-        ? `${ability.description} Needs ${partnerNames(ability.partners)} in the strife; their charge adds to yours (${missing.length ? `not with you now` : `pooled now: ${pool}`}).`
-        : ability.description;
+        ? `${fraymotifPlainText(ability.base)} Needs ${partnerNames(ability.partners)} in the strife; their charge adds to yours (${missing.length ? `not with you now` : `pooled now: ${pool}`}).`
+        : fraymotifPlainText(ability.base);
       bar.replaceChildren(head, el('div', 'fraymotif-desc-text', text));
     };
     button.addEventListener('mouseenter', showAbility);

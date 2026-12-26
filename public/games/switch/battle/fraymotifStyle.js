@@ -156,17 +156,19 @@ export function buildAspectFx(aspect) {
 // Paints `button` for the fraymotif `name` cast by `castIds` (fraymotifCast: caster first, then partners).
 // `ready`: charge is enough and no partner is missing. `makeCanvas(text, color)` returns the pixel-text canvas.
 // One layer in the caster's palette; its hover effect (.fm-aspect-<aspect>, --fm-fx) is the partner's for a joint one.
-export function paintFraymotifButton(button, castIds, { ready, name, makeCanvas }) {
+// `party` (a 'party' fraymotif, Bloodborne Ballad): the hover stays the caster's aspect, whoever the allies are.
+export function paintFraymotifButton(button, castIds, { ready, name, makeCanvas, party = false }) {
   const [casterId, partnerId] = castIds;
   const joint = !!partnerId;
   button.innerHTML = '';
   button.classList.add('fm-aspect');
   button.classList.toggle('fm-joint', joint);
+  button.classList.toggle('fm-party', !!party);
   button.classList.toggle('is-ready', !!ready);
   button.classList.toggle('is-dim', !ready);
 
   const palette = getCharacterPalette(casterId);
-  const fxId = joint ? partnerId : casterId;
+  const fxId = joint && !party ? partnerId : casterId;
   const fxAspect = getCharacterAspect(fxId);
   const layer = document.createElement('span');
   layer.className = 'fm-layer';
@@ -217,7 +219,7 @@ export function paintChargeBar(bar, cost, shares) {
 // fraymotif button with that partner's effect is hovered or focused. `dir` is the URL of images/battleUI/.
 // Neighbouring hexagons overlap at their edges (Austine's mind and Isabela's blood, for one), so the caster's own hexagon
 // is laid last and always shown (.fm-hex-own): a partner's hexagon never cuts into the caster's icon.
-export function buildPartnerHexes(characterId, dir) {
+export function buildPartnerHexes(characterId, dir, allyIds = []) {
   const make = (cls, path) => {
     const hex = document.createElement('div');
     hex.className = `fm-hex ${cls}`;
@@ -225,8 +227,11 @@ export function buildPartnerHexes(characterId, dir) {
     hex.style.setProperty('background-image', `url('${dir}${path}')`);
     return hex;
   };
-  const hexes = getFraymotifPartnerHexes(characterId).map(({ aspect, path }) => make(`fm-hex-${aspect}`, path));
   const own = getCharacterAspect(characterId);
+  // A party fraymotif (Bloodborne Ballad) lights every hexagon of a living ally in this battle at once (.fm-hex-party).
+  const partyAspects = new Set(allyIds.map((id) => getCharacterAspect(id)).filter((a) => a && a !== own));
+  const hexes = getFraymotifPartnerHexes(characterId, allyIds)
+    .map(({ aspect, path }) => make(`fm-hex-${aspect}${partyAspects.has(aspect) ? ' fm-hex-party' : ''}`, path));
   if (hexes.length) hexes.push(make('fm-hex-own', `fraymotifs/hex/${own}.png`));
   return hexes;
 }

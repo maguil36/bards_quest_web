@@ -50,7 +50,7 @@ export const FLOORS = [
       'The West Spire. Guards drill above; mind the boulders.',
     ],
     chests: [{item: 'grist', gristType: 'amber', amount: 1600}, {item: 'grist', gristType: 'cobalt', amount: 1600, needs: ['opal']}, {item: 'grist', gristType: 'diamond', amount: 900, needs: ['opal']}],
-    guards: [{type: 'hb',dir: 'down',range: 4,squad: ['derseGuard'],squadHp: 0.6,leaderHp: 4.2}, {type: 'derseAgent',dir: 'down',range: 4,patrol: [[0,0],[0,6]],squad: ['derseGuard']}, {type: 'derseAgent',dir: 'right',range: 4,patrol: [[0,0],[12,0]],squad: ['derseGuard']}],
+    guards: [{type: 'hb',dir: 'down',range: 4,squad: ['derseGuard'],squadHp: 0.6}, {type: 'derseAgent',dir: 'down',range: 4,patrol: [[0,0],[0,6]],squad: ['derseGuard']}, {type: 'derseAgent',dir: 'right',range: 4,patrol: [[0,0],[12,0]],squad: ['derseGuard']}],
     stairs: [{to: 'west4',needs: ['alexis']}, {to: 'base2'}],
     plates: [{signal: 'w3ShieldPlate',boulder: true}],
     gates: [{opens: ['w3ShieldPlate']}],

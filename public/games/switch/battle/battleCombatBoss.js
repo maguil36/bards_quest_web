@@ -6,8 +6,8 @@
 // PokemonCombatSystem.prototype by battleCombat.js; `this` is the combat system.
 
 import { BOSS_DEFS, BOSS_THRESHOLDS, isBoss } from './battleBossData.js';
-import { pickStrikeItem } from './battleBossAI.js';
 import { bossMoveList } from './battleEnemyItems.js';
+import { playBossAura, playStrikeCount, playTripod, fxElsOf } from './battleEnemyFx.js';
 import { battlerName } from './battleNames.js';
 
 export const bossMethods = {
@@ -69,6 +69,8 @@ export const bossMethods = {
     boss.amulet = { glow: this.bossPhaseDef(boss).flags.amulet === 'stuck', held: false };
     this.setBossMoves(boss);
     this.applyInnateEvasion(boss);
+    this.bossDoubleDefense(boss);
+    boss.fillSlots = boss.bossPhase === 3;
     const def = BOSS_DEFS[boss.id];
     return { boss, name: def.name, phase: def.phases[boss.bossPhase - 1] };
   },
@@ -79,6 +81,8 @@ export const bossMethods = {
     boss.amulet = { glow: this.bossPhaseDef(boss).flags.amulet === 'stuck', held: false };
     this.setBossMoves(boss);
     this.applyInnateEvasion(boss);
+    this.bossDoubleDefense(boss);
+    boss.fillSlots = phase === 3;
     if (phase > 1) boss.hp = Math.floor(boss.maxHp * BOSS_THRESHOLDS[phase - 2]);
   },
 
@@ -99,14 +103,18 @@ export const bossMethods = {
     return Math.max(0, dmg);
   },
 
-  // Stage changes: a DEF or SP.DEF drop on HB counts twice in phase 1 (the block's counter). Called from changeStats.
-  bossStatChanges(target, stats) {
-    if (!this.isBossBattler(target) || !this.bossPhaseDef(target).flags.doubleDefDrop) return stats;
-    const out = { ...stats };
-    for (const stat of ['defense', 'specialDefense']) {
-      if (out[stat] < 0) out[stat] *= 2;
+  // CD phase 2 (flags.doubleDefense): his DEF and SP.DEF stat values are doubled for the phase; phase 3 restores them.
+  bossDoubleDefense(boss) {
+    const want = !!this.bossPhaseDef(boss).flags.doubleDefense;
+    if (want && !boss.doubledBase) {
+      boss.doubledBase = { defense: boss.defense, specialDefense: boss.specialDefense };
+      boss.defense *= 2;
+      boss.specialDefense *= 2;
+    } else if (!want && boss.doubledBase) {
+      boss.defense = boss.doubledBase.defense;
+      boss.specialDefense = boss.doubledBase.specialDefense;
+      boss.doubledBase = null;
     }
-    return out;
   },
 
   // ---- A boss's action (called from executeMoveCore for its items) ----
@@ -134,6 +142,7 @@ export const bossMethods = {
       if (!boss.charging || boss.charging.itemId !== move.itemId) {
         boss.charging = { itemId: move.itemId, target: defender };
         results.messages.push(`${battlerName(boss)} ${move.windup || `readies the ${move.name}!`}`);
+        try { if (spray) playTripod(fxElsOf(this, boss)[0]); else playBossAura(fxElsOf(this, boss)[0], 'windup'); } catch (err) { /* an effect never breaks the battle */ }
         results.charging = true;
         return { early: true };
       }
@@ -142,8 +151,9 @@ export const bossMethods = {
       charged = true;
     }
 
-    // Escalating strikes (HB phase 3): no charge, n + 1 strikes on his n-th turn of the phase (bossEscalate picks each item).
+    // Escalating strikes (HB phase 3): no charge, n + 1 strikes on his n-th turn of the phase, every strike the same item (bossEscalate).
     if (phase.flags.escalate) {
+      try { playStrikeCount(fxElsOf(this, boss)[0], boss.phaseTurn + 1); } catch (err) { /* an effect never breaks the battle */ }
       return { early: false, move, defender, lines: [], strikes: boss.phaseTurn + 1 };
     }
 
@@ -159,6 +169,8 @@ export const bossMethods = {
         boss.amulet.held = true;
         charged = false;
       }
+      if (charged) boss.amulet.firedAt = boss.bossTurn;
+      try { if (charged) playBossAura(fxElsOf(this, boss)[0], 'supercharge'); else if (boss.amulet.glow) playBossAura(fxElsOf(this, boss)[0], 'amulet'); } catch (err) { /* an effect never breaks the battle */ }
       const mult = BOSS_DEFS[boss.id].superMult && BOSS_DEFS[boss.id].superMult[boss.bossPhase - 1];
       if (charged && mult) {
         next = this.bossSupercharge(move, mult);
@@ -171,6 +183,7 @@ export const bossMethods = {
       const n = boss.p3Turns + 1;
       next = { ...next, effect: { type: 'multihit', min: n, max: n, perStrikeAccuracy: true, perStrikeCrit: true } };
       lines.push(`${battlerName(boss)} strikes ${n} times!`);
+      try { playStrikeCount(fxElsOf(this, boss)[0], n); } catch (err) { /* an effect never breaks the battle */ }
     }
     // The machine gun: its first strike sets how many turns it fires (2 or 3 in all, this one included).
     if (spray) {
@@ -227,11 +240,11 @@ export const bossMethods = {
     if (Number.isFinite(move.power) && move.power > 0) next.power = Math.round(move.power * mult);
     if (move.effect?.type === 'statChange') {
       const stats = {};
-      for (const [stat, value] of Object.entries(move.effect.stats)) stats[stat] = value * 3;
+      for (const [stat, value] of Object.entries(move.effect.stats)) stats[stat] = value * 2;
       next.effect = { ...move.effect, stats };
     }
     if (move.effect?.type === 'bomb' || move.effect?.type === 'timeBomb') next.effect = { ...move.effect, power: Math.round(move.effect.power * mult) };
-    if (move.riders) next.riders = move.riders.map(r => (r.type === 'lower' ? { ...r, stages: r.stages * 3 } : r));
+    if (move.riders) next.riders = move.riders.map(r => (r.type === 'lower' ? { ...r, stages: r.stages * 2 } : r));
     return next;
   },
 
@@ -248,6 +261,11 @@ export const bossMethods = {
   // every caller (the squad's target line and the hit itself) sees the same target.
   bossTargetFor(boss, target) {
     if (!boss.charging) return target;
+    // A locked target the Dignitary's side avoids (battleBossDD.js avoidsAlly) is swapped for a member it does not avoid.
+    if (this.isSquad && target && this.avoidsAlly(target)) {
+      const pool = this.enemyTargetPool();
+      if (pool.length) return pool[Math.floor(Math.random() * pool.length)];
+    }
     const stored = boss.charging.target;
     if (stored && stored.hp > 0) return stored;
     const pool = this.isSquad ? this.livingAllies() : [this.player];
@@ -280,18 +298,15 @@ export const bossMethods = {
     }
   },
 
-  // Hegemonic Brute's phase 3 (flags.escalate): `count` strikes in one turn, each a damage item picked by the AI (pickStrikeItem in
+  // Hegemonic Brute's phase 3 (flags.escalate): `count` strikes in one turn, all with the turn's item `chosen` (picked by the AI
   // battleBossAI.js), each strike its own accuracy check, damage, riders and recoil (handleDamageMove). The Executioner's Axe comes
   // up at most once in the turn. A strike at a party member who has fallen goes to a living one.
-  bossEscalate(boss, defender, count, results) {
-    let axeUsed = false;
+  bossEscalate(boss, defender, count, results, chosen) {
     for (let i = 0; i < count; i++) {
       const pool = this.isSquad ? this.livingAllies() : [this.player];
       if (!pool.length) break;
       let target = defender.hp > 0 ? defender : pool[Math.floor(Math.random() * pool.length)];
-      const id = pickStrikeItem(boss, axeUsed);
-      const base = boss.moves.find(m => m.itemId === id) || boss.moves[0];
-      if (base.ko) axeUsed = true;
+      const base = chosen || boss.moves[0];
       this.noteItemUse(boss, base);
       const move = { ...base };
       results.messages.push(`${battlerName(boss)} uses ${move.name} on ${battlerName(target)}!`);
@@ -360,6 +375,12 @@ export const bossMethods = {
   },
 
   // The C-4 goes off (battleCombatEndTurn.js, delayed moves). Nothing if its target is down.
+  // A bomb's blast on a charged round (the amulet fired that turn, or the phase's amulet is stuck on): x2, whenever it was planted.
+  bombCharged(boss) {
+    const amulet = boss.amulet;
+    return !!amulet && (this.bossPhaseDef(boss).flags.amulet === 'stuck' || amulet.firedAt === boss.bossTurn);
+  },
+
   detonateBomb(dm) {
     const target = dm.defender;
     if (dm.timeBomb) {
@@ -370,9 +391,11 @@ export const bossMethods = {
     }
     const line = dm.timeBomb ? 'The Time Bomb goes off!' : 'The C-4 Charge goes off!';
     if (!target || target.hp <= 0) return [];
-    const damage = this.calculateDamage(dm.attacker, target, { power: dm.power, type: dm.damageType || 'special' }, false);
+    const power = this.bombCharged(dm.attacker) ? dm.power * 2 : dm.power;
+    const shield = { messages: [] };
+    const damage = this.bloodborneBlock(target, this.calculateDamage(dm.attacker, target, { power, type: dm.damageType || 'special' }, false), shield);
     target.hp = Math.max(0, target.hp - damage);
-    return [line, `${battlerName(target)} took ${damage} damage!`];
+    return [line, ...shield.messages, `${battlerName(target)} took ${damage} damage!`];
   },
 
   // Ticks a planted Time Bomb's count (the badge shows it). Called from the end of the round for each bomb still ticking.

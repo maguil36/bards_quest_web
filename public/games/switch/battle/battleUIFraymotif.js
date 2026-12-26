@@ -1,9 +1,9 @@
 // battleUIFraymotif.js: Fraymotif selection menu (each fraymotif with its own small charge bar) and the Fraymotif background.
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
-import { getFraymotifAbilities, getFraymotifBackground, fraymotifCast, missingPartners, pooledCharge, chargeShares } from './battleFraymotifData.js';
+import { getFraymotifAbilities, getFraymotifBackground, fraymotifCast, missingPartners, pooledCharge, chargeShares, isPartyFraymotif } from './battleFraymotifData.js';
 import { escapeHtml } from './battleUIShared.js';
-import { paintFraymotifButton, paintChargeBar, buildPartnerHexes } from './fraymotifStyle.js';
+import { paintFraymotifButton, paintChargeBar, buildPartnerHexes, chargeColor } from './fraymotifStyle.js';
 
 // Charge is capped at 1000 (the full bar).
 export const FRAYMOTIF_CHARGE_MAX = 1000;
@@ -18,7 +18,21 @@ export const fraymotifMethods = {
   // caster's charge with its partners').
   fraymotifReady(ability, charge) {
     const allies = this.strifeAllies();
-    return missingPartners(ability, allies).length === 0 && pooledCharge(ability, charge, allies) >= ability.cost;
+    return missingPartners(ability, allies).length === 0 && pooledCharge(ability, charge, allies) >= ability.cost
+      && !this.fraymotifBlockedReason(ability);
+  },
+
+  // The ids of the living party (a 'party' fraymotif's hexagons and charge come from them).
+  livingAllyIds() {
+    return this.strifeAllies().filter((b) => b && b.hp > 0).map((b) => b.id);
+  },
+
+  // Why the fraymotif cannot be cast for its usable(ctx) hook (e.g. Sombre Syncopation at Tyson's low HP), or '' when it can.
+  fraymotifBlockedReason(ability) {
+    const cs = this.gameState && this.gameState.combatSystem;
+    if (!cs || !cs.player || !cs.fraymotifExecutor) return '';
+    const verdict = cs.fraymotifExecutor.fraymotifUsableReason(ability, cs.player, cs.enemy);
+    return verdict === true ? '' : verdict;
   },
 
   renderFragmotifSelection(player, aspectColor) {
@@ -44,13 +58,19 @@ export const fraymotifMethods = {
       return canvas;
     };
     setTimeout(() => {
+      // The panel frame and the tooltip labels take the caster's colour (the same one as a solo button's outline).
+      const casterColor = chargeColor(player.id);
+      const panel = this.container.querySelector('.fraymotif-panel');
+      if (panel) panel.style.setProperty('--fm-panel', casterColor);
       fraymotifAbilities.forEach((ability, index) => {
         const abilityButton = document.querySelector(`[data-fraymotif-index="${index}"]`);
         if (abilityButton) {
-          paintFraymotifButton(abilityButton, fraymotifCast(ability, player.id), {
+          abilityButton.dataset.fmColor = casterColor;
+          paintFraymotifButton(abilityButton, fraymotifCast(ability, player.id, this.strifeAllies()), {
             ready: this.fraymotifReady(ability, charge),
             name: ability.name,
-            makeCanvas
+            makeCanvas,
+            party: isPartyFraymotif(ability)
           });
         }
         const bar = document.querySelector(`[data-fraymotif-charge="${index}"]`);
@@ -60,7 +80,7 @@ export const fraymotifMethods = {
 
       // The partner hexagons, hidden until a joint fraymotif with that partner is hovered or focused.
       const background = this.container.querySelector('.fraymotif-background');
-      if (background) background.replaceChildren(...buildPartnerHexes(player.id, '/games/switch/images/battleUI/'));
+      if (background) background.replaceChildren(...buildPartnerHexes(player.id, '/games/switch/images/battleUI/', this.livingAllyIds()));
 
       const backButton = document.querySelector('.fraymotif-back-button');
       if (backButton) {
@@ -84,7 +104,7 @@ export const fraymotifMethods = {
       <div class="fraymotif-panel">
         ${fraymotifAbilities.map((ability, index) => `
             <div class="fraymotif-slot">
-              <button class="fraymotif-ability-button" data-fraymotif-index="${index}" data-tooltip="${escapeHtml(this.getFraymotifTooltip(ability, charge))}"></button>
+              <button class="fraymotif-ability-button" data-fraymotif-index="${index}" data-tooltip="${escapeHtml(this.getFraymotifTooltip(ability))}" data-tooltip-html="${escapeHtml(this.getFraymotifTooltipHtml(ability))}"></button>
               <div class="fraymotif-charge" data-fraymotif-charge="${index}" aria-hidden="true"></div>
             </div>
           `).join('')}

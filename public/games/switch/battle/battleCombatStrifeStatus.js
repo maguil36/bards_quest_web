@@ -6,8 +6,8 @@ import { POTION_STAGE_MAX, chargeGain } from './battleCombatShared.js';
 import { POTIONS } from '../map/mapGrist.js';
 import { battlerName } from './battleNames.js';
 
-// Austine's crossbow bolt types, in the order the ALTERNATE menu lists them.
-const BOLT_TYPES = ['crossbow', 'crossbowBlue', 'crossbowGreen'];
+// Austine's crossbow bolt types (red, blue, green, yellow), in the order the ALTERNATE menu lists them.
+const BOLT_TYPES = ['crossbow', 'crossbowBlue', 'crossbowGreen', 'crossbowYellow'];
 
 export const strifeStatusMethods = {
   strifeAggress() {
@@ -75,9 +75,9 @@ export const strifeStatusMethods = {
 
     results.messages.push(`${battlerName(this.player)} used ANALYZE!`);
 
-    // +1 crit stage for 4 turns (handleEndOfTurn takes it back). Stacks up to the crit stage cap of 3.
+    // +2 crit stages for 4 turns (handleEndOfTurn takes them back). Stacks up to the crit stage cap of 3.
     const before = this.player.critStage;
-    this.player.critStage = Math.min(3, before + 1);
+    this.player.critStage = Math.min(3, before + 2);
     const gained = this.player.critStage - before;
     if (gained > 0) {
       const old = this.player.statusEffects.analyze;
@@ -165,7 +165,7 @@ export const strifeStatusMethods = {
   },
 
   // The weapons or bolt types ALTERNATE can pick from, for the picker menu: [{ id, name, detail, current }]. Alexis: her strife
-  // deck. Austine: red, blue and green bolts. Anyone else has none.
+  // deck. Austine: red, blue, green and yellow bolts. Anyone else has none.
   getAlternateChoices() {
     const player = this.player;
     if (!player) return [];
@@ -188,8 +188,8 @@ export const strifeStatusMethods = {
         return this.getWeapon(player) ? '' : 'No weapon equipped!';
       case 'assault': case 'assail': case 'annihilate': case 'avenge':
         return this.getWeapon(player) ? '' : 'No weapon equipped!';
-      case 'adjudge':
-        return player.statusEffects.animalCompanionDisabled ? 'The animal companion is exhausted!' : '';
+      case 'ambush':
+        return ''; // the companion just does not follow when it is exhausted (companionFollowUp)
       case 'anthem':
         return ''; // the menu always opens; each fraymotif checks its own (pooled) charge there
       case 'alternate':
@@ -239,7 +239,14 @@ export const strifeStatusMethods = {
   // stage by +1 for 4 turns: it goes through changeStats like the other +1 moves, so it gets a timed stageModifiers
   // record that reverts when the timer runs out (addTimedStage). changeStats also prints the "rose!" line.
   // Returns the usual results object; the caller spends the potion (GameState.usePotion) once this succeeds.
-  drinkPotion(potionId) {
+  // The log line of a potion drink: "drank" for Isabela herself, "gave ... to" for an ally.
+  potionLine(target, potion) {
+    if (target === this.player) return `${battlerName(this.player)} drank a ${potion.name}!`;
+    return `${battlerName(this.player)} gave ${battlerName(target)} a ${potion.name}!`;
+  },
+
+  // `target` is the battler it is given to: Isabela herself, or a living ally in a squad (ALCHEMIZE targets selfOrAlly).
+  drinkPotion(potionId, target = this.player) {
     const results = { success: false, messages: [], damage: 0 };
     const potion = POTIONS[potionId];
     if (!potion) {
@@ -248,17 +255,17 @@ export const strifeStatusMethods = {
     }
 
     if (potion.heal) {
-      if (this.player.hp >= this.player.maxHp) {
+      if (target.hp >= target.maxHp) {
         results.messages.push('HP is already full!');
         return results;
       }
-      const before = this.player.hp;
-      const amount = Math.floor(this.player.maxHp * potion.heal);
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + amount);
-      const healed = this.player.hp - before;
+      const before = target.hp;
+      const amount = Math.floor(target.maxHp * potion.heal);
+      target.hp = Math.min(target.maxHp, target.hp + amount);
+      const healed = target.hp - before;
       results.success = true;
       this.resetBlockStreak();
-      results.messages.push(`${battlerName(this.player)} drank a ${potion.name}!`);
+      results.messages.push(this.potionLine(target, potion));
       results.messages.push(`Healed ${healed} HP!`);
       results.healAmount = healed;
       results.statChanges = {};
@@ -267,7 +274,7 @@ export const strifeStatusMethods = {
     }
 
     const stat = potion.stat.split(' ')[1];
-    const current = this.player.stages[potion.stage] || 0;
+    const current = target.stages[potion.stage] || 0;
     if (current >= POTION_STAGE_MAX) {
       results.messages.push(`${stat} cannot rise any higher!`);
       return results;
@@ -275,10 +282,10 @@ export const strifeStatusMethods = {
 
     results.success = true;
     this.resetBlockStreak();
-    results.messages.push(`${battlerName(this.player)} drank a ${potion.name}!`);
-    results.messages.push(...this.changeStats(this.player, { [potion.stage]: 1 }));
+    results.messages.push(this.potionLine(target, potion));
+    results.messages.push(...this.changeStats(target, { [potion.stage]: 1 }));
     results.statChanges = { [potion.stage]: 1 };
-    results.statTarget = 'self';
+    results.statTarget = target === this.player ? 'self' : 'ally';
 
     return results;
   },

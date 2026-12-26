@@ -7,6 +7,7 @@
 // Methods are mixed into BattleController.prototype by battleController.js; `this` is the controller.
 
 import { resolveTurnOrder } from './battleTurnOrder.js';
+import { isBoss } from './battleBossData.js';
 import { chooseAllyTarget, randomLiving, strifeNeedsTarget, fraymotifNeedsTarget } from './battleSquad.js';
 import { getFraymotifAbilities } from './battleFraymotifData.js';
 import { placeNearLanding } from '../map/mapFollow.js';
@@ -113,10 +114,25 @@ export const partyFlowMethods = {
 
   // ---- Command phase ----
 
-  // A new round: nobody has chosen yet.
+  // A new round: nobody has chosen yet. With Austine's amulet every enemy plans its move and target now (_planSquadAmulet).
   _beginSquadRound() {
     this.cmds = new Map();
+    this._planSquadAmulet();
     this._nextCommand();
+  },
+
+  // Austine with the Ability Amulet, in a squad: at the start of the round every regular enemy picks its move and its target,
+  // and that target is locked for the round (enemy.lockedTarget, shown under the enemy). Bosses keep their own rules.
+  _planSquadAmulet() {
+    const cs = this.combatSystem;
+    if (!this._enemyPreviewActive()) return;
+    for (const enemy of cs.livingEnemies()) {
+      if (isBoss(enemy.id)) continue;
+      const target = chooseAllyTarget(cs.enemyTargetPool());
+      if (!target) continue;
+      enemy.lockedTarget = target;
+      this.battleAI.planEnemyMove(enemy, target);
+    }
   },
 
   // Opens the menu of the next living ally without a command, or starts the round when everyone has chosen.
@@ -182,7 +198,11 @@ export const partyFlowMethods = {
       entries.push({ id: ally.id, side: 'player', battler: ally, action: cmd.action, foeId: cmd.target._slot, cmd });
     }
     for (const enemy of cs.livingEnemies()) {
-      const pickedTarget = chooseAllyTarget(cs.allies);
+      // A locked target (Austine's amulet) stands for the round while it is still up; otherwise the enemy picks now.
+      const pool = cs.enemyTargetPool();
+      const locked = enemy.lockedTarget;
+      delete enemy.lockedTarget;
+      const pickedTarget = locked && pool.includes(locked) ? locked : chooseAllyTarget(pool);
       if (!pickedTarget) continue;
       // The Dignitary's move was picked in _bossRoundSetup; a forced target (the mark, the call) replaces the pick.
       const moveIndex = enemy.roundMove !== undefined ? enemy.roundMove : this.battleAI.selectEnemyMove(enemy, pickedTarget);
@@ -212,6 +232,11 @@ export const partyFlowMethods = {
 
     const ally = item.side === 'player';
     // A flinched ally loses its action (battleControllerTurns.js _playerFlinched does the same for a 1 vs 1 turn).
+    // The Gray Ladies' focus flinches here if it has not acted yet this round (battleBossDDBrain.js planRound).
+    if (ally && cs.flinchFocus === actor) {
+      cs.flinchFocus = null;
+      actor.flinched = true;
+    }
     if (ally && actor.flinched) {
       actor.flinched = false;
       this.battleUI.addLogMessage(`${nameOf(actor)} flinched and couldn't move!`, logColor(actor));
@@ -226,7 +251,7 @@ export const partyFlowMethods = {
     }
     let retargeted = null;
     if (target.hp <= 0) {
-      target = ally ? randomLiving(cs.enemies) : chooseAllyTarget(cs.allies);
+      target = ally ? randomLiving(cs.enemies) : chooseAllyTarget(cs.enemyTargetPool());
       retargeted = target;
     }
     if (!target) { this._finishTurn(); return; }

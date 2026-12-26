@@ -1,6 +1,10 @@
 // battleCombatData.js: character stats, strife options (STRIFE_OPTIONS), weapons and enemy data for the battle.
-import { ENEMY_ITEMS, enemyKitMoves, bossAllMoves } from './battleEnemyItems.js';
-import { BOSS_DEFS } from './battleBossData.js';
+import {
+  ENEMY_ITEMS,
+  enemyKitMoves,
+  bossAllMoves,
+} from "./battleEnemyItems.js";
+import { BOSS_DEFS } from "./battleBossData.js";
 const CHARACTER_STATS = {
   opal: {
     hp: 345,
@@ -10,7 +14,7 @@ const CHARACTER_STATS = {
     specialAttack: 280,
     specialDefense: 250,
     speed: 220,
-    level: 100
+    level: 100,
   },
   alexis: {
     hp: 358,
@@ -20,7 +24,7 @@ const CHARACTER_STATS = {
     specialAttack: 279,
     specialDefense: 202,
     speed: 306,
-    level: 100
+    level: 100,
   },
   tyson: {
     hp: 331,
@@ -30,7 +34,7 @@ const CHARACTER_STATS = {
     specialAttack: 296,
     specialDefense: 224,
     speed: 174,
-    level: 100
+    level: 100,
   },
   chloe: {
     hp: 342,
@@ -40,7 +44,7 @@ const CHARACTER_STATS = {
     specialAttack: 237,
     specialDefense: 250,
     speed: 172,
-    level: 98
+    level: 100,
   },
   isabela: {
     hp: 295,
@@ -50,7 +54,7 @@ const CHARACTER_STATS = {
     specialAttack: 291,
     specialDefense: 167,
     speed: 243,
-    level: 100
+    level: 100,
   },
   nicholas: {
     hp: 278,
@@ -60,7 +64,7 @@ const CHARACTER_STATS = {
     specialAttack: 380,
     specialDefense: 250,
     speed: 248,
-    level: 100
+    level: 100,
   },
   austine: {
     hp: 312,
@@ -70,7 +74,7 @@ const CHARACTER_STATS = {
     specialAttack: 225,
     specialDefense: 276,
     speed: 205,
-    level: 100
+    level: 100,
   },
   victor: {
     hp: 265,
@@ -80,7 +84,7 @@ const CHARACTER_STATS = {
     specialAttack: 413,
     specialDefense: 213,
     speed: 399,
-    level: 100
+    level: 100,
   },
   derseGuard: {
     hp: 450,
@@ -91,7 +95,7 @@ const CHARACTER_STATS = {
     specialDefense: 150,
     speed: 87,
     level: 50,
-    xpDrop: 125000
+    xpDrop: 125000,
   },
   derseAgent: {
     hp: 600,
@@ -102,7 +106,7 @@ const CHARACTER_STATS = {
     specialDefense: 170,
     speed: 144,
     level: 70,
-    xpDrop: 343000
+    xpDrop: 343000,
   },
   derseArchagent: {
     hp: 850,
@@ -113,9 +117,9 @@ const CHARACTER_STATS = {
     specialDefense: 189,
     speed: 203,
     level: 80,
-    xpDrop: 512000
+    xpDrop: 512000,
   },
-    dd: {
+  dd: {
     hp: 1100,
     maxHp: 1100,
     attack: 213,
@@ -123,10 +127,10 @@ const CHARACTER_STATS = {
     specialAttack: 275,
     specialDefense: 229,
     speed: 298,
-    level: 90,
-    xpDrop: 1093500
+    level: 99,
+    xpDrop: 1093500,
   },
-    cd: {
+  cd: {
     hp: 600,
     maxHp: 600,
     attack: 203,
@@ -134,10 +138,10 @@ const CHARACTER_STATS = {
     specialAttack: 266,
     specialDefense: 290,
     speed: 134,
-    level: 90,
-    xpDrop: 1093500
+    level: 97,
+    xpDrop: 1093500,
   },
-    hb: {
+  hb: {
     hp: 1150,
     maxHp: 1150,
     attack: 319,
@@ -145,10 +149,10 @@ const CHARACTER_STATS = {
     specialAttack: 190,
     specialDefense: 259,
     speed: 194,
-    level: 90,
-    xpDrop: 1093500
+    level: 98,
+    xpDrop: 1093500,
   },
-    ss: {
+  ss: {
     hp: 750,
     maxHp: 750,
     attack: 339,
@@ -157,428 +161,654 @@ const CHARACTER_STATS = {
     specialDefense: 213,
     speed: 306,
     level: 100,
-    xpDrop: 1500000
+    xpDrop: 1500000,
   },
-
 };
 
 const WEAPON_DATABASE = {
   fist: {
-    id: 'fist',
-    name: 'Fist Kind',
+    id: "fist",
+    name: "Fist Kind",
     power: 25,
     accuracy: 95,
-    type: 'physical',
+    type: "physical",
     ability: null,
-    description: 'Backup weapon'
+    description: "Backup weapon",
   },
   dualKnife: {
-    id: 'dualKnife',
-    name: 'Dual Knife',
-    power: 46,
+    id: "dualKnife",
+    name: "Dual Knife",
+    power: 40,
     accuracy: 100,
-    type: 'physical',
-    ability: 'doubleHit',
-    description: 'Always hits twice'
+    type: "physical",
+    ability: "doubleHit",
+    description: "Always hits twice",
   },
   inferiorPolearm: {
-    id: 'inferiorPolearm',
-    name: 'Inferior Polearm',
+    id: "inferiorPolearm",
+    name: "Inferior Polearm",
     power: 80,
     accuracy: 100,
-    type: 'physical',
-    ability: 'doubleHit',
-    description: 'Inferior polearm from Opal'
+    type: "physical",
+    ability: null,
+    description: "Inferior polearm from Opal",
   },
   polearm: {
-    id: 'polearm',
-    name: 'Polearm',
-    power: 120,
+    id: "polearm",
+    name: "Polearm",
+    power: 140,
     accuracy: 100,
-    type: 'physical',
-    ability: 'priority',
+    type: "physical",
+    ability: "priority",
     juju: true,
     jujuOnHit: true,
     onHit: { enemyStats: { specialDefense: -2 } },
-    description: 'Attacks have priority +1 if the enemy uses a physical attack. JUJU: lowers enemy SP. DEF by 2 stages on hit'
+    description:
+      "Attacks have priority +1 if the enemy uses a physical attack. JUJU: lowers enemy SP. DEF by 2 stages on hit",
   },
   inferiorRifle: {
-    id: 'inferiorRifle',
-    name: 'Inferior Rifle',
+    id: "inferiorRifle",
+    name: "Inferior Rifle",
     power: 80,
     accuracy: 90,
-    type: 'special',
-    ability: 'sniper',
-    description: 'Inferior rifle from Nicholas'
+    type: "special",
+    ability: null,
+    description: "Inferior rifle from Nicholas",
   },
   rifle: {
-    id: 'rifle',
-    name: 'Rifle',
-    power: 165,
-    accuracy: 100,
-    type: 'special',
-    ability: 'sniper',
-    description: 'Critical hits deal an extra 1.5x damage (2.25x in all)'
-  },
-  inferiorWhip: {
-    id: 'inferiorWhip',
-    name: 'Inferior Whip',
-    power: 45,
-    accuracy: 95,
-    type: 'physical',
-    ability: 'lowerSpeed',
-    description: 'Decreases enemy speed by 1 stage on hit'
-  },
-  whip: {
-    id: 'whip',
-    name: 'Whip',
-    power: 78,
-    accuracy: 95,
-    type: 'physical',
-    ability: 'lowerSpeed',
-    description: 'Decreases enemy speed by 1 stage on hit'
-  },
-  animalCompanion: {
-    id: 'animalCompanion',
-    name: 'Animal Companion',
-    power: 200,
-    accuracy: 85,
-    type: 'physical',
-    ability: 'awaitingCommand',
-    description: '-1 priority'
-  },
-  // Isabela's axes (made in the Alchemizer, see map/mapAlchemy.js)
-  axe: {
-    id: 'axe',
-    name: 'Axe',
-    power: 40,
-    accuracy: 100,
-    type: 'physical',
-    ability: null,
-    description: 'Isabela\'s plain axe'
-  },
-  chainAxe: {
-    id: 'chainAxe',
-    name: 'Chain Axe',
+    id: "rifle",
+    name: "Rifle",
     power: 90,
     accuracy: 100,
-    type: 'physical',
-    ability: null,
-    onHit: { enemyStats: { defense: -1 } },
-    description: 'Lowers enemy DEF by 1 stage on hit'
+    type: "special",
+    ability: "sniper",
+    description: "Critical hits deal an extra 1.5x damage (2.25x in all)",
   },
-  diamondAxe: {
-    id: 'diamondAxe',
-    name: 'Diamond Axe',
-    power: 85,
-    accuracy: 100,
-    type: 'physical',
-    ability: null,
-    protectStats: ['attack'],
-    description: 'The wielder\'s ATK cannot be lowered'
+  inferiorWhip: {
+    id: "inferiorWhip",
+    name: "Inferior Whip",
+    power: 45,
+    accuracy: 95,
+    type: "physical",
+    ability: "lowerSpeed",
+    description: "Decreases enemy speed by 1 stage on hit",
   },
-  flameAxe: {
-    id: 'flameAxe',
-    name: 'Flame Axe',
-    power: 70,
-    accuracy: 100,
-    type: 'physical',
-    ability: null,
-    onHit: { maxHpDamage: 0.06 },
-    description: 'On hit the enemy also burns for 6% of its max HP'
-  },
-  zillyhooAxe: {
-    id: 'zillyhooAxe',
-    name: 'The Axe of Zillyhoo',
-    power: 120,
-    accuracy: 100,
-    type: 'physical',
-    ability: 'ignorePositiveModifiers',
-    onHit: { critStage: 1 },
-    description: 'Ignores enemy stat boosts. +1 crit stage on hit'
-  },
-  inferiorCrossbow: {
-    id: 'inferiorCrossbow',
-    name: 'Inferior Crossbow',
+  whip: {
+    id: "whip",
+    name: "Whip",
     power: 75,
     accuracy: 95,
-    type: 'physical',
-    ability: 'doubleHit',
-    description: 'Inferior crossbow from Austine'
+    type: "physical",
+    ability: "lowerSpeed",
+    description: "Decreases enemy speed by 1 stage on hit",
   },
+  // Chloe's companion. Its attacks are a flat 100 damage that always hits (AMBUSH follow-up, battleCombatStrife.js).
+  // `power` is still read by the companion Fraymotif (battleCombatFrayMotif.js), so it is left unchanged for now.
+  animalCompanion: {
+    id: "animalCompanion",
+    name: "Animal Companion",
+    power: 200,
+    fixedDamage: 100,
+    alwaysHits: true,
+    accuracy: 100,
+    type: "physical",
+    ability: null,
+    description: "Flat 100 damage, always hits. Acts right after Chloe at her priority. Never charges fraymotif points",
+  },
+  // Isabela's axes (made in the Alchemizer, see map/mapAlchemy.js). Every axe's only effect is +1 crit stage on hit.
+  axe: {
+    id: "axe",
+    name: "Axe",
+    power: 40,
+    accuracy: 100,
+    type: "physical",
+    ability: null,
+    onHit: { critStage: 1 },
+    description: "Isabela's plain axe. +1 crit stage on hit",
+  },
+  chainAxe: {
+    id: "chainAxe",
+    name: "Chain Axe",
+    power: 90,
+    accuracy: 100,
+    type: "physical",
+    ability: null,
+    onHit: { critStage: 1 },
+    description: "+1 crit stage on hit",
+  },
+  diamondAxe: {
+    id: "diamondAxe",
+    name: "Diamond Axe",
+    power: 85,
+    accuracy: 100,
+    type: "physical",
+    ability: null,
+    onHit: { critStage: 1 },
+    description: "+1 crit stage on hit",
+  },
+  flameAxe: {
+    id: "flameAxe",
+    name: "Flame Axe",
+    power: 70,
+    accuracy: 100,
+    type: "physical",
+    ability: null,
+    onHit: { critStage: 1 },
+    description: "+1 crit stage on hit",
+  },
+  zillyhooAxe: {
+    id: "zillyhooAxe",
+    name: "The Axe of Zillyhoo",
+    power: 120,
+    accuracy: 100,
+    type: "physical",
+    ability: null,
+    onHit: { critStage: 1 },
+    description: "+1 crit stage on hit",
+  },
+  inferiorCrossbow: {
+    id: "inferiorCrossbow",
+    name: "Inferior Crossbow",
+    power: 75,
+    accuracy: 95,
+    type: "physical",
+    ability: null,
+    description: "Inferior crossbow from Austine",
+  },
+  // Austine's bolt types (the ALTERNATE menu lists crossbow, crossbowBlue, crossbowGreen, crossbowYellow). The plain crossbow is the red bolt.
   crossbow: {
-    id: 'crossbow',
-    name: 'Crossbow (red bolts)',
-    power: 170,
+    id: "crossbow",
+    name: "Crossbow (red bolts)",
+    power: 80,
     accuracy: 95,
-    type: 'special',
-    ability: 'critBoost',
-    description: 'Red bolts: special damage. +1 stage critical hit ratio'
+    type: "special",
+    ability: null,
+    description: "Red bolts: special damage",
   },
-  // Austine's other bolt types (the ALTERNATE menu lists crossbow, crossbowBlue, crossbowGreen). The plain crossbow is the red bolt.
   crossbowBlue: {
-    id: 'crossbowBlue',
-    name: 'Crossbow (blue bolts)',
-    power: 170,
+    id: "crossbowBlue",
+    name: "Crossbow (blue bolts)",
+    power: 80,
     accuracy: 95,
-    type: 'physical',
-    ability: 'critBoost',
-    description: 'Blue bolts: physical damage. +1 stage critical hit ratio'
+    type: "physical",
+    ability: null,
+    description: "Blue bolts: physical damage",
   },
   crossbowGreen: {
-    id: 'crossbowGreen',
-    name: 'Crossbow (green bolts)',
-    power: 170,
+    id: "crossbowGreen",
+    name: "Crossbow (green bolts)",
+    power: 80,
     accuracy: 95,
-    type: 'physical',
-    ability: 'hitsSpecialDef',
-    description: 'Green bolts: physical damage that is resisted by Sp. Defense instead of Defense'
+    type: "physical",
+    ability: "hitsSpecialDef",
+    description:
+      "Green bolts: physical damage that is resisted by Sp. Defense instead of Defense",
+  },
+  crossbowYellow: {
+    id: "crossbowYellow",
+    name: "Crossbow (yellow bolts)",
+    power: 80,
+    accuracy: 95,
+    type: "special",
+    ability: "hitsDef",
+    description:
+      "Yellow bolts: special damage that is resisted by Defense instead of Sp. Defense",
   },
   // Tyson's weapon (ballandchainkind). windUp: a turn without an attack or a stat change (ABSTAIN, AVENGE) triples the
   // wielder's damage next turn (battleCombatWindUp.js).
   ballAndChain: {
-    id: 'ballAndChain',
-    name: 'Ball and Chain',
-    power: 120,
+    id: "ballAndChain",
+    name: "Ball and Chain",
+    power: 95,
     accuracy: 100,
-    type: 'physical',
-    ability: 'windUp',
-    description: 'A heavy iron ball on a chain. A turn without attacking or changing stats winds it up: next turn deals x3 damage'
+    type: "physical",
+    ability: "windUp",
+    description:
+      "A heavy iron ball on a chain. A turn without attacking or changing stats winds it up: next turn deals x3 damage",
   },
   // Weapons Alexis steals (STOLEN_WEAPONS in map/mapAlchemy.js): a weaker copy of the owner's weapon.
   inferiorDualKnife: {
-    id: 'inferiorDualKnife',
-    name: 'Inferior Dual Knife',
+    id: "inferiorDualKnife",
+    name: "Inferior Dual Knife",
     power: 30,
     accuracy: 100,
-    type: 'physical',
-    ability: 'doubleHit',
-    description: 'Inferior dual knife from Chloe. Always hits twice'
+    type: "physical",
+    ability: "doubleHit",
+    description: "Inferior dual knife from Chloe. Always hits twice",
   },
   inferiorBallAndChain: {
-    id: 'inferiorBallAndChain',
-    name: 'Inferior Ball and Chain',
+    id: "inferiorBallAndChain",
+    name: "Inferior Ball and Chain",
     power: 60,
     accuracy: 90,
-    type: 'physical',
-    ability: 'windUp',
-    description: 'Inferior ball and chain from Tyson. Winds up like his: AVENGE with it blocks 50 and triples next turn\'s damage'
-  },
-  guardBaton: {
-    id: 'crossbow',
-    name: 'Crossbow',
-    power: 50,
-    accuracy: 90,
-    type: 'physical',
-    ability: 'non-leathal',
-    description: 'non lethal weapon, made to keep enemies subdued'
-  },
-  agentPistol: {
-    id: 'mace',
-    name: 'Mace',
-    power: 90,
-    accuracy: 95,
-    type: 'special',
-    ability: null,
-    description: 'Ignores positive enemy modifiers'
-  },
-  agentKnife: {
-    id: 'mace',
-    name: 'Mace',
-    power: 50,
-    accuracy: 100,
-    type: 'physical',
-    ability: null,
-    description: 'Ignores positive enemy modifiers'
-  },
-  archAgentKnife: {
-    id: 'mace',
-    name: 'Mace',
-    power: 55,
-    accuracy: 100,
-    type: 'physical',
-    ability: 'ignorePositiveModifiers',
-    description: 'Ignores positive enemy modifiers'
-  },
-  archAgentTommyGun: {
-    id: 'mace',
-    name: 'Mace',
-    power: 90,
-    accuracy: 65,
-    type: 'special',
-    ability: 'tripleHit', 
-    description: 'Ignores positive enemy modifiers'
-  },
-  ssKnife: {
-    id: 'crossbow',
-    name: 'Crossbow',
-    power: 60,
-    accuracy: 100,
-    type: 'physical',
-    ability: 'tripleHit',
-    description: '+1 stage critical hit ratio'
-  },
-  hbMace: {
-    id: 'mace',
-    name: 'Mace',
-    power: 160,
-    accuracy: 85,
-    type: 'physical',
-    ability: 'ignorePositiveModifiers',
-    description: 'Ignores positive enemy modifiers'
-  },
-  ddSpear: {
-    id: 'mace',
-    name: 'Mace',
-    power: 100,
-    type: 'physical',
-    ability: 'ignorePositiveModifiers',
-    description: 'Ignores positive enemy modifiers'
+    type: "physical",
+    ability: "windUp",
+    description:
+      "Inferior ball and chain from Tyson. Winds up like his: AVENGE with it blocks 50 and triples next turn's damage",
   },
   glitchDisc: {
-    id: 'glitchDisc',
-    name: 'Glitch Disc',
-    power: 110,
-    accuracy: 100,
-    type: 'special',
-    ability: null,
-    description: 'Victor\'s weapon (disckind). Special damage'
-  },
-  // Alexis's second weapon of her own (rpgkind), in her strife deck from the start.
-  rpg: {
-    id: 'rpg',
-    name: 'RPG',
+    id: "glitchDisc",
+    name: "Glitch Disc",
     power: 80,
-    accuracy: 85,
-    type: 'special',
-    ability: null,
-    description: 'Rocket-propelled grenade launcher. Special damage'
-  },
-  cdBomb: {
-    id: 'mace',
-    name: 'Mace',
-    power: 30,
     accuracy: 100,
-    type: 'physical',
-    ability: 'ignorePositiveModifiers',
-    description: 'Ignores positive enemy modifiers'
+    type: "special",
+    ability: null,
+    description: "Victor's weapon (disckind). Special damage",
   },
-
-
+  // Alexis's second weapon of her own (rpgkind), in her strife deck from the start. 10% chance per hit to lower SP. DEF by 1
+  // stage for 4 turns.
+  rpg: {
+    id: "rpg",
+    name: "RPG",
+    power: 110,
+    accuracy: 85,
+    type: "special",
+    ability: null,
+    onHit: { enemyStats: { specialDefense: -1 }, chance: 0.1, turns: 4 },
+    description:
+      "Rocket-propelled grenade launcher. Special damage. 10% chance to lower enemy SP. DEF by 1 stage for 4 turns",
+  },
 };
 
 const DEFAULT_WEAPONS = {
-  alexis: 'whip',
-  opal: 'polearm',
-  nicholas: 'rifle',
-  chloe: 'dualKnife',
-  tyson: 'ballAndChain',
-  isabela: 'axe',
-  austine: 'crossbow',
-  victor: 'glitchDisc',
-  derseAgent: 'fist',
-  derseGuard: 'fist',
-  derseArchagent: 'fist',
-  dd: 'fist',
-  cd: 'fist',
-  hb: 'fist',
-  ss: 'fist'
+  alexis: "whip",
+  opal: "polearm",
+  nicholas: "rifle",
+  chloe: "dualKnife",
+  tyson: "ballAndChain",
+  isabela: "axe",
+  austine: "crossbow",
+  victor: "glitchDisc",
+  derseAgent: "fist",
+  derseGuard: "fist",
+  derseArchagent: "fist",
+  dd: "fist",
+  cd: "fist",
+  hb: "fist",
+  ss: "fist",
 };
 
 // Enemy ids to the names shown in battle text and on the victory panel (battleNames.js reads this).
 const ENEMY_DISPLAY_NAMES = {
-  derseGuard: 'Derse Guard',
-  derseAgent: 'Derse Agent',
-  derseArchagent: 'Derse High Agent',
-  dd: 'Draconian Dignitary',
-  cd: 'Courtyard Droll',
-  hb: 'Hegemonic Brute',
-  ss: 'Jack Noir'
+  derseGuard: "Derse Guard",
+  derseAgent: "Derse Agent",
+  derseArchagent: "Derse High Agent",
+  dd: "Draconian Dignitary",
+  cd: "Courtyard Droll",
+  hb: "Hegemonic Brute",
+  ss: "Jack Noir",
 };
 
 const STRIFE_OPTIONS = {
   alexis: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
-    { id: 'alternate', name: 'ALTERNATE', category: 'item', tooltip: 'Choose a weapon from your strife deck to wield. Opens a list; the turn is only used when you pick one.' },
-    { id: 'antagonize', name: 'ANTAGONIZE', category: 'status', tooltip: 'Enemy is confused for 3 of its turns (25% chance each turn to hurt itself) and gets +1 ATK for 4 turns. Opportunist gives you +1 ATK.' },
-    { id: 'abuse', name: 'ABUSE', category: 'status', tooltip: 'Decrease enemy DEF by 1 stage for 4 turns.' },
-    { id: 'avenge', name: 'AVENGE', category: 'combat', tooltip: 'Priority 3. Blocks up to 50 damage this turn. If you are faster, you counter the hit with a 0.5x power attack. 2nd use in a row fails 75% of the time, 3rd always fails. With a ball and chain: always blocks 50, no counter, and next turn deals x3 damage.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "alternate",
+      name: "ALTERNATE",
+      category: "item",
+      tooltip:
+        "Choose a weapon from your strife deck to wield. Opens a list; the turn is only used when you pick one.",
+    },
+    {
+      id: "antagonize",
+      name: "ANTAGONIZE",
+      category: "status",
+      tooltip:
+        "Enemy is confused for 3 of its turns (25% chance each turn to hurt itself) and gets +1 ATK for 4 turns. Opportunist gives you +1 ATK.",
+    },
+    {
+      id: "abuse",
+      name: "ABUSE",
+      category: "status",
+      tooltip: "Decrease enemy DEF by 1 stage for 4 turns.",
+    },
+    {
+      id: "avenge",
+      name: "AVENGE",
+      category: "combat",
+      tooltip:
+        "Priority 3. Blocks up to 50 damage this turn. If you are faster, you counter the hit with a 0.5x power attack. 2nd use in a row fails 75% of the time, 3rd always fails. With a ball and chain: always blocks 50, no counter, and next turn deals x3 damage.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   opal: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
-    { id: 'aggress', name: 'AGGRESS', category: 'status', tooltip: '+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.' },
-    { id: 'accost', name: 'ACCOST', category: 'status', tooltip: 'Lower enemy ATK by 1 stage for 4 turns.' },
-    { id: 'assail', name: 'ASSAIL', category: 'damage', tooltip: '0.5x power, hits 2-5 times. Lowers your own DEF by 1 stage for 4 turns.' },
-    { id: 'apparate', name: 'APPARATE', category: 'combat', tooltip: 'Priority 3. Leave combat immediately and return to starting location.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "aggress",
+      name: "AGGRESS",
+      category: "status",
+      tooltip: "+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.",
+    },
+    {
+      id: "accost",
+      name: "ACCOST",
+      category: "status",
+      tooltip: "Lower enemy ATK by 1 stage for 4 turns.",
+    },
+    {
+      id: "assail",
+      name: "ASSAIL",
+      category: "damage",
+      tooltip:
+        "0.5x power, hits 2-5 times. Lowers your own DEF by 1 stage for 4 turns.",
+    },
+    {
+      id: "apparate",
+      name: "APPARATE",
+      category: "combat",
+      tooltip:
+        "Priority 3. Leave combat immediately and return to starting location.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   nicholas: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
-    { id: 'align', name: 'ALIGN', category: 'status', tooltip: '+1 accuracy for 4 turns.' },
-    { id: 'accuse', name: 'ACCUSE', category: 'status', tooltip: '+1 SP.ATK for 4 turns.' },
-    { id: 'afflict', name: 'AFFLICT', category: 'status', tooltip: 'Lower enemy SP.DEF by 1 stage for 4 turns.' },
-    { id: 'annihilate', name: 'ANNIHILATE', category: 'damage', tooltip: '2x damage, but lowers your own SP.ATK and accuracy by 1 stage for 4 turns.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "align",
+      name: "ALIGN",
+      category: "status",
+      tooltip: "+1 accuracy for 4 turns.",
+    },
+    {
+      id: "accuse",
+      name: "ACCUSE",
+      category: "status",
+      tooltip: "+1 SP.ATK for 4 turns.",
+    },
+    {
+      id: "afflict",
+      name: "AFFLICT",
+      category: "status",
+      tooltip: "Lower enemy SP.DEF by 1 stage for 4 turns.",
+    },
+    {
+      id: "annihilate",
+      name: "ANNIHILATE",
+      category: "damage",
+      tooltip:
+        "2x damage, but lowers your own SP.ATK and accuracy by 1 stage for 4 turns.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   chloe: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
-    { id: 'aggress', name:'AGGRESS', category: 'status', tooltip: '+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.' },
-    { id: 'ameliorate', name: 'AMELIORATE', category: 'status', tooltip: 'Remove every negative stat change on your team.' },
-    { id: 'avoid', name: 'AVOID', category: 'combat', tooltip: '+1 evasion for 4 turns. Enemy hit chance is multiplied by 0.67 while it lasts.' },
-    { id: 'adjudge', name: 'ADJUDGE', category: 'damage', tooltip: 'Attack with the animal companion (200 power). Removes its -1 priority. Not usable while the companion is exhausted.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "aggress",
+      name: "AGGRESS",
+      category: "status",
+      tooltip: "+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.",
+    },
+    {
+      id: "ameliorate",
+      name: "AMELIORATE",
+      category: "status",
+      tooltip: "Remove every negative stat change on your team.",
+    },
+    {
+      id: "avoid",
+      name: "AVOID",
+      category: "combat",
+      tooltip:
+        "+1 evasion for 4 turns. Enemy hit chance is multiplied by 0.67 while it lasts.",
+    },
+    {
+      id: "ambush",
+      name: "AMBUSH",
+      category: "damage",
+      tooltip:
+        "Priority 1. Hit twice with your weapon (1x power each). Her animal companion pounces right after for 100 damage. Charges no fraymotif points.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   tyson: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Swing the ball and chain. Gain damage dealt as fraymotif points.' },
-    { id: 'aggress', name: 'AGGRESS', category: 'status', tooltip: '+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.' },
-    { id: 'abstain', name: 'ABSTAIN', category: 'combat', tooltip: 'Priority -1. Skip your turn to wind up the ball and chain: next turn deals x3 damage.' },
-    { id: 'apologize', name: 'APOLOGIZE', category: 'status', tooltip: '-1 your ATK, -1 enemy ATK and SP.ATK for 4 turns.' },
-    { id: 'abscond', name: 'ABSCOND', category: 'abscond', tooltip: 'Leave combat immediately and return to starting location.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip:
+        "Swing the ball and chain. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "abjure",
+      name: "ABJURE",
+      category: "combat",
+      tooltip:
+        "Priority 3. Incoming attacks this turn deal only 25% of their damage. 2nd use in a row fails 75% of the time, 3rd always fails.",
+    },
+    {
+      id: "abstain",
+      name: "ABSTAIN",
+      category: "combat",
+      tooltip:
+        "Priority -1. Skip your turn to wind up the ball and chain: next turn deals x3 damage.",
+    },
+    {
+      id: "apologize",
+      name: "APOLOGIZE",
+      category: "status",
+      tooltip: "-1 your ATK, -1 enemy ATK and SP.ATK for 4 turns.",
+    },
+    {
+      id: "abscond",
+      name: "ABSCOND",
+      category: "abscond",
+      tooltip: "Leave combat immediately and return to starting location.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   isabela: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
-    { id: 'abjure', name: 'ABJURE', category: 'combat', tooltip: 'Priority 3. Block every attack this turn, taking no damage. 2nd use in a row fails 75% of the time, 3rd always fails.' },
-    { id: 'alchemize', name: 'ALCHEMIZE', category: 'item', tooltip: 'Drink a potion from the Alchemizer: +1 to its stat for 4 turns.' },
-    { id: 'analyze', name: 'ANALYZE', category: 'status', tooltip: '+1 critical hit ratio for 4 turns.' },
-    { id: 'assault', name: 'ASSAULT', category: 'damage', tooltip: '1.5x power. Lowers your own speed by 1 stage for 4 turns.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "abjure",
+      name: "ABJURE",
+      category: "combat",
+      tooltip:
+        "Priority 3. Incoming attacks this turn deal only 25% of their damage. 2nd use in a row fails 75% of the time, 3rd always fails.",
+    },
+    {
+      id: "alchemize",
+      name: "ALCHEMIZE",
+      category: "item",
+      tooltip:
+        "Give a potion from the Alchemizer to Isabela or an ally: a stat potion gives +1 to its stat for 4 turns, the heal potion restores 25% of max HP.",
+    },
+    {
+      id: "analyze",
+      name: "ANALYZE",
+      category: "status",
+      tooltip: "+2 critical hit stages for 4 turns.",
+    },
+    {
+      id: "assault",
+      name: "ASSAULT",
+      category: "damage",
+      tooltip: "1.5x power. Lowers your own speed by 1 stage for 4 turns.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   austine: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
-    { id: 'aggress', name: 'AGGRESS', category: 'status', tooltip: '+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.' },
-    { id: 'alternate', name: 'ALTERNATE', category: 'item', tooltip: 'Choose the crossbow bolt type: red (special), blue (physical) or green (physical, resisted by Sp. DEF). Opens a list; the turn is only used when you pick one.' },
-    { id: 'accuse', name: 'ACCUSE', category: 'status', tooltip: '+1 SP.ATK for 4 turns.' },
-    { id: 'analyze', name: 'ANALYZE', category: 'status', tooltip: '+1 critical hit ratio for 4 turns.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "aggress",
+      name: "AGGRESS",
+      category: "status",
+      tooltip: "+1 ATK for 4 turns. Gain your ATK stat as fraymotif points.",
+    },
+    {
+      id: "alternate",
+      name: "ALTERNATE",
+      category: "item",
+      tooltip:
+        "Choose the crossbow bolt type: red (special), blue (physical), green (physical, resisted by Sp. DEF) or yellow (special, resisted by DEF). Opens a list; the turn is only used when you pick one.",
+    },
+    {
+      id: "accuse",
+      name: "ACCUSE",
+      category: "status",
+      tooltip: "+1 SP.ATK for 4 turns.",
+    },
+    {
+      id: "analyze",
+      name: "ANALYZE",
+      category: "status",
+      tooltip: "+2 critical hit stages for 4 turns.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   victor: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
-    { id: 'accuse', name: 'ACCUSE', category: 'status', tooltip: '+1 SP.ATK for 4 turns.' },
-    { id: 'afflict', name: 'AFFLICT', category: 'status', tooltip: 'Lower enemy SP.DEF by 1 stage for 4 turns.' },
-    { id: 'anthem', name: 'ANTHEM', category: 'fraymotif', tooltip: 'Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner\'s).' }
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
+    {
+      id: "accuse",
+      name: "ACCUSE",
+      category: "status",
+      tooltip: "+1 SP.ATK for 4 turns.",
+    },
+    {
+      id: "afflict",
+      name: "AFFLICT",
+      category: "status",
+      tooltip: "Lower enemy SP.DEF by 1 stage for 4 turns.",
+    },
+    {
+      id: "anthem",
+      name: "ANTHEM",
+      category: "fraymotif",
+      tooltip:
+        "Open the fraymotif menu (any time; each fraymotif needs 1000 charge, a joint one pools its partner's).",
+    },
   ],
   derseGuard: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
   ],
   derseAgent: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
   ],
   derseArchagent: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
   ],
   derseSS: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
   ],
   derseHB: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
   ],
   derseCB: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
   ],
   derseDD: [
-    { id: 'aggrieve', name: 'AGGRIEVE', category: 'damage', tooltip: 'Standard attack. Gain damage dealt as fraymotif points.' },
+    {
+      id: "aggrieve",
+      name: "AGGRIEVE",
+      category: "damage",
+      tooltip: "Standard attack. Gain damage dealt as fraymotif points.",
+    },
   ],
 };
 
@@ -589,23 +819,53 @@ function enemyMoveList(id) {
 }
 
 const STRIFE_CATEGORIES = {
-  damage: { color: '#ff0000', name: 'Damage' },
-  status: { color: '#ffff00', name: 'Status Change' },
-  combat: { color: '#add8e6', name: 'Other Combat' },
-  item: { color: '#00008b', name: 'Item Manipulation' },
-  abscond: { color: '#ffc0cb', name: 'Abscond' },
-  fraymotif: { color: '#800080', name: 'Fraymotif' }
+  damage: { color: "#ff0000", name: "Damage" },
+  status: { color: "#ffff00", name: "Status Change" },
+  combat: { color: "#add8e6", name: "Other Combat" },
+  item: { color: "#00008b", name: "Item Manipulation" },
+  abscond: { color: "#ffc0cb", name: "Abscond" },
+  fraymotif: { color: "#800080", name: "Fraymotif" },
 };
 
-
 const ABILITIES = {
-  opal: { name: 'Teleport', effect: 'evasionBoost', value: 1, description: 'Starts each battle at +1 evasion (enemy hit chance x0.67 for the whole battle)' },
-  tyson: { name: 'Doomed', effect: 'noCrits', description: 'Prevents critical hits' },
-  nicholas: { name: 'Light Destroyer', effect: 'lowAccuracyHighDamage', description: 'Doubles damage when using rifle weapon, but halves accuracy' },
-  alexis: { name: 'Opportunist', effect: 'attackOnEnemyStatChange', description: 'Gains +1 ATK each time she raises or lowers an enemy\'s stats' },
-  isabela: { name: 'blood alchemy', effect: 'endTurnHeal', description: 'Heals 1/24 of max HP at the end of every turn' },
-  chloe: { name: 'Animal Companion', effect: 'pairbond', description: 'Second attack is made by Chloe with animalCompanion weapon.' },
-  austine: { name: 'Tactician', effect: 'doubleStatChanges', description: 'Doubles the effect of stat changes.' }
+  opal: {
+    name: "Teleport",
+    effect: "evasionBoost",
+    value: 1,
+    description:
+      "Starts each battle at +1 evasion (enemy hit chance x0.67 for the whole battle)",
+  },
+  tyson: {
+    name: "Doomed",
+    effect: "noCrits",
+    description: "Prevents critical hits",
+  },
+  nicholas: {
+    name: "Light Destroyer",
+    effect: "lowAccuracyHighDamage",
+    description: "Doubles damage when using rifle weapon, but halves accuracy",
+  },
+  alexis: {
+    name: "Opportunist",
+    effect: "attackOnEnemyStatChange",
+    description: "Gains +1 ATK each time she raises or lowers an enemy's stats",
+  },
+  isabela: {
+    name: "blood alchemy",
+    effect: "endTurnHeal",
+    description: "Heals 1/24 of max HP at the end of every turn",
+  },
+  chloe: {
+    name: "Animal Companion",
+    effect: "pairbond",
+    description: "Second attack is made by Chloe with animalCompanion weapon.",
+  },
+  austine: {
+    name: "Tactician",
+    effect: "raiseBonus",
+    value: 1,
+    description: "Every stat raise Austine gets is 1 stage bigger (+1 becomes +2, +2 becomes +3). Drops are not changed.",
+  },
 };
 
 export function getCombatantData(characterId) {
@@ -615,22 +875,30 @@ export function getCombatantData(characterId) {
     return null;
   }
 
-  const weapon = DEFAULT_WEAPONS[characterId] || 'fist';
+  const weapon = DEFAULT_WEAPONS[characterId] || "fist";
   const weaponData = WEAPON_DATABASE[weapon];
   const strifeOptions = STRIFE_OPTIONS[characterId] || [];
   const ability = ABILITIES[characterId] || null;
 
-  const moves = enemyKitMoves(characterId) || (weaponData ? [{
-    name: weaponData.name,
-    type: weaponData.type,
-    power: weaponData.power,
-    accuracy: 100,
-    effect: weaponData.ability ? { type: weaponData.ability } : null
-  }] : []);
+  const moves =
+    enemyKitMoves(characterId) ||
+    (weaponData
+      ? [
+          {
+            name: weaponData.name,
+            type: weaponData.type,
+            power: weaponData.power,
+            accuracy: 100,
+            effect: weaponData.ability ? { type: weaponData.ability } : null,
+          },
+        ]
+      : []);
 
   return {
     id: characterId,
-    name: ENEMY_DISPLAY_NAMES[characterId] || characterId.charAt(0).toUpperCase() + characterId.slice(1),
+    name:
+      ENEMY_DISPLAY_NAMES[characterId] ||
+      characterId.charAt(0).toUpperCase() + characterId.slice(1),
     health: stats.hp,
     maxHealth: stats.maxHp,
     attack: stats.attack,
@@ -642,26 +910,26 @@ export function getCombatantData(characterId) {
     weaponData: weaponData,
     moves: moves,
     strifeOptions: strifeOptions,
-    ability: ability
+    ability: ability,
   };
 }
 
 const ABILITY_DESCRIPTIONS = {
-  weaponSteal: 'Can steal weapons from enemies in combat',
-  invincibleInCombat: 'Cannot be defeated in battle',
-  autoSolvePuzzle: 'Automatically solves puzzles',
-  healOthers: 'Can heal other party members',
-  healSelf: 'Can heal self during combat',
-  gristCreator: 'Can create grist resources',
-  buildStructures: 'Can build structures in the game world',
-  damageBoost: 'Deals increased damage in combat',
-  teleport: 'Can teleport to different locations',
-  spatialManipulation: 'Can manipulate space and positioning',
-  largeInventory: 'Has expanded inventory capacity',
-  gameBreaker: 'Has abilities that break game mechanics'
+  weaponSteal: "Can steal weapons from enemies in combat",
+  invincibleInCombat: "Cannot be defeated in battle",
+  autoSolvePuzzle: "Automatically solves puzzles",
+  healOthers: "Can heal other party members",
+  healSelf: "Can heal self during combat",
+  gristCreator: "Can create grist resources",
+  buildStructures: "Can build structures in the game world",
+  damageBoost: "Deals increased damage in combat",
+  teleport: "Can teleport to different locations",
+  spatialManipulation: "Can manipulate space and positioning",
+  largeInventory: "Has expanded inventory capacity",
+  gameBreaker: "Has abilities that break game mechanics",
 };
 
-if (typeof window !== 'undefined') {
+if (typeof window !== "undefined") {
   window.CHARACTER_STATS = CHARACTER_STATS;
   window.WEAPON_DATABASE = WEAPON_DATABASE;
   window.DEFAULT_WEAPONS = DEFAULT_WEAPONS;
@@ -683,5 +951,5 @@ export {
   ENEMY_DISPLAY_NAMES,
   ENEMY_TYPE_IDS,
   enemyMoveList,
-  ABILITIES
+  ABILITIES,
 };

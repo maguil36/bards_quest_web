@@ -28,6 +28,8 @@
 }
 /* The caster's own hexagon, laid last, always shows (a partner's hexagon edge never cuts into it). */
 .fm-hex.fm-hex-own { display: block; }
+/* Bloodborne Ballad (partners 'party'): every living ally's hexagon at once. */
+:is(.battle-screen, .stats-area-fraymotifs):has(.fm-party:is(.is-focused, :hover, :focus-visible)) .fm-hex-party { display: block; }
 :is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="space"]) .fm-hex-space,
 :is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="blood"]) .fm-hex-blood,
 :is(.battle-screen, .stats-area-fraymotifs):has(.fm-joint:is(.is-focused, :hover, :focus-visible) .fm-layer[data-fx="doom"]) .fm-hex-doom,

@@ -228,19 +228,19 @@ export function installTurnTests() {
         c.player.statusEffects.weaponAbilitiesDisabled = { turnsRemaining: 3 };
         expect(r, first(c, { type: 'aggrieve' }, PHYS) === 'enemy', 'Polearm kept priority while weapon abilities are disabled');
     }));
-    add('order: ADJUDGE has no speed penalty any more', (name) => test(name, async (r) => {
+    add('order: AMBUSH is priority 1 and acts before a faster-or-equal enemy move', (name) => test(name, async (r) => {
         const c = makeCombat('chloe');
         c.player.speed = 101; c.enemy.speed = 100;
-        expect(r, first(c, { type: 'adjudge' }, PHYS) === 'player', 'ADJUDGE at a higher speed did not act first (speed is no longer halved)');
-        expect(r, c.getPriority(c.player, 'adjudge') === 0, 'ADJUDGE priority is not 0');
+        expect(r, first(c, { type: 'ambush' }, PHYS) === 'player', 'AMBUSH (priority 1) did not act first');
+        expect(r, c.getPriority(c.player, 'ambush') === 1, `AMBUSH priority is not 1 (${c.getPriority(c.player, 'ambush')})`);
     }));
-    add('order: Fraymotif priority (Tempest Tonic +2, Blinding Bolero +3)', (name) => test(name, async (r) => {
+    add('order: Fraymotif priority (Tempest Tonic +3, Blinding Bolero +2)', (name) => test(name, async (r) => {
         const alexis = mods.fray.getFraymotifAbilities('alexis');
         const tonic = alexis.find((a) => a.id === 'tempest_tonic');
         const other = alexis.find((a) => a.id !== 'tempest_tonic' && !(a.effect && a.effect.priority));
         const bolero = mods.fray.getFraymotifAbilities('nicholas').find((a) => a.id === 'blinding_bolero');
-        expect(r, mods.order.fraymotifPriority(tonic) === 2, 'Tempest Tonic priority is not 2');
-        expect(r, mods.order.fraymotifPriority(bolero) === 3, 'Blinding Bolero priority is not 3');
+        expect(r, mods.order.fraymotifPriority(tonic) === 3, 'Tempest Tonic priority is not 3');
+        expect(r, mods.order.fraymotifPriority(bolero) === 2, 'Blinding Bolero priority is not 2');
         expect(r, mods.order.fraymotifPriority(other) === 0, `${other.id} has priority`);
         const c = makeCombat('alexis');
         c.player.speed = 1; c.enemy.speed = 99999;
@@ -376,12 +376,16 @@ export function installTurnTests() {
         const hp = c.player.hp;
         const res = c.executeStrifeOption('abjure');
         expect(r, res.success && !res.blockFailed && c.player.statusEffects.abjure, 'ABJURE did not set the block');
-        const hit = c.executeMove(c.enemy, c.player, 0);
-        expect(r, c.player.hp === hp, 'ABJURE did not block the damage');
-        expect(r, hit.messages.some((m) => m.includes('blocked the attack with ABJURE')), 'no block line');
-        // Every attack that turn is blocked, not just the first (a squad battle has several attackers).
+        // ABJURE cuts the damage by 25% (it does not stop the attack any more): the hit still lands, for less.
+        c.executeMove(c.enemy, c.player, 0);
+        expect(r, c.player.hp < hp, 'ABJURE stopped the attack instead of cutting its damage');
+        const oneHit = hp - c.player.hp;
+        const plain = makeCombat('isabela'); plain.enemy.moves = [STRIKE]; constRandom(0.5);
+        const hpPlain = plain.player.hp; plain.executeMove(plain.enemy, plain.player, 0);
+        expect(r, oneHit < hpPlain - plain.player.hp, `ABJURE did not reduce the damage (${oneHit} vs ${hpPlain - plain.player.hp})`);
+        // Every attack that turn is reduced, not just the first (a squad battle has several attackers).
         for (let i = 0; i < 3; i++) c.executeMove(c.enemy, c.player, 0);
-        expect(r, c.player.hp === hp, `a later attack in the same turn got through ABJURE (HP ${hp} to ${c.player.hp})`);
+        expect(r, c.player.statusEffects.abjure && c.player.statusEffects.abjure.reduction === 0.75, 'ABJURE should hold a 0.75 reduction (takes 25%)');
         expect(r, c.player.statusEffects.abjure, 'the first blocked attack used up ABJURE');
         c.executeStrifeOption('abjure'); // a failed or new block, then the turn ends
         c.handleEndOfTurn();
@@ -435,7 +439,7 @@ export function installTurnTests() {
         const full = c.calculateDamage(c.enemy, c.player, STRIKE, false);
         expect(r, full > 60, `test strike only does ${full}`);
         c.player.speed = 500; c.enemy.speed = 10;
-        const counterExpected = c.calculateWeaponDamage(c.player, c.enemy, 78, 0.5, false);
+        const counterExpected = c.calculateWeaponDamage(c.player, c.enemy, 75, 0.5, false); // the whip's power (balance sheet)
         const hp = c.player.hp, ehp = c.enemy.hp;
         const res = c.executeStrifeOption('avenge');
         expect(r, res.success && !res.blockFailed && res.block === 'avenge', 'AVENGE did not set up');
@@ -507,7 +511,7 @@ export function installTurnTests() {
         expect(r, c.strifeBlockReason('alternate') === 'No other weapons in deck!', 'a one-weapon deck should be blocked up front');
         const a = makeCombat('austine');
         const bolts = a.getAlternateChoices();
-        expect(r, bolts.map((x) => x.id).join() === 'crossbow,crossbowBlue,crossbowGreen' && bolts[0].current, `Austine bolts: ${JSON.stringify(bolts.map((x) => [x.id, x.current]))}`);
+        expect(r, bolts.map((x) => x.id).join() === 'crossbow,crossbowBlue,crossbowGreen,crossbowYellow' && bolts[0].current, `Austine bolts: ${JSON.stringify(bolts.map((x) => [x.id, x.current]))}`);
         a.executeStrifeOption('alternate', { choice: 'crossbowGreen' });
         expect(r, a.player.weapon === 'crossbowGreen', 'Austine did not switch to green bolts');
     }));
@@ -539,15 +543,18 @@ export function installTurnTests() {
         await drive(r);
         const w = whoFirst(r);
         expect(r, w.order === 'player-first', `ABJURE should act first, got ${w.order}`);
-        expect(r, r.log.some((l) => l.includes('blocked the attack with ABJURE')), 'the enemy attack was not blocked');
-        expect(r, cs().player.hp >= hp, 'the player lost HP despite the block');
+        expect(r, r.log.some((l) => l.includes('deal only 25%')), 'the ABJURE line (deal only 25%) is not in the log');
+        // ABJURE takes 25% off the hit: the player still loses HP, but less than the full hit would take.
+        // (blood alchemy's end-of-turn heal can outweigh the small hit, so check the hit line, not the HP)
+        void hp;
+        expect(r, r.log.some((l) => /Dealt [1-9]\d* damage/.test(l)), 'ABJURE should still let a reduced hit through (no full block any more)');
         // the 2nd one in a row: Math.random is seeded, so just check it is reported when it fails
         r.log.length = 0;
         Math.random = () => 0.1;
         await click('[data-action="abjure"]');
         await drive(r);
         expect(r, r.log.some((l) => l.includes('ABJURE failed')), 'a failed 2nd ABJURE is not in the log');
-        expect(r, !r.log.some((l) => l.includes('blocked the attack')), 'a failed ABJURE still blocked');
+        expect(r, !r.log.some((l) => l.includes('deal only 25%')), 'a failed ABJURE still reduced the damage');
     }));
     add('flow: AVENGE absorbs, counters and shows it in the log and HP', (name) => uiTest(name, { character: 'alexis', enemy: 'derseAgent' }, async (r) => {
         makePlayerFast();

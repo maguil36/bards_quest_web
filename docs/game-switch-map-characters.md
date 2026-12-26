@@ -144,7 +144,7 @@ Potions are six entries in `POTIONS`, keyed by id (`POTION_IDS`). Each holds `id
 
 | id | Name | Stat | Cost | Made with (kit) |
 |----|------|------|------|-----------------|
-| `heal` | Garnet Restorative | HEAL 50% HP (`heal: 0.5`) | `{ build: 1000, garnet: 1000 }` | Bandage |
+| `heal` | Garnet Restorative | HEAL 25% HP (`heal: 0.25`) | `{ build: 1000, garnet: 1000 }` | Bandage |
 | `atk` | Ruby Draught | +1 ATK (`attack`) | `{ build: 1000, ruby: 1500 }` | Chainsaw |
 | `def` | Shale Tonic | +1 DEF (`defense`) | `{ build: 1000, shale: 1500 }` | Turtle Shell |
 | `spatk` | Amber Elixir | +1 SP.ATK (`specialAttack`) | `{ build: 1000, amber: 1500 }` | Blow Torch |
@@ -264,7 +264,11 @@ The portrait area carries the rest: the level badge (`#statsLevelBadge`, "LV n",
 
 | File | What it does |
 |------|--------------|
-| `map/mapCharacters.js` | `CHARACTERS`, `NPCS`, `CHAR_COLORS`, `CHARACTER_BASE_HP`, `refreshCharacterColors()`, and `GameState` (state, save, load, migration, switching rules, inventory, party methods). |
+| `map/mapCharacters.js` | Host: `GameState` class (constructor and `inventoryCapacity`), mixes in the four `mapCharacter*.js` method objects, re-exports `renameRetiredItems`, and sets the `window` globals. |
+| `map/mapCharacterDefs.js` | Data: `CHARACTERS`, `NPCS`, `CHAR_COLORS`, `CHARACTER_BASE_HP`, `refreshCharacterColors()`, the colour fallbacks (`getCSSVar`). |
+| `map/mapCharacterSave.js` | `characterSaveMethods`: `save`, `load`, `wipeSave`, `reset`, the migrations (`migrateItemIds`, `migrateDefeatedAgents`), `renameRetiredItems`, `HISTORY_KEYS`. |
+| `map/mapCharacterProgress.js` | `characterProgressMethods`: dialogue and switch progress, `canSwitchToCharacter`, quest checks, Victor counts, `switchCharacter`, party methods, Opal's lock. |
+| `map/mapCharacterItems.js` | `characterItemMethods`: `hasInInventory`, `defeatAgent`, `dropGuardItem`, `defeatTransientAgent`, `battleGristDrop`, `addWeapon`, `levelUp`, `buildBridge`. |
 | `map/mapParty.js` | TAB control passing (`tabSwitch`, `swapControlTo`), party walking, party stair carry. |
 | `map/mapTeams.js` | `TEAMS`, `PARTY_MAX`, `teamsOf`, `fitInOneTeam`, and the GameState team-rule methods (`partyJoinStatus`, `canJoinParty`, `sanitizeParty`). |
 | `map/mapFollow.js` | Shared follower walker: BFS, run, persist, stair landing and warp helpers. |
@@ -294,3 +298,7 @@ The portrait area carries the rest: the level badge (`#statsLevelBadge`, "LV n",
 | `map/mapCharacterStatsUI.js` | `MapCharacterStatsUI`: the character window host (header, portrait panel, party toolbar, area tabs, the HEALTH VIAL). Areas and keys in `map/mapStatsAreas.js`. |
 | `gameCharacters.js` | `SwitchGame` mixin: character switch flow, switch rules, Victor's ending trigger, theme and UI updates. |
 | `gameUI.js` | `SwitchGame` mixin: floating text, inventory and quest HUD, settings and menu (see the overview doc). |
+
+## Art: code-drawn sprites
+
+The player sprites (battle idle, battle attack frames, map walk frames and dialogue portraits) are drawn by `tools/character-art/generate.mjs`, not stored as hand-made art. The spec table is `CHARACTERS` in that file; see `tools/character-art/README.md` for the outputs and how to rerun it (`node tools/character-art/generate.mjs` from the repo root). The attack frames are listed in `images/battleUI/battle_sprites/anim/manifest.json`.
