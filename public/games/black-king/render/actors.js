@@ -259,7 +259,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         if (vis) playAttack(vis, ENEMY_LOOK[vis.type], e);
         break;
       }
-      case 'playerHurt': if (player && !player.ent.ninja) setOverride(player, poser.pick(player.ent.weapon, 'hurt'), 0.35); break;
+      case 'playerHurt': if (player && !player.ent.ninja && !e.stands) setOverride(player, poser.pick(player.ent.weapon, 'hurt'), 0.35); break;
       case 'parry': if (player && world.player.state !== 'abuse') swat(player); break;
       case 'deflect': if (player) (e.mode === 'run' ? react(player, 'runDeflect', 0.34) : swat(player)); break;
       case 'blocked': if (player) react(player, 'block', 0.3); break;

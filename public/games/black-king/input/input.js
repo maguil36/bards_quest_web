@@ -96,7 +96,8 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
     },
     get usingGamepad() { return usingGamepad; },
     // Asks the browser to lock the pointer to the canvas. Needs a user gesture.
-    requestLock() { if (canvas.requestPointerLock) canvas.requestPointerLock(); },
+    // The browser may refuse (the page is not in front): then the next click asks again.
+    requestLock() { canvas.requestPointerLock?.()?.catch?.(() => {}); },
     pointerLocked() { return !!doc && doc.pointerLockElement === canvas; },
     dispose() {
       kb.dispose();

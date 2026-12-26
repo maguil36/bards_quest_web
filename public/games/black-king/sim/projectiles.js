@@ -172,7 +172,7 @@ function playerBlast(world, pr, at, b) {
     // Large enemies take more of a blast (data/enemies.js: large).
     const large = ENEMIES[e.type] && ENEMIES[e.type].large ? AIM.largeBlast : 1;
     const amount = e === target ? falloff(b, d) * large : 0;
-    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: 8, lift: MOVES.knockLift, from: copy(v(), at), hitstop: 0.06, canKill: true });
+    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: 8, lift: MOVES.knockLift, from: pr.held && e === direct ? null : copy(v(), at), hitstop: 0.06, canKill: true });
   }
 }
 
@@ -187,8 +187,8 @@ function falloff(blast, d) {
   return blast.damage * (1 - 0.5 * Math.min(1, d / blast.radius));
 }
 
-// A blast of hers that no shot carried (sim/carry.js). `direct`: whom it was attached to.
-export const explodeAt = (world, at, blast, weapon, direct) => explode(world, { owner: 'player', blast, weapon, direct }, at);
+// A blast of hers that no shot carried (sim/carry.js). `direct`: who holds it, so no shield is in the way.
+export const explodeAt = (world, at, blast, weapon, direct) => explode(world, { owner: 'player', blast, weapon, direct, held: true }, at);
 
 function explode(world, pr, at) {
   const b = pr.blast;

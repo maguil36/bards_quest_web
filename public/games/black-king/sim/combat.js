@@ -658,11 +658,12 @@ function updatePulled(world, dt) {
   }
 }
 
-// A thrown enemy knocks down the enemies it flies into, once each. No damage.
+// A thrown enemy knocks down the enemies it flies into, once each. No damage. Over when it lies still or is Abused.
 function updateThrown(world) {
   for (const t of world.enemies) {
     if (!t.thrownHits) continue;
-    if (!alive(t) || world.time > t.thrownUntil) { t.thrownHits = null; continue; }
+    const still = t.grounded && t.state !== 'towed' && len(t.vel) < TUNING.tow.scrapeSpeed;
+    if (!alive(t) || still || t.state === 'abused' || world.time > t.thrownUntil) { t.thrownHits = null; continue; }
     for (const o of world.enemies) {
       if (o === t || !alive(o) || o.state === 'abused' || t.thrownHits.includes(o.id)) continue;
       if (t.state === 'towed' && len(t.vel) < TUNING.tow.scrapeSpeed) continue;
@@ -754,6 +755,12 @@ export function damageEnemy(world, e, opts = {}) {
 // ---------- damage to her ----------
 
 // Returns 'hit' | 'blocked' | 'parried' | 'dodged' | 'immune'. `hit`: { amount, from, sourceId, projectile }.
+// In the middle of a long finisher (a `paced` move, up to the end of its blows) a small enemy costs her health, not the move.
+function steady(world, p, hit) {
+  const a = p.attack, e = findEnemy(world, hit.sourceId);
+  return p.state === 'attack' && !!a && !!a.def.paced && !a.charging && a.phase !== 'recovery' && !!e && !isAnchor(e);
+}
+
 export function hurtPlayer(world, hit) {
   const p = world.player;
   if (p.state === 'dead') return 'immune';
@@ -764,11 +771,14 @@ export function hurtPlayer(world, hit) {
   p.hp = Math.max(0, p.hp - amount);
   p.idleTime = 0;
   if (verdict === 'hit') {
-    cancelAttack(p, world);
-    p.blocking = false;
-    setState(p, 'hurt');
+    const stands = steady(world, p, hit);
+    if (!stands) {
+      cancelAttack(p, world);
+      p.blocking = false;
+      setState(p, 'hurt');
+    }
     p.invuln = TUNING.player.hurtInvuln;
-    emit(world, 'playerHurt', { amount });
+    emit(world, 'playerHurt', { amount, stands });
   }
   if (p.hp <= 0) {
     cancelAttack(p, world);

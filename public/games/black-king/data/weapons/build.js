@@ -6,7 +6,8 @@
 //   charge: { min, full, mult, aim }: hold to charge. Below `min` nothing fires; damage is x1 at min, x`mult` at full
 //   heavyDrift: the same for a heavy in zero gravity. tow: seconds the whip keeps hold of it; hook: it reaches for one in
 //   the air; sling: m/s it throws the one it holds; disarm: takes its weapon (sim/tow.js, sim/enemies/disarmed.js)
-//   paced: the clip's contact part (t 0.35 to 0.5) lasts the whole active phase; else it plays as the blow lands
+//   paced: the clip's contact part (t 0.35 to 0.5) lasts the whole active phase; else it plays as the blow lands.
+//     Until its blows are done a small enemy can hurt her but not stop it (a rook or a bishop can)
 //   carry: the one it hits goes along on the weapon; fuse: it is left holding a rocket (both: sim/carry.js)
 //   squash: 0..1, how flat the blow presses it for a moment (render only)
 //   hits, grab ('pull' | 'throw'), breaksBlock, shieldCost, shot, hop: [back m/s, up m/s] (moves her as it lands), combo: id

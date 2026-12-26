@@ -11,6 +11,7 @@ import { openEnemy } from './links.js';
 import { explodeAt } from './projectiles.js';
 
 const CATCH = 0.08;   // s from where it was hit to the path
+const DROP = 9;       // m/s at most when the move is broken off (the swing itself is far faster)
 const alive = (e) => !!e && e.state !== 'dead' && e.hp > 0;
 const find = (world, id) => world.enemies.find((e) => e.id === id) || null;
 const D = Math.PI / 180;
@@ -52,9 +53,13 @@ function release(world, c, e, damageEnemy) {
   if (!alive(e) || e.state !== 'towed') return;
   e.state = 'launched';
   e.stateTime = 0;
-  if (c.t < c.attack.active - 1e-6) return;   // she was hit: it flies off as it was going
-  e.vel = v();
   e.thrownUntil = world.time + TUNING.tow.flight;
+  if (c.t < c.attack.active - 1e-6) {   // she was hit or let go: it flies off the way it was going
+    const s = len(e.vel);
+    if (s > DROP) e.vel = scale(e.vel, DROP / s);
+    return;
+  }
+  e.vel = v();
   damageEnemy(world, e, { amount: C.damage * c.power, kind: 'heavy', heavy: true, hitstop: def.hitstop * 2, canKill: true, weapon: c.attack.weapon });
   const throwIt = add(scale(c.dir, C.knock), scale(p.up, C.lift));
   e.vel = throwIt;

@@ -3,6 +3,7 @@ import { test, ok, eq, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, hurtPlayer } from '../sim/combat.js';
+import { startAbuse } from '../sim/abuse.js';
 import { WEAPONS } from '../data/weapons.js';
 import { v } from '../sim/vec.js';
 
@@ -65,6 +66,18 @@ test('a rook is too big to carry: it takes the hits where it stands', () => {
   ok(Math.hypot(e.pos.x - at.x, e.pos.z - at.z) < 0.8 && e.state !== 'towed', 'still there');
 });
 
+test('a small enemy hurts her in the middle of a finisher but does not stop it; a rook does; a normal swing stops for both', () => {
+  for (const [type, id, key, stands] of [['pawn', 'axe', 'E3', true], ['pawn', 'dualKnife', 'Q1', true], ['rook', 'axe', 'E3', false], ['pawn', 'axe', 'L1', false]]) {
+    const { w } = stage();
+    const o = spawnEnemy(w, type, v(0, 0, 6)), hp = w.player.hp;
+    startMove(w, key, id);
+    run(w, 0.1, {});
+    eq(hurtPlayer(w, { amount: 5, from: o.pos, sourceId: o.id }), 'hit');
+    eq(w.player.hp, hp - 5, 'it costs health');
+    eq(w.player.state, stands ? 'attack' : 'hurt', `${type} against ${id} ${key}`);
+  }
+});
+
 test('a blow that breaks off the move lets it go', () => {
   const { w, e } = stage();
   startMove(w, 'E3', 'axe');
@@ -97,4 +110,30 @@ test('if the one with the rocket dies first, it still goes off', () => {
   run(w, 0.6, {});
   e.hp = 0; e.state = 'dead';
   eq(run(w, 0.1, {}).filter((x) => x.type === 'explosion').length, 1);
+});
+
+test('dropped or Abused in the middle of a carry, it does not go on bowling others over', () => {
+  for (const how of ['hurt', 'abuse']) for (const { id, key } of CARRIES) {
+    const { w, e } = stage();
+    startMove(w, key, id);
+    for (let i = 0; i < 90 && !w.player.carry; i++) run(w, 1 / 60, {});
+    run(w, 0.2, {});
+    if (how === 'hurt') hurtPlayer(w, { amount: 5, from: v(0, 0, 3) }); else startAbuse(w, e, { forced: true });
+    run(w, 1 / 60, {});
+    while (w.hitstop > 0) run(w, 1 / 60, {});
+    run(w, 1 / 60, {});
+    if (how === 'hurt') ok(Math.hypot(e.vel.x, e.vel.y, e.vel.z) < 10, `${id} drops at ${Math.hypot(e.vel.x, e.vel.y, e.vel.z).toFixed(1)} m/s`);
+    run(w, how === 'hurt' ? 1.8 : 0.1, {});
+    const o = spawnEnemy(w, 'pawn', v(e.pos.x + 1, 0, e.pos.z));
+    ok(!run(w, 0.3, {}).some((x) => x.type === 'hit' && x.enemyId === o.id), `${id} ${how}: the new one stays up`);
+  }
+});
+
+test('a shield does not help against a rocket in its own hands', () => {
+  const { w, e } = stage('shieldPawn');
+  e.facing = v(0, 0, -1);
+  startMove(w, 'B1', 'rpg');
+  const hits = run(w, 3, {}).filter((x) => x.type === 'hit' && x.enemyId === e.id);
+  ok(e.maxHp - e.hp > 60, `lost ${e.maxHp - e.hp}`);
+  ok(!hits.some((x) => x.shielded), 'not on the shield');
 });

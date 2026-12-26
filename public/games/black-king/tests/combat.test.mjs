@@ -353,12 +353,13 @@ test('a thrown enemy knocks down the enemy it flies into, once, with no damage',
   const other = foe(w, { pos: v(0, 0, -3.6) });
   e.state = 'launched'; e.thrownUntil = w.time + 1; e.thrownHits = []; e.throwKnock = 6;
   e.vel = v(0, 0, -4);
-  run(w, 0.1, {});
+  const knocks = (ev) => ev.filter((x) => x.type === 'hit' && x.enemyId === other.id).length;
+  const first = knocks(run(w, 0.1, {}));
   eq(other.hp, 100, 'no damage from a throw');
   eq(other.state, 'launched', 'knocked down');
-  eq(e.thrownHits.length, 1, 'counted once');
+  eq(first, 1, 'counted once');
   other.state = 'idle';
-  run(w, 0.3, {});
+  eq(knocks(run(w, 0.3, {})), 0, 'and never again');
   eq(other.state === 'launched' ? 1 : 0, 0, 'not knocked again');
   eq(other.hp, 100, 'and no damage');
 });

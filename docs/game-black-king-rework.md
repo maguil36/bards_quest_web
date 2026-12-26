@@ -13,7 +13,7 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 - **Carried strings:** a swap keeps the depth of the string (`sim/strings.js`), so weapons can be mixed inside one combo.
 - **Moves that carry** (`move.carry`, `sim/carry.js`): the first one hit goes along on the weapon and is thrown at the end: axe Grindstone, polearm Flag Day, whip Carousel. Its place is a path `[u, az, r, h]` measured from the clip's weapon tip, so a changed clip needs a changed path. A rook or a bishop is too heavy and just takes the hits. Whoever a carried one is swung into falls over, without damage.
 - **`fuse`:** the enemy is left holding a lit rocket (RPG Hold This). It goes off after `time`, or when the enemy dies.
-- **`paced`:** the clip's contact part lasts the whole active phase. For moves with several blows or turns. **`squash`:** how flat a blow from above presses the enemy (render only).
+- **`paced`:** the clip's contact part lasts the whole active phase. For moves with several blows or turns. Until those are done, a blow from a small enemy costs her health but does not stop the move; a rook's or a bishop's does (`playerHurt { amount, stands }`). **`squash`:** how flat a blow from above presses the enemy (render only).
 - `combo` on a move: emit `combo { id }` the first time that use of the move lands (for a shot, when it is fired).
 
 ## 2. Controls

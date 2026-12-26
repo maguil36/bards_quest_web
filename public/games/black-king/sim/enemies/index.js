@@ -54,6 +54,7 @@ export function updateEnemies(world, dt) {
     clockState(e, dt);
   }
   separate(world);
+  for (const e of list) if (e.state !== 'abused') clampArena(e);   // the push may have moved it past the edge
   for (let i = list.length - 1; i >= 0; i--) {
     const e = list[i];
     if (e.state === 'dead' && e.stateTime >= ENEMY_STUN.deadRemove) list.splice(i, 1);
