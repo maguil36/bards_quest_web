@@ -1,10 +1,6 @@
-// ranged.js: aiming and shooting numbers shared by the bow and the RPG. Metres, seconds, degrees.
-// Read at use time, so the debug panel can edit this object live.
+// ranged.js: aiming, charging and chaining numbers. Metres, seconds, degrees.
+// Read at use time, so the debug panel can edit these objects live.
 export const AIM = {
-  hold: 0.2,        // s heavy must be held before aim mode starts. A shorter press is a normal H1
-  walk: 0.4,        // walking speed factor while aiming
-  chargeTime: 1.0,  // s of aim for a full charge (bow)
-  chargeDamage: 3,  // damage factor at a full charge (bow)
   cone: 8,          // degrees either side of the look that a quick shot picks a target in
   reach: 45,        // m: quick shots lock on or pick targets up to this far
   maxRange: 80,     // m the camera ray is traced when nothing is under the crosshair
@@ -17,4 +13,18 @@ export const AIM_CAM = {
   dist: 3.2,   // m behind her head
   side: 0.7,   // m to her right
   fov: 38      // vertical field of view, degrees (the normal one is in data/visuals.js)
+};
+
+// Charging. Weapon charge numbers are in data/weapons/*.js (move.charge).
+export const CHARGE = {
+  turnRate: 4,   // how fast a charging ball turns to its target (blend per second)
+  airSink: 3     // m/s the ball's air charge falls at most
+};
+
+// Moves and chains.
+export const MOVES = {
+  chainOpen: 0.35,       // s after a recovery that a chain press still counts
+  behindGap: 0.9,        // m beyond the target's radius where a `behind` move puts her
+  knockLift: 4,          // lift (m/s) that knocks an enemy down (thrown, blast or sweep)
+  dazeFactor: { rook: 0.5 }   // daze time factor by enemy type (rooks take half)
 };

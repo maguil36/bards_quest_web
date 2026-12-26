@@ -1,11 +1,12 @@
 // keyboard.js: keyboard and mouse bindings. The mapping functions are pure (no DOM) so Node can test them.
-// Spec: docs/game-black-king.md section 2. Ctrl, Meta and Alt are never bound.
+// Spec: docs/game-black-king-rework.md section 2. Ctrl, Meta and Alt are never bound.
+import { TUNING } from '../data/tuning.js';
 
 export const MOVE_KEYS = { KeyW: 'forward', KeyS: 'back', KeyA: 'left', KeyD: 'right' };
 
 // Key code -> buttons it presses. Digits 1-7 are weapons; with R held, 1-5 are fraymotifs instead.
 const KEY_BUTTONS = {
-  Space: ['jump'], KeyC: ['gravity'], ShiftLeft: ['avenge'], ShiftRight: ['avenge'],
+  Space: ['jump'], KeyI: ['deck'], ShiftLeft: ['avenge'], ShiftRight: ['avenge'],
   KeyF: ['abuse', 'heal'], KeyE: ['antagonize'], KeyX: ['extend'], KeyV: ['invincible'],
   Tab: ['lock'], Escape: ['pause'], KeyR: ['anthem'],
   Digit1: ['weapon1'], Digit2: ['weapon2'], Digit3: ['weapon3'], Digit4: ['weapon4'],
@@ -64,19 +65,35 @@ export function wheelSteps(acc, deltaY, deltaMode = 0) {
 
 // Bind keyboard and mouse to an action state. `actions` comes from input.js (press, setHeld, setMove).
 // Returns a dispose function. Listeners go on window so keys work whatever has focus.
-export function attachKeyboard(win, doc, canvas, actions, onDevice) {
+// `clock` returns seconds; it times the double-tap that starts a ninja run.
+export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () => (globalThis.performance ? performance.now() : Date.now()) / 1000) {
   const moveCodes = new Set();
   const heldKeys = new Map(); // code -> buttons it holds
   let anthemHeld = false;
   let wheelAcc = 0;
   let lookX = 0, lookY = 0;
+  const lastMoveDown = {};   // move key code -> clock time of its last press
+  let ninjaOn = false;       // a double-tapped move key starts a ninja run, held while move keys stay down
 
   const syncMove = () => actions.setMove(moveFromKeys(moveCodes));
+  const syncNinja = () => {
+    if (!moveCodes.size) ninjaOn = false;
+    actions.setHeld('ninja', 'keys', ninjaOn);
+  };
 
   const onKeyDown = (e) => {
     if (!isBindable(e)) return;
     if (PAGE_KEYS.has(e.code)) e.preventDefault();
-    if (MOVE_KEYS[e.code]) { moveCodes.add(e.code); syncMove(); onDevice('keyboard'); return; }
+    if (MOVE_KEYS[e.code]) {
+      if (!e.repeat) {
+        const now = clock();
+        const prev = lastMoveDown[e.code];
+        lastMoveDown[e.code] = now;
+        if (prev !== undefined && now - prev < TUNING.input.doubleTap) { ninjaOn = true; actions.press('ninja'); }
+      }
+      moveCodes.add(e.code); syncMove(); syncNinja(); onDevice('keyboard');
+      return;
+    }
     if (e.repeat) return; // key repeat keeps a held button held but does not press it again
     if (e.code === 'KeyR') anthemHeld = true;
     const buttons = keyButtons(e.code, anthemHeld);
@@ -88,7 +105,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice) {
   };
 
   const onKeyUp = (e) => {
-    if (MOVE_KEYS[e.code]) { moveCodes.delete(e.code); syncMove(); }
+    if (MOVE_KEYS[e.code]) { moveCodes.delete(e.code); syncMove(); syncNinja(); }
     if (e.code === 'KeyR') anthemHeld = false;
     const buttons = heldKeys.get(e.code);
     if (!buttons) return;
@@ -121,7 +138,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice) {
 
   // Losing focus means the key-up never arrives. Drop everything that is held.
   const onBlur = () => {
-    moveCodes.clear(); syncMove();
+    moveCodes.clear(); syncMove(); ninjaOn = false; syncNinja();
     for (const [code, buttons] of heldKeys) for (const b of buttons) actions.setHeld(b, `key:${code}`, false);
     heldKeys.clear();
     anthemHeld = false;

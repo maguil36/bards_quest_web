@@ -1,39 +1,40 @@
 // abuses.js: the Abuse pools, 3 clips per weapon. `hits` are times as a fraction (0..1) of the clip, in order.
+// `boom`: which of the hits (0-based) is an explosion, for the picture, the camera and the sound. It does no damage.
 // The clip name is the animation key in anims/abuses/. Adding one means adding an entry here and a clip file.
 export const ABUSES = {
   whip: [
-    { clip: 'abuse_whip_1', name: 'Lash Carousel', duration: 2.0, hits: [0.3, 0.5, 0.7, 0.9], idea: 'Wraps her arms in the whip, spins it in a circle, and lashes it into the ground four times.' },
-    { clip: 'abuse_whip_2', name: 'Leash Yank', duration: 1.4, hits: [0.35, 0.6], idea: 'Loops the whip round its neck, hauls it onto its toes, and slams it down twice.' },
-    { clip: 'abuse_whip_3', name: 'Final Crack', duration: 2.4, hits: [0.45, 0.75, 0.95], idea: 'Drags it along the floor by the whip, cracks it in the air, and drives it down with a shriek.' }
+    { clip: 'abuse_whip_1', name: 'Lash Carousel', duration: 2.4, hits: [0.2, 0.42, 0.62, 0.86], idea: 'Ropes an ankle, swings it round over her head twice, and slams it down.' },
+    { clip: 'abuse_whip_2', name: 'Walkies', duration: 2.4, hits: [0.32, 0.6, 0.74, 0.92], idea: 'Leashes its neck, pulls it down on all fours, stands on its back and smacks it.' },
+    { clip: 'abuse_whip_3', name: 'Spinning Top', duration: 2.8, hits: [0.16, 0.38, 0.87], idea: 'Winds the whip round it, pulls, lets it spin, and pushes it over with one finger.' }
   ],
   polearm: [
-    { clip: 'abuse_polearm_1', name: 'Impale Spin', duration: 2.2, hits: [0.3, 0.6, 0.9], idea: 'Jams the shaft under its chin, spins it round, and twirls the polearm in a full circle.' },
-    { clip: 'abuse_polearm_2', name: 'Skewer Stomp', duration: 1.5, hits: [0.4, 0.7], idea: 'Pins it to the floor with the head through its shoulder, stomps the shaft, and jabs upward.' },
-    { clip: 'abuse_polearm_3', name: 'Broom Sweep', duration: 1.8, hits: [0.25, 0.5, 0.75], idea: 'Sweeps the staff across like a broom, then cracks it down twice on the way back.' }
+    { clip: 'abuse_polearm_1', name: 'Catapult', duration: 2.6, hits: [0.33, 0.74], idea: 'Digs under its feet, heaves it into the sky, and holds the pole up for the way down.' },
+    { clip: 'abuse_polearm_2', name: 'Flag Day', duration: 2.4, hits: [0.17, 0.78], idea: 'Runs it through, waves it over her head like a flag, and flicks it off the end.' },
+    { clip: 'abuse_polearm_3', name: 'Spring Cleaning', duration: 2.4, hits: [0.18, 0.48, 0.63, 0.82], idea: 'Sweeps it off its feet, then beats it like a rug.' }
   ],
   dualKnife: [
-    { clip: 'abuse_dualKnife_1', name: 'Flurry of Spite', duration: 1.6, hits: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], idea: 'A blur of blades: quick X-shaped cuts across its chest, back, and face.' },
-    { clip: 'abuse_dualKnife_2', name: 'Backstab Ballet', duration: 2.0, hits: [0.3, 0.45, 0.6, 0.85], idea: 'Circles behind it, stabs both knees, then flips it over her shoulder.' },
-    { clip: 'abuse_dualKnife_3', name: 'Throat Tease', duration: 1.2, hits: [0.5, 0.8], idea: 'Taps each knife to its throat as if teasing it, then drives both in at once.' }
+    { clip: 'abuse_dualKnife_1', name: 'Already Dead', duration: 2.6, hits: [0.1, 0.17, 0.24, 0.31, 0.38, 0.45, 0.855], idea: 'A dozen stabs. She turns her back and puts the blades together. Then it falls.' },
+    { clip: 'abuse_dualKnife_2', name: 'Backstab Ballet', duration: 2.4, hits: [0.44, 0.6, 0.93], idea: 'Slides through its legs, stabs it back to back without looking, and leaps home over its head.' },
+    { clip: 'abuse_dualKnife_3', name: 'Piggyback', duration: 2.6, hits: [0.42, 0.55, 0.68], idea: 'Sits on its shoulders while it runs about, and does not stop stabbing.' }
   ],
   rpg: [
-    { clip: 'abuse_rpg_1', name: 'Point-Blank Pop', duration: 1.6, hits: [0.5], idea: 'Shoves the launcher into its face and fires a short blast that sends it spinning.' },
-    { clip: 'abuse_rpg_2', name: 'Reload Taunt', duration: 2.2, hits: [0.3, 0.8], idea: 'Taunts it, reloads with a loud clank in its face, then fires twice at point-blank.' },
-    { clip: 'abuse_rpg_3', name: 'Spare Shell', duration: 1.8, hits: [0.6], idea: 'Hooks an arm round its neck and drops a spare shell beside its ear, then kicks it away.' }
+    { clip: 'abuse_rpg_1', name: 'Lift-off', duration: 2.6, hits: [0.17, 0.455, 0.88], boom: 1, idea: 'Hoists it on the end of the tube and fires. It comes back down.' },
+    { clip: 'abuse_rpg_2', name: 'Hold This', duration: 3.0, hits: [0.67], boom: 0, idea: 'Hands it the rocket, pats its head, and walks away with her fingers in her ears.' },
+    { clip: 'abuse_rpg_3', name: 'Fore', duration: 2.6, hits: [0.525], idea: 'It curls up in a ball. She takes a golf swing with the tube.' }
   ],
   bow: [
-    { clip: 'abuse_bow_1', name: 'Fencing Lesson', duration: 1.4, hits: [0.35, 0.6, 0.85], idea: 'Jabs the bow tip into its ribs and across its jaw, fencing it three times.' },
-    { clip: 'abuse_bow_2', name: 'String Snap', duration: 2.0, hits: [0.55], idea: 'Loops the bowstring round its throat, pulls it taut, and yanks it off its feet.' },
-    { clip: 'abuse_bow_3', name: 'Arrow Fan', duration: 2.3, hits: [0.25, 0.45, 0.65, 0.85], idea: 'Fans arrows into the floor around its feet, then pins it with the last one.' }
+    { clip: 'abuse_bow_1', name: 'Fencing Lesson', duration: 2.2, hits: [0.26, 0.46, 0.67], idea: 'Two jabs with the tip of the bow, one across the face, and a salute.' },
+    { clip: 'abuse_bow_2', name: 'Express Delivery', duration: 2.6, hits: [0.74], idea: 'Puts it on the bowstring and fires it.' },
+    { clip: 'abuse_bow_3', name: 'Clay Pigeon', duration: 2.6, hits: [0.13, 0.36, 0.56, 0.78], idea: 'Kicks it into the air and keeps it there, arrow by arrow.' }
   ],
   ballAndChain: [
-    { clip: 'abuse_ballAndChain_1', name: 'Wrecking Wind-up', duration: 2.4, hits: [0.6, 0.8], idea: 'Swings the ball in a huge circle over her head and crashes it onto its back, then drags it.' },
-    { clip: 'abuse_ballAndChain_2', name: 'Chain Wrap', duration: 1.8, hits: [0.4, 0.7], idea: 'Wraps the chain round its body, lifts it by the chain, and slams the ball into the floor twice.' },
-    { clip: 'abuse_ballAndChain_3', name: 'Anchor Drop', duration: 1.3, hits: [0.5], idea: 'Hurls the ball up, catches it on the way down, and grinds it through the enemy.' }
+    { clip: 'abuse_ballAndChain_1', name: 'Tent Peg', duration: 2.8, hits: [0.285, 0.535, 0.795], idea: 'Three blows on the head. It is a little shorter after each.' },
+    { clip: 'abuse_ballAndChain_2', name: 'Plus One', duration: 2.6, hits: [0.3, 0.55, 0.78], idea: 'Chains it to the ball, spins it round, and lets go of both.' },
+    { clip: 'abuse_ballAndChain_3', name: 'Look Up', duration: 3.0, hits: [0.775], idea: 'Throws the ball straight up, moves it one step to the left, and points.' }
   ],
   axe: [
-    { clip: 'abuse_axe_1', name: 'Splitting Hymn', duration: 1.8, hits: [0.5], idea: 'Plants the axe on its shoulder, hacks down through the chest, and kicks the body off the blade.' },
-    { clip: 'abuse_axe_2', name: 'Double Cleave', duration: 2.0, hits: [0.3, 0.6], idea: 'A wide horizontal cleave, then a furious overhead chop.' },
-    { clip: 'abuse_axe_3', name: 'Grinder Finale', duration: 2.4, hits: [0.4, 0.65, 0.9], idea: 'Spins the axe round her waist like a fan, then splits it top to bottom with a flourish.' }
+    { clip: 'abuse_axe_1', name: 'Stuck', duration: 2.8, hits: [0.225, 0.755], idea: 'The axe goes in and will not come out. She puts a boot on its chest.' },
+    { clip: 'abuse_axe_2', name: 'Timber', duration: 3.0, hits: [0.18, 0.34, 0.875], idea: 'A cut from each side, one finger, and a shout to warn the others.' },
+    { clip: 'abuse_axe_3', name: 'Grindstone', duration: 2.8, hits: [0.17, 0.35, 0.5, 0.91], idea: 'Hooks it on the axe, spins four times, throws it up, and meets it on the way down.' }
   ]
 };

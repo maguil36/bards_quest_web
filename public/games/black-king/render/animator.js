@@ -6,10 +6,14 @@ import { POSED_BONES } from '../anims/bones.js';
 import { compileClip, sampleCompiled, slerpInto, remapPhase, remapTime } from './clipMath.js';
 
 const NB = POSED_BONES.length;
+// The upper body: everything above the hips. An overlay clip drives only these, so the legs keep walking underneath.
+const UPPER = POSED_BONES.map((n, i) => (/^(spine|chest|neck|head|shoulder|upperArm|foreArm|hand)/.test(n) ? i : -1)).filter((i) => i >= 0);
+const SPINE = POSED_BONES.indexOf('spine');
 const _pq = new THREE.Quaternion();
 const _rq = new THREE.Quaternion();
 const _tmp = new Float64Array(4);
 const _out = new Float64Array(4);
+const _tmp2 = new Float64Array(4);
 
 // out = a * b (quaternions in arrays at offsets)
 function mulTo(out, a, ao, b, bo) {
@@ -50,6 +54,9 @@ export function createAnimator(rig) {
   const fromH = new Float64Array(3);
   for (let i = 0; i < NB; i++) lastQ[i * 4 + 3] = 1;
   Q.set(lastQ);
+  const OQ = new Float64Array(NB * 4), OH = new Float64Array(3), oFrom = new Float64Array(NB * 4);
+  const _inv = new Float64Array(4), _sp = new Float64Array(4), _yaw = new Float64Array(4);
+  const over = { clip: null, compiled: null, t: 0, elapsed: 0, duration: 0, loop: false, speed: 1, w: 0, fade: 0.08, ending: false, swap: 1 };
 
   const A = {
     current: null, name: '', t: 0, elapsed: 0, done: false, speed: 1,
@@ -74,14 +81,38 @@ export function createAnimator(rig) {
       return A;
     },
 
+    // Turns the legs and hips by this many radians under an overlay, so she can strafe while her chest faces the target.
+    legYaw: 0,
+
+    // Plays a clip on the upper body only, over whatever play() is doing. It ends by itself unless it loops or holds.
+    playOver(clip, opts = {}) {
+      if (!clip) return A;
+      let c = compiled.get(clip);
+      if (!c) { c = compileClip(clip, POSED_BONES); compiled.set(clip, c); }
+      if (over.clip && over.w > 0.02) { oFrom.set(OQ); over.swap = 0; } else over.swap = 1;
+      over.clip = clip; over.compiled = c; over.elapsed = 0; over.t = 0; over.ending = false;
+      over.loop = opts.loop !== undefined ? !!opts.loop : !!clip.loop;
+      over.hold = !!opts.hold; over.duration = opts.duration || clip.duration; over.speed = opts.speed || 1;
+      over.fade = opts.fade ?? 0.08;
+      return A;
+    },
+    stopOver(fade) { if (over.clip) { over.ending = true; if (fade !== undefined) over.fade = fade; } return A; },
+    get overClip() { return over.ending ? null : over.clip; },
+    setOverSpeed(s) { over.speed = s; },
+    // The clip whose ball track and bowstring count right now: the overlay when there is one.
+    get track() { return over.clip && !over.ending ? over.clip : A.current; },
+    get trackT() { return over.clip && !over.ending ? over.t : A.t; },
+
     // Stop and keep the last pose.
     stop() { A.current = null; return A; },
 
-    seek(seconds) {
+    // A seek is a jump, so there is no blend unless `keepFade` says so.
+    seek(seconds, keepFade = false) {
       if (A.current) { A.elapsed = seconds; A.done = false; }
-      A.fadeT = A.fadeDur; // a seek is a jump, so there is no blend
+      if (!keepFade) A.fadeT = A.fadeDur;
       return A;
     },
+    seekOver(seconds) { over.elapsed = seconds; return A; },
 
     update(dt) {
       if (A.current) {
@@ -101,13 +132,50 @@ export function createAnimator(rig) {
           for (let k = 0; k < 3; k++) H[k] = fromH[k] + (H[k] - fromH[k]) * w;
         }
       }
-      apply();
+      // The fade source is the pose without the overlay or the leg turn, or they would be added twice.
       lastQ.set(Q); lastH.set(H);
+      if (A.legYaw || over.clip) layer(dt);
+      apply();
     },
 
     // Read-only snapshot of the current state.
     get finished() { return A.done; },
   };
+
+  function layer(dt) {
+    // Remember where the chest pointed before the hips turned.
+    _sp[0] = Q[0]; _sp[1] = Q[1]; _sp[2] = Q[2]; _sp[3] = Q[3];
+    if (A.legYaw) {
+      _yaw[0] = 0; _yaw[1] = Math.sin(A.legYaw / 2); _yaw[2] = 0; _yaw[3] = Math.cos(A.legYaw / 2);
+      mulTo(_out, _yaw, 0, Q, 0);
+      Q[0] = _out[0]; Q[1] = _out[1]; Q[2] = _out[2]; Q[3] = _out[3];
+      // Undo the turn at the spine: spine' = inverse(new hips) * old hips * spine.
+      reparent(_sp, 0, Q, SPINE * 4, Q);
+    }
+    if (!over.clip) return;
+    over.elapsed += dt * over.speed;
+    over.t = remapTime(over.elapsed, over.duration, over.loop);
+    if (!over.loop && !over.hold && over.elapsed >= over.duration) over.ending = true;
+    const step = over.fade > 0 ? dt / over.fade : 1;
+    over.w = over.ending ? Math.max(0, over.w - step) : Math.min(1, over.w + step);
+    if (over.w <= 0 && over.ending) { over.clip = null; return; }
+    sampleCompiled(over.compiled, over.t, NB, OQ, OH);
+    if (over.swap < 1) { over.swap = Math.min(1, over.swap + dt / 0.08); for (const i of UPPER) slerpInto(OQ, i * 4, oFrom, i * 4, OQ, i * 4, over.swap); }
+    _sp[0] = OQ[0]; _sp[1] = OQ[1]; _sp[2] = OQ[2]; _sp[3] = OQ[3];
+    for (const i of UPPER) {
+      if (i === SPINE) { reparent(_sp, 0, OQ, i * 4, _tmp2); slerpInto(Q, i * 4, Q, i * 4, _tmp2, 0, over.w); }
+      else slerpInto(Q, i * 4, Q, i * 4, OQ, i * 4, over.w);
+    }
+  }
+
+  // out = inverse(Q hips) * from * child: the child keeps its direction although the hips differ.
+  function reparent(from, fo, child, co, out) {
+    _inv[0] = -Q[0]; _inv[1] = -Q[1]; _inv[2] = -Q[2]; _inv[3] = Q[3];
+    mulTo(_tmp, from, fo, child, co);
+    mulTo(_out, _inv, 0, _tmp, 0);
+    const o = out === Q ? co : 0;
+    out[o] = _out[0]; out[o + 1] = _out[1]; out[o + 2] = _out[2]; out[o + 3] = _out[3];
+  }
 
   function apply() {
     for (let i = 0; i < NB; i++) {

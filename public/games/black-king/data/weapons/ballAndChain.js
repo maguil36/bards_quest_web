@@ -1,20 +1,20 @@
-// Ball and chain: slow, huge, crushing. Lights hit for 30 with long start-ups and wide sweeps. Heavies break blocks.
-// Fields as in whip.js. Every move costs 3 shield (shieldCost), and the heavy moves break blocks outright.
+// Ball and chain: works ONLY by charging, and hits ONE enemy. Hold to spin the ball, release to throw it. The ball keeps
+// its momentum, so each charge in a chain fills faster (`charge.full` falls). No swap attack. Fields: build.js.
+import { makeMoves } from './build.js';
+const BALL = { breaksBlock: true, shieldCost: 3 };
+const hold = (min, full, mult = 2.4) => ({ min, full, mult });
 export const ballAndChain = {
-  id: 'ballAndChain', name: 'Ball and Chain', start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW' },
-  moves: {
-    L1: { clip: 'ballAndChain_L1', startup: 0.5, active: 0.14, recovery: 0.6, damage: 30, reach: 4.5, arc: 240, knock: 4, lift: 0, lunge: 0.4, hitstop: 0.1, shieldCost: 3, next: { light: 'L2', heavy: 'E1' } },
-    L2: { clip: 'ballAndChain_L2', startup: 0.45, active: 0.14, recovery: 0.6, damage: 30, reach: 4.5, arc: 260, knock: 4, lift: 0, lunge: 0.4, hitstop: 0.1, shieldCost: 3, next: { light: 'L3', heavy: 'E1' } },
-    L3: { clip: 'ballAndChain_L3', startup: 0.5, active: 0.16, recovery: 0.62, damage: 30, reach: 4.8, arc: 300, knock: 5, lift: 0, lunge: 0.3, hitstop: 0.12, shieldCost: 3, next: { light: 'L4', heavy: 'E2' } },
-    L4: { clip: 'ballAndChain_L4', startup: 0.6, active: 0.18, recovery: 0.7, damage: 30, reach: 5, arc: 360, knock: 9, lift: 3, lunge: 0.5, hitstop: 0.16, shieldCost: 3, next: {} },
-    H1: { clip: 'ballAndChain_H1', startup: 0.8, active: 0.18, recovery: 0.8, damage: 60, reach: 4.2, arc: 200, knock: 10, lift: 2, lunge: 0.4, hitstop: 0.2, shieldCost: 3, breaksBlock: true, next: { heavy: 'H2' } },
-    H2: { clip: 'ballAndChain_H2', startup: 1.1, active: 0.22, recovery: 1.0, damage: 90, reach: 5, arc: 300, knock: 18, lift: 5, lunge: 0.6, hitstop: 0.3, shieldCost: 3, breaksBlock: true, next: {} },
-    E1: { clip: 'ballAndChain_E1', startup: 0.85, active: 0.18, recovery: 0.8, damage: 60, reach: 4.5, arc: 300, knock: 10, lift: 0, lunge: 0.4, hitstop: 0.2, shieldCost: 3, breaksBlock: true, next: { heavy: 'H2' } },
-    E2: { clip: 'ballAndChain_E2', startup: 0.95, active: 0.2, recovery: 0.9, damage: 75, reach: 4.8, arc: 360, knock: 12, lift: 4, lunge: 0.4, hitstop: 0.25, shieldCost: 3, breaksBlock: true, next: {} },
-    LA: { clip: 'ballAndChain_LA', startup: 0.7, active: 0.16, recovery: 0.7, damage: 45, reach: 4.5, arc: 200, knock: 0, lift: 10, lunge: 0.3, hitstop: 0.15, shieldCost: 3, next: { light: 'A1' } },
-    A1: { clip: 'ballAndChain_A1', startup: 0.5, active: 0.14, recovery: 0.5, damage: 30, reach: 4.5, arc: 240, knock: 0, lift: 2, lunge: 0.3, hitstop: 0.1, shieldCost: 3, next: { light: 'A2', heavy: 'AS' } },
-    A2: { clip: 'ballAndChain_A2', startup: 0.5, active: 0.14, recovery: 0.5, damage: 30, reach: 4.5, arc: 300, knock: 2, lift: 2, lunge: 0.3, hitstop: 0.1, shieldCost: 3, next: { light: 'A1', heavy: 'AS' } },
-    AS: { clip: 'ballAndChain_AS', startup: 0.55, active: 0.2, recovery: 0.9, damage: 80, reach: 4, arc: 360, knock: 8, lift: -20, lunge: 0, hitstop: 0.25, shieldCost: 3, breaksBlock: true, next: {} },
-    SW: { clip: 'ballAndChain_SW', startup: 0.4, active: 0.16, recovery: 0.6, damage: 30, reach: 4.5, arc: 300, knock: 3, lift: 0, lunge: 0.4, hitstop: 0.1, shieldCost: 3, next: { light: 'L2', heavy: 'E1' } }
-  }
+  id: 'ballAndChain', name: 'Ball and Chain', cancel: 0.1, beat: 0.4, chargeOnly: true, chargeWalk: 0.45,
+  start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: null },
+  moves: makeMoves('ballAndChain', {
+    L1: [0.16, 0.12, 0.7, 40, 6, 24, 8, 0, 0.3, 0.16, { ...BALL, charge: hold(0.6, 1.6), combo: 'ballAndChain-drop', next: { light: 'L2', heavy: 'H2' } }],
+    L2: [0.18, 0.12, 0.75, 50, 6, 24, 10, 0, 0.3, 0.2, { ...BALL, charge: hold(0.45, 1.2), opens: 'flung', combo: 'ballAndChain-wrecking-ball', next: { light: 'L3', heavy: 'H2' } }],
+    L3: [0.24, 0.14, 1, 70, 6.5, 24, 20, 6, 0.4, 0.32, { ...BALL, charge: hold(0.35, 0.9), opens: 'flung', combo: 'ballAndChain-demolition' }],
+    H1: [0.18, 0.12, 0.7, 34, 5, 26, 0, 12, 0.2, 0.15, { ...BALL, charge: hold(0.6, 1.5, 2), opens: 'launched', next: { light: 'D1', heavy: 'H2' } }],
+    H2: [0.2, 0.14, 0.8, 55, 5, 26, 0, 0, 0.2, 0.2, { ...BALL, charge: hold(0.5, 1.2, 2), opens: 'dazed', daze: 2.4, combo: 'ballAndChain-anchor' }],
+    D1: [0.2, 0.14, 0.95, 75, 5.5, 40, 0, -26, 0.2, 0.3, { ...BALL, charge: hold(0.3, 0.8, 1.8), opens: 'dazed', daze: 1.5, combo: 'ballAndChain-pendulum' }],
+    LA: [0.18, 0.12, 0.7, 34, 5, 26, 0, 13, 0, 0.15, { ...BALL, charge: hold(0.6, 1.5, 2), opens: 'launched', next: { light: 'D1' } }],
+    A1: [0.16, 0.14, 0.6, 38, 5.5, 30, 6, 2, 0.2, 0.15, { ...BALL, charge: hold(0.5, 1.3), next: { light: 'A1', heavy: 'AS' } }],
+    AS: [0.22, 0.18, 0.95, 70, 3.2, 60, 0, -26, 0, 0.3, { ...BALL, charge: hold(0.5, 1.3, 2), opens: 'dazed', daze: 1.5, combo: 'ballAndChain-meteor' }]
+  })
 };

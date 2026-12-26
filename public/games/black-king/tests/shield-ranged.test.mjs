@@ -174,7 +174,7 @@ test('an enraged shield pawn charges well faster than a normal one', () => {
     const e = spawnEnemy(w, 'shieldPawn', v(0, 0, -30));
     e.state = 'advance'; e.hasToken = true; e.antagonized = antagonized;
     const start = dxz(e, w.player);
-    run(w, 1.5, () => { e.hasToken = true; return {}; });
+    run(w, 2.4, () => { e.hasToken = true; return {}; });   // 0.9 s roar first, then the charge
     return start - dxz(e, w.player);
   };
   const normal = dist(false), enraged = dist(true);

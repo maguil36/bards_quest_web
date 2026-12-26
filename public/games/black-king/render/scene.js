@@ -7,7 +7,7 @@ export function createScene(canvas) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setClearColor(COLORS.skyHorizon, 1);
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(COLORS.fog, 140, 460);
+  scene.fog = new THREE.Fog(COLORS.fog, 150, 330);
   const camera = new THREE.PerspectiveCamera(CAMERA.fov, 16 / 9, CAMERA.near, CAMERA.far);
 
   const state = { width: 1, height: 1, scale: 1, basePixelRatio: Math.min(window.devicePixelRatio || 1, 1.5) };

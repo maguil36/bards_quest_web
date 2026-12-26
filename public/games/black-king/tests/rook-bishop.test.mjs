@@ -72,8 +72,9 @@ test('rook turns slowly when calm and quickly when enraged', () => {
   const turned = (enraged) => {
     const w = fresh();
     const rook = spawnEnemy(w, 'rook', walk(0, -20));
-    rook.facing = v(1, 0, 0);
     rook.antagonized = enraged;
+    if (enraged) run(w, 0.95);   // the roar (0.9 s) comes first
+    rook.facing = v(1, 0, 0);
     const a0 = Math.atan2(rook.facing.x, rook.facing.z);
     run(w, 0.3);
     let d = Math.atan2(rook.facing.x, rook.facing.z) - a0;
@@ -94,8 +95,8 @@ test('rook telegraphs: windup events carry the attack and its length', () => {
   const evs = run(w, 1.4);
   const wu = ofType(evs, 'windup').find((e) => e.enemyId === rook.id);
   ok(!!wu, 'windup event emitted');
-  ok(wu.attack === 'slam' || wu.attack === 'sweep', `attack ${wu.attack}`);
-  near(wu.duration, wu.attack === 'slam' ? ROOK_AI.slam.windup : ROOK_AI.sweep.windup, 1e-9, 'windup length');
+  ok(['slam', 'sweep', 'stomp', 'backhand'].includes(wu.attack), `attack ${wu.attack}`);
+  near(wu.duration, ROOK_AI[wu.attack].windup, 1e-9, 'windup length');
   ok(ofType(evs, 'enemySwing').length >= 1, 'swing after the telegraph');
 });
 
@@ -250,20 +251,30 @@ test('pawns near the rook gain morale; far ones do not', () => {
 
 test('bishop stats match the spec: 120 health, 2 m tall, reflects parries', () => {
   eq(HEAVY_ENEMIES.bishop.hp, 120, 'hp');
-  eq(HEAVY_ENEMIES.bishop.height, 2.0, 'height');
+  eq(HEAVY_ENEMIES.bishop.height, 2.5, 'height');
   eq(HEAVY_ENEMIES.bishop.parry, 'reflect', 'parry');
 });
 
-test('bishop keeps 17+ m away and floats above the floor', () => {
+test('bishop walks on the ground and takes off to circle over her', () => {
   const w = fresh();
   const b = spawnEnemy(w, 'bishop', walk(0, -6));
-  let minY = 99, maxY = -99;
-  run(w, 5, (i) => {
-    if (i > 150) { minY = Math.min(minY, b.pos.y); maxY = Math.max(maxY, b.pos.y); }
+  let groundOk = true, flew = false, maxFly = 0;
+  run(w, 20, () => {
+    if (!b.ai.flying) { if (b.pos.y > 1e-6) groundOk = false; }
+    else { flew = true; maxFly = Math.max(maxFly, b.pos.y); }
     return {};
   });
+  ok(groundOk, 'on the ground while not flying');
+  ok(flew, 'took off within 20 s');
+  ok(maxFly >= 4.5 && maxFly <= 7.5, `flight height ${maxFly}`);
+});
+
+test('bishop on the ground keeps 17+ m away', () => {
+  const w = fresh();
+  const b = spawnEnemy(w, 'bishop', walk(0, -6));
+  b.ai.flyCd = 999;   // no flight in this test
+  run(w, 5);
   ok(dist(b, pl(w)) >= 17.5, `distance ${dist(b, pl(w))}`);
-  ok(minY > 1.4 && maxY < 2.3, `float height ${minY}..${maxY}`);
 });
 
 test('bishop stays behind its allies', () => {

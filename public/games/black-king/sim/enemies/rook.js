@@ -13,11 +13,14 @@ const planar = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
 const copy = (a) => ({ x: a.x, y: a.y, z: a.z });
 
-export const rookBrain = { init, update, absorbFlinch };
+export const rookBrain = { init, update, absorbFlinch, interrupt };
+
+const isSlam = (attack) => attack === 'slam' || attack === 'stomp';
 
 function init(world, e) {
   const ai = e.ai;
-  ai.attack = null; ai.windupLen = 0; ai.hitDone = false; ai.shock = null; ai.chargeDir = null;
+  ai.attack = null; ai.windupLen = 0; ai.hitDone = false; ai.shock = null; ai.shockDef = null; ai.chargeDir = null;
+  ai.onlyMove = null;
   ai.saved = { state: 'idle', time: 0 };
   ai.stagger = 0; ai.quiet = ROOK_AI.staggerQuiet;
   ai.chargeCd = world.rng.range(ROOK_AI.chargeCooldown[0], ROOK_AI.chargeCooldown[1]);
@@ -72,13 +75,22 @@ function walk(world, e, dt) {
   const dist = planar(e.pos, p);
   if (dist >= ROOK_AI.chargeMin && ai.chargeCd <= 0) { startRookAttack(world, e, 'charge'); return; }
   if (dist <= ROOK_AI.attackRange) {
-    const pick = world.rng.next() < 0.5 ? 'slam' : 'sweep';
-    startRookAttack(world, e, pick);
+    startRookAttack(world, e, ai.onlyMove || pickAttack(world, e));
     return;
   }
   const run = !!e.antagonized;
   steer(world, e, p.x, p.z, run ? ROOK_AI.runSpeed : ROOK_AI.walkSpeed, run ? ROOK_AI.runAccel : ROOK_AI.accel,
     run ? ROOK_AI.runTurnRate : ROOK_AI.turnRate, dt);
+}
+
+// Stomp or sweep in front; backhand when she is behind it.
+function pickAttack(world, e) {
+  const p = world.player.pos;
+  const dx = p.x - e.pos.x, dz = p.z - e.pos.z, d = Math.hypot(dx, dz) || 1;
+  const fl = Math.hypot(e.facing.x, e.facing.z) || 1;
+  const cos = (e.facing.x * dx + e.facing.z * dz) / (fl * d);
+  if (cos < ROOK_AI.behindCos && world.rng.next() < 0.6) return 'backhand';
+  return world.rng.next() < 0.5 ? 'stomp' : 'sweep';
 }
 
 // Starts a slam, sweep or charge: the telegraph comes first. Exported for the tests and the debug panel.
@@ -106,21 +118,29 @@ function windup(world, e, dt) {
     return;
   }
   e.state = 'strike';
-  emit(world, 'enemySwing', { enemyId: e.id });
-  if (ai.attack === 'slam') slamHit(world, e);
+  emit(world, 'enemySwing', { enemyId: e.id, attack: ai.attack });
+  if (isSlam(ai.attack)) slamHit(world, e);
+  else if (ai.attack === 'backhand') backhandHit(world, e);
   else sweepHit(world, e);
 }
 
 function slamHit(world, e) {
-  const def = ROOK_AI.slam;
+  const def = ROOK_AI[e.ai.attack];
   const p = world.player;
   if (inHeight(e, p.pos) && inArc(e, p.pos, def.reach + e.radius + TUNING.player.radius, def.arc)) hurt(world, e, def.damage, e.pos);
-  startShock(world, e);
+  startShock(world, e, def.shock);
 }
 
 function sweepHit(world, e) {
   const def = ROOK_AI.sweep;
   if (inHeight(e, world.player.pos) && inArc(e, world.player.pos, def.reach + e.radius + TUNING.player.radius, def.arc)) hurt(world, e, def.damage, e.pos);
+}
+
+// The backhand reaches what is behind the rook: the arc is measured from its back.
+function backhandHit(world, e) {
+  const def = ROOK_AI.backhand, p = world.player;
+  const back = { pos: e.pos, facing: { x: -e.facing.x, y: 0, z: -e.facing.z } };
+  if (inHeight(e, p.pos) && inArc(back, p.pos, def.reach + e.radius + TUNING.player.radius, def.arc)) hurt(world, e, def.damage, e.pos);
 }
 
 // The club reaches a little above its head. Higher up a wall she is out of reach.
@@ -146,7 +166,7 @@ function recover(world, e, dt) {
   // Enraged: a slam and a sweep chain while she stays in reach.
   const p = world.player.pos;
   if (e.antagonized && ai.attack !== 'charge' && planar(e.pos, p) <= ROOK_AI.attackRange) {
-    startRookAttack(world, e, ai.attack === 'slam' ? 'sweep' : 'slam', true);
+    startRookAttack(world, e, isSlam(ai.attack) ? 'sweep' : 'stomp', true);
     return;
   }
   ai.attack = null;
@@ -175,15 +195,15 @@ function charge(world, e) {
 }
 
 // The shockwave of a slam: a ground ring that grows to its full radius. She is hit when she is on the ground.
-function startShock(world, e) {
-  e.ai.shock = { t: 0, hit: false, x: e.pos.x, z: e.pos.z };
-  emit(world, 'shock', { enemyId: e.id, pos: copy(e.pos), radius: ROOK_AI.slam.shock.radius });
+function startShock(world, e, def = ROOK_AI.slam.shock) {
+  e.ai.shock = { t: 0, hit: false, x: e.pos.x, z: e.pos.z, def };
+  emit(world, 'shock', { enemyId: e.id, pos: copy(e.pos), radius: def.radius });
 }
 
 function updateShock(world, e, dt) {
   const sh = e.ai.shock;
   if (!sh) return;
-  const def = ROOK_AI.slam.shock;
+  const def = sh.def;
   sh.t += dt;
   const r = def.radius * Math.min(1, sh.t / def.time);
   const p = world.player;
@@ -203,6 +223,14 @@ function hurt(world, e, base, from) {
     kneel(e);
   }
   return verdict;
+}
+
+// Called when she dazes the rook or it is antagonized (enemies/index.js). A daze lasts half as long for a rook and
+// stops its attack at once. Enraged, the attack stops too.
+function interrupt(world, e, why) {
+  const ai = e.ai;
+  ai.attack = null; ai.hitDone = false; ai.chargeDir = null; ai.shock = null;
+  if (why === 'daze' && e.dazeTime != null) e.dazeTime *= 0.5;
 }
 
 // Pawns close to the rook get braver.

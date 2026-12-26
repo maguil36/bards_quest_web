@@ -1,88 +1,60 @@
-// rpg.js: the 13 RPG clips, named by the `clip` field in data/weapons/rpg.js. Stick-figure poses for now.
-// Light is a tube smack; heavy shoulders the tube and fires on the contact phase, then kicks back.
-import { READY, over, key, clip } from '../author.js';
-import { sequence } from './frames.js';
+// rpg.js: every RPG clip. It is far too big for her and she knows it: every shot shoves her somewhere, and without a rocket
+// the tube is a bat. `_charge` clips shoulder the tube and hold the aim; the move's own clip is the shot and its kick.
+import { choreo } from '../choreo.js';
+import { KITS } from './kits.js';
+const K = KITS.rpg;
+const BAT = { mode: 'two', len: 0.95, edge: 'up', lag: 0.03, guard: { ...K.guard, az: -40, el: 10, ext: 0.36, wz: -30, we: 40, grip: 0.24 } };
+const aimed = (up = 0, o = {}) => ({ az: -40, el: 34, ext: 0.34, wz: 40, we: -34 + up, az2: 0, el2: 20 + up * 0.6, ext2: 0.5, yaw: -24, lean: 8, side: 4, hy: 0.78, hx: 0, head: 4 - up * 0.4, headYaw: 6, limp: -10, feet: 'lungeL', ...o });
+const raise = (D, from) => choreo(K, 1, [
+  [0.22, { az: -60, el: -20, ext: 0.4, wz: 50, we: -10, az2: 10, el2: -10, ext2: 0.46, lean: 14, hy: 0.76 }],
+  [0.6, { ...D, hy: (D.hy ?? 0.8) - 0.04 }], [0.8, D], [0.97, D]], { from, end: D, samples: 32 });
 
-const pose = (o) => over(READY, o);
-const torso = (yaw = 0, lean = 0) => ({
-  hips: [lean * 0.25, yaw * 0.35, 0], spine: [6 + lean * 0.6, yaw * 0.6, 0],
-  chest: [10 + lean, yaw, 0], neck: [-4 - lean * 0.2, -yaw * 0.25, 0], head: [-6, -yaw * 0.2, 0]
-});
+const D1 = aimed();
+const L1 = choreo(K, 1, [ // the shot kicks the tube up and shoves her back on her heels; she waves the smoke away
+  [0.34, D1],
+  [0.46, { ...aimed(26), hz: -0.16, lean: -14, yaw: -38, feet: 'lungeL' }],
+  [0.58, { ...aimed(46), hz: -0.26, lean: -20, hy: 0.74, feet: 'deepL', az2: 40, el2: 10 }],
+  [0.72, { ...aimed(10), hz: -0.08, lean: 2, az2: 70, el2: 40, ext2: 0.44 }],
+  [0.8, { az2: 20, el2: 44, ext2: 0.42 }], [0.88, { az2: 74, el2: 36, ext2: 0.44, feet: 'ready' }]], { from: D1 });
+const DP = aimed(-6, { az: -50, el: -24, ext: 0.36, wz: 50, we: 24, az2: 6, el2: -10, ext2: 0.46, lean: 22, hy: 0.6, feet: 'deepL', limp: 0 });
+const P1 = choreo(K, 1, [ // danger close: from the hip into their belly; the blast throws her into a back flip
+  [0.34, DP],
+  [0.46, { ...DP, hz: -0.2, lean: -20, we: 60, hy: 0.96, feet: 'hang' }],
+  [0.62, { flip: -190, hy: 1.45, lean: 10, feet: 'ball', az: -60, el: 10, we: 20, az2: 80, el2: 10 }],
+  [0.76, { flip: -360, hy: 0.86, lean: 24, feet: 'hang' }], [0.82, { hy: 0.62, feet: 'wide' }], [0.9, { hy: 0.74, lean: 10 }]], { from: DP });
+const AIR = { hy: 0.98, feet: 'tuck' };
+const DA = aimed(-24, { hy: 1.04, lean: 18, feet: 'split', roll: 20 });
+const A1 = choreo(K, 1, [ // the kick spins her like a top
+  [0.34, DA], [0.46, { ...aimed(20), hy: 1.1, lean: -20, roll: 10, turn: -40, feet: 'hang' }],
+  [0.64, { turn: -400, roll: -16, lean: 0, feet: 'tuck', az2: 90, el2: 10, ext2: 0.5 }], [0.86, { turn: -720, roll: 0 }]], { from: DA, end: AIR });
 
-// Shouldered tube. grip: right hand on the pistol grip. fore: left hand on the front grip.
-const rocketPose = (o) => pose({
-  hips: [0, o.hipY ?? 0.9, o.hipZ || 0],
-  torso: torso(o.yaw || -10, o.lean || 0),
-  hands: { 'hand.R': o.grip, 'hand.L': o.fore },
-  ...(o.feet ? { feet: o.feet } : {}),
-});
-const AIM = { grip: [-0.22, 1.36, 0.45], fore: [0.3, 1.4, 1.05], yaw: -10, lean: -4 };
-const FIRE = { grip: [-0.24, 1.3, 0.3], fore: [0.3, 1.36, 0.95], yaw: -10, lean: -12, hipZ: -0.08 };
-const RAISE = { grip: [-0.2, 1.4, 0.4], fore: [0.3, 1.5, 0.95], yaw: -6, lean: -2 };
+const H1 = choreo(BAT, 1, [ // swing from the right
+  [0.18, { az: -110, el: 16, ext: 0.42, wz: -40, we: 10, lean: -2, hy: 0.8, feet: 'crossL' }],
+  [0.35, { az: -124, el: 18, wz: -56, lean: -6, hx: -0.1 }],
+  [0.49, { az: 10, el: 0, ext: 0.5, wz: 10, we: 0, lean: 14, hy: 0.74, hx: 0.04, feet: 'lungeL' }],
+  [0.64, { az: 92, el: -6, wz: 40, lean: 10 }]]);
+const H2 = choreo(BAT, 1, [ // up and over, down on their head: a hollow bong
+  [0.18, { az: 60, el: 60, ext: 0.44, wz: 10, we: 30, lean: -10, hy: 0.9, feet: 'square' }],
+  [0.35, { az: 10, el: 98, ext: 0.48, wz: 0, we: 60, lean: -22, hy: 0.96, feet: 'stompR' }],
+  [0.49, { az: 0, el: 8, ext: 0.52, we: -4, lean: 28, hy: 0.68, feet: 'lungeR' }],
+  [0.56, { el: 24, we: 14, lean: 18 }], [0.66, { el: 14, we: 6, lean: 22 }]], { from: { az: 92, el: -6, wz: 40, we: 0, feet: 'lungeL' } });
+const H3 = choreo(BAT, 1, [ // batter up: a waggle, the leg kick, and a swing that carries her right round
+  [0.08, { az: -104, el: 40, ext: 0.36, wz: -20, we: 50, side: -6, lean: 4, yaw: -20, feet: 'wide' }], [0.15, { we: 74, wz: 0 }], [0.21, { we: 44, wz: -30 }],
+  [0.35, { az: -126, el: 26, wz: -50, we: 30, side: -12, lean: -4, hx: -0.16, hy: 0.9, feet: [[0.05, 0.6, 0.3], [-0.2, 0.07, -0.1]] }],
+  [0.49, { az: 8, el: 4, ext: 0.54, wz: 8, we: 0, side: 6, lean: 12, hx: 0.08, hy: 0.74, feet: 'deepL', turn: 0 }],
+  [0.62, { az: 100, el: 30, wz: 40, we: 20, turn: 150, hy: 0.84, feet: 'crossR' }],
+  [0.76, { az: 90, el: 50, turn: 340, lean: -4, side: 0, feet: 'square' }], [0.9, { turn: 360 }]]);
+const LA = choreo(K, 1, [ // rocket jump: the tube at her own feet
+  [0.18, { az: -30, el: -50, ext: 0.38, wz: 60, we: 4, az2: 20, el2: -40, ext2: 0.42, lean: 26, hy: 0.56, yaw: -10, feet: 'wide' }],
+  [0.36, { hy: 0.56, lean: 24, el: -40 }],
+  [0.5, { hy: 1.05, lean: -8, el: -56, feet: 'ball', head: -20 }],
+  [0.66, { hy: 1.16, lean: -16, el: -40, feet: 'hang', az2: 100, el2: 40, ext2: 0.5 }], [0.84, { az2: 80, feet: 'hang' }]], { end: { ...AIR, feet: 'hang' }, free: true });
+const AS = choreo(BAT, 1, [ // the whole tube, straight down
+  [0.18, { az: 0, el: 96, ext: 0.46, wz: 0, we: 40, lean: -26, hy: 1.16, feet: 'ball' }], [0.36, { el: 104, we: 60, lean: -32, hy: 1.24, feet: 'split' }],
+  [0.5, { az: 0, el: -28, ext: 0.52, we: -10, lean: 48, hy: 0.58, feet: 'wide' }], [0.6, { el: -20, hy: 0.52 }], [0.78, { el: -30, lean: 44, hy: 0.54 }]], { from: AIR });
+const SW = choreo(BAT, 1, [
+  [0.18, { az: 70, el: 10, wz: 40, we: 10, turn: 50, hy: 0.76, feet: 'crossR' }], [0.36, { az: 50, el: 0, ext: 0.48, wz: 20, we: 0, turn: -120, feet: 'crossL' }],
+  [0.5, { az: 0, el: 0, wz: 0, turn: -350, lean: 14, feet: 'lungeR' }], [0.68, { az: -80, wz: -30, turn: -390 }], [0.86, { turn: -360 }]]);
 
-// A rocket shot: raise, shoulder, fire on contact, kick back, ready.
-function fire(o) {
-  return clip(1, [
-    key(0, READY, 'out'),
-    key(0.18, rocketPose({ ...RAISE, ...o.raise }), 'inOut'),
-    key(0.35, rocketPose({ ...AIM, ...o.aim }), 'in'),
-    key(0.5, rocketPose({ ...FIRE, ...o.fire }), 'out'),
-    key(0.74, rocketPose({ ...AIM, ...o.aim, lean: -6 }), 'inOut'),
-    key(1, READY, 'inOut'),
-  ]);
-}
-
-// A horizontal tube smack: wind up on one side, swing through, follow out.
-function smack(from, to, o = {}) {
-  const hands = (p, dx) => ({ 'hand.R': [p[0] - 0.4 * dx, p[1] - 0.05, p[2] - 0.1], 'hand.L': [p[0] + 0.45 * dx, p[1] + 0.02, p[2] + 0.2] });
-  const dx = o.dx ?? 1;
-  return sequence(null, [
-    [0, READY],
-    [0.2, { hips: [0, 0.9, 0], torso: torso(-from.yaw, 0), hands: hands(from.p, dx) }],
-    [0.35, { hips: [0, 0.9, 0], torso: torso(to.yaw, 10), hands: hands(to.p, dx) }],
-    [0.5, { hips: [0, 0.9, 0], torso: torso(to.yaw, 14), hands: hands(to.p, dx) }],
-    [0.74, { hips: [0, 0.9, 0], torso: torso(to.yaw * 0.5, 4), hands: hands(to.end || to.p, dx) }],
-    [1, READY],
-  ], 1);
-}
-
-const L1 = smack({ p: [-0.6, 1.2, 0.3], yaw: 30 }, { p: [0.5, 1.15, 0.9], yaw: -20 });
-const L2 = smack({ p: [0.6, 1.2, 0.3], yaw: -30 }, { p: [-0.5, 1.15, 0.9], yaw: 20 }, { dx: -1 });
-const L3 = smack({ p: [-0.7, 1.0, 0.2], yaw: 40 }, { p: [0.6, 1.2, 1.0], yaw: -26 });
-const L4 = smack({ p: [-0.2, 0.7, 0.2], yaw: 20 }, { p: [0.2, 1.5, 1.1], yaw: -10, end: [0.2, 1.8, 1.0] });
-const A1 = smack({ p: [-0.6, 1.1, 0.4], yaw: 30 }, { p: [0.5, 1.2, 0.9], yaw: -20 });
-const A2 = smack({ p: [0.6, 1.1, 0.4], yaw: -30 }, { p: [-0.5, 1.2, 0.9], yaw: 20 }, { dx: -1 });
-
-const H1 = fire({});
-const H2 = fire({ fire: { lean: -16 }, raise: { lean: -4 } });
-const E1 = fire({ aim: { grip: [-0.2, 1.0, 0.25], fore: [0.3, 1.1, 0.85] }, fire: { grip: [-0.2, 1.0, 0.1], fore: [0.3, 1.05, 0.7] } });
-const E2 = fire({ aim: { yaw: -22 }, fire: { yaw: -22, lean: -14 } });
-// Launcher: the tube points up and the rocket goes high.
-const LA = fire({
-  raise: { grip: [-0.2, 1.7, 0.3], fore: [0.3, 1.9, 0.8], lean: -18 },
-  aim: { grip: [-0.22, 1.7, 0.35], fore: [0.3, 1.9, 0.9], lean: -20 },
-  fire: { grip: [-0.22, 1.6, 0.25], fore: [0.3, 1.8, 0.8], lean: -26 },
-});
-// Air slam: the rocket goes straight down and kicks her up.
-const AS = fire({
-  raise: { grip: [-0.2, 1.0, 0.4], fore: [0.3, 0.95, 1.0], lean: 20, hipY: 0.92 },
-  aim: { grip: [-0.22, 0.95, 0.4], fore: [0.3, 0.9, 1.0], lean: 26, hipY: 0.92 },
-  fire: { grip: [-0.24, 0.9, 0.3], fore: [0.3, 0.85, 0.9], lean: 18, hipY: 0.96 },
-});
-
-// Swap kick-shot: a kick out, then the rocket fires point-blank.
-const SW = sequence(null, [
-  [0, READY],
-  [0.2, rocketPose({ ...RAISE, hipY: 0.88, feet: { 'foot.R': [-0.1, 0.7, 0.5] } })],
-  [0.35, rocketPose({ ...AIM, hipY: 0.86, feet: { 'foot.R': [-0.12, 0.75, 0.75] } })],
-  [0.5, rocketPose({ ...FIRE, hipY: 0.86, feet: { 'foot.R': [-0.12, 0.6, 0.95] } })],
-  [0.74, rocketPose({ ...AIM, lean: -6, hipY: 0.9 })],
-  [1, READY],
-], 1);
-
-export const RPG_CLIPS = {
-  rpg_L1: L1, rpg_L2: L2, rpg_L3: L3, rpg_L4: L4, rpg_H1: H1, rpg_H2: H2, rpg_E1: E1, rpg_E2: E2,
-  rpg_LA: LA, rpg_A1: A1, rpg_A2: A2, rpg_AS: AS, rpg_SW: SW,
-  // Held aim pose, looping. Not a move: the crosshair and aim mode use it.
-  rpg_aim: clip(1, [key(0, rocketPose({ ...AIM }), 'inOut'), key(1, rocketPose({ ...AIM }), 'inOut')], true),
-};
+export const RPG_CLIPS = { rpg_L1: L1, rpg_P1: P1, rpg_A1: A1, rpg_H1: H1, rpg_H2: H2, rpg_H3: H3, rpg_LA: LA, rpg_AS: AS, rpg_SW: SW,
+  rpg_charge: raise(D1), rpg_P1_charge: raise(DP), rpg_A1_charge: raise(DA, AIR) };

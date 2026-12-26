@@ -10,11 +10,13 @@ export const ENEMIES = {
   pawn: {
     hp: 100, radius: 0.4, height: 1.6, speed: 4.5, fleeSpeed: 6.5, damage: 12, range: 1.9, windup: 0.5, strike: 0.15,
     recover: 0.7, cooldown: [1.2, 2.6], circleRadius: [4, 6.5], parry: 'abuse', attack: 'melee', advanceFactor: 1,
+    moves: 'pawn',          // move set: PAWN_MOVE_SETS in data/enemyAI.js
     morale: { ...PAWN_MORALE }
   },
   shieldPawn: {
     hp: 100, radius: 0.45, height: 1.6, speed: 4.5, fleeSpeed: 6.5, damage: 12, range: 1.9, windup: 0.5, strike: 0.15,
     recover: 0.7, cooldown: [1.4, 2.8], circleRadius: [4, 6.5], parry: 'abuse', attack: 'melee',
+    moves: 'shieldPawn',
     shield: 6,              // shield hits (a light costs 1, a heavy 2) from the front before it breaks
     advanceFactor: 0.45,    // slow walk behind the shield
     chargeFactor: 1.5,      // enraged: charges behind the shield
@@ -34,10 +36,10 @@ export const ENEMIES = {
     shotGap: 0.25,          // s between shots in a burst
     enragedGapFactor: 0.5,  // enraged: shots come this many times faster
     shotDamage: 8,
-    shotSpeed: 18,          // m/s
+    shotSpeed: 22,          // m/s
     shotType: 'blaster',
     muzzle: 1.3,            // m above its feet where the shot starts
-    lead: 0.35,             // fraction of the flight time she is led by her velocity
+    lead: 0.65,             // fraction of the flight time she is led by her velocity
     morale: { ...PAWN_MORALE }
   },
   ...HEAVY_ENEMIES

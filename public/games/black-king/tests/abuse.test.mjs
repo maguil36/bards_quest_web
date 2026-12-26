@@ -68,7 +68,7 @@ test('the same clip never plays twice in a row for a weapon', () => {
     const clip = w.player.abuse.clip;
     ok(clip !== last, `clip ${clip} repeated`);
     last = clip;
-    run(w, 2.5, {});
+    run(w, 3.1, {});
     eq(w.player.state, 'free', 'the abuse ends');
   }
 });
@@ -176,9 +176,9 @@ test('every clip is named after its weapon and is unique', () => {
   }
 });
 
-test('every clip lasts between 1.2 and 2.4 seconds and has a one-line idea', () => {
+test('every clip lasts between 1.2 and 3 seconds and has a one-line idea', () => {
   for (const c of Object.values(ABUSES).flat()) {
-    ok(c.duration >= 1.2 && c.duration <= 2.4, `${c.clip} duration ${c.duration}`);
+    ok(c.duration >= 1.2 && c.duration <= 3, `${c.clip} duration ${c.duration}`);
     ok(typeof c.idea === 'string' && c.idea.length > 0 && !c.idea.includes('\n'), `${c.clip} idea`);
     ok(typeof c.name === 'string' && c.name.length > 0, `${c.clip} name`);
   }
@@ -191,5 +191,16 @@ test('every clip has one or more hit times, in order, within the clip', () => {
       ok(c.hits[i] >= 0 && c.hits[i] <= 1, `${c.clip} hit ${i} in range`);
       if (i > 0) ok(c.hits[i] >= c.hits[i - 1], `${c.clip} hits in order`);
     }
+  }
+});
+
+test('a finisher with an explosion marks that one hit', () => {
+  for (const [weapon, list] of Object.entries(ABUSES)) for (const data of list) {
+    const w = createWorld({ seed: 1, scenario: 'empty' });
+    w.player.weapon = weapon;
+    startAbuse(w, foe(w));
+    Object.assign(w.player.abuse, { clip: data.clip, duration: data.duration, hits: data.hits.map((t) => t * data.duration), boom: data.boom === undefined ? -1 : data.hits.length - data.boom });
+    const hits = run(w, data.duration + 0.2, {}).filter((e) => e.type === 'abuseHit');
+    eq(hits.findIndex((e) => e.boom), data.boom === undefined ? -1 : data.boom, data.name);
   }
 });

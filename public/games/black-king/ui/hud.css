@@ -62,23 +62,8 @@
 .bk-wave { font-size: 2em; line-height: 1; color: var(--gold); -webkit-text-stroke: 0.04em var(--ink); }
 .bk-left { font-size: 1.1em; margin-top: 0.2em; color: var(--paper); }
 
-/* Bottom left: weapon and the seven-slot strip */
-.bk-bottom-left { left: 1.2em; bottom: 1em; display: flex; flex-direction: column; gap: 0.35em; }
-.bk-weapon-name { font-size: 1.5em; line-height: 1; color: var(--gold); -webkit-text-stroke: 0.04em var(--ink); }
-.bk-strip { display: flex; gap: 0.25em; }
-.bk-slot {
-  width: clamp(44px, 6.4vw, 72px); height: clamp(26px, 3.6vw, 40px); background: var(--ink); border: 0.16em solid var(--paper);
-  transform: skewX(-12deg); position: relative; overflow: hidden; opacity: 0.7;
-}
-.bk-slot.bk-on { background: var(--gold); border-color: var(--ink); opacity: 1; box-shadow: 0.15em 0.15em 0 var(--rage); }
-.bk-slot-key, .bk-slot-name { position: absolute; transform: skewX(12deg); }
-.bk-slot-key { left: 0.25em; top: 0.1em; font-size: 0.8em; color: var(--gold); }
-.bk-slot.bk-on .bk-slot-key { color: var(--ink); text-shadow: none; }
-.bk-slot-name { left: 0; right: 0; bottom: 0.05em; text-align: center; font-size: 0.5em; white-space: nowrap; overflow: hidden; }
-.bk-slot.bk-on .bk-slot-name { color: var(--ink); text-shadow: none; }
-/* A weapon done in the running fraymotif: a stripe along the top edge, drawn inside the slot so nothing moves. */
-.bk-slot.bk-done { opacity: 1; }
-.bk-slot.bk-done::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 0.2em; background: var(--rage); }
+/* Bottom left: her strife deck (ui/deck.css) */
+.bk-bottom-left { left: 1.2em; bottom: 1em; }
 
 /* Fraymotif panel: right side, below the wave count */
 .bk-motif {
@@ -168,5 +153,14 @@
   .bk-motif { width: 44vw; }
   .bk-banner { top: 51%; }          /* below the fraymotif panel */
   .bk-toast { top: 62%; }
-  .bk-slot-name { display: none; }  /* unreadable this small; the held weapon's name stands above the bar */
 }
+
+/* Combo and Link callouts: right side, under the wave count; the Link is bigger and gold. Pushed under the fraymotif panel. */
+.bk-callout { right: 1.2em; top: 7.9em; text-align: right; display: none; pointer-events: none; white-space: nowrap; }
+.bk-callout.bk-show { display: block; animation: bk-callout-in 0.2s ease-out; }
+.bk-callout.bk-low { top: 16.4em; }
+.bk-callout-tag { font-size: 0.7em; color: var(--paper); letter-spacing: 0.12em; }
+.bk-callout-name { font-size: 1.3em; line-height: 1.1; color: var(--paper); -webkit-text-stroke: 0.03em var(--ink); }
+.bk-callout.is-link .bk-callout-tag { color: var(--gold); }
+.bk-callout.is-link .bk-callout-name { font-size: 1.9em; color: var(--gold); }
+@keyframes bk-callout-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }

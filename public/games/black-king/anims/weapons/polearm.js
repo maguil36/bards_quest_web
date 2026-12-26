@@ -1,84 +1,104 @@
-// polearm.js: the 13 polearm attack clips, named by the `clip` field in data/weapons/polearm.js. Two-handed.
-// Frames are the grip midpoint G and the shaft direction d (butt to head). pf() puts the head 0.95 m along d,
-// so the hands sit 0.35 m either side of G. The 360 sweeps are rings: the shaft turns around the grip.
-import { READY } from '../author.js';
-import { attack, mirrorAttack, sequence } from './frames.js';
+// polearm.js: every polearm clip. The pole never stops: each sweep hands its momentum to the next, and she turns with it.
+import { choreo } from '../choreo.js';
+import { KITS } from './kits.js';
+const K = KITS.polearm;
+const p = (keys, opts = {}) => choreo(K, 1, keys, opts);
 
-const W = { two: true, rR: 1.3, rL: 0.6 };
-const LUNGE = { 'foot.R': [-0.12, 0.07, 0.5], 'foot.L': [0.12, 0.07, -0.05] };
-const unit = (d) => { const l = Math.hypot(d[0], d[1], d[2]) || 1; return [d[0] / l, d[1] / l, d[2] / l]; };
+// Low sweep from her right, sliding into a long step.
+const L1 = p([
+  [0.18, { az: -108, el: -14, ext: 0.42, wz: -34, we: 20, lean: 4, hy: 0.78, feet: 'lungeL' }],
+  [0.33, { az: -100, el: -14, wz: -46, we: 18 }],
+  [0.49, { az: 22, el: -12, ext: 0.46, wz: 6, we: 10, lean: 16, hy: 0.7, feet: 'deepL' }],
+  [0.62, { az: 92, el: -6, ext: 0.4, wz: 34, we: 8, lean: 10 }],
+  [0.8, { az: 84, el: -10, feet: 'lungeL' }]]);
+// The return, chest height, stepping through.
+const L2 = p([
+  [0.16, { az: 112, el: 6, ext: 0.42, wz: 30, we: 6, lean: 6, hy: 0.82, feet: 'square' }],
+  [0.33, { az: 104, el: 8, wz: 44 }],
+  [0.49, { az: -20, el: 0, ext: 0.47, wz: -6, we: 0, lean: 10, hy: 0.74, feet: 'lungeR' }],
+  [0.62, { az: -104, el: 14, ext: 0.4, wz: -30, we: 6, lean: 4, side: -6 }],
+  [0.8, { az: -96, el: 10, feet: 'lungeR' }]], { from: { az: 84, el: -10, wz: 34, we: 8, feet: 'lungeL' } });
+// All the way round on one heel, pole at full stretch.
+const L3 = p([
+  [0.16, { az: -100, el: 4, ext: 0.4, wz: -30, lean: 12, hy: 0.72, turn: -24, feet: 'together' }],
+  [0.34, { az: -70, el: 2, ext: 0.48, wz: -26, we: 0, lean: 6, turn: 40, hy: 0.84, feet: 'crossL' }],
+  [0.5, { az: -40, el: 0, ext: 0.5, wz: -20, turn: 210, side: 8, feet: 'crossR' }],
+  [0.64, { az: -20, el: -4, turn: 350, lean: 10, hy: 0.74, feet: 'lungeL' }],
+  [0.8, { az: -30, el: -10, turn: 360 }]], { from: { az: -96, el: 10, wz: -30, we: 6, feet: 'lungeR' } });
+// Finisher: a jumping double spin that lands in a wide crouch, blade skimming the floor.
+const L4 = p([
+  [0.16, { az: -112, el: -26, wz: -30, we: 16, lean: 22, hy: 0.6, turn: -40, feet: 'wide' }],
+  [0.34, { az: -70, el: 6, ext: 0.5, wz: -20, we: 0, lean: 4, hy: 1.12, turn: 130, feet: 'tuck' }],
+  [0.5, { az: -40, el: 2, turn: 400, hy: 1.28, side: 12, feet: 'split' }],
+  [0.64, { az: -20, el: -16, ext: 0.5, we: 6, turn: 660, hy: 0.76, lean: 20, feet: 'wide' }],
+  [0.74, { az: 40, el: -22, wz: 20, we: 14, turn: 720, hy: 0.58, lean: 26, feet: 'deepR' }],
+  [0.86, { az: 46, el: -22, hy: 0.62 }]]);
+// Skewer: the pole slides back through her hands, then the whole body goes in behind the point.
+const S1 = p([
+  [0.18, { az: -140, el: 0, ext: 0.42, wz: 140, we: 2, yaw: -34, lean: -4, hy: 0.74, grip: 0.5, feet: 'ready' }],
+  [0.34, { az: -146, el: 4, ext: 0.46, wz: 146, we: -4, yaw: -44, lean: -8, hz: -0.12 }],
+  [0.48, { az: -8, el: 0, ext: 0.56, wz: 8, we: -2, yaw: -26, lean: 28, hy: 0.6, hz: 0.12, grip: 0.36, feet: 'deepL' }],
+  [0.62, { az: -8, el: -2, ext: 0.55, wz: 8, lean: 30 }],
+  [0.8, { az: -70, el: -20, ext: 0.4, wz: 72, we: 20, yaw: -20, lean: 12, hy: 0.74, feet: 'lungeL' }]]);
+// Hay Bale: dig in low and pitch everyone over her shoulder.
+const W1 = p([
+  [0.18, { az: 10, el: -50, ext: 0.48, wz: -6, we: 24, lean: 36, hy: 0.56, feet: 'deepL' }],
+  [0.34, { az: 6, el: -48, we: 24, lean: 38, hy: 0.54 }],
+  [0.49, { az: 0, el: 34, ext: 0.54, we: 6, lean: -12, hy: 0.9, feet: 'lungeL' }],
+  [0.6, { az: -10, el: 88, ext: 0.52, we: 34, lean: -26, hy: 0.96, feet: 'together' }],
+  [0.78, { az: -20, el: 84, we: 40, lean: -16, feet: 'ready' }]], { from: { az: -8, el: -2, wz: 8, lean: 28, hy: 0.6, feet: 'deepL' } });
+// Crowd Breaker: butt first to one side, then a flat, brutal full circle from the hips.
+const C1 = p([
+  [0.14, { az: 100, el: -4, ext: 0.4, wz: 40, we: 0, lean: 14, hy: 0.68, turn: 30, feet: 'wide' }],
+  [0.34, { az: 116, el: 0, ext: 0.42, wz: 54, lean: 10, hy: 0.64, turn: 46 }],
+  [0.5, { az: 40, el: 0, ext: 0.5, wz: 10, lean: 14, turn: -170, hy: 0.7, feet: 'crossL' }],
+  [0.62, { az: -30, el: 0, ext: 0.5, wz: -14, turn: -350, hy: 0.62, side: -10, feet: 'deepR' }],
+  [0.78, { az: -70, el: 4, wz: -30, turn: -360, lean: 8 }]]);
+// Pole Vault: plant the butt, swing up over the pole, crash down with the blade.
+const V1 = p([
+  [0.1, { az: 0, el: 34, ext: 0.5, wz: 0, we: -64, lean: 12, hy: 0.8, feet: 'lungeR' }],
+  [0.2, { az: 0, el: 10, ext: 0.5, we: -100, lean: 10, hy: 1.35, feet: 'split' }],
+  [0.3, { az: 0, el: -30, ext: 0.44, we: -56, lean: 20, hy: 2.0, feet: 'ball' }],
+  [0.38, { az: 0, el: 60, ext: 0.5, we: 20, hy: 2.05, lean: -6, flip: 0, feet: 'ball' }],
+  [0.44, { az: 0, el: 98, ext: 0.52, we: 30, hy: 1.7, lean: -24, feet: 'split' }],
+  [0.5, { az: 0, el: -14, ext: 0.54, we: -4, hy: 0.7, lean: 42, feet: 'deepR' }],
+  [0.66, { az: 0, el: -24, we: 4, hy: 0.54, lean: 46, feet: 'deepR' }],
+  [0.84, { hy: 0.62, lean: 28 }]]);
+// Merry-Go-Round: one turn, two turns, three turns, faster and lower.
+const whirl = (turns, low, from) => p([
+  [0.12, { az: -96, el: 0, ext: 0.44, wz: -26, lean: 14, hy: 0.78 - low, turn: -20, feet: 'together' }],
+  [0.35, { az: -64, el: -4, ext: 0.5, wz: -20, we: 0, turn: turns * 80, side: 6, feet: 'crossL' }],
+  [0.5, { az: -50, turn: turns * 200, feet: 'crossR', side: -6 }],
+  [0.6, { turn: turns * 270, feet: 'crossL', side: 8 }],
+  [0.7, { az: -40, el: -4, turn: turns * 340, hy: 0.74 - low, feet: 'crossR' }],
+  [0.8, { az: -30, turn: turns * 360, lean: 14, feet: 'lungeL' }]], from ? { from } : {});
+const SPUN = { az: -40, el: -4, wz: -20, we: 0, feet: 'crossR' };
+const LA = p([
+  [0.18, { az: -40, el: -64, ext: 0.44, wz: 20, we: 48, lean: 36, hy: 0.56, yaw: -10, feet: 'deepL' }],
+  [0.34, { az: -20, el: -62, wz: 10, we: 46, lean: 36, hy: 0.54 }],
+  [0.49, { az: 0, el: 30, ext: 0.55, wz: 0, we: 10, lean: -8, hy: 0.94, feet: 'lungeR' }],
+  [0.6, { az: 14, el: 84, ext: 0.54, we: 16, lean: -20, hy: 1.02, feet: 'hang' }],
+  [0.8, { az: 0, el: 70, lean: -4, hy: 0.86, feet: 'ready' }]]);
+const AIR = { hy: 0.98, feet: 'tuck', wz: 40, we: 30 };
+// Diagonal windmill, both legs swinging against the pole.
+const A1 = p([
+  [0.18, { az: -80, el: 70, ext: 0.44, wz: -20, we: 20, lean: -8, side: -10, feet: 'hang' }],
+  [0.48, { az: 10, el: -10, ext: 0.5, wz: 0, we: 0, lean: 24, side: 8, feet: 'split', turn: 20 }],
+  [0.64, { az: 84, el: -44, wz: 20, we: 0, lean: 20, turn: 40 }], [0.86, { turn: 10, feet: 'tuck' }]], { from: AIR, end: AIR });
+// Helicopter: laid out flat, the pole spins round her.
+const A2 = p([
+  [0.16, { az: 60, el: 20, wz: 20, we: 0, turn: 30, roll: 10, feet: 'tuck' }],
+  [0.35, { az: 20, el: 6, ext: 0.5, wz: 0, turn: -100, roll: 34, feet: 'split' }],
+  [0.52, { az: -20, turn: -400, roll: -20 }], [0.68, { az: -40, turn: -680, roll: 8, feet: 'split' }], [0.8, { turn: -720, roll: 0, feet: 'tuck' }]], { from: AIR, end: AIR });
+const AS = p([
+  [0.16, { az: -10, el: 96, ext: 0.5, wz: 0, we: 40, hy: 1.16, lean: -20, feet: 'ball' }],
+  [0.35, { az: 0, el: 100, we: 50, hy: 1.24, lean: -24, feet: 'split' }],
+  [0.5, { az: 0, el: -24, ext: 0.54, we: 0, hy: 0.72, lean: 42, feet: 'deepR' }],
+  [0.74, { el: -28, we: 4, hy: 0.56, lean: 44, feet: 'deepR' }]], { from: AIR });
+const SW = p([
+  [0.16, { az: 70, el: 40, wz: 30, we: 20, turn: 60, hy: 0.84, feet: 'crossR' }],
+  [0.35, { az: 60, el: 10, ext: 0.46, wz: 20, we: 0, turn: -60, feet: 'crossL' }],
+  [0.5, { az: 0, el: -4, ext: 0.5, wz: 0, turn: -330, hy: 0.74, lean: 14, feet: 'lungeL' }], [0.66, { az: -70, wz: -26, turn: -372 }], [0.8, { turn: -360 }]]);
 
-// A frame from the grip midpoint and the shaft direction.
-export function pf(G, d, o = {}) {
-  const n = unit(d);
-  return [[G[0] + 0.95 * n[0], G[1] + 0.95 * n[1], G[2] + 0.95 * n[2]], n, o];
-}
-
-// The shaft turns flat around the grip. Angle in degrees: 0 forward, 90 to her left, -90 to her right.
-export function ring(a, G, o = {}) {
-  const r = (a * Math.PI) / 180;
-  return pf(G, [Math.sin(r), 0.02, Math.cos(r)], { yaw: a * 0.15, ...o });
-}
-
-const L1 = { w: pf([-0.3, 1.35, 0.1], [-0.45, 0.25, -0.86], { yaw: -24, lean: 2 }),
-  c: pf([0, 1.3, 0.7], [0.1, 0.05, 1], { yaw: -4, lean: 8 }),
-  h: pf([0.4, 1.2, 0.6], [0.75, -0.1, 0.65], { yaw: 24, lean: 12 }) };
-const L3G = [0, 1.3, 0.2];
-const L3 = sequence(W, [
-  [0, READY],
-  [0.18, ring(-150, L3G, { lean: 2 })],
-  [0.35, ring(-90, L3G, { lean: 4 }), 'linear'],
-  [0.425, ring(0, L3G, { lean: 6 }), 'linear'],
-  [0.5, ring(270, L3G, { lean: 4 }), 'linear'],
-  [0.62, ring(450, L3G, { lean: 2 })],
-  [0.74, ring(540, L3G, { lean: 0 })],
-  [1, READY]], 1);
-const L4 = { w: pf([0.2, 1.8, -0.2], [0.05, 0.6, -0.8], { yaw: -6, lean: -10 }),
-  c: pf([0, 1.4, 0.7], [0, -0.3, 0.95], { yaw: 0, lean: 26, hipY: 0.8, feet: LUNGE }),
-  h: pf([0, 1.2, 1.0], [0, -0.2, 0.98], { yaw: 0, lean: 30, hipY: 0.8, feet: LUNGE }) };
-const H1 = { w: pf([0, 1.2, 0.3], [0.05, -0.05, -1], { yaw: -8, lean: -4 }),
-  c: pf([0, 1.25, 1.0], [0, 0, 1], { yaw: 0, lean: 12, hipY: 0.86, feet: LUNGE }),
-  h: pf([0, 1.25, 1.1], [0, 0, 1], { yaw: 0, lean: 14, hipY: 0.84, feet: LUNGE }) };
-const H2 = sequence(W, [
-  [0, READY],
-  [0.18, ring(-120, [0, 1.05, 0.1], { lean: 6 })],
-  [0.35, ring(-90, [0, 1.05, 0.2], { lean: 10 }), 'linear'],
-  [0.425, ring(0, [0, 1.05, 0.3], { lean: 14, hipY: 0.84 }), 'linear'],
-  [0.5, ring(270, [0, 1.05, 0.2], { lean: 10 }), 'linear'],
-  [0.62, ring(420, [0, 1.05, 0.1], { lean: 6 })],
-  [0.74, ring(480, [0, 1.1, 0.0], { lean: 2 })],
-  [1, READY]], 1);
-const E1 = { w: pf([0.2, 0.9, 0.1], [0.5, -0.6, -0.6], { yaw: -20, lean: 6 }),
-  c: pf([0, 1.2, 0.6], [-0.4, 0.6, 0.7], { yaw: -6, lean: 10 }),
-  h: pf([-0.2, 1.5, 0.5], [-0.5, 0.5, 0.7], { yaw: -20, lean: 14 }) };
-const E2 = sequence(W, [
-  [0, READY],
-  [0.18, ring(-60, [0, 0.8, 0.1], { lean: 10, hipY: 0.8 })],
-  [0.35, ring(-90, [0, 0.75, 0.2], { lean: 12, hipY: 0.74 }), 'linear'],
-  [0.425, ring(0, [0, 0.75, 0.3], { lean: 14, hipY: 0.74 }), 'linear'],
-  [0.5, ring(270, [0, 0.75, 0.2], { lean: 12, hipY: 0.74 }), 'linear'],
-  [0.62, ring(400, [0, 0.8, 0.1], { lean: 6, hipY: 0.8 })],
-  [0.74, ring(460, [0, 1.0, 0.0], { lean: 2 })],
-  [1, READY]], 1);
-const LA = { w: pf([0.3, 0.9, 0.3], [0.2, -0.5, -0.85], { yaw: 10, lean: -4, hipY: 0.8 }),
-  c: pf([0, 1.0, 0.5], [0, 0.3, 0.95], { yaw: 4 }),
-  h: pf([0, 1.3, 0.1], [0, 0.95, 0.3], { yaw: -6, lean: -14, hipY: 0.9 }) };
-const A1 = { w: pf([-0.2, 1.2, 0.0], [-0.2, 0.2, -0.95], { yaw: -14, lean: -4 }),
-  c: pf([0, 1.2, 0.5], [0.1, 0, 1], { yaw: 4, lean: 8 }),
-  h: pf([0.2, 1.2, 0.9], [0.3, -0.1, 0.95], { yaw: 14, lean: 14 }) };
-const AS = { w: pf([0, 2.0, 0.0], [0, 0.7, -0.7], { yaw: 0, lean: -8 }),
-  c: pf([0, 1.8, 0.4], [0, -0.8, 0.6], { yaw: 0, lean: 16 }),
-  h: pf([0, 0.8, 0.5], [0, -0.97, 0.2], { yaw: 0, lean: 30, hipY: 0.9 }) };
-const SW = { w: pf([0.4, 1.1, 0.2], [0.6, 0.2, -0.8], { yaw: 16 }),
-  c: pf([0.1, 1.2, 0.6], [-0.3, 0.1, 0.95], { yaw: 6 }),
-  h: pf([-0.4, 1.2, 0.6], [-0.7, 0.1, 0.7], { yaw: -18, lean: 6 }) };
-
-const spec = { polearm_L1: L1, polearm_L2: mirrorAttack(L1), polearm_H1: H1, polearm_E1: E1, polearm_LA: LA,
-  polearm_L4: L4, polearm_A1: A1, polearm_A2: mirrorAttack(A1), polearm_AS: AS, polearm_SW: SW };
-
-export const POLEARM_CLIPS = {
-  ...Object.fromEntries(Object.entries(spec).map(([k, f]) => [k, attack(W, f)])),
-  polearm_L3: L3,
-  polearm_H2: H2,
-  polearm_E2: E2,
-};
+export const POLEARM_CLIPS = { polearm_L1: L1, polearm_L2: L2, polearm_L3: L3, polearm_L4: L4, polearm_S1: S1, polearm_W1: W1, polearm_C1: C1, polearm_V1: V1,
+  polearm_H1: whirl(1, 0), polearm_H2: whirl(2, 0.06, SPUN), polearm_H3: whirl(3, 0.12, SPUN), polearm_LA: LA, polearm_A1: A1, polearm_A2: A2, polearm_AS: AS, polearm_SW: SW };

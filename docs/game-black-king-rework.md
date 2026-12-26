@@ -1,0 +1,53 @@
+# Fight the Black King: combat rework
+
+The user's notes after the first playthrough, turned into rules. Where this file and `game-black-king.md` disagree, this file wins.
+Data already written by the main agent, do not change its numbers: `data/weapons/*.js` (fields in `data/weapons/build.js`), `data/links.js`, `data/combos.js`.
+
+## 1. Rules
+- **Only the polearm damages more than one enemy per attack.** Every other move damages at most `targets` (1). A rocket's blast damages the nearest enemy and only knocks down the others. A thrown enemy knocks down whoever it hits, without damage. Fraymotifs keep their own rules.
+- **Attack speeds differ:** knife fastest, then whip, polearm, axe. Ball and chain, bow and RPG charge. `weapon.cancel` = seconds after the active phase before the next move in the chain may start.
+- **Charge** (`move.charge`): holding the button charges, releasing plays the move. Released before `min`: nothing happens and she is free. Damage factor goes from 1 at `min` to `mult` at `full`. Holding past `full` keeps full. Ball and chain has no attack that is not a charge.
+- **Beat:** a press later than `weapon.beat` seconds after the active phase is a late press and uses `next.lightLate` / `heavyLate` if the move has it, else the normal `next`. The chain stays open for 0.35 s after the recovery. When a move with a late branch reaches its beat, emit `beat { weapon }` (a glint and a tick).
+- **Links:** a landed move with `opens` sets `enemy.opening = { kind, weapon, until: time + LINK.time }` (a daze lasts at least `daze`). A hit from another weapon with `LINKS[weapon][kind]` deals x`LINK.damage`, adds `LINK.rage`, clears the opening and emits `link { name, enemyId, from, to }`.
+- **Daze:** state `dazed` for `daze` seconds: stands and sways, does not act. Rooks take half the time.
+- `combo` on a move: emit `combo { id }` the first time that use of the move lands (for a shot, when it is fired).
+
+## 2. Controls
+| Action | Keyboard and mouse | Controller |
+|---|---|---|
+| Jump | Space, once, from the ground | A |
+| Rise | keep holding Space: she keeps going up. Holding it again in the air lifts her again; a tap in the air does nothing | hold A |
+| Wall and ceiling | touch one while holding Space and she lands on it. On it, hold Space 0.25 s to push off, back to normal gravity | same |
+| Avenge | Shift | RB |
+| Cancel a fall | hold Shift in the air: she sinks slowly and lands safely, guard up | hold RB |
+| Ninja run | double-tap a direction and keep holding it | hold RT |
+| Deck and combos | I | Back |
+
+The C key and LB do nothing now. Flight in Discordant Crescendo is unchanged, except that Shift goes down.
+
+**Ninja run:** 1.9x run speed, fast turns, jumps carry the speed. Shots from the front are deflected for free, 0 damage, at any time (event `deflect { mode: 'run' }`). Melee is not blocked. An attack ends it. Not while charging.
+**Avenge:** can start from anything but the start-up and active part of an attack, hurt, Abuse and death; a press during those counts as soon as they end while Shift is held. On start and while held she turns to the nearest threat (an enemy winding up or striking, else a shot coming at her, else the nearest within 6 m), so the guard always faces the danger. The parry window is 0.25 s from the press. Melee blocked: 80% less damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`).
+
+## 3. Enemies
+Keep the panic, flee and regroup behaviour and the bishop's blink: the user likes them.
+- **Melee variety.** Each attack is an entry in `data/enemyAI.js` `PAWN_MOVES`: `{ windup, strike, recover, damage, range, arc, lunge, track, hits, weight }`. `track` = rad/s it still turns while winding up.
+  - `slash` overhead, 0.5 s. `thrust` 0.6 s, lunges 2.6 m, narrow. `combo` two cuts, 0.45 s then 0.25 s. `spin` 0.7 s, all round, used when she is behind or beside it. `leap` 0.75 s, from 4 to 7 m, comes down on her. `feint` starts a slash, holds 0.35 s longer, then cuts.
+  - Shield pawn: `bash` (0.4 s, knocks back) and `slash`. Rook: add `stomp` (0.7 s, shock ring) and `backhand` for behind it.
+  - `windup` and `enemySwing` events carry `attack: <name>`.
+- **Smarter:** slots around her so they come from different sides; a flanker tries to get behind; when two hold tokens their strikes are 0.25 to 0.6 s apart, never on the same frame; after her finisher whiffs, the nearest one rushes in; pawns more than 9 m away run. They back off for a moment when she charges the ball or RPG at them (70%).
+- **Harder to dodge by walking:** `track` on every attack and a small lunge on every strike. Still always parryable.
+- **Blaster** shots a little faster: 18 to 22 m/s, `lead` 0.35 to 0.65.
+- **Bishop:** height 2.5 (rook 2.8), radius 0.6. Stands and walks on the ground. Every 5 to 8 s it takes off and circles or strafes over her head for 3 to 4 s, casting, then lands. Keeps the blink.
+- **Enraging:** an antagonized enemy enters state `enraged` for 0.9 s (roars, invulnerable to flinch), event `antagonized { enemyId }` as now. She plays her taunt (state `taunt`, 0.6 s, any press cancels it).
+
+## 4. Interface
+- Weapon bar replaced by her **strife deck**, looking like the Switch game's: the same card art and portfolio frame (`public/images/rage/`), seven cards, keys 1-7, the held one raised.
+- **I** opens a paused window styled as the Switch character window's portfolio page: the strife portfolio on the left, HOLDING on the right (weapon, what it is for, speed, reach, targets, what it opens and links from), tabs STRIFE DECK, COMBOS, LINKS.
+- **COMBOS**: every combo of the picked weapon from `data/combos.js`, with button icons for the active device. LINKS: the 14 swaps from `data/links.js`.
+- Landing a combo or a Link shows its name at the side for a second. The window is an overlay inside the game; the page never moves.
+
+## 5. Skaia
+Bright blue sky full of clouds, the checkered battlefield, chess everywhere. Clouds show faint moving visions. `models/skaia.glb`, if present, replaces the scenery made in code; the floor and walls stay the game's.
+
+## 6. Clip names (main agent writes these)
+`<weapon>_<move>`; `<weapon>_idle`, `_run`, `_ninja`, `_guard` (loops), `_charge` (loop while holding), `_deflect` (guard blocks a shot), `_runDeflect` (ninja run), `_block` (melee hit on the guard); `taunt_1..3`; `hover` (falling with Shift), `rise`. Enemies: `pawn_<move>_windup`, `pawn_<move>_strike`, `pawn_enraged`, `pawn_dazed`, `rook_enraged`, `bishop_walk`, `bishop_enraged`. Missing clips fall back to the old ones.

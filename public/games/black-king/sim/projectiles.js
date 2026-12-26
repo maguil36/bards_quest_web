@@ -3,7 +3,7 @@
 import { TUNING } from '../data/tuning.js';
 import { PROJECTILE } from '../data/enemyAI.js';
 import { ENEMIES } from '../data/enemies.js';
-import { AIM } from '../data/ranged.js';
+import { AIM, MOVES } from '../data/ranged.js';
 import * as combat from './combat.js';
 import { v, copy, cross, norm, len, sub, scale } from './vec.js';
 
@@ -43,8 +43,9 @@ function enemyHead(e) {
   return v(e.pos.x + up.x * k, e.pos.y + up.y * k, e.pos.z + up.z * k);
 }
 
-// o: { owner, pos, vel, radius, damage, blast: { radius, damage } | null, life, type, gravity, pierce, headMult, drift }
+// o: { owner, pos, vel, radius, damage, blast: { radius, damage } | null, life, type, gravity, pierce, headMult, drift, knock }
 // drift: sideways wobble in m/s^2 (0 for none). headMult: damage factor on a head hit (1 for none).
+// knock: the push a hit on an enemy gives (default 3).
 export function spawnProjectile(world, o) {
   const dir = len(o.vel) > 1e-9 ? norm(o.vel) : v(0, 0, 1);
   const ref = Math.abs(dir.y) < 0.9 ? v(0, 1, 0) : v(1, 0, 0);
@@ -56,8 +57,8 @@ export function spawnProjectile(world, o) {
     pos: copy(v(), o.pos), prev: copy(v(), o.pos), vel: copy(v(), o.vel),
     radius: o.radius ?? PROJECTILE.radius, damage: o.damage ?? 0,
     blast: o.blast ? { radius: o.blast.radius, damage: o.blast.damage } : null,
-    life: o.life ?? PROJECTILE.life, age: 0, gravity: o.gravity ?? 0, pierce: !!o.pierce,
-    passed: false, reflected: false, hitIds: [], dead: false
+    life: o.life ?? PROJECTILE.life, age: 0, gravity: o.gravity ?? 0, pierce: !!o.pierce, knock: o.knock ?? 3,
+    passed: false, reflected: false, hitIds: [], dead: false, direct: null
   };
   world.projectiles.push(pr);
   world.events.push({ type: 'shot', time: world.time, shotType: pr.type, pos: copy(v(), pr.pos) });
@@ -136,8 +137,8 @@ function hitEnemies(world, pr) {
     pr.hitIds.push(h.e.id);
     const mult = h.head ? pr.headMult : 1;
     if (h.head) world.events.push({ type: 'weakspot', time: world.time, enemyId: h.e.id, pos: copy(v(), h.at) });
-    callDamage(world, h.e, { amount: pr.damage * mult, kind: 'shot', weapon: pr.weapon || undefined, knock: 3, lift: 0, from: copy(v(), pr.prev), hitstop: 0.03, canKill: true });
-    if (!pr.pierce) { kill(world, pr, h.at); return; }
+    callDamage(world, h.e, { amount: pr.damage * mult, kind: 'shot', weapon: pr.weapon || undefined, knock: pr.knock, lift: 0, from: copy(v(), pr.prev), hitstop: 0.03, canKill: true });
+    if (!pr.pierce) { pr.direct = h.e.id; kill(world, pr, h.at); return; }
   }
 }
 
@@ -148,6 +149,30 @@ function checkSurfaces(world, pr) {
   if (p.y > wh) return kill(world, pr, v(p.x, wh, p.z));
   if (Math.abs(p.x) > h || Math.abs(p.z) > h) {
     return kill(world, pr, v(Math.max(-h, Math.min(h, p.x)), p.y, Math.max(-h, Math.min(h, p.z))));
+  }
+}
+
+// A player blast: its damage goes to one enemy, the direct hit if it is still alive, else the nearest in radius.
+// Every other enemy in radius is knocked down with no damage.
+function playerBlast(world, pr, at, b) {
+  const alive = world.enemies.filter((e) => e.state !== 'dead');
+  const dOf = (e) => { const c = enemyBody(e); return Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z); };
+  const direct = alive.find((e) => e.id === pr.direct);
+  let target = direct || null;
+  if (!target) {
+    let best = Infinity;
+    for (const e of alive) {
+      const d = dOf(e);
+      if (d <= b.radius && d < best) { best = d; target = e; }
+    }
+  }
+  for (const e of alive) {
+    const d = dOf(e);
+    if (e !== target && d > b.radius) continue;
+    // Large enemies take more of a blast (data/enemies.js: large).
+    const large = ENEMIES[e.type] && ENEMIES[e.type].large ? AIM.largeBlast : 1;
+    const amount = e === target ? falloff(b, d) * large : 0;
+    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: 8, lift: MOVES.knockLift, from: copy(v(), at), hitstop: 0.06, canKill: true });
   }
 }
 
@@ -165,16 +190,8 @@ function falloff(blast, d) {
 function explode(world, pr, at) {
   const b = pr.blast;
   world.events.push({ type: 'explosion', time: world.time, pos: copy(v(), at), radius: b.radius });
-  if (pr.owner === 'player') {
-    for (const e of world.enemies.slice()) {
-      if (e.state === 'dead') continue;
-      const c = enemyBody(e);
-      const d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z);
-      // Large enemies take more of a blast (data/enemies.js: large).
-      const large = ENEMIES[e.type] && ENEMIES[e.type].large ? AIM.largeBlast : 1;
-      if (d <= b.radius) callDamage(world, e, { amount: falloff(b, d) * large, kind: 'blast', weapon: pr.weapon || undefined, knock: 8, lift: 4, from: copy(v(), at), hitstop: 0.06, canKill: true });
-    }
-  } else {
+  if (pr.owner === 'player') playerBlast(world, pr, at, b);
+  else {
     const p = world.player;
     const c = herCentre(p);
     const d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z);

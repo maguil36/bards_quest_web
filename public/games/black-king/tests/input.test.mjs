@@ -258,3 +258,68 @@ test('mouse look is zero until the pointer is locked', () => {
   ok(input.lookDelta().x > 0, 'locked: looks');
   input.dispose();
 });
+
+// Rework section 2: C and LB are gone; I and Back open the deck; a double-tapped move key starts a ninja run.
+test('C and LB are unbound, and I and Back send deck', () => {
+  eq(keyButtons('KeyC').length, 0, 'C');
+  eq(padButtons(4).length, 0, 'LB');
+  eq(keyButtons('KeyI')[0], 'deck', 'I');
+  eq(padButtons(8)[0], 'deck', 'Back');
+  eq(padButtons(7)[0], 'ninja', 'RT');
+  eq(keyButtons('Escape')[0], 'pause', 'Escape stays pause');
+});
+
+test('gamepad RT holds ninja while down', () => {
+  const mem = createPadMemory();
+  const pad = (down) => ({ buttons: Array.from({ length: 16 }, (_, i) => i === 7 && down), axes: [0, 0, 0, 0] });
+  const r1 = readPad(pad(true), mem, 0);
+  ok(r1.pressed.includes('ninja') && r1.held.includes('ninja'), 'pressed and held');
+  eq(readPad(pad(true), mem, 0.1).pressed.length, 0, 'not pressed again');
+  ok(readPad(pad(false), mem, 0.2).held.length === 0, 'released');
+});
+
+test('W tap-tap-hold runs: a double-tapped move key holds ninja while it stays down', () => {
+  let now = 10;
+  const { actions, keyUp, key } = bindKeysClock(() => now);
+  key('KeyW'); keyUp('KeyW'); now += 0.15;
+  const second = actions.sample({ x: 0, y: 0, z: -1 });
+  ok(!second.held.ninja, 'nothing yet, the second press has not come');
+  key('KeyW');
+  const s = actions.sample({ x: 0, y: 0, z: -1 });
+  ok(s.pressed.ninja && s.held.ninja, 'ninja pressed and held on the second tap');
+  now += 1;
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).held.ninja, 'held while W stays down');
+  keyUp('KeyW');
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).held.ninja, 'released with the keys');
+});
+
+test('a single tap, or two taps too far apart, is not a ninja run', () => {
+  let now = 0;
+  const { actions, keyUp, key } = bindKeysClock(() => now);
+  key('KeyD'); keyUp('KeyD'); now += 0.3;
+  key('KeyD');
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).held.ninja, 'too slow');
+  keyUp('KeyD');
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).held.ninja, 'no ninja after release');
+});
+
+test('a second move key held with the double-tapped one keeps ninja on when the first lets go', () => {
+  let now = 0;
+  const { actions, keyUp, key } = bindKeysClock(() => now);
+  key('KeyW'); keyUp('KeyW'); now += 0.1; key('KeyW');
+  key('KeyA');
+  keyUp('KeyW');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).held.ninja, 'still held while A is down');
+  keyUp('KeyA');
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).held.ninja, 'released with the last move key');
+});
+
+// The keyboard binder with a fake clock.
+function bindKeysClock(clock) {
+  const win = fakeTarget(), canvas = fakeTarget();
+  canvas.requestPointerLock = null;
+  const doc = { pointerLockElement: null };
+  const actions = createActionState();
+  attachKeyboard(win, doc, canvas, actions, () => {}, clock);
+  return { win, actions, key: (code) => win.fire('keydown', { code }), keyUp: (code) => win.fire('keyup', { code }) };
+}

@@ -1,0 +1,84 @@
+/* deck.css: the strife cards (the Switch game's .sf-card, copied and renamed .bk-card), the HUD deck bottom left, and the
+   charge ring under the crosshair. The card geometry is the Switch game's: the card art 296 x 376, the kind window
+   (6.1%, 17%, 63.2% x 51%), the weapon slot on the right and the kind word bottom right. Images: public/images/rage. */
+@font-face {
+  font-family: 'Press Start 2P';
+  src: url('../fonts/PressStart2P-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---- The card (also used in the deck window) ---- */
+.bk-card {
+  position: relative; flex: none; box-sizing: border-box; aspect-ratio: 296 / 376;
+  background: url('../../../images/rage/Strifecard.webp') 0 0 / 100% 100% no-repeat; image-rendering: pixelated;
+  container-type: inline-size;
+}
+.bk-card-window {
+  position: absolute; left: 6.1%; top: 17%; width: 63.2%; height: 51%; box-sizing: border-box; padding: 6%;
+  display: flex; align-items: center; justify-content: center;
+}
+.bk-card-side {
+  position: absolute; left: 71.6%; top: 26.9%; width: 16.9%; height: 13.8%; box-sizing: border-box; padding: 1.5%;
+  display: flex; align-items: center; justify-content: center;
+}
+.bk-card img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; pointer-events: none; display: block; }
+.bk-card-label {
+  position: absolute; right: 47%; bottom: 4%; white-space: nowrap; line-height: 1;
+  font-family: 'Press Start 2P', 'Courier New', monospace; font-size: 7.4cqw; color: #00e370;
+}
+.bk-card-label.is-long { font-size: 4.6cqw; }
+
+/* ---- The HUD deck: bottom left, inside .bk-bottom-left (hud.js). Seven cards overlap in a row. Sized by --w. ---- */
+.bk-deck { --w: clamp(46px, 6.2vw, 96px); display: flex; flex-direction: column; align-items: flex-start; gap: 0.2em; }
+.bk-deck-row {
+  position: relative; height: calc(var(--w) * 2.03); width: calc(var(--w) * 6.4);
+}
+.bk-hud-card {
+  position: absolute; left: calc(var(--i) * var(--w) * 0.9); bottom: calc(var(--w) * 0.4); width: var(--w);
+  transform-origin: 50% 100%; transition: transform 0.18s ease-out, filter 0.18s ease-out, opacity 0.18s;
+  filter: brightness(0.62) saturate(0.8); opacity: 0.92;
+}
+.bk-hud-card.bk-on {
+  transform: translateY(-28%) scale(1.06); z-index: 2; filter: drop-shadow(0 0 0.25em var(--gold)) brightness(1.08); opacity: 1;
+}
+/* A swap: the card that came up slides in from the left for a moment (the individual `translate`, so `transform` keeps the lift). */
+.bk-hud-card.bk-enter { animation: bk-deck-slide 0.2s ease-out; }
+@keyframes bk-deck-slide { from { translate: -45% 0; } to { translate: 0 0; } }
+/* A weapon the running fraymotif has finished: a stripe along the top edge of its card. */
+.bk-hud-card.bk-done::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9%; background: var(--rage); }
+.bk-hud-card .bk-card-label { display: none; }
+.bk-card-key {
+  position: absolute; left: -0.12em; top: -0.5em; z-index: 3; padding: 0 0.22em; line-height: 1.3;
+  font-family: Impact, 'Arial Narrow', sans-serif; font-size: calc(var(--w) * 0.22); color: var(--gold, #f2c14e);
+  background: #120a1c; border: 0.08em solid #120a1c; text-shadow: none; text-transform: none;
+}
+.bk-hud-card.bk-on .bk-card-key { background: var(--gold, #f2c14e); color: #120a1c; }
+.bk-card-cap {
+  position: absolute; left: 50%; top: 100%; transform: translateX(-50%); margin-top: 0.1em; white-space: nowrap;
+  font-family: Impact, 'Arial Narrow', sans-serif; font-size: clamp(9px, 1.05vw, 13px); line-height: 1;
+  color: #fff7e0; text-shadow: 0 1px 0 #120a1c, 1px 0 0 #120a1c, -1px 0 0 #120a1c, 0 -1px 0 #120a1c;
+}
+.bk-hud-card.bk-on .bk-card-cap { color: #f2c14e; }
+
+/* Weapon name above the cards */
+.bk-deck-name {
+  margin-bottom: 0.45em; font-family: Impact, 'Arial Narrow', sans-serif; font-size: 1.5em; line-height: 1; color: #f2c14e;
+  -webkit-text-stroke: 0.04em #120a1c; text-transform: uppercase; white-space: nowrap;
+}
+
+/* ---- The charge ring under the crosshair (ui/chargeRing.js): a ring while she charges, a tick at full ---- */
+.bk-charge {
+  position: absolute; left: 50%; top: calc(50% + 26px); width: 40px; height: 40px; margin: -20px 0 0 -20px;
+  display: none; pointer-events: none;
+}
+.bk-charge.on { display: block; }
+.bk-charge svg { width: 100%; height: 100%; overflow: visible; }
+.bk-charge .bk-charge-bg { fill: rgba(18, 10, 28, 0.5); stroke: rgba(18, 10, 28, 0.7); stroke-width: 4; }
+.bk-charge .bk-charge-ring { fill: none; stroke: #f2c14e; stroke-width: 4; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 20px 20px; }
+.bk-charge .bk-charge-mark { fill: none; stroke: #fff7e0; stroke-width: 0; stroke-linecap: round; stroke-linejoin: round; }
+.bk-charge.bk-ready .bk-charge-ring { stroke: #b56cff; }
+.bk-charge.bk-ready .bk-charge-mark { stroke-width: 3.5; }
+.bk-charge.bk-ready { animation: bk-pulse 0.3s ease-in-out infinite alternate; }
+@keyframes bk-pulse { from { scale: 1; } to { scale: 1.08; } }

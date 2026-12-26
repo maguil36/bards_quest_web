@@ -6,6 +6,7 @@ import { updateSquad, noteDeath } from '../sim/squad.js';
 import { v } from '../sim/vec.js';
 import { damageEnemy } from '../sim/combat.js';
 import { ENEMIES } from '../data/enemies.js';
+import { PAWN_MOVES } from '../data/enemyAI.js';
 
 const D = ENEMIES.pawn;
 const fresh = () => createWorld({ seed: 11, scenario: 'empty' });
@@ -53,31 +54,37 @@ test('a group attacks and at most 2 hold a token or strike at once', () => {
   ok(maxAttacking >= 1, 'someone attacked');
 });
 
-test('every swing is preceded by a 0.5 s windup telegraph', () => {
+test('every swing is preceded by its move windup telegraph (at least 0.4 s)', () => {
   const w = fresh();
   ringOf(w, 4, 8);
   const events = run(w, 20);
   const lastWindup = {};
   let checked = 0;
   for (const ev of events) {
-    if (ev.type === 'windup') { lastWindup[ev.enemyId] = ev.time; eq(ev.duration, D.windup, 'duration'); }
+    if (ev.type === 'windup') {
+      lastWindup[ev.enemyId] = { time: ev.time, duration: ev.duration };
+      ok(PAWN_MOVES[ev.attack] !== undefined, `windup names a move: ${ev.attack}`);
+      ok(ev.duration >= 0.4, `windup ${ev.attack} is ${ev.duration}`);
+    }
     if (ev.type === 'enemySwing') {
-      ok(lastWindup[ev.enemyId] !== undefined, 'swing without windup');
-      const gap = ev.time - lastWindup[ev.enemyId];
-      ok(gap >= D.windup - 1e-6 && gap <= D.windup + 0.06, `telegraph length ${gap.toFixed(3)}`);
+      const last = lastWindup[ev.enemyId];
+      ok(last !== undefined, 'swing without windup');
+      const gap = ev.time - last.time;
+      ok(gap >= last.duration - 1e-6, `telegraph length ${gap.toFixed(3)} for ${ev.attack}`);
       checked++;
     }
   }
   ok(checked >= 2, `swings checked: ${checked}`);
 });
 
-test('one strike hits her once for the pawn damage', () => {
+test('one swing hits her once for its move damage', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -2.4));
   e.state = 'advance'; e.hasToken = true;
   const events = run(w, 1.0);
-  eq(events.filter((x) => x.type === 'enemySwing').length, 1, 'swings');
-  eq(w.player.hp, 100 - D.damage, 'hp after one hit');
+  const swings = events.filter((x) => x.type === 'enemySwing');
+  eq(swings.length, 1, 'swings');
+  eq(w.player.hp, 100 - PAWN_MOVES[swings[0].attack].damage * PAWN_MOVES[swings[0].attack].hits, 'hp after one swing');
 });
 
 test('a kill next to a pawn costs it morale', () => {
@@ -134,8 +141,11 @@ test('antagonized pawns hit for the antagonize damage factor', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -2.4));
   e.state = 'advance'; e.hasToken = true; e.antagonized = true;
-  run(w, 1.0);
-  eq(w.player.hp, 100 - Math.round(D.damage * 1.5), 'hp after an antagonized hit');
+  const events = run(w, 2.0);   // 0.9 s enraged first, then the attack
+  const swings = events.filter((x) => x.type === 'enemySwing');
+  ok(swings.length >= 1, 'an antagonized pawn swung');
+  const want = swings.reduce((sum, sw) => sum + PAWN_MOVES[sw.attack].damage * 1.5 * PAWN_MOVES[sw.attack].hits, 0);
+  near(100 - w.player.hp, want, 0.01, 'antagonized damage');
 });
 
 test('a lone pawn does not flee forever: it attacks after 6 s alone', () => {

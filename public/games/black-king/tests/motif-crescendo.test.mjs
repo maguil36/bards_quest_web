@@ -68,14 +68,13 @@ function doneAll(w) {
 
 // ---------- flight: when it is allowed ----------
 
-test('she cannot fly outside the motif: a jump press in the air just jumps', () => {
+test('she cannot fly outside the motif: a jump press in the air does nothing', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   airborne(w);
   const events = run(w, DT, { pressed: { jump: true } });
   eq(w.player.flying, false, 'not flying');
   ok(!w.player.canFly, 'cannot fly');
-  eq(count(events, 'jump'), 1, 'an ordinary jump');
-  ok(w.player.vel.y > 5, 'jumped upward');
+  eq(count(events, 'jump'), 0, 'no second jump');
 });
 
 test('a jump press in the air during the motif starts flight', () => {
@@ -100,7 +99,7 @@ test('flight does not start on a wall: only upright', () => {
   eq(w.player.flying, false, 'no flight on a wall');
 });
 
-test('a jump held while flying rises, Gravity held descends, nothing held hovers', () => {
+test('a jump held while flying rises, Avenge held descends, nothing held hovers', () => {
   const w = crescendo();
   fly(w, 6);
   run(w, 0.5, { held: { jump: true } });
@@ -108,7 +107,7 @@ test('a jump held while flying rises, Gravity held descends, nothing held hovers
   run(w, 1);
   near(w.player.vel.y, 0, 0.05, 'hovers');
   const before = w.player.pos.y;
-  run(w, 0.5, { held: { gravity: true } });
+  run(w, 0.5, { held: { avenge: true } });
   ok(w.player.pos.y < before - 2, 'descended');
   eq(w.player.flying, true, 'still flying while descending');
 });
@@ -129,19 +128,10 @@ test('no fall while flying: gravity does not pull her down', () => {
   near(w.player.pos.y, 12, 0.3, 'held height');
 });
 
-test('the Gravity button on a surface still flips gravity when not flying', () => {
-  const w = crescendo();
-  airborne(w, 6);
-  w.player.pos = v(TUNING.arena.half - 0.3, 6, 0);
-  run(w, DT, { pressed: { gravity: true } });
-  eq(w.events.find((e) => e.type === 'surface') !== undefined, true, 'a surface was taken');
-  ok(w.player.up.x < -0.5, 'the wall is her down');
-});
-
-test('while flying, the Gravity button does not flip gravity: it means descend', () => {
+test('while flying, Avenge means descend: no guard and no new surface', () => {
   const w = crescendo();
   fly(w, 10);
-  const events = run(w, DT, { pressed: { gravity: true }, held: { gravity: true } });
+  const events = run(w, DT, { pressed: { avenge: true }, held: { avenge: true } });
   eq(count(events, 'surface'), 0, 'no surface change');
   near(w.player.up.y, 1, 1e-9, 'still upright');
 });
@@ -151,7 +141,7 @@ test('while flying, the Gravity button does not flip gravity: it means descend',
 test('touching the floor while descending ends flight, with no fall damage', () => {
   const w = crescendo();
   fly(w, 4);
-  const events = run(w, 3, { held: { gravity: true } });
+  const events = run(w, 3, { held: { avenge: true } });
   eq(w.player.flying, false, 'flight ended on landing');
   eq(w.player.grounded, true, 'on the floor');
   eq(w.player.hp, 100, 'no damage');
@@ -268,7 +258,8 @@ test('a swap during start-up cancels the move and plays the new swap move at hal
 test('a swap during active cancels the move', () => {
   const w = crescendo();
   startMove(w, 'L4', 'whip');
-  run(w, 0.25, {});
+  // Step until the active phase (its start-up length is in data/weapons/whip.js).
+  for (let i = 0; i < 120 && w.player.attack.phase !== 'active'; i++) run(w, DT, {});
   eq(w.player.attack.phase, 'active', 'in active');
   run(w, DT, SWAP('axe'));
   eq(w.player.weapon, 'axe');
@@ -307,16 +298,16 @@ test('a swap while guarding or dodging is instant too', () => {
   eq(w2.player.state, 'attack', 'into the swap move');
 });
 
-test('a bow aim is cancelled by a swap, and the swap move plays', () => {
+test('a bow charge is cancelled by a swap (chargeCancel), and the swap move plays', () => {
   const w = crescendo();
   run(w, DT, SWAP('bow'));
   run(w, 1.0, {});
   eq(w.player.weapon, 'bow', 'holding the bow');
   eq(w.player.state, 'free', 'free');
-  run(w, 1.0, { held: { heavy: true } });
-  ok(w.player.attack && w.player.attack.aiming, 'aiming');
-  run(w, DT, SWAP('rpg'));
-  ok(!w.player.attack || !w.player.attack.aiming, 'aim cancelled');
+  const ev = run(w, 0.5, { pressed: { light: true }, held: { light: true } });
+  ok(ev.some((e) => e.type === 'chargeStart'), 'charging');
+  const sw = run(w, DT, SWAP('rpg'));
+  ok(sw.some((e) => e.type === 'chargeCancel'), 'charge cancelled');
   eq(w.player.attack.key, 'SW', 'the swap move');
   eq(w.player.weapon, 'rpg', 'weapon changed');
 });
@@ -339,7 +330,8 @@ test('all 49 weapon pairs swap without error, and the same weapon is a no-op', (
       const ok1 = swapWeapon(w, b);
       eq(ok1, a !== b, `${a} to ${b} result`);
       eq(w.player.weapon, b, `${a} to ${b} weapon`);
-      if (a !== b) eq(w.player.attack.key, 'SW', `${a} to ${b} move`);
+      // A weapon with no swap move (the ball and chain) only changes the weapon.
+      if (a !== b && WEAPONS[b].start.swap) eq(w.player.attack.key, 'SW', `${a} to ${b} move`);
       // Also from the middle of an attack of the old weapon.
       const x = crescendo();
       x.player.weapon = a;

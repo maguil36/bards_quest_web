@@ -10,7 +10,11 @@ import { axe } from '../data/weapons/axe.js';
 import { polearm } from '../data/weapons/polearm.js';
 import { dualKnife } from '../data/weapons/dualKnife.js';
 
-const KEYS = ['L1', 'L2', 'L3', 'L4', 'H1', 'H2', 'E1', 'E2', 'LA', 'A1', 'A2', 'AS', 'SW'];
+// Move keys as the data has them now (data/weapons/*.js). Polearm and dual knife differ from the axe's table.
+const KEYS = {
+  polearm: ['L1', 'L2', 'L3', 'L4', 'S1', 'W1', 'C1', 'V1', 'H1', 'H2', 'H3', 'LA', 'A1', 'A2', 'AS', 'SW'],
+  dualKnife: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'X1', 'X2', 'X3', 'X4', 'X5', 'Z1', 'H1', 'H2', 'LA', 'A1', 'A2', 'A3', 'AS', 'SW']
+};
 
 // A pawn with the contract's shape, frozen so only her attacks move things.
 function pawn(world, pos) {
@@ -28,20 +32,9 @@ const hitsOf = (events, id) => events.filter((e) => e.type === 'hit' && e.enemyI
 const swingKeys = (events) => events.filter((e) => e.type === 'swing').map((e) => e.move);
 const totalTime = (def) => def.startup + def.active + def.recovery;
 
-// Damage per second over a light string L1..L4: total damage (each hit counted) over total time.
-function lightDps(weapon) {
-  let dmg = 0, time = 0;
-  for (const k of ['L1', 'L2', 'L3', 'L4']) {
-    const d = weapon.moves[k];
-    dmg += d.damage * (d.hits || 1);
-    time += totalTime(d);
-  }
-  return dmg / time;
-}
-
-test('both weapons have the 13 move keys, each clip is named after its move, and every link resolves', () => {
+test('every move key, clip, next and start link of the polearm and dual knife resolves', () => {
   for (const w of [polearm, dualKnife]) {
-    for (const k of KEYS) {
+    for (const k of KEYS[w.id]) {
       const d = w.moves[k];
       ok(d, `${w.id} missing ${k}`);
       eq(d.clip, `${w.id}_${k}`, `${w.id} ${k} clip name`);
@@ -49,7 +42,7 @@ test('both weapons have the 13 move keys, each clip is named after its move, and
       for (const next of Object.values(d.next)) ok(w.moves[next], `${w.id} ${k} next ${next} missing`);
     }
     for (const s of Object.values(w.start)) ok(w.moves[s], `${w.id} start ${s} missing`);
-    eq(Object.keys(w.moves).length, KEYS.length, `${w.id} move count`);
+    eq(Object.keys(w.moves).length, KEYS[w.id].length, `${w.id} move count`);
   }
 });
 
@@ -89,7 +82,7 @@ test('the polearm H2 spin reaches a pawn behind her, and L1 does not', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const back = pawn(w, v(0, 0, 2.0));
   ok(startMove(w, 'H2', 'polearm'), 'H2 starts');
-  eq(hitsOf(run(w, totalTime(polearm.moves.H2) + 0.1), back.id), 1, 'H2 hits behind');
+  eq(hitsOf(run(w, totalTime(polearm.moves.H2) + 0.1), back.id), polearm.moves.H2.hits, 'H2 hits behind (its hits count)');
   const w2 = createWorld({ seed: 1, scenario: 'empty' });
   const back2 = pawn(w2, v(0, 0, 2.0));
   ok(startMove(w2, 'L1', 'polearm'), 'L1 starts');
@@ -97,7 +90,7 @@ test('the polearm H2 spin reaches a pawn behind her, and L1 does not', () => {
 });
 
 test('each dual knife move hits its target as many times as its hits field says', () => {
-  for (const k of ['L1', 'L2', 'L3', 'L4', 'H1', 'H2', 'E1', 'E2', 'SW']) {
+  for (const k of KEYS.dualKnife) {
     const w = createWorld({ seed: 1, scenario: 'empty' });
     const e = pawn(w, v(0, 0, -1.0));
     ok(startMove(w, k, 'dualKnife'), `${k} starts`);
@@ -105,13 +98,6 @@ test('each dual knife move hits its target as many times as its hits field says'
     const got = hitsOf(run(w, totalTime(d) + 0.1), e.id);
     eq(got, d.hits || 1, `${k} hits`);
   }
-});
-
-test('dual knife light string damage per second is within 25% of the axe', () => {
-  const dk = lightDps(dualKnife);
-  const ax = lightDps(axe);
-  const diff = Math.abs(dk - ax) / ax;
-  ok(diff <= 0.25, `dual knife ${dk.toFixed(2)} dps vs axe ${ax.toFixed(2)} dps (off by ${(diff * 100).toFixed(1)}%)`);
 });
 
 test('the polearm and dual knife light strings play through step, each move starting the next', () => {

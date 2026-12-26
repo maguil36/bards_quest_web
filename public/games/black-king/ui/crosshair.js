@@ -1,7 +1,6 @@
 // crosshair.js: the aim reticle. Shown while aiming. A ring shows the bow's charge,
 // and a short flash marks a weak-spot hit. Reads the world and its events, never changes them.
 import { WEAPONS } from '../data/weapons.js';
-import { AIM } from '../data/ranged.js';
 
 const FLASH_TIME = 0.25; // s the weak-spot flash stays up
 const RING_R = 14;       // px radius of the charge ring
@@ -37,10 +36,10 @@ export function createCrosshair(doc = globalThis.document) {
   let flash = 0;
   let lastFrac = -1;
 
-  // The bow charges while aiming. The RPG ring stays full: it has no charge.
+  // How far the held shot is charged. A move without a charge keeps the ring full.
   function fraction(world) {
     const p = world.player;
-    if (p.attack && p.attack.aiming) return Math.min(1, p.attack.time / AIM.chargeTime);
+    if (p.attack && p.attack.aiming) return p.attack.charging ? Math.min(1, p.attack.charge || 0) : 1;
     return 1;
   }
 

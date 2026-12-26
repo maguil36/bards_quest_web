@@ -1,76 +1,28 @@
-// abuses/dualKnife.js: three paired abuses for the dual knife. Attacker is Alexis (both knives), victim is a pawn.
-// Cartoon and quick, no gore. Each pair: { duration, attacker, victim, offset, hits (normalized t) }.
-import { READY, over, key, clip, pair } from '../author.js';
-import { sequence } from '../weapons/frames.js';
+// abuses/dualKnife.js: too many cuts to count, a dance behind its back, and a ride on its shoulders.
+import { KITS } from '../weapons/kits.js';
+import { choreo, victim, pair, on, FLAT, PRONE, FLAIL, LIMP } from './stage.js';
+const K = KITS.dualKnife;
+const jab = (t, right, up) => (right ? [t, { az: -4, el: up, ext: 0.56, wz: 4, we: -up, az2: 100, el2: -10, ext2: 0.3, wz2: -90, we2: 10, yaw: 26 }] : [t, { az2: 4, el2: up, ext2: 0.56, wz2: -4, we2: -up, az: -100, el: -10, ext: 0.3, wz: 90, we: 10, yaw: -26 }]);
 
-const KW = { two: false };
-const V = (x) => over(READY, x);
-const LYING = { hips: [0, 0.2, 0.25], torso: { hips: [-85, 0, 0], spine: [-86, 0, 0], chest: [-88, 0, 0], neck: [-88, 0, 0], head: [-80, 0, 0] },
-  hands: { 'hand.L': [0.55, 0.1, -0.2], 'hand.R': [-0.55, 0.1, -0.2] }, feet: { 'foot.L': [0.12, 0.07, 0.95], 'foot.R': [-0.12, 0.07, 0.9] } };
-const LUNGE = { 'foot.R': [-0.12, 0.07, 0.5], 'foot.L': [0.12, 0.07, -0.05] };
+// 1. Already Dead: a dozen stabs, then she turns her back and puts the blades together. Click.
+const n = 12, at = (i) => 0.1 + i * 0.033;
+const v1 = victim(2.6, [[0.06, { hy: 0.86, lean: 0 }], ...Array.from({ length: n }, (_, i) => [at(i), { lean: i % 2 ? -14 : 6, side: i % 2 ? 9 : -9, yaw: i % 2 ? 22 : -22, ...(i % 3 ? FLAIL : LIMP) }]), [0.52, { lean: 0, side: 0, yaw: 0, az: -80, el: 20, az2: 80, el2: 20, feet: 'square', head: -10 }], [0.83, { lean: 1 }], [0.855, { lean: -16, turn: 40, Y: 0.15, ...FLAIL }], [0.95, { ...FLAT, turn: 180, flip: -88 }]]);
+const a1 = choreo(K, 2.6, [[0.05, { lean: 24, hy: 0.66, feet: 'lungeR' }], ...Array.from({ length: n }, (_, i) => jab(at(i), i % 2 === 0, [10, -14, 24, -6, 2, 18][i % 6])), [0.3, { feet: 'lungeL', lean: 30 }], [0.42, { feet: 'lungeR' }],
+  [0.54, { turn: 180, yaw: 0, lean: 8, hy: 0.76, az: -90, el: 0, ext: 0.52, wz: 0, we: 0, az2: 90, el2: 0, ext2: 0.52, wz2: 0, we2: 0, feet: 'wide' }], [0.68, { turn: 180, hy: 0.88, lean: 0, az: -50, el: 30, we: 50, az2: 50, el2: 30, we2: 50, feet: 'square' }],
+  [0.8, { az: -14, el: 10, ext: 0.4, wz: 30, we: 60, az2: 14, el2: 14, ext2: 0.44, wz2: -30, we2: 60, head: 12 }], [0.84, { az: 6, az2: -6, wz: 40, wz2: -40 }], [0.9, { turn: 180, head: 0 }], [0.97, { turn: 360 }]].sort((p, q) => p[0] - q[0]), { samples: 72 });
 
-// 1. Flurry of Spite: six X cuts, the knives alternating across the chest.
-const cut = (t, side) => [t, [[side * -0.4, 1.7, 0.9], [side * 0.5, -0.6, 0.2], { yaw: -12 * side, lean: 8, hL: [side * 0.4, 0.9, 0.9] }]];
-const flurryAtt = sequence(KW, [
-  [0, READY],
-  [0.05, [[-0.6, 1.5, 0.4], [0.3, -0.6, 0.7], { yaw: -10, hL: [0.6, 1.5, 0.4] }]],
-  cut(0.1, 1), cut(0.2, -1), cut(0.3, 1), cut(0.4, -1), cut(0.5, 1), cut(0.6, -1),
-  [0.75, [[0, 1.2, 0.9], [0, -0.3, 0.9], { yaw: 0, lean: 12, hL: [0, 1.2, 0.9] }]],
-  [1, READY]], 1.6);
-const flinch = (t, s) => key(t, V({ hips: [0, 0.95, 0.04 * s], torso: { spine: [-6, 14 * s, 0], chest: [-8, 18 * s, 0], head: [-4, -14 * s, 0] } }), 'snap');
-const flurryVic = clip(1.6, [
-  key(0, V({}), 'out'),
-  flinch(0.12, 1), flinch(0.22, -1), flinch(0.32, 1), flinch(0.42, -1), flinch(0.52, 1), flinch(0.62, -1),
-  key(0.75, V({ hips: [0, 0.7, 0.1], torso: { spine: [-30, 0, 0], chest: [-36, 0, 0] } }), 'in'),
-  key(0.9, LYING, 'in'),
-  key(1, LYING, 'in'),
-]);
-const flurry = pair({ duration: 1.6, attacker: flurryAtt, victim: flurryVic, offset: [0, 0, 1.0], hits: [0.1, 0.2, 0.3, 0.4, 0.5, 0.6] });
+// 2. Backstab Ballet: through its legs, back to back, two stabs without looking, and a leap home over its head.
+const v2 = victim(2.4, [[0.12, { lean: 10, feet: 'wide' }], [0.24, { lean: 40, head: 40, feet: 'wide' }], [0.36, { lean: 0, head: 0, headYaw: 50, yaw: 20 }], [0.44, { lean: -24, yaw: 0, headYaw: 0, ...FLAIL, hx: 0 }], [0.52, { lean: -4 }], [0.6, { lean: -26, side: 10 }], [0.72, { lean: 6, side: 0, ...LIMP, hy: 0.8 }], [0.84, { lean: 30, hy: 0.7 }], [0.94, { ...PRONE, Z: 1.5 }]]);
+const behind = { az: -138, el: -6, ext: 0.44, wz: -42, we: 6, az2: 138, el2: -6, ext2: 0.44, wz2: 42, we2: 6 };
+const a2 = choreo(K, 2.4, [[0.1, { lean: 40, hy: 0.5, feet: 'deepL', az: -60, el: -20, az2: 60, el2: -20 }], [0.22, { lean: -40, hy: 0.3, pz: 1.0, feet: 'dropkick', head: 40 }].map((x, i) => (i ? { ...x, feet: [[0.1, 0.1, 0.8], [-0.1, 0.1, 0.7]] } : x)), [0.32, { lean: 6, hy: 0.86, pz: 1.75, head: 0, feet: 'together', az: -30, el: 0, wz: 0, we: 40, az2: 30, el2: 0, we2: 40 }],
+  [0.38, { az: -20, el: 10, ext: 0.4, wz: -30, we: 0, az2: 20, el2: 10, ext2: 0.4, wz2: 30, we2: 0 }], [0.44, { ...behind, lean: 14 }], [0.52, { ...behind, ext: 0.3, ext2: 0.3, lean: 0 }], [0.6, { ...behind, ext: 0.5, ext2: 0.5, lean: 20, head: -20 }],
+  [0.68, { az: -80, el: -40, wz: 0, we: 0, az2: 80, el2: -40, wz2: 0, we2: 0, lean: 30, hy: 0.6, feet: 'together', flip: 0, turn: 0, pz: 1.75 }], [0.78, { py: 1.5, pz: 1.1, flip: -170, hy: 0.95, lean: 10, feet: 'ball' }], [0.89, { py: 0, pz: 0, flip: -360, hy: 0.66, lean: 26, feet: 'wide' }], [0.95, { hy: 0.74 }]], { samples: 64 });
 
-// 2. Backstab Ballet: she steps round the back of the victim, stabs both knees, then flips it over her shoulder.
-const knees = (H, hL) => [H, [0.1, -0.9, 0.4], { yaw: -20, lean: 30, hipY: 0.8, feet: LUNGE, hL }];
-const balletAtt = sequence(KW, [
-  [0, READY],
-  [0.15, [[-0.5, 1.3, 0.2], [0.3, -0.3, 0.9], { yaw: -30, lean: 8, hipX: 0.4, hL: [0.5, 1.3, 0.2] }]],
-  [0.3, knees([-0.2, 0.55, 0.95], [0.2, 0.55, 0.95])],
-  [0.45, knees([-0.25, 0.5, 0.9], [0.25, 0.5, 0.9])],
-  [0.6, knees([-0.2, 0.85, 1.0], [0.2, 0.85, 1.0])],
-  [0.72, [[-0.1, 1.5, 0.6], [0, 0.4, 0.9], { yaw: 0, lean: -6, hL: [0.1, 1.5, 0.6] }]],
-  [0.85, [[0, 2.2, 0.5], [0, 0.5, -0.9], { yaw: 0, lean: -20, hL: [0, 2.4, 0.4] }]],
-  [1, READY]], 2.0);
-const balletVic = clip(2.0, [
-  key(0, V({}), 'out'),
-  key(0.3, V({ hips: [0, 0.75, 0.1], torso: { spine: [20, 0, 0], chest: [24, 0, 0] } }), 'snap'),
-  key(0.45, V({ hips: [0, 0.7, 0.1], torso: { spine: [24, 0, 0], chest: [28, 0, 0] } }), 'snap'),
-  key(0.6, V({ hips: [0, 0.65, 0.1], torso: { spine: [30, 0, 0], chest: [34, 0, 0] } }), 'snap'),
-  key(0.8, V({ hips: [0, 1.6, 0.3], torso: { spine: [-90, 0, 0], chest: [-100, 0, 0], head: [-80, 0, 0] } }), 'out'),
-  key(0.92, LYING, 'in'),
-  key(1, LYING, 'in'),
-]);
-const ballet = pair({ duration: 2.0, attacker: balletAtt, victim: balletVic, offset: [0, 0, 1.0], hits: [0.3, 0.45, 0.6, 0.85] });
+// 3. Piggyback: she sits on its shoulders while it runs about, and does not stop stabbing.
+const v3 = victim(2.6, [[0.12, { lean: 6 }], [0.2, { head: -30, lean: -6 }], [0.27, { hy: 0.72, ...FLAIL, head: 6, lean: 6, feet: 'wide' }], [0.36, { X: 0.25, turn: 30, feet: 'crossL' }], [0.44, { X: 0, turn: -20, hy: 0.68, feet: 'wide' }], [0.52, { X: -0.3, turn: -50, feet: 'crossR', hy: 0.74 }], [0.6, { X: 0, turn: 20, hy: 0.66, feet: 'wide' }], [0.7, { X: 0, turn: 0, hy: 0.6, ...LIMP }], [0.8, { lean: -8, hy: 0.7 }], [0.92, { ...FLAT, Z: 1.6 }]]);
+const up = { az: -14, el: 84, ext: 0.48, wz: 0, we: -120, az2: 14, el2: 84, ext2: 0.48, wz2: 0, we2: -120, lean: -6 }, dn = { az: -8, el: -34, ext: 0.46, wz: 0, we: -50, az2: 8, el2: -34, ext2: 0.46, wz2: 0, we2: -50, lean: 30 };
+const a3 = choreo(K, 2.6, [[0.1, { hy: 0.52, lean: 34, feet: 'together' }], [0.2, { py: 1.1, pz: 0.6, hy: 0.96, turn: 80, feet: 'split', ...up }], [0.28, { py: 0.85, pz: 1.15, turn: 180, hy: 0.9, feet: [[0.17, 0.42, 0.3], [-0.17, 0.42, 0.3]], ...up }], [0.36, up], [0.42, dn], [0.49, up], [0.55, dn], [0.62, up], [0.68, { ...dn, lean: 38 }],
+  [0.74, { ...dn, lean: 30, turn: 180, flip: 0 }], [0.84, { py: 1.0, pz: 0.3, flip: 190, turn: 180, hy: 0.95, feet: 'ball', we: 0, we2: 0, az: -80, el: 0, az2: 80, el2: 0 }], [0.92, { py: 0, pz: 0, flip: 360, turn: 180, hy: 0.62, feet: 'wide', lean: 26 }], [0.98, { turn: 330, hy: 0.76 }]],
+{ samples: 72, ride: { bone: 'hips', at: on(() => v3, 'neck', [0, 0.14, 0.02]), from: 0.28, to: 0.72, soft: 0.05 } });
 
-// 3. Throat Tease: both knives tap the throat, then drive in twice.
-const tease = (H, hL, o = {}) => [H, [0.2, 0, 1], { yaw: 4, lean: 6, hL, ...o }];
-const teaseAtt = sequence(KW, [
-  [0, READY],
-  [0.2, tease([-0.4, 1.4, 0.7], [0.3, 1.4, 0.7])],
-  [0.35, tease([-0.2, 1.5, 0.85], [0.2, 1.5, 0.85])],
-  [0.42, tease([-0.35, 1.4, 0.7], [0.05, 1.5, 0.9])],
-  [0.5, tease([-0.1, 1.45, 1.0], [0.1, 1.45, 1.0], { lean: 14, hipY: 0.86, feet: LUNGE })],
-  [0.65, tease([-0.4, 1.5, 0.7], [0.3, 1.5, 0.7])],
-  [0.72, tease([-0.2, 1.5, 0.85], [0.2, 1.5, 0.85])],
-  [0.8, tease([-0.1, 1.45, 1.0], [0.1, 1.45, 1.0], { lean: 14, hipY: 0.86, feet: LUNGE })],
-  [0.92, READY],
-  [1, READY]], 1.2);
-const teaseVic = clip(1.2, [
-  key(0, V({}), 'out'),
-  key(0.35, V({ torso: { head: [-10, -20, 0] } }), 'out'),
-  key(0.5, V({ torso: { head: [-20, -20, 0], spine: [-10, 0, 0] } }), 'snap'),
-  key(0.65, V({ torso: { head: [-10, 15, 0] } }), 'out'),
-  key(0.8, V({ torso: { head: [-24, 15, 0], spine: [-14, 0, 0] } }), 'snap'),
-  key(0.92, LYING, 'in'),
-  key(1, LYING, 'in'),
-]);
-const tease2 = pair({ duration: 1.2, attacker: teaseAtt, victim: teaseVic, offset: [0, 0, 1.0], hits: [0.5, 0.8] });
-
-export const ABUSES_DUAL_KNIFE = { abuse_dualKnife_1: flurry, abuse_dualKnife_2: ballet, abuse_dualKnife_3: tease2 };
+export const ABUSES_DUAL_KNIFE = { abuse_dualKnife_1: pair(2.6, [0.1, 0.17, 0.24, 0.31, 0.38, 0.45, 0.855], a1, v1), abuse_dualKnife_2: pair(2.4, [0.44, 0.6, 0.93], a2, v2), abuse_dualKnife_3: pair(2.6, [0.42, 0.55, 0.68], a3, v3) };

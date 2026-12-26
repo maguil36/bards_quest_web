@@ -12,8 +12,22 @@ export const SFX_NAMES = [
   'hurt', 'scared', 'rally', 'windup', 'explosion', 'shot', 'heal', 'wave-start', 'wave-clear'
 ];
 
+
 // Heavy moves are named H*, E* (enders), AS (air slam) and LA (launcher).
 const HEAVY_MOVE = /^(H|E|AS|LA)/;
+
+// Synthesized cues: no files. Each note is [fromHz, toHz, seconds, wave, gain, delaySeconds].
+const SYNTH = {
+  beat: [[1800, 1800, 0.035, 'square', 0.12]],
+  chargeStart: [[260, 520, 0.22, 'sine', 0.12]],
+  chargeReady: [[880, 880, 0.12, 'triangle', 0.14]],
+  chargeFull: [[880, 880, 0.1, 'triangle', 0.16], [1320, 1320, 0.2, 'triangle', 0.16, 0.09]],
+  combo: [[523, 523, 0.12, 'triangle', 0.14], [659, 659, 0.12, 'triangle', 0.14, 0.07], [784, 784, 0.22, 'triangle', 0.14, 0.14]],
+  link: [[660, 660, 0.14, 'sine', 0.16], [990, 990, 0.24, 'sine', 0.16, 0.08]],
+  anger: [[200, 110, 0.3, 'sawtooth', 0.09]],
+  ninja: [[420, 900, 0.16, 'sine', 0.08]],
+  soft: [[520, 300, 0.22, 'sine', 0.1]]
+};
 
 // Event type -> sound name (or a function of the event). The one place sounds are chosen.
 export const EVENT_SFX = {
@@ -22,6 +36,7 @@ export const EVENT_SFX = {
   parry: () => 'parry',
   blocked: () => 'block',
   abuseStart: () => 'abuse',
+  abuseHit: (e) => (e.boom ? 'explosion' : 'hit-heavy'),
   jump: () => 'jump',
   land: () => 'land',
   weaponSwap: () => 'swap',
@@ -33,8 +48,38 @@ export const EVENT_SFX = {
   shot: () => 'shot',
   heal: () => 'heal',
   waveStart: () => 'wave-start',
-  waveClear: () => 'wave-clear'
+  waveClear: () => 'wave-clear',
+  beat: () => 'beat',
+  chargeStart: () => 'chargeStart',
+  chargeReady: () => 'chargeReady',
+  chargeFull: () => 'chargeFull',
+  combo: () => 'combo',
+  link: () => 'link',
+  deflect: () => 'parry',
+  antagonized: () => 'anger',
+  ninja: (e) => (e.on ? 'ninja' : null),
+  rise: () => 'jump',
+  fallCancel: () => 'soft'
 };
+
+// One synthesized cue: short oscillator notes with a quick attack and an exponential tail.
+function playSynth(c, dest, name) {
+  const t0 = c.currentTime + 0.005;
+  for (const [f0, f1, dur, wave, gain, delay = 0] of SYNTH[name]) {
+    const osc = c.createOscillator(), amp = c.createGain();
+    const start = t0 + delay;
+    osc.type = wave;
+    osc.frequency.setValueAtTime(f0, start);
+    if (f1 !== f0) osc.frequency.exponentialRampToValueAtTime(f1, start + dur);
+    amp.gain.setValueAtTime(0.0001, start);
+    amp.gain.linearRampToValueAtTime(gain, start + 0.008);
+    amp.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(amp);
+    amp.connect(dest);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+  }
+}
 
 // Motif id -> music file name. Same names as the fraymotif ids.
 const MOTIF_MUSIC = {
@@ -106,6 +151,7 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     if (!unlocked && !ensureContext()) return;
     const c = ensureContext();
     if (!c || paused || c.state === 'suspended') return;   // a suspended context would play them all at once later
+    if (SYNTH[name]) { playSynth(c, sfxGain, name); return; }
     loadBuffer(name).then((buf) => {
       if (!buf || c.state === 'closed') return;
       if (voices.length >= MAX_VOICES) {

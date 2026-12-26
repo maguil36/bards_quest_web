@@ -6,6 +6,7 @@ import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP, WAVES } from '../data/waves.js';
 import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
 import { startMotif, arm, beginEnding } from './motifs/index.js';
+import { antagonize } from './rage.js';
 import { v } from './vec.js';
 
 // Pawns on a ring around the player's floor position, all facing her.
@@ -135,6 +136,39 @@ for (const [type, dist] of [['shieldPawn', 6], ['rangedPawn', 13], ['rook', 6], 
     spawnEnemy(w, type, v(0, 0, -dist));
   });
 }
+
+// One pawn five metres in front of her that only uses this move (shield bash: a shield pawn).
+for (const name of ['slash', 'thrust', 'combo', 'spin', 'leap', 'feint']) {
+  SCENARIOS[`enemy-${name}`] = plain(`One pawn 5 m in front of her, using only ${name}.`, (w) => {
+    const e = spawnEnemy(w, 'pawn', v(0, 0, -5));
+    e.ai.onlyMove = name;
+    e.state = 'advance';
+    e.hasToken = true;
+  });
+}
+SCENARIOS['enemy-bash'] = plain('One shield pawn 5 m in front of her, using only its bash.', (w) => {
+  const e = spawnEnemy(w, 'shieldPawn', v(0, 0, -5));
+  e.ai.onlyMove = 'bash';
+  e.state = 'advance';
+  e.hasToken = true;
+});
+SCENARIOS['enemy-rook-stomp'] = plain('One rook 3 m in front of her, using only its stomp.', (w) => {
+  const r = spawnEnemy(w, 'rook', v(0, 0, -3));
+  r.ai.onlyMove = 'stomp';
+});
+SCENARIOS['enemy-bishop-fly'] = plain('One bishop 10 m in front of her, taking off at once for a flight over her.', (w) => {
+  const b = spawnEnemy(w, 'bishop', v(0, 0, -10));
+  b.ai.flyCd = 0;
+});
+SCENARIOS['enemy-enraged'] = plain('Three pawns 6 m away, all antagonized at once.', (w) => {
+  for (const e of ring(w, 3, 6)) antagonize(w, e);
+});
+SCENARIOS['enemy-dazed'] = plain('One pawn 2 m in front of her, dazed for 1.5 s.', (w) => {
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -2));
+  e.state = 'dazed';
+  e.stateTime = 0;
+  e.dazeTime = 1.5;
+});
 
 SCENARIOS.mixed = plain('Three pawns, one shield pawn and one ranged pawn, all at once. No waves.', (w) => {
   const spots = [['pawn', 6, 0], ['pawn', 6, 2.1], ['pawn', 6, -2.1], ['shieldPawn', 6, 0.5], ['rangedPawn', 13, -0.5]];

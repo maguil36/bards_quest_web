@@ -2,6 +2,7 @@
 // Runs before enemies each step. Her reach state (world.squad.unreachable) is computed here too.
 import { ENEMIES, MAX_ATTACKERS, MAX_SHOOTERS } from '../data/enemies.js';
 import { PAWN_AI } from '../data/enemyAI.js';
+import { tactics } from './enemies/slots.js';
 
 // A token is held through the whole attack. Leaving these states (flinch, flee, death...) releases it.
 const TOKEN_STATES = new Set(['advance', 'windup', 'strike', 'recover']);
@@ -25,6 +26,7 @@ export function updateSquad(world, dt) {
   updateReach(world, sq, dt);
   const list = world.enemies.filter(isSquadMember);
   for (const e of list) updateMorale(world, e, list, dt);
+  tactics(world, list);
   updateTokens(world, list);
 }
 
@@ -74,6 +76,27 @@ function updateTokens(world, list) {
   const holders = { melee: 0, ranged: 0 };
   for (const e of list) if (e.hasToken) holders[tokenClass(e)]++;
   const p = world.player.pos;
+  // A rusher (her finisher whiffed) takes a token first, and gives up the farthest attacker's slot if the pool is full.
+  for (const e of list) {
+    if (!e.ai.rush || e.hasToken) continue;
+    e.ai.rush = false;
+    const cls = tokenClass(e);
+    const limit = cls === 'ranged' ? MAX_SHOOTERS : MAX_ATTACKERS + (e.antagonized ? 1 : 0);
+    if (holders[cls] >= limit) {
+      let out = null, outD = -1;
+      for (const o of list) {
+        if (!o.hasToken || tokenClass(o) !== cls || o.state !== 'advance') continue;
+        const d = (o.pos.x - p.x) ** 2 + (o.pos.z - p.z) ** 2;
+        if (d > outD) { outD = d; out = o; }
+      }
+      if (!out) continue;
+      out.hasToken = false;
+      holders[cls]--;
+    }
+    e.hasToken = true;
+    e.wantsToken = false;
+    holders[cls]++;
+  }
   const wanting = list
     .filter((e) => e.wantsToken && !e.hasToken)
     .sort((a, b) => ((a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2) - ((b.pos.x - p.x) ** 2 + (b.pos.z - p.z) ** 2));

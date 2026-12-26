@@ -524,8 +524,8 @@ test('vibrato: a parry-window pawn attack on a blocking Alexis does no damage an
   e.state = 'advance';
   e.hasToken = true;
   const hp = w.player.hp;
-  const events = run(w, 3, { held: { avenge: true } });
-  eq(w.player.hp, hp, 'no damage over three seconds of attacks');
+  const events = run(w, 5, { held: { avenge: true } });
+  eq(w.player.hp, hp, 'no damage over five seconds of attacks');
   ok(events.some((x) => x.type === 'enemyDied' && x.enemyId === e.id && x.abused), 'the attacker was Abused');
   ok(w.motif.progress > 0, 'blocked damage counted');
 });

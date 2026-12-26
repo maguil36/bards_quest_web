@@ -50,8 +50,9 @@ test('a press buffered during startup chains into the next move after the active
   const s = swings(ev);
   eq(s.length, 2, 'two swings');
   eq(s[1].move, 'L2');
-  // L1 is startup 0.14 + active 0.10, so L2 starts 0.24 s after L1.
-  near(s[1].time - s[0].time, 0.24, 0.03, 'L2 start time');
+  // The next move starts `cancel` seconds after L1's active phase: startup + active + cancel.
+  const L1 = WEAPONS.whip.moves.L1;
+  near(s[1].time - s[0].time, L1.startup + L1.active + WEAPONS.whip.cancel, 0.03, 'L2 start time');
   ok(s[0].time >= t0);
 });
 
@@ -68,7 +69,7 @@ test('rage speeds up attacks: startup is divided by the attack speed factor', ()
   w.player.rage = 100;
   near(attackSpeed(w), 1.3, 1e-9, 'attack speed at full rage');
   ok(startMove(w, 'L1'));
-  near(w.player.attack.startup, 0.14 / 1.3, 1e-9, 'scaled startup');
+  near(w.player.attack.startup, WEAPONS.whip.moves.L1.startup / 1.3, 1e-9, 'scaled startup');
 });
 
 test('an enemy in front inside reach takes the light damage', () => {
@@ -323,17 +324,6 @@ test('dealing damage charges anthem, and anthemFull fires once when it reaches 1
   eq(w.player.anthem, 100, 'anthem stays at 100');
 });
 
-test('the whip throw launches the enemy along her facing', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  const e = foe(w, { pos: v(0, 0, -3) });
-  ok(startMove(w, 'H2'));
-  run(w, 0.3, {});
-  eq(e.state, 'launched');
-  ok(e.vel.z < -2, 'thrown back along facing');
-  near(e.vel.x, 0, 0.01, 'no sideways speed');
-  ok(e.thrownUntil > 0, 'flagged as thrown');
-});
-
 test('the whip pull drops the enemy 1.5 m in front of her', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w, { pos: v(0, 0, -6) });
@@ -343,19 +333,21 @@ test('the whip pull drops the enemy 1.5 m in front of her', () => {
   near(e.pos.x, 0, 0.01);
 });
 
-test('a thrown enemy damages another enemy it flies into, once', () => {
+test('a thrown enemy knocks down the enemy it flies into, once, with no damage', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
+  // No move throws any more. A thrown enemy is set up by hand: a launched enemy with the throw flags.
   const e = foe(w, { pos: v(0, 0, -3) });
-  const other = foe(w, { pos: v(0, 0, -20) });
-  ok(startMove(w, 'H2'));
-  run(w, 0.6, {});
-  eq(other.hp, 100, 'out of the flight path, untouched');
-  // Enemies do not move in this test (no brains), so put the second one in the thrown enemy's path.
-  other.pos = v(0, 0, -3.6);
+  const other = foe(w, { pos: v(0, 0, -3.6) });
+  e.state = 'launched'; e.thrownUntil = w.time + 1; e.thrownHits = []; e.throwKnock = 6;
+  e.vel = v(0, 0, -4);
   run(w, 0.1, {});
-  eq(other.hp, 80, 'the throw damage (20) lands once');
+  eq(other.hp, 100, 'no damage from a throw');
+  eq(other.state, 'launched', 'knocked down');
+  eq(e.thrownHits.length, 1, 'counted once');
+  other.state = 'idle';
   run(w, 0.3, {});
-  eq(other.hp, 80, 'and not again');
+  eq(other.state === 'launched' ? 1 : 0, 0, 'not knocked again');
+  eq(other.hp, 100, 'and no damage');
 });
 
 test('a heavy press starts H1 and one enemy in front takes its damage', () => {

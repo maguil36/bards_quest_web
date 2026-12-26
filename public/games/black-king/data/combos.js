@@ -1,0 +1,48 @@
+// combos.js: every named combo, read by the combo page, the HUD and tests/combos.test.mjs (which plays each one).
+// Inputs: L light, H heavy, ~ wait for the beat (the weapon glints), (L)/(H) hold then release, vH back + heavy, ^ in the air.
+// `move` is the move the last input must land on; `id` is that move's `combo`.
+const c = (weapon, slug, name, inputs, move, text) => ({ id: `${weapon}-${slug}`, weapon, name, inputs: inputs.split(' '), move, text });
+export const COMBOS = [
+  c('whip', 'four-count', 'Four-Count', 'L L L L', 'L4', 'Three lashes and a crack that sends it flying.'),
+  c('whip', 'metronome', 'Metronome', 'L ~ L ~ L', 'B2', 'Lash on the beat. Each one hits twice as hard as the last.'),
+  c('whip', 'come-here', 'Come Here', 'L H', 'P1', 'Drags it to your feet.'),
+  c('whip', 'discard', 'Discard', 'L H L', 'K1', 'Drags it in, then boots it away.'),
+  c('whip', 'hogtie', 'Hogtie', 'L L H', 'T1', 'Binds its legs. It stays dazed the longest of any whip move.'),
+  c('whip', 'yo-yo', 'Yo-Yo', 'H H H', 'H3', 'In, up over your head, and down into the floor.'),
+  c('polearm', 'full-circle', 'Full Circle', 'L L L L', 'L4', 'Sweeps that widen until they go all the way round.'),
+  c('polearm', 'skewer', 'Skewer', 'L H', 'S1', 'A long thrust through everyone in a line.'),
+  c('polearm', 'hay-bale', 'Hay Bale', 'L H L', 'W1', 'Skewer, then pitch the whole line into the air.'),
+  c('polearm', 'crowd-breaker', 'Crowd Breaker', 'L L H', 'C1', 'Shoves everyone around you back.'),
+  c('polearm', 'pole-vault', 'Pole Vault', 'L L ~ H', 'V1', 'Vault forward and crash down on the group.'),
+  c('polearm', 'merry-go-round', 'Merry-Go-Round', 'H H H', 'H3', 'One spin becomes two, then three.'),
+  c('dualKnife', 'paper-cuts', 'Paper Cuts', 'L L L L L L', 'L6', 'Six cuts in about a second.'),
+  c('dualKnife', 'backstab', 'Backstab', 'L L H', 'X2', 'Slip behind it for two deep stabs.'),
+  c('dualKnife', 'held-breath', 'Held Breath', 'L L L ~ L', 'Z1', 'Wait, then one long double lunge.'),
+  c('dualKnife', 'pincushion', 'Pincushion', 'L L L L H', 'X3', 'Six stabs without letting go.'),
+  c('dualKnife', 'fan-dance', 'Fan Dance', 'L H L H', 'X5', 'Alternate the buttons to keep spinning.'),
+  c('dualKnife', 'crossed-out', 'Crossed Out', 'H H', 'H2', 'Dash in and cut an X.'),
+  c('axe', 'lumberjack', 'Lumberjack', 'L L L', 'L3', 'Left, right, gone.'),
+  c('axe', 'timber', 'Timber', 'L H', 'E1', 'A chop that breaks any guard.'),
+  c('axe', 'stump', 'Stump', 'L L H', 'E2', 'Hammers it into the floor.'),
+  c('axe', 'splitting-headache', 'Splitting Headache', 'H H', 'H2', 'Two overheads in the same place.'),
+  c('axe', 'slow-burn', 'Slow Burn', 'H ~ H', 'H3', 'Wait before the second chop. The biggest axe hit there is.'),
+  c('axe', 'shoulder-check', 'Shoulder Check', 'H L', 'B1', 'Barge it away after the swing.'),
+  c('ballAndChain', 'drop', 'Drop', '(L)', 'L1', 'Spin it up, throw it straight.'),
+  c('ballAndChain', 'wrecking-ball', 'Wrecking Ball', '(L) (L)', 'L2', 'The ball keeps its speed, so the second charge is quicker.'),
+  c('ballAndChain', 'demolition', 'Demolition', '(L) (L) (L)', 'L3', 'Three in a row. Nothing is left standing.'),
+  c('ballAndChain', 'anchor', 'Anchor', '(L) (H)', 'H2', 'Drops it on one head. Longest daze in the game.'),
+  c('ballAndChain', 'pendulum', 'Pendulum', '(H) (L)', 'D1', 'Up with the first, back down with the second.'),
+  c('ballAndChain', 'meteor', 'Meteor', '^ (H)', 'AS', 'From the air, straight down, with you behind it.'),
+  c('bow', 'clean-shot', 'Clean Shot', '(L)', 'L1', 'Draw fully for triple damage. Heads take triple again.'),
+  c('bow', 'quick-nock', 'Quick Nock', '(L) (L) (L)', 'L3', 'Each arrow draws faster. The third one dazes.'),
+  c('bow', 'string-slap', 'String Slap', 'H H', 'H2', 'Two slaps with the bow.'),
+  c('bow', 'kick-off', 'Kick Off', 'H H H', 'H3', 'Kick off its chest and flip away to shooting range.'),
+  c('bow', 'point-blank', 'Point Blank', 'H (L)', 'P1', 'Slap, then loose one into its chest.'),
+  c('bow', 'skeet', 'Skeet', 'vH (L)', 'K1', 'Toss it up and shoot it before it lands.'),
+  c('rpg', 'return-postage', 'Return Postage', '(L)', 'L1', 'Fires somewhere near where you aimed.'),
+  c('rpg', 'tube-time', 'Tube Time', 'H H', 'H2', 'Clubs it with the launcher.'),
+  c('rpg', 'batter-up', 'Batter Up', 'H H H', 'H3', 'A full swing. It goes a long way.'),
+  c('rpg', 'danger-close', 'Danger Close', 'H (L)', 'P1', 'Too close to miss. Blows you both apart.'),
+  c('rpg', 'rocket-jump', 'Rocket Jump', 'vH', 'LA', 'Fire at your feet. Up you both go.')
+];
+export const combosFor = (weapon) => COMBOS.filter((x) => x.weapon === weapon);

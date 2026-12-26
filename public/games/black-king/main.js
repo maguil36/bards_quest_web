@@ -9,6 +9,7 @@ import { addLights } from './render/toon.js';
 import { createActors } from './render/actors.js';
 import { createEffects } from './render/effects.js';
 import { createTrails } from './render/trails.js';
+import { warmClips } from './anims/choreo.js';
 import { createTempestFx } from './render/tempestFx.js';
 import { createRitardandoFx } from './render/ritardandoFx.js';
 import { createFugueFx } from './render/fugueFx.js';
@@ -25,6 +26,8 @@ import('./sim/enemies/index.js').then((m) => { enemySim = m; }, (err) => console
 const OPTIONAL = [
   ['input', './input/input.js'],
   ['hud', './ui/hud.js'],
+  ['deckWindow', './ui/deckWindow.js'],
+  ['chargeRing', './ui/chargeRing.js'],
   ['crosshair', './ui/crosshair.js'],
   ['debug', './ui/debug.js'],
   ['audio', './audio/audio.js'],
@@ -82,11 +85,16 @@ async function boot() {
     animator: mods.animator && mods.animator.createAnimator ? mods.animator.createAnimator : null,
     clips: (mods.anims && mods.anims.CLIPS) || {}
   });
+  trails.attach(actors);
+  const toWarm = Object.values((mods.anims && mods.anims.CLIPS) || {}).flatMap((c) => (c.attacker ? [c.attacker, c.victim] : [c]));
   const crescendoFx = createCrescendoFx(view.scene);
   const input = mods.input && mods.input.createInput ? mods.input.createInput(canvas) : null;
   const hud = mods.hud && mods.hud.createHud ? mods.hud.createHud(document.getElementById('hud')) : null;
   const crosshair = mods.crosshair && mods.crosshair.createCrosshair ? mods.crosshair.createCrosshair() : null;
   const audio = mods.audio && mods.audio.createAudio ? mods.audio.createAudio() : null;
+  const hudRoot = document.getElementById('hud');
+  const deckWin = mods.deckWindow && mods.deckWindow.createDeckWindow ? mods.deckWindow.createDeckWindow(hudRoot, { onClose: (byClick) => closeDeck(byClick) }) : null;
+  const chargeRing = mods.chargeRing && mods.chargeRing.createChargeRing ? mods.chargeRing.createChargeRing(hudRoot) : null;
 
   // Countdown length of each fraymotif: the track's length, read from the audio module.
   function motifLengths() {
@@ -103,6 +111,7 @@ async function boot() {
   let lockLostAt = -Infinity;
   let wasLocked = false;
   let victoryShown = false;
+  let deckOpen = false;   // the I window: the game is frozen while it shows, and no pause overlay
   let motifActive = false;
   let audioStarted = false;
   let lastDevice = null;
@@ -117,6 +126,31 @@ async function boot() {
     if (hud) hud.setPaused(paused);
     if (!paused) { last = performance.now(); startBtn.hidden = true; }
     if (audio && audio.setPaused) audio.setPaused(paused);
+  }
+
+  // The I window: opens during play, closes on I, Esc or Back, or on a click (which also takes the pointer back).
+  const frozen = () => paused || deckOpen;
+  function openDeck() {
+    if (!deckWin || paused || deckOpen || victoryShown) return;
+    deckOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    deckWin.open(world.player.weapon, !!(input && input.usingGamepad));
+    if (audio && audio.setPaused) audio.setPaused(true);
+  }
+  function closeDeck(byClick) {
+    if (!deckOpen) return;
+    deckOpen = false;
+    deckWin.close();
+    if (audio && audio.setPaused) audio.setPaused(paused);
+    last = performance.now();
+    if (byClick && input) input.requestLock();
+  }
+  // While the window is open, only its keys count: weapon steps and numbers pick (never swap), I and Esc close.
+  function deckPress(pressed) {
+    if (pressed.deck || pressed.pause) { closeDeck(false); return; }
+    if (pressed.weaponNext) deckWin.press('weaponNext');
+    if (pressed.weaponPrev) deckWin.press('weaponPrev');
+    for (let i = 1; i <= 7; i++) if (pressed[`weapon${i}`]) deckWin.press(`weapon${i}`);
   }
 
   // Pause press: pause during play, resume when paused (except a late press from a lost pointer lock).
@@ -149,11 +183,18 @@ async function boot() {
   function simStep() {
     const sampled = input ? input.sample(camera.forward()) : null;
     const inp = sampled || emptyInput();
+    if (inp.pressed && inp.pressed.deck) { openDeck(); return; }
     if (inp.pressed && inp.pressed.pause) { onPausePress(); return; }
     // Track lengths are read while no motif runs, so each countdown is fixed when it starts.
     if (audio && !world.motif) Object.assign(world.motifDurations, motifLengths());
     step(world, inp);
     const events = world.events;
+    // An Abuse throws the body about, so its hits and its end show where the body is, not where the sim keeps it.
+    for (const e of events) {
+      if (e.type !== 'abuseHit' && !(e.type === 'enemyDied' && e.abused)) continue;
+      const at = actors.bodyPos(e.enemyId);
+      if (at) e.pos = { x: at.x, y: at.y - 0.8, z: at.z };
+    }
     effects.handle(events, world);
     trails.handle(events, world);
     camera.handle(events);
@@ -176,7 +217,9 @@ async function boot() {
   // Paused: sample once per frame so the pause (or controller Start) button still works. Every other press is discarded.
   function pausedPoll() {
     const sampled = input ? input.sample(camera.forward()) : null;
-    if (sampled && sampled.pressed && sampled.pressed.pause) onPausePress();
+    if (!sampled || !sampled.pressed) return;
+    if (deckOpen) { deckPress(sampled.pressed); return; }
+    if (sampled.pressed.pause) onPausePress();
   }
 
   // Adaptive resolution: frame interval over the last samples, with cooldowns for hysteresis.
@@ -219,27 +262,32 @@ async function boot() {
     if (now - fpsStart >= 1000) { fps = Math.round((fpsFrames * 1000) / (now - fpsStart)); fpsFrames = 0; fpsStart = now; }
     adapt(ms, realDt);
 
+    if (toWarm.length) warmClips(toWarm, 2, () => performance.now());   // a few clips a frame, so no move hitches later
     // Camera look once per rendered frame. Ignored while paused.
     const look = input ? input.lookDelta() : null;
-    if (look && !paused) camera.rotate(look.x, look.y);
+    if (look && !frozen()) camera.rotate(look.x, look.y);
 
-    if (paused) {
+    if (frozen()) {
       pausedPoll();
     } else {
       acc += realDt * speed;
       let n = 0;
-      while (acc >= DT && n < BUDGET.maxSteps) { simStep(); acc -= DT; n++; }
+      while (acc >= DT && n < BUDGET.maxSteps && !frozen()) { simStep(); acc -= DT; n++; }
       if (n === BUDGET.maxSteps) acc = 0;
     }
     if (hud && input && input.usingGamepad !== lastDevice) {
       lastDevice = input.usingGamepad;
       hud.setDevice(lastDevice);
+      if (deckWin) deckWin.setDevice(lastDevice);
     }
-    const alpha = paused ? 1 : Math.min(1, acc / DT);
+    const alpha = frozen() ? 1 : Math.min(1, acc / DT);
+    camera.setBody(world.player.abuse ? actors.bodyPos(world.player.abuse.enemyId) : null);
     camera.update(world, realDt, alpha);
     if (crosshair) crosshair.update(world, realDt);
+    if (chargeRing) chargeRing.update(world);
+    if (deckOpen) deckWin.setHeld(world.player.weapon);
     skaia.update(realDt, view.camera.position);
-    const animDt = paused || world.hitstop > 0 ? 0 : realDt * speed * world.timeScale;
+    const animDt = frozen() || world.hitstop > 0 ? 0 : realDt * speed * world.timeScale;
     actors.render(alpha, realDt, now / 1000, animDt, view.camera.position);
     effects.update(realDt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
     trails.update(realDt, world);
@@ -257,12 +305,14 @@ async function boot() {
     if (world.motif) abortMotif(world);
     motifActive = false;
     if (wasMotif && audio) { audio.stopMotif(); resumeMusic(); }
+    if (deckOpen) { deckOpen = false; deckWin.close(); }
     world = createWorld({ seed, scenario: name, motifDurations: motifLengths() });
     acc = 0;
     victoryShown = false;
     document.getElementById('victory').hidden = true;
     actors.reset();
     effects.reset();
+    trails.reset();
     tempestFx.reset();
     ritardando.reset();
     fugueFx.reset();
@@ -325,7 +375,7 @@ async function boot() {
   // Esc with the pointer locked releases the lock and sends no keydown: pause on the lost lock during play.
   document.addEventListener('pointerlockchange', () => {
     const locked = input ? input.pointerLocked() : false;
-    if (wasLocked && !locked && !paused && !victoryShown) {
+    if (wasLocked && !locked && !paused && !deckOpen && !victoryShown) {
       lockLostAt = performance.now();
       setPaused(true);
     }

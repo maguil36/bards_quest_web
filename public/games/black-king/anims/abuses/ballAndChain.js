@@ -1,70 +1,30 @@
-// abuses/ballAndChain.js: three paired abuses for the ball and chain. Attacker is Alexis (haft in both hands), victim
-// is a pawn. Cartoon and showy, no gore. Names, durations and hit times match data/abuses.js.
-// The attacker's `ball` track is the ball's path in her space (the victim is 1.1 m in front of her).
-import { READY, over, key, clip, pair } from '../author.js';
-import { on, build } from '../weapons/ballAndChain.js';
+// abuses/ballAndChain.js: weight jokes. A tent peg, a plus-one, and a good look at the sky.
+import { KITS } from '../weapons/kits.js';
+import { curve } from '../choreo.js';
+import { choreo, victim, pair, on, toVictim, FLAT, FLAIL, LIMP, PINNED } from './stage.js';
+const K = KITS.ballAndChain, D = Math.PI / 180;
+const track = (list, n = 90) => { const c = [1, 2, 3].map((i) => curve(list.map((p) => [p[0], p[i]]))), a = list[0][0], b = list[list.length - 1][0]; return Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return { t, ball: c.map((f) => f(t)) }; }); };
 
-const V = (x) => over(READY, x);
-const hips = (y, z = 0, x = 0) => [x, y, z];
-const LYING = { hips: [0, 0.2, 0.25], torso: { hips: [-85, 0, 0], spine: [-86, 0, 0], chest: [-88, 0, 0], neck: [-88, 0, 0], head: [-80, 0, 0] },
-  hands: { 'hand.L': [0.55, 0.1, -0.2], 'hand.R': [-0.55, 0.1, -0.2] }, feet: { 'foot.L': [0.12, 0.07, 0.95], 'foot.R': [-0.12, 0.07, 0.9] } };
-const TUCK = { 'foot.R': [-0.2, 0.6, 0.35], 'foot.L': [0.2, 0.6, 0.2] };
-const STEP = { 'foot.R': [-0.3, 0.07, -0.25], 'foot.L': [0.3, 0.07, 0.5] };
-const rest = (t, ease = 'inOut') => ({ t, spec: READY, ball: null, ease });
+// 1. Tent Peg: three blows, and it is a little shorter after each.
+const v1 = victim(2.8, [[0.1, { head: -20, lean: 0 }], [0.25, { head: -30 }], [0.285, { ...PINNED, head: 10, hy: 0.9, Y: -0.42, lean: 0 }], [0.33, { side: 6 }], [0.4, { side: -4 }], [0.51, { Y: -0.42 }], [0.535, { Y: -0.84, side: 0 }], [0.6, { side: 5 }], [0.77, { Y: -0.84, side: 0, head: -20 }], [0.795, { Y: -1.24, head: 10 }], [0.9, { limp: 14 }]], { sinks: true });
+const lift = { az: 0, el: 96, ext: 0.5, wz: 0, we: 20, lean: -26, hy: 0.95, yaw: 0, feet: 'square' }, drop = { az: 0, el: -14, ext: 0.48, wz: 0, we: 10, lean: 34, hy: 0.68, feet: 'deepL' };
+const a1 = choreo(K, 2.8, [[0.1, { az: -80, el: -30, ext: 0.44, wz: -20, we: 0, lean: 20, hy: 0.68, yaw: -20 }], [0.2, lift], [0.28, drop], [0.35, { ...drop, hy: 0.74 }], [0.46, lift], [0.53, { ...drop, hy: 0.6 }], [0.6, { ...drop, hy: 0.7 }], [0.72, { ...lift, hy: 1.2, feet: 'tuck' }], [0.79, { ...drop, hy: 0.5, lean: 48, feet: 'wide' }], [0.9, { ...drop, hy: 0.7, lean: 14 }]],
+  { samples: 64, balls: track([[0.02, -0.6, 0.6, 0.8], [0.12, -0.8, 1.8, -1.4], [0.21, 0, 4, 0.2], [0.285, 0, 1.46, 1.1], [0.36, 0, 1.5, 1.1], [0.47, 0, 4.2, 0.4], [0.535, 0, 1.06, 1.1], [0.61, 0, 1.1, 1.1], [0.73, 0, 5, 0.6], [0.795, 0, 0.68, 1.1], [0.96, 0, 0.66, 1.1]]) });
 
-// 1. Wrecking Wind-up (2.4 s, hits 0.6 and 0.8): the ball circles over her head, crashes onto the victim, then drags.
-const windAtt = build([rest(0, 'out'),
-  on(0.1, -90, { at: [-2.4, 2.6, 0.2], hy: 2.0, lean: -10 }),
-  on(0.2, 0, { at: [0, 3.0, 2.2], hy: 2.1, lean: -12 }),
-  on(0.3, 90, { at: [2.4, 2.6, 0.2], hy: 2.0, lean: -8 }),
-  on(0.4, 180, { at: [0, 2.8, -2.2], hy: 2.1, lean: -12 }),
-  on(0.5, 270, { at: [-2.2, 2.4, 0.4], hy: 2.0, lean: -6 }),
-  on(0.6, 0, { at: [0.1, 0.3, 1.1], hy: 0.9, lean: 30, hipY: 0.78, feet: STEP }),
-  on(0.8, 0, { at: [0.8, 0.3, 1.6], hy: 0.9, lean: 22, hipY: 0.8, feet: STEP }),
-  on(0.95, 0, { at: [0.9, 0.3, 1.6], hy: 1.0, lean: 10, hipY: 0.9 }), rest(1)]);
-const windVic = clip(1, [
-  key(0, V({}), 'out'),
-  key(0.35, V({ hips: hips(0.92), torso: { spine: [-8, 0, 0], chest: [-10, 0, 0], head: [-12, 0, 0] } }), 'inOut'),
-  key(0.6, V({ hips: hips(0.6), torso: { spine: [30, 0, 0], chest: [36, 0, 0], head: [20, 0, 0] } }), 'out'),
-  key(0.72, V({ hips: hips(0.3), torso: { spine: [70, 0, 0], chest: [78, 0, 0], head: [60, 0, 0] } }), 'out'),
-  key(1, LYING, 'in'),
-]);
-const wind = pair({ duration: 2.4, attacker: windAtt, victim: windVic, offset: [0, 0, 1.1], hits: [0.6, 0.8] });
+// 2. Plus One: chained to the ball, taken for a spin, and sent wherever the ball is going.
+const ang = (t) => 1080 * Math.pow(Math.max(0, Math.min(1, (t - 0.34) / 0.42)), 1.5);
+const orbit = (t) => { const a = ang(t) * D, r = 1.1 + 1.1 * Math.min(1, Math.max(0, (t - 0.34) / 0.16)); return [Math.sin(a) * r, 1.15 + 0.35 * Math.min(1, Math.max(0, (t - 0.36) / 0.2)), Math.cos(a) * r]; };
+const v2 = victim(2.6, [[0.12, { lean: 0 }], [0.22, { ...PINNED, hy: 0.88 }], [0.34, { turn: 0, flip: 0, lean: 6 }], [0.42, { flip: -50, feet: 'hang' }], ...Array.from({ length: 13 }, (_, i) => { const t = 0.44 + i * 0.0265; return [t, { turn: ang(t), flip: -84 }]; }), [0.79, { turn: 1080, flip: -84, Z: 4, Y: 0.6 }], [0.9, { Z: 14, Y: 1.8, flip: -300, ...FLAIL }], [0.98, { ...FLAT, Z: 20, flip: -448 }]],
+  { ride: { bone: 'foot.L', at: (t) => toVictim(orbit(t)), from: 0.4, to: 0.76, soft: 0.04 }, prop: { id: 'chain', from: 0.2, to: 0.98 } });
+const a2 = choreo(K, 2.6, [[0.08, { az: -100, el: 10, ext: 0.46, wz: -20, we: 0, lean: 0 }], [0.16, { az: 20, el: 6, ext: 0.52, wz: 0, lean: 10, feet: 'lungeL' }], [0.3, { az: -10, el: 0, ext: 0.4, lean: -10, feet: 'wide', yaw: 0 }], [0.36, { az: 0, el: 6, ext: 0.52, wz: 0, we: 0, lean: -18, hy: 0.76, turn: 0 }],
+  ...Array.from({ length: 13 }, (_, i) => { const t = 0.38 + i * 0.0315; return [t, { turn: ang(t), feet: i % 2 ? 'crossL' : 'crossR' }]; }), [0.79, { turn: 1080, az: 10, el: 20, ext: 0.54, lean: 14, hz: 0.1, feet: 'deepL' }], [0.9, { az: 20, el: 30, lean: -4, head: -8, hz: 0, feet: 'square' }]],
+{ samples: 80, balls: () => [...Array.from({ length: 19 }, (_, i) => { const u = i / 18, a = u * 720 * D, r = 1.3 - 0.95 * u; return { t: 0.1 + u * 0.22, ball: [Math.sin(a) * r, 1.3 - 0.4 * u, 1.1 + Math.cos(a) * r] }; }), ...Array.from({ length: 41 }, (_, i) => { const t = 0.34 + i * 0.0105; return { t, ball: orbit(t) }; }), { t: 0.8, ball: [0, 1.9, 4.6] }, { t: 0.84, ball: [0, 2.2, 7] }, { t: 0.93, ball: [0, 0.3, 6.4] }] });
 
-// 2. Chain Wrap (1.8 s, hits 0.4 and 0.7): the ball goes round the victim, lifts it by the chain, and slams twice.
-const wrapAtt = build([rest(0, 'out'),
-  on(0.15, -60, { at: [1.6, 1.2, 0.9], hy: 1.4, lean: -6, feet: STEP }),
-  on(0.25, 60, { at: [0.2, 2.2, 2.4], hy: 1.8, lean: -4 }),
-  on(0.32, 150, { at: [-1.4, 1.2, 1.0], hy: 1.4, lean: 0 }),
-  on(0.4, 0, { at: [0.0, 0.3, 1.1], hy: 0.9, lean: 26, hipY: 0.78, feet: STEP }),
-  on(0.55, 0, { at: [0.0, 2.4, 1.0], hy: 2.0, lean: -8, hipY: 0.9 }),
-  on(0.7, 0, { at: [0.2, 0.3, 1.2], hy: 0.9, lean: 26, hipY: 0.78, feet: STEP }),
-  on(0.85, 0, { at: [0.5, 0.3, 1.4], hy: 1.0, lean: 8, hipY: 0.9 }), rest(1)]);
-const wrapVic = clip(1, [
-  key(0, V({}), 'out'),
-  key(0.3, V({ hips: hips(1.25), torso: { spine: [-6, 0, 0], chest: [-6, 0, 0], head: [-14, 0, 0] },
-    hands: { 'hand.L': [0.5, 1.9, 0.1], 'hand.R': [-0.5, 1.9, 0.1] } }), 'out'),
-  key(0.4, V({ hips: hips(0.42), torso: { spine: [40, 0, 0], chest: [46, 0, 0], head: [30, 0, 0] } }), 'out'),
-  key(0.55, V({ hips: hips(1.2), torso: { spine: [-6, 0, 0], chest: [-6, 0, 0] } }), 'inOut'),
-  key(0.7, V({ hips: hips(0.42), torso: { spine: [40, 0, 0], chest: [46, 0, 0], head: [30, 0, 0] } }), 'out'),
-  key(1, LYING, 'in'),
-]);
-const wrap = pair({ duration: 1.8, attacker: wrapAtt, victim: wrapVic, offset: [0, 0, 1.1], hits: [0.4, 0.7] });
+// 3. Look Up: she throws the ball away, tidies herself, moves it one step to the left, and points.
+const v3 = victim(3, [[0.1, { lean: 0 }], [0.2, { head: 0, headYaw: 30 }], [0.34, { headYaw: 0, limp: 14 }], [0.42, { X: 0, lean: 10 }], [0.5, { X: 0.3, Z: 1.15, lean: 0, hy: 0.9, feet: 'together' }], [0.62, { head: 0, limp: 0 }], [0.7, { head: -60, lean: -10 }], [0.755, { az: -20, el: 70, az2: 20, el2: 70 }], [0.775, { ...FLAT, X: 0.3, Z: 1.5, Y: -0.78, ...LIMP }], [0.8, { feet: [[0.3, 0.3, 0.5], [-0.3, 0.3, 0.5]] }], [0.9, { feet: FLAT.feet }]]);
+const a3 = choreo({ ...K, mode: 'one', guard: { ...K.guard, az2: 50, el2: -50, ext2: 0.4 } }, 3, [[0.08, { az: -60, el: -60, ext: 0.46, lean: 26, hy: 0.6, yaw: 0, feet: 'wide' }], [0.15, { az: 0, el: 92, ext: 0.52, we: 0, wz: 0, lean: -16, hy: 1.0, feet: 'hang' }], [0.24, { az: -50, el: -40, ext: 0.4, lean: 0, hy: 0.86, side: 0, feet: 'square', az2: 30, el2: -20, ext2: 0.34 }],
+  [0.3, { az2: 10, el2: -26 }], [0.34, { az2: 30, el2: -18 }], [0.42, { az2: 0, el2: 6, ext2: 0.56, lean: 12, feet: 'lungeL' }], [0.5, { az2: 24, el2: 6, side: -8 }], [0.58, { az2: 40, el2: -20, ext2: 0.36, lean: -6, side: 0, feet: 'readyR' }], [0.66, { az2: 20, el2: 78, ext2: 0.54, head: 0, side: 6 }], [0.76, { az2: 20, el2: 80 }], [0.79, { hy: 0.8, az2: 60, el2: 0, lean: -10 }], [0.9, { az2: 70, el2: -40, ext2: 0.3, side: 8, hy: 0.88 }]],
+{ samples: 72, grab: [{ part: 'hand.L', at: on(() => v3, 'chest', [0.12, 0.06, -0.14]), from: 0.42, to: 0.5, soft: 0.04 }],
+  balls: track([[0.02, -0.6, 0.4, 0.8], [0.09, -0.5, 0.5, -0.5], [0.16, 0, 4.2, 0.6], [0.24, 0.2, 7.2, 1.2], [0.7, 0.3, 7.3, 1.2], [0.775, 0.3, 0.52, 1.2], [0.81, 0.3, 0.72, 1.2], [0.84, 0.3, 0.52, 1.2], [0.98, 0.3, 0.52, 1.2]]) });
 
-// 3. Anchor Drop (1.3 s, hit 0.5): the ball is hurled up, caught on the way down, and ground through the victim.
-const anchorAtt = build([rest(0, 'out'),
-  on(0.2, 0, { at: [0.0, 1.2, 1.0], hy: 1.3, lean: -12, hipY: 0.84 }),
-  on(0.35, 0, { at: [0.0, 4.0, 1.0], hy: 2.1, lean: -18, hipY: 0.9 }),
-  on(0.5, 0, { at: [0.0, 0.4, 1.1], hy: 0.9, lean: 30, hipY: 0.78, feet: STEP }),
-  on(0.65, 0, { at: [0.6, 0.3, 1.2], hy: 0.9, lean: 24, hipY: 0.8, feet: STEP }),
-  on(0.85, 0, { at: [-0.4, 0.3, 1.2], hy: 0.9, lean: 18, hipY: 0.8, feet: STEP }), rest(1)]);
-const anchorVic = clip(1, [
-  key(0, V({}), 'out'),
-  key(0.3, V({ hips: hips(0.95), torso: { spine: [-6, 0, 0], chest: [-8, 0, 0], head: [-16, 0, 0] } }), 'inOut'),
-  key(0.5, V({ hips: hips(0.5), torso: { spine: [48, 0, 0], chest: [54, 0, 0], head: [30, 0, 0] } }), 'out'),
-  key(0.7, V({ hips: hips(0.3), torso: { spine: [70, 0, 0], chest: [78, 0, 0], head: [60, 0, 0] } }), 'out'),
-  key(1, LYING, 'in'),
-]);
-const anchor = pair({ duration: 1.3, attacker: anchorAtt, victim: anchorVic, offset: [0, 0, 1.1], hits: [0.5] });
-
-export const ABUSES_BALL_AND_CHAIN = { abuse_ballAndChain_1: wind, abuse_ballAndChain_2: wrap, abuse_ballAndChain_3: anchor };
+export const ABUSES_BALL_AND_CHAIN = { abuse_ballAndChain_1: pair(2.8, [0.285, 0.535, 0.795], a1, v1), abuse_ballAndChain_2: pair(2.6, [0.3, 0.55, 0.78], a2, v2), abuse_ballAndChain_3: pair(3, [0.775], a3, v3) };

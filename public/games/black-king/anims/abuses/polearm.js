@@ -1,87 +1,26 @@
-// abuses/polearm.js: three paired abuses for the polearm. Attacker is Alexis, victim is a pawn. Cartoon, no gore.
-// Each pair: { duration, attacker, victim, offset (victim relative to attacker, m), hits (normalized t) }.
-import { READY, over, key, clip, pair } from '../author.js';
-import { sequence } from '../weapons/frames.js';
-import { pf, ring } from '../weapons/polearm.js';
+// abuses/polearm.js: reach and leverage. A catapult, a flag, and a rug that needs beating.
+import { KITS } from '../weapons/kits.js';
+import { choreo, victim, pair, hers, FLAT, FLAIL, LIMP } from './stage.js';
+const K = KITS.polearm;
 
-const W = { two: true, rR: 1.3, rL: 0.6 };
-const V = (x) => over(READY, x);
-const LYING = { hips: [0, 0.2, 0.25], torso: { hips: [-85, 0, 0], spine: [-86, 0, 0], chest: [-88, 0, 0], neck: [-88, 0, 0], head: [-80, 0, 0] },
-  hands: { 'hand.L': [0.55, 0.1, -0.2], 'hand.R': [-0.55, 0.1, -0.2] }, feet: { 'foot.L': [0.12, 0.07, 0.95], 'foot.R': [-0.12, 0.07, 0.9] } };
-const LUNGE = { 'foot.R': [-0.12, 0.07, 0.5], 'foot.L': [0.12, 0.07, -0.05] };
-const G = [0, 1.35, 0.2];
+// 1. Catapult: the blade under its feet, a heave, and she holds the pole up for the way down.
+const v1 = victim(2.6, [[0.14, { lean: 20 }], [0.26, { ...FLAIL, hy: 0.7 }], [0.34, { Y: 1.6, flip: -60, Z: 1.5, feet: 'split' }], [0.48, { Y: 5.6, flip: -400, Z: 0.9, feet: 'hang' }], [0.6, { Y: 5.8, flip: -580, Z: 0.5 }],
+  [0.72, { Y: 2.9, flip: -630, Z: 0.42, feet: 'hang', lean: -30, ...LIMP }], [0.76, { Y: 2.4 }], [0.9, { Y: 1.7, head: -40 }]]);
+const a1 = choreo(K, 2.6, [[0.12, { az: 0, el: -46, ext: 0.44, wz: 0, we: 16, lean: 30, hy: 0.62, yaw: -10, pz: -0.9, feet: 'deepL' }], [0.24, { hy: 0.56, lean: 34 }], [0.33, { az: 0, el: 40, ext: 0.54, we: 24, lean: -18, hy: 0.94, feet: 'lungeL' }], [0.42, { el: 86, we: 4, lean: -20, feet: 'square', pz: -0.4 }],
+  [0.55, { az: 0, el: 20, ext: 0.36, we: 68, lean: -12, head: -40, hy: 0.86, pz: 0, feet: 'wide' }], [0.7, { hy: 0.84 }], [0.75, { hy: 0.62, lean: 6, head: 0 }], [0.86, { hy: 0.78 }]], { samples: 60 });
 
-// 1. Impale Spin: the shaft is pushed under the victim's chin and turned in a full circle. Its tip is the pivot.
-// The victim rides the tip: at angle a it sits 1.15 m out from the grip, so its hips offset is that point minus the root.
-const spinAtt = sequence(W, [
-  [0, READY],
-  [0.15, pf([0.3, 1.2, 0.2], [0.2, 0.1, 1], { yaw: -8, lean: -4 })],
-  [0.3, ring(0, G, { lean: 4 })],
-  [0.45, ring(120, G, { lean: 6 })],
-  [0.6, ring(240, G, { lean: 6 })],
-  [0.75, ring(360, G, { lean: 4 })],
-  [0.9, ring(480, G, { lean: 4 })],
-  [1, READY]], 2.2);
-const onRing = (a) => {
-  const r = (a * Math.PI) / 180;
-  return [1.15 * Math.sin(r), 0.2 + 1.15 * Math.cos(r) - 1.1];
-};
-const pinned = (a, extra = {}) => {
-  const [x, z] = onRing(a);
-  return V({ hips: [x, 1.05, z], torso: { hips: [0, a, 0], spine: [-25, a, 0], chest: [-30, a, 0], head: [-35, a, 0] }, ...extra });
-};
-const spinVic = clip(2.2, [
-  key(0, V({}), 'out'),
-  key(0.2, V({ hips: [0, 0.95, 0], torso: { spine: [-10, 0, 0], chest: [-14, 0, 0] } }), 'out'),
-  key(0.3, pinned(0), 'out'),
-  key(0.45, pinned(120), 'linear'),
-  key(0.6, pinned(240), 'linear'),
-  key(0.75, pinned(360), 'linear'),
-  key(0.9, pinned(480), 'linear'),
-  key(1, LYING, 'in'),
-]);
-const spin = pair({ duration: 2.2, attacker: spinAtt, victim: spinVic, offset: [0, 0, 1.1], hits: [0.3, 0.6, 0.9] });
+// 2. Flag Day: run through, up over her head, waved, and flicked off the end.
+const v2 = victim(2.4, [[0.12, { lean: 0 }], [0.18, { ...FLAIL, lean: 30, hy: 0.86, feet: 'hang' }], [0.34, { feet: 'split', lean: 20, flip: 0 }], [0.5, { flip: 20, ...LIMP, feet: 'hang' }], [0.72, { flip: 30, turn: 720 }], [0.8, { turn: 720, flip: 0, Y: 1.8, Z: 3 }], [0.88, { flip: -300, Y: 3.2, Z: 7, ...FLAIL }], [0.97, { ...FLAT, flip: -448, Z: 11 }]],
+  { ride: { bone: 'chest', at: hers(() => a2, { hand: 'R', along: 2.35 }), from: 0.18, to: 0.79, soft: 0.03 } });
+const a2 = choreo(K, 2.4, [[0.09, { az: -130, el: 4, ext: 0.42, wz: 130, we: 0, yaw: -36, pz: -1.2, hy: 0.74, feet: 'ready' }], [0.17, { az: -6, el: 4, ext: 0.56, wz: 6, we: 0, yaw: -20, lean: 26, pz: -0.9, hy: 0.66, feet: 'deepL' }], [0.24, { lean: 22 }],
+  [0.38, { az: -4, el: 70, ext: 0.5, we: -10, wz: 4, lean: -16, yaw: 0, hy: 0.92, pz: -0.2, feet: 'square', turn: 0 }], [0.46, { el: 76, turn: 30 }], [0.7, { turn: 720, el: 58, we: -20, lean: -10, feet: 'wide' }], [0.78, { az: 0, el: 10, ext: 0.56, we: 0, turn: 720, lean: 28, hy: 0.68, pz: 0, feet: 'deepL' }], [0.9, { el: 4, lean: 20 }]], { samples: 64 });
 
-// 2. Skewer Stomp: the head goes through the victim's shoulder and pins it. Stomp, then a jab up.
-const stompAtt = sequence(W, [
-  [0, READY],
-  [0.25, pf([0, 1.6, -0.1], [0, 0.6, -0.8], { yaw: 0, lean: -6 })],
-  [0.4, pf([0, 1.2, 0.25], [0, -0.6, 0.8], { yaw: 0, lean: 30, hipY: 0.85, feet: LUNGE })],
-  [0.55, pf([0, 0.9, 0.4], [0, -0.9, 0.3], { yaw: 0, lean: 24, hipY: 0.8, feet: LUNGE })],
-  [0.7, pf([0, 0.75, 0.35], [0, 0.9, 0.5], { yaw: 0, lean: 20, hipY: 0.8, feet: LUNGE })],
-  [0.85, READY],
-  [1, READY]], 1.5);
-const stompVic = clip(1.5, [
-  key(0, V({}), 'out'),
-  key(0.3, V({ hips: [0, 0.6, 0.2], torso: { spine: [-40, 0, 0], chest: [-50, 0, 0] } }), 'in'),
-  key(0.42, V({ hips: [0, 0.25, 0.25], torso: { hips: [-85, 0, 0], spine: [-80, 0, 0], chest: [-85, 0, 0], head: [-80, 0, 0] } }), 'out'),
-  key(0.55, V({ hips: [0, 0.2, 0.25], torso: { hips: [-85, 0, 0], spine: [-86, 0, 0], chest: [-88, 0, 0] } }), 'snap'),
-  key(0.7, V({ hips: [0, 0.6, 0.2], torso: { spine: [-60, 0, 0], chest: [-66, 0, 0] } }), 'out'),
-  key(0.85, LYING, 'in'),
-  key(1, LYING, 'in'),
-]);
-const stomp = pair({ duration: 1.5, attacker: stompAtt, victim: stompVic, offset: [0, 0, 1.1], hits: [0.4, 0.7] });
+// 3. Spring Cleaning: swept off its feet like dust, then beaten like a rug.
+const beat = (t) => [[t - 0.03, { Y: -0.72 }], [t + 0.02, { Y: -0.44, lean: 24 }], [t + 0.07, { Y: -0.72, lean: 0 }]];
+const v3 = victim(2.4, [[0.12, { lean: 8 }], [0.2, { ...FLAIL, Y: 0.35, flip: -50, feet: 'split' }], [0.28, { ...FLAT, Z: 1.7 }], ...beat(0.48), ...beat(0.63), ...beat(0.82), [0.94, { ...FLAT, Z: 1.7 }]]);
+const down = { az: 0, el: -26, ext: 0.54, wz: 0, we: 4, lean: 36, hy: 0.62, feet: 'deepL' }, high = { az: 0, el: 92, ext: 0.5, wz: 0, we: 30, lean: -16, hy: 0.92, feet: 'square' };
+const a3 = choreo(K, 2.4, [[0.08, { az: -120, el: -20, wz: -40, we: 8, lean: 22, hy: 0.6, pz: -0.8, feet: 'deepR' }], [0.18, { az: 30, el: -30, ext: 0.48, wz: 10, we: 18, feet: 'deepL' }], [0.28, { az: 100, el: -10, wz: 30, lean: 10, hy: 0.78 }],
+  [0.4, high], [0.48, down], [0.56, high], [0.63, down], [0.74, { ...high, el: 98, hy: 1.1, feet: 'tuck' }], [0.82, { ...down, hy: 0.54, feet: 'wide' }], [0.92, { ...down, hy: 0.66, pz: -0.4 }]], { samples: 60 });
 
-// 3. Broom Sweep: the staff sweeps the victim's legs twice, then cracks down on it.
-const broomAtt = sequence(W, [
-  [0, READY],
-  [0.12, pf([0.5, 1.0, 0.3], [0.6, 0.0, 0.8], { yaw: 20, lean: 6 })],
-  [0.25, pf([-0.6, 0.95, 0.4], [-0.8, 0.0, 0.6], { yaw: -24, lean: 10, hipY: 0.86 })],
-  [0.5, pf([0.6, 0.95, 0.4], [0.8, 0.0, 0.6], { yaw: 24, lean: 10 })],
-  [0.62, pf([0.2, 1.3, 0.1], [0.4, 0.6, -0.4], { yaw: 6, lean: -4 })],
-  [0.75, pf([0.0, 1.3, 0.6], [0, -0.5, 0.9], { yaw: 0, lean: 22, hipY: 0.84 })],
-  [0.9, READY],
-  [1, READY]], 1.8);
-const broomVic = clip(1.8, [
-  key(0, V({}), 'out'),
-  key(0.25, V({ hips: [0, 0.7, 0.1], torso: { spine: [-10, 0, 0], chest: [-10, 0, 0] } }), 'out'),
-  key(0.4, V({ hips: [0, 0.9, 0.1] }), 'in'),
-  key(0.5, V({ hips: [0, 0.65, 0.2], torso: { spine: [-16, 0, 0], chest: [-16, 0, 0] } }), 'out'),
-  key(0.7, V({ hips: [0, 0.9, 0.2] }), 'in'),
-  key(0.75, V({ hips: [0, 0.4, 0.2], torso: { spine: [-60, 0, 0], chest: [-70, 0, 0], head: [-30, 0, 0] } }), 'in'),
-  key(0.88, LYING, 'in'),
-  key(1, LYING, 'in'),
-]);
-const broom = pair({ duration: 1.8, attacker: broomAtt, victim: broomVic, offset: [0, 0, 1.1], hits: [0.25, 0.5, 0.75] });
+export const ABUSES_POLEARM = { abuse_polearm_1: pair(2.6, [0.33, 0.74], a1, v1), abuse_polearm_2: pair(2.4, [0.17, 0.78], a2, v2), abuse_polearm_3: pair(2.4, [0.18, 0.48, 0.63, 0.82], a3, v3) };
 
-export const ABUSES_POLEARM = { abuse_polearm_1: spin, abuse_polearm_2: stomp, abuse_polearm_3: broom };

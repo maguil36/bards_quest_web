@@ -8,6 +8,7 @@ import { AIM_CAM } from '../data/ranged.js';
 const Y = new THREE.Vector3(0, 1, 0);
 const ABUSE_SIDE = 1.15;  // rad: how far round to her side the view swings for an Abuse, so her back does not hide it
 const ABUSE_CLOSE = 0.3;  // share of the distance the view moves in
+const ABUSE_FAR = 9;      // m: a body thrown further than this is let go of
 const AIM_BLEND = 10; // 1/s: how fast the over-the-shoulder view comes in and out
 
 export function createCamera(threeCamera) {
@@ -18,10 +19,14 @@ export function createCamera(threeCamera) {
     goal: new THREE.Quaternion(), goalUp: new THREE.Vector3(0, 1, 0), // where the frame is rolling to
     target: new THREE.Vector3(), ready: false, shake: 0, shakeT: 0, lockYaw: null,
     swing: 0, swingTo: 0, close: 0, // Abuse view: extra yaw and closeness. The look direction the player steers by is unchanged
+    body: null, lead: new THREE.Vector3(), back: 0, // where the abused body is (world), how far the view leans to it and backs off
+    rush: 0, // 0 to 1: the ninja run's wide lens
     aim: 0, // 0 normal view, 1 over-the-shoulder aim view
   };
   const tmpA = new THREE.Vector3();
   const tmpB = new THREE.Vector3();
+  const tmpC = new THREE.Vector3();
+  const bodyTo = new THREE.Vector3();
   const tmpQ = new THREE.Quaternion();
   const offset = new THREE.Vector3();
   const upW = new THREE.Vector3(0, 1, 0);
@@ -54,7 +59,7 @@ export function createCamera(threeCamera) {
       if (e.type === 'hit') amt = e.heavy || (e.hitstop || 0) >= 0.12 ? SHAKE.heavyHit : SHAKE.hit;
       else if (e.type === 'playerHurt') amt = SHAKE.playerHurt;
       else if (e.type === 'explosion') amt = SHAKE.explosion;
-      else if (e.type === 'abuseHit') amt = SHAKE.abuseHit;
+      else if (e.type === 'abuseHit') amt = e.boom ? SHAKE.explosion : SHAKE.abuseHit;
       else if (e.type === 'land' && e.speed > 10) amt = SHAKE.land;
       else if (e.type === 'parry') amt = SHAKE.parry;
       else if (e.type === 'shock') amt = SHAKE.shock;
@@ -123,15 +128,31 @@ export function createCamera(threeCamera) {
     if (!st.ready) { st.target.copy(tmpB); st.ready = true; }
     st.target.lerp(tmpB, 1 - Math.exp(-dt * CAMERA.lag));
 
+    // Abuse framing: look between her and the body wherever the clip has thrown it, and stand far enough back for both.
+    // The picture is wider than it is tall, so a body thrown upward needs more room than one thrown along the ground.
+    let reach = 0, high = 0;
+    if (abusing && st.body) {
+      bodyTo.copy(st.body).sub(st.target);
+      reach = Math.min(ABUSE_FAR, bodyTo.length());
+      high = Math.min(ABUSE_FAR, Math.abs(bodyTo.dot(up)));
+      bodyTo.setLength(reach * 0.5);
+    } else bodyTo.set(0, 0, 0);
+    const back = Math.max(0, reach - 1.6) * 0.75 + Math.max(0, high - 1.2) * 0.55;
+    const follow = 1 - Math.exp(-dt * (!abusing ? 5 : back > st.back ? 14 : 6));   // out fast, back in gently
+    st.lead.lerp(bodyTo, follow);
+    st.back += (back - st.back) * follow;
+
     // Offset in the local frame, then to world. The aim view moves the camera to her right by `side`.
     const a = st.aim;
-    const dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a) * (1 - ABUSE_CLOSE * st.close);
+    const dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a) * (1 - ABUSE_CLOSE * st.close) + st.back;
+    const focus = tmpC.copy(st.target).add(st.lead);
     const side = AIM_CAM.side * a;
     const cosP = Math.cos(st.pitch), sinY = Math.sin(st.yaw + st.swing), cosY = Math.cos(st.yaw + st.swing);
     localToWorld(offset, sinY * cosP * dist + cosY * side, Math.sin(st.pitch) * dist, cosY * cosP * dist - sinY * side);
-    cam.position.copy(st.target).add(offset);
+    cam.position.copy(focus).add(offset);
     // Narrower lens while aiming.
-    const fov = CAMERA.fov + (AIM_CAM.fov - CAMERA.fov) * a;
+    st.rush += ((p.ninja ? 1 : 0) - st.rush) * (1 - Math.exp(-dt * 6));   // the lens opens up while she sprints
+    const fov = CAMERA.fov + (AIM_CAM.fov - CAMERA.fov) * a + 9 * st.rush;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
 
     // Keep inside the arena.
@@ -153,11 +174,11 @@ export function createCamera(threeCamera) {
     // While aiming the look point slides to her right, so the view runs along the look direction the sim aims with.
     upW.set(0, 1, 0).applyQuaternion(st.frame);
     cam.up.copy(upW);
-    aimLook.copy(st.target).add(localToWorld(tmpB, cosY * side, 0, -sinY * side));
+    aimLook.copy(focus).add(localToWorld(tmpB, cosY * side, 0, -sinY * side));
     cam.lookAt(aimLook);
     cam.updateMatrixWorld();
     return alpha;
   }
 
-  return { update, forward, rotate, handle, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.shake = 0; st.swing = 0; st.close = 0; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
+  return { update, forward, rotate, handle, setBody(pos) { st.body = pos; }, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.shake = 0; st.swing = 0; st.close = 0; st.back = 0; st.lead.set(0, 0, 0); st.body = null; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
 }

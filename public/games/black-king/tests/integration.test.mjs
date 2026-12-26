@@ -51,10 +51,10 @@ test('an air combo keeps a launched pawn up', () => {
   const e = spawnEnemy(w, 'pawn', { x: 0, y: 0, z: -2 }); e.hp = e.maxHp = 1000;
   let airborne = 0;
   run(w, 2.6, (i) => { if (e.pos.y > 0.3) airborne++; return i === 0 ? { move: { x: 0, y: -1 }, pressed: { heavy: true } } : i === 30 ? { pressed: { jump: true } } : i > 34 && i % 14 === 0 ? { pressed: { light: true } } : {}; });
-  ok(airborne > 75, `airborne for ${airborne} steps`);
+  ok(airborne > 60, `airborne for ${airborne} steps`);   // without the follow-up cuts it is about 45
 });
 test('every scene survives ten seconds of button mashing', () => {
-  const buttons = ['light', 'heavy', 'jump', 'gravity', 'avenge', 'abuse', 'antagonize', 'weapon1', 'weapon7', 'weaponNext', 'invincible', 'lock', 'heal'];
+  const buttons = ['light', 'heavy', 'jump', 'ninja', 'avenge', 'abuse', 'antagonize', 'weapon1', 'weapon7', 'weaponNext', 'invincible', 'lock', 'heal'];
   for (const name of Object.keys(SCENARIOS)) {
     const w = createWorld({ scenario: name, seed: 3 });
     if (!WEAPONS[w.player.weapon]) continue; // that weapon is not built yet

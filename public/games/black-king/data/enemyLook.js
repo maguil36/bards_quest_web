@@ -1,30 +1,48 @@
 // enemyLook.js: how each enemy type looks. `clips` maps a sim state to { clip, move? }; a state missing here uses
 // ENEMY_CLIPS in visuals.js. `move` replaces the clip while the enemy is moving, `enraged` while moving antagonized.
-// `attacks` maps the attack or spell named by a windup event to one clip for the whole attack. `contact` is the point
-// in the clip (0..1) that must land when the windup ends.
+// `attacks` maps the attack or spell named by a windup event to one clip for the whole attack (`<name>2` is the second
+// cut of a combo). `rest`: seconds of clip after the blow (strike + recovery). `late`: the blow lands this long into the
+// strike. `contact` instead of `rest`: the clip is stretched so this point (0..1) lands as the windup ends.
+import { PAWN_MOVES } from './enemyAI.js';
+import { ROOK_AI } from './enemies-heavy.js';
+const move = (clip, m, late = 0) => ({ clip, rest: m.strike + m.recover - late, late });
+const PAWN_ATTACKS = {
+  slash: move('pawn_slash', PAWN_MOVES.slash), thrust: move('pawn_thrust', PAWN_MOVES.thrust), spin: move('pawn_spin', PAWN_MOVES.spin),
+  combo: move('pawn_combo', { strike: PAWN_MOVES.combo.strike, recover: PAWN_MOVES.combo.gap }), combo2: move('pawn_combo2', PAWN_MOVES.combo),
+  leap: move('pawn_leap', PAWN_MOVES.leap, PAWN_MOVES.leap.hitFrom), feint: move('pawn_feint', PAWN_MOVES.feint)
+};
+const PAWN_CLIPS = {
+  idle: { clip: 'pawn_idle', move: 'pawn_stalk', enraged: 'pawn_rageRun' }, circle: { clip: 'pawn_idle', move: 'pawn_stalk', enraged: 'pawn_rageRun' },
+  advance: { clip: 'pawn_stalk', move: 'pawn_run', enraged: 'pawn_rageRun' }, regroup: { clip: 'pawn_regroup', move: 'pawn_run' },
+  recover: { clip: 'pawn_idle' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' }
+};
 export const ENEMY_LOOK = {
-  pawn: { color: 0xe8e2d0, weapon: 'pawnSword' },
+  pawn: { color: 0xe8e2d0, weapon: 'pawnSword', clips: PAWN_CLIPS, attacks: PAWN_ATTACKS },
   shieldPawn: {
     color: 0x9aa7b8, weapon: 'pawnSword', offhand: 'shield',
-    clips: { circle: { clip: 'shield_block', move: 'shield_walk' }, advance: { clip: 'shield_walk' }, stagger: { clip: 'shield_break' } },
+    clips: { circle: { clip: 'shield_block', move: 'shield_walk' }, advance: { clip: 'shield_walk' }, stagger: { clip: 'shield_break' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' } },
+    attacks: { bash: move('shield_bash', PAWN_MOVES.bash), slash: move('shield_slash', PAWN_MOVES.slash) },
     // Once the shield is gone it moves like a sword pawn.
-    brokenClips: { stagger: { clip: 'shield_break' } }
+    brokenClips: { ...PAWN_CLIPS, stagger: { clip: 'shield_break' } }
   },
   rangedPawn: {
     color: 0x6ec3c9, weapon: 'blaster',
-    clips: { circle: { clip: 'ranged_aim', move: 'ranged_run' }, windup: { clip: 'ranged_aim' }, strike: { clip: 'ranged_shoot' } }
+    clips: { circle: { clip: 'ranged_aim', move: 'ranged_run' }, windup: { clip: 'ranged_aim' }, strike: { clip: 'ranged_shoot' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' } }
   },
   rook: { color: 0x7d6a58, weapon: 'club', build: 'heavy',
     clips: {
       idle: { clip: 'rook_idle' }, walk: { clip: 'rook_idle', move: 'rook_walk', enraged: 'rook_run' }, windup: { clip: 'rook_idle' },
       strike: { clip: 'rook_idle' }, recover: { clip: 'rook_idle' }, charge: { clip: 'rook_charge' }, stagger: { clip: 'rook_stagger' },
-      flinch: { clip: 'rook_stagger' }, broken: { clip: 'rook_stagger' }, abused: { clip: 'rook_stagger' }, dead: { clip: 'rook_death' }
+      enraged: { clip: 'rook_enraged' }, dazed: { clip: 'rook_dazed' },
+      flinch: { clip: 'rook_stagger' }, broken: { clip: 'rook_broken' }, abused: { clip: 'rook_broken' }, dead: { clip: 'rook_death' }
     },
-    attacks: { slam: { clip: 'rook_slam', contact: 0.5 }, sweep: { clip: 'rook_sweep', contact: 0.42 }, charge: { clip: 'rook_idle', contact: 1 } } },
+    attacks: { slam: move('rook_slam', ROOK_AI.slam), stomp: move('rook_stomp', ROOK_AI.stomp), sweep: move('rook_sweep', ROOK_AI.sweep),
+      backhand: move('rook_backhand', ROOK_AI.backhand), charge: { clip: 'rook_paw', contact: 1 } } },
   bishop: { color: 0x8f6fc4, weapon: 'staff', build: 'slim',
     clips: {
-      idle: { clip: 'bishop_float' }, float: { clip: 'bishop_float' }, windup: { clip: 'bishop_float' }, blink: { clip: 'bishop_blink' },
-      flinch: { clip: 'bishop_broken' }, broken: { clip: 'bishop_broken' }, abused: { clip: 'bishop_broken' }, dead: { clip: 'bishop_death' }
+      idle: { clip: 'bishop_idle' }, float: { clip: 'bishop_idle', move: 'bishop_walk' }, windup: { clip: 'bishop_idle' }, blink: { clip: 'bishop_blink' },
+      takeoff: { clip: 'bishop_takeoff' }, fly: { clip: 'bishop_fly' }, land: { clip: 'bishop_land' }, enraged: { clip: 'bishop_enraged' },
+      dazed: { clip: 'bishop_dazed' }, flinch: { clip: 'bishop_flinch' }, broken: { clip: 'bishop_broken' }, abused: { clip: 'bishop_broken' }, dead: { clip: 'bishop_death' }
     },
-    attacks: { bless: { clip: 'bishop_cast', contact: 0.5 }, hex: { clip: 'bishop_hex', contact: 0.5 }, bolt: { clip: 'bishop_bolt', contact: 0.5 }, blink: { clip: 'bishop_blink', contact: 1 } } }
+    attacks: { bless: { clip: 'bishop_cast', rest: 0.5 }, hex: { clip: 'bishop_hex', rest: 0.5 }, bolt: { clip: 'bishop_bolt', rest: 0.45 }, blink: { clip: 'bishop_blink', contact: 1 } } }
 };

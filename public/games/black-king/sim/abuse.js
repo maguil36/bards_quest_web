@@ -61,6 +61,7 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   p.lastAbuse[p.weapon] = clip.clip;
 
   // Face to face.
+  if (p.attack && p.attack.charging) emit(world, 'chargeCancel', { weapon: p.attack.weapon });
   p.attack = null;
   p.blocking = false;
   const toEnemy = planeDir(sub(enemy.pos, p.pos), p.up);
@@ -75,7 +76,7 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
 
   p.abuse = {
     enemyId: enemy.id, clip: clip.clip, name: clip.name, time: 0, duration: clip.duration,
-    hits: clip.hits.map((t) => t * clip.duration)
+    hits: clip.hits.map((t) => t * clip.duration), boom: clip.boom === undefined ? -1 : clip.hits.length - clip.boom   // how many hits are left when the explosion comes
   };
   p.idleTime = 0;
   setState(p, 'abuse');
@@ -110,7 +111,7 @@ function finishAbuse(world, enemy) {
   motifHook(world, 'abuse', { enemy });
 }
 
-const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && p.attack.phase !== 'startup');
+const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && (p.attack.charging || p.attack.phase !== 'startup'));
 
 export function updateAbuse(world, input, dt) {
   const p = world.player;
@@ -139,8 +140,9 @@ export function updateAbuse(world, input, dt) {
   enemy.pos = add(p.pos, scale(fwd, FACE_DIST));
   enemy.vel = v();
   while (a.hits.length && a.hits[0] <= a.time) {
+    const boom = a.hits.length === a.boom;
     a.hits.shift();
-    emit(world, 'abuseHit', { enemyId: enemy.id, pos: v(enemy.pos.x, enemy.pos.y, enemy.pos.z) });
+    emit(world, 'abuseHit', { enemyId: enemy.id, pos: v(enemy.pos.x, enemy.pos.y, enemy.pos.z), boom });
   }
   if (a.time >= a.duration) finishAbuse(world, enemy);
 }

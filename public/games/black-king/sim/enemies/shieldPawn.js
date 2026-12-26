@@ -1,12 +1,14 @@
 // shieldPawn.js: a sword pawn behind a shield. The shield (e.shield, cut by combat.damageEnemy) blocks frontal hits.
 // It is lowered during its own windup, so it can be hit then. When it breaks: a 1 s stagger, then a braver pawn.
 import { ENEMIES } from '../../data/enemies.js';
+import { PAWN_MOVE_SETS } from '../../data/enemyAI.js';
 import { makePawnBrain, enter, halt, faceTarget, ATTACK_STATES } from './pawn.js';
 
-// States in which it faces her, every step.
-const FACE = new Set(['idle', 'circle', 'advance', 'windup', 'strike', 'recover']);
+// States in which it faces her, every step. Attacks turn by their own track rate (pawnMoves.js) instead.
+const FACE = new Set(['idle', 'circle', 'advance']);
 
 const kit = {
+  moves: PAWN_MOVE_SETS.shieldPawn,   // bash and slash
   init(world, e) {
     e.ai.stash = e.shield;
     e.ai.shieldUp = e.shield > 0;

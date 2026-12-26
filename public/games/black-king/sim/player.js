@@ -1,12 +1,13 @@
-// player.js: Alexis's movement, jumps, flight, fall damage and respawn. Gravity and collision are in gravity.js.
+// player.js: Alexis's movement, jumps, rise, wall attach, glide, flight, fall damage and respawn. Gravity and collision
+// are in gravity.js, the ninja run in ninja.js (spec section 2).
 import * as combat from './combat.js';
 import { TUNING } from '../data/tuning.js';
 import { v, dot, flat, norm } from './vec.js';
 import { statusFactor } from './statusEffects.js';
-import { integrate, pressGravity, reprojectFacing, setPerpendicular, setUpSpeed } from './gravity.js';
+import { integrate, touchingSurface, attachSurface, pushOffSurface, reprojectFacing, setPerpendicular, setUpSpeed } from './gravity.js';
+import { updateNinja, ninjaSpeed, ninjaAccel, ninjaTurnRate } from './ninja.js';
 
 const AXES = ['x', 'y', 'z'];
-const WALK_IN_BLOCK = 0.35;
 // How far outside the arena box an attached actor may drift before it counts as fallen off.
 const OFF_MARGIN = 2;
 const RESPAWN_DAMAGE = 10;
@@ -50,10 +51,16 @@ function damagePlayer(world, amount, from) {
   if (p.hp <= 0) { setState(p, 'dead'); emit(world, 'playerDied', {}); }
 }
 
+// A jump starts on the ground: the floor, or a wall or ceiling she stands on.
 function canJump(p) {
+  if (!p.grounded || p.flying) return false;
   if (p.state === 'free' || p.state === 'block') return true;
   return p.state === 'attack' && !!p.attack && p.attack.phase === 'recovery';
 }
+
+// She can attach to a wall or ceiling, or rise, in these states.
+const canAttach = (p) => p.state === 'free' || p.state === 'block' || p.state === 'attack';
+const canRise = (p) => p.state === 'free' || p.state === 'block' || (p.state === 'attack' && !!p.attack && p.attack.phase === 'recovery');
 
 function doJump(world) {
   const p = world.player;
@@ -62,11 +69,22 @@ function doJump(world) {
     if (p.state === 'attack') setState(p, 'free');
     p.attack = null;
   }
-  const air = !p.grounded;
   setUpSpeed(p, TUNING.player.jumpSpeed);
   p.grounded = false;
   p.buffer = null;
-  emit(world, 'jump', { air });
+  emit(world, 'jump', { air: false });
+}
+
+// Rise and glide end with the air: a landing, a respawn or a death. A held wall jump is not reset by a landing.
+function resetAir(world, p) {
+  setRise(world, p, false);
+  p.gliding = false;
+}
+
+function setRise(world, p, on) {
+  if (!!p.rising === on) return;
+  p.rising = on;
+  emit(world, 'rise', { on });
 }
 
 // The respawn after an edge fall or a pit: back to the last safe ground, upright, 10 damage.
@@ -77,6 +95,9 @@ function fallOff(world) {
   p.vel = v();
   p.grounded = true;
   p.attack = null;
+  p.attachLock = false;
+  p.holdJump = null;
+  resetAir(world, p);
   if (p.state === 'attack' || p.state === 'dodge' || p.state === 'hurt') setState(p, 'free');
   reprojectFacing(p);
   damagePlayer(world, RESPAWN_DAMAGE, null);
@@ -100,17 +121,17 @@ function steer(world, p, dir, mag, dt) {
   const T = TUNING.player;
   let mult;
   if (p.state === 'free') mult = 1;
-  else if (p.state === 'block') mult = WALK_IN_BLOCK;
+  else if (p.state === 'block') mult = T.blockWalk;
   else if (p.state === 'attack' || p.state === 'abuse') mult = 0;   // friction
   else return;                                                      // hurt and dodge keep their own velocity
-  const run = T.runSpeed * mult * mag * statusFactor(p, 'speed');
+  const run = T.runSpeed * mult * mag * statusFactor(p, 'speed') * ninjaSpeed(p);
   const target = v(dir.x * run, dir.y * run, dir.z * run);
-  approach(p.vel, target, p.grounded ? T.accel : T.airAccel, dt, p.up, false);
+  approach(p.vel, target, (p.grounded ? T.accel : T.airAccel) * ninjaAccel(p), dt, p.up, false);
 }
 
-// Turns the facing toward the movement at turnRate, always in the plane of up.
-function turnFacing(p, dir, dt) {
-  const k = Math.min(1, TUNING.player.turnRate * dt);
+// Turns the facing toward the movement at `rate`, always in the plane of up.
+function turnFacing(p, dir, dt, rate) {
+  const k = Math.min(1, rate * dt);
   const t = norm(dir);
   const f = p.facing;
   // Exactly opposite directions cancel out in the blend below, so nudge the facing sideways first.
@@ -124,7 +145,7 @@ function turnFacing(p, dir, dt) {
   reprojectFacing(p);
 }
 
-// Flight is only for Discordant Crescendo (p.canFly, set by its module). Jump held rises, Gravity held descends,
+// Flight is only for Discordant Crescendo (p.canFly, set by its module). Jump held rises, Avenge held descends,
 // nothing held hovers. Movement follows the camera. Upright only: she cannot fly on a wall or ceiling.
 export function canStartFlight(p) {
   if (!p.canFly || p.flying || p.grounded || p.up.y < 0.99) return false;
@@ -147,7 +168,7 @@ export function endFlight(p, { safeFall = false } = {}) {
 
 function flyStep(p, input, dir, mag, dt) {
   const T = TUNING.player;
-  const vert = (input.held.jump ? 1 : 0) - (input.held.gravity ? 1 : 0);
+  const vert = (input.held.jump ? 1 : 0) - (input.held.avenge ? 1 : 0);
   const fly = T.flySpeed * statusFactor(p, 'speed');
   // An attack hovers: no sideways movement, but the buttons still lift and lower her. Abuse holds her still.
   const abusing = p.state === 'abuse';
@@ -157,17 +178,82 @@ function flyStep(p, input, dir, mag, dt) {
   approach(p.vel, target, T.airAccel, dt, p.up, true);
 }
 
+// Jumps, the rise, the wall and ceiling attach. Order: a buffered press, a held jump on a surface, the rise (in the
+// old up), then the attach (in the new one).
+function updateJump(world, input, dir, dt) {
+  const p = world.player;
+  const T = TUNING.player;
+  if (!input.held.jump) p.attachLock = false;
+  const surface = p.grounded && !p.flying && p.up.y < 0.99;   // a wall or the ceiling
+
+  // A buffered press. In the air it is dropped (no air jumps), except that it can start flight.
+  if (p.buffer && p.buffer.button === 'jump') {
+    if (p.flying) p.buffer = null;
+    else if (canStartFlight(p)) { p.buffer = null; startFlight(p); }
+    else if (!p.grounded) p.buffer = null;
+    else if (canJump(p)) {
+      p.buffer = null;
+      // On a surface a tap jumps off on release; holding it past wallPushTime pushes off instead.
+      if (surface) p.holdJump = { t: 0 };
+      else doJump(world);
+    }
+  }
+  if (p.holdJump) {
+    if (!surface || !canJump(p)) p.holdJump = null;
+    else if (input.held.jump) {
+      p.holdJump.t += dt;
+      if (p.holdJump.t >= T.wallPushTime) {
+        p.holdJump = null;
+        p.attachLock = true;
+        pushOffSurface(world);
+      }
+    } else {
+      p.holdJump = null;
+      doJump(world);
+    }
+  }
+
+  // The rise: jump held in the air for riseDelay lifts her toward riseSpeed. Releasing ends it.
+  const air = !p.grounded && !p.flying;
+  p.jumpHold = air && input.held.jump ? (p.jumpHold || 0) + dt : 0;
+  // Upright only: on a wall or ceiling, holding jump pushes off instead (see holdJump).
+  const rising = !!(air && input.held.jump && p.jumpHold >= T.riseDelay && canRise(p) && p.up.y > 0.99);
+  setRise(world, p, rising);
+  if (rising) {
+    const cur = dot(p.vel, p.up);
+    const step = T.riseAccel * dt;
+    setUpSpeed(p, cur + Math.max(-step, Math.min(step, T.riseSpeed - cur)));
+  }
+
+  // Attach: holding jump in the air, a wall or the ceiling in touch becomes her down.
+  if (air && input.held.jump && !p.attachLock && canAttach(p)) {
+    const hit = touchingSurface(p, dir, !!p.rising);
+    if (hit) attachSurface(world, hit);
+  }
+}
+
+// Shift in the air glides: the fall eases to glideSpeed, the landing is soft and the guard is up (set by avenge.js).
+function updateGlide(world, input) {
+  const p = world.player;
+  const air = !p.grounded && !p.flying && p.state !== 'dodge' && p.state !== 'dead' && p.state !== 'abuse';
+  const gliding = air && !!input.held.avenge;
+  if ((gliding && !p.gliding) || (air && input.pressed.avenge)) {
+    p.softLand = TUNING.player.softLandWindow;
+    emit(world, 'fallCancel', {});
+  }
+  p.gliding = gliding;
+}
+
 export function updatePlayer(world, input, dt) {
   const p = world.player;
   updateTimers(p, dt);
   if (p.state === 'dead') {
     // A dead body that was in the air falls to the floor (no damage, since she is dead).
+    resetAir(world, p);
     if (!p.grounded && !p.flying) integrate(world, p, dt);
     return;
   }
   if (p.state === 'hurt' && p.stateTime >= TUNING.player.hurtTime) setState(p, 'free');
-
-  if (input.pressed.gravity && !p.flying) pressGravity(world);
 
   const { forward, right } = moveBasis(p, input.look);
   let mx = input.move.x, my = input.move.y;
@@ -176,17 +262,17 @@ export function updatePlayer(world, input, dt) {
   const mag = Math.min(1, m);
   const dir = v(right.x * mx + forward.x * my, right.y * mx + forward.y * my, right.z * mx + forward.z * my);
 
-  // A jump press in the air starts flight during Discordant Crescendo; otherwise a jump press jumps.
-  if (p.buffer && p.buffer.button === 'jump') {
-    if (p.flying) p.buffer = null;
-    else if (canStartFlight(p)) startFlight(p);
-    else if (canJump(p)) doJump(world);
-  }
+  updateJump(world, input, dir, dt);
+  updateNinja(world, input, mag > 0.1);
+  updateGlide(world, input);
 
   if (p.flying) flyStep(p, input, dir, mag, dt);
   else steer(world, p, dir, mag, dt);
+  // A glide eases the fall to glideSpeed at once. Rising and jumping are not touched.
+  if (p.gliding && dot(p.vel, p.up) < -TUNING.player.glideSpeed) setUpSpeed(p, -TUNING.player.glideSpeed);
 
-  if ((p.state === 'free' || p.state === 'block') && mag > 0.1) turnFacing(p, dir, dt);
+  // Free walking turns her to the move. In the guard she keeps facing the threat (avenge.js) and strafes.
+  if (p.state === 'free' && mag > 0.1) turnFacing(p, dir, dt, ninjaTurnRate(p));
   reprojectFacing(p);
 
   if (outOfArena(p)) { fallOff(world); return; }
@@ -195,14 +281,14 @@ export function updatePlayer(world, input, dt) {
   // Touching the floor ends flight.
   if (p.flying && p.grounded) endFlight(p);
   if (landSpeed > 0) {
-    const soft = p.softLand > 0 || !!p.safeFall;
+    const soft = p.softLand > 0 || !!p.safeFall || !!p.gliding;
     emit(world, 'land', { speed: landSpeed, soft });
     const over = landSpeed - TUNING.player.fallDamageSpeed;
     if (!soft && over > 0) damagePlayer(world, over * TUNING.player.fallDamagePerSpeed, null);
     p.softLand = 0;
   }
   // The next landing of any kind ends the no-damage fall.
-  if (p.grounded) p.safeFall = false;
+  if (p.grounded) { p.safeFall = false; resetAir(world, p); }
 
   if (p.grounded && p.up.y > 0.99 && Math.abs(p.pos.x) <= TUNING.arena.half - 1.5 && Math.abs(p.pos.z) <= TUNING.arena.half - 1.5) {
     for (const k of AXES) p.safePos[k] = p.pos[k];

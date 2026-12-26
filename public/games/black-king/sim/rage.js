@@ -3,6 +3,7 @@ import { TUNING } from '../data/tuning.js';
 import { dist } from './vec.js';
 
 const HEAL_TICK = 10;
+const TAUNT_TIME = 0.6;   // s of taunt after antagonize, while standing free on the ground
 
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
@@ -35,6 +36,9 @@ export function antagonize(world, e) {
   if (!e || e.state === 'dead' || e.state === 'abused' || e.antagonized) return false;
   e.antagonized = true;
   emit(world, 'antagonized', { enemyId: e.id });
+  // Standing free on the ground, she plays her taunt for a moment (any press or movement cancels it).
+  const p = world.player;
+  if (p.state === 'free' && p.grounded) p.taunt = TAUNT_TIME;
   return true;
 }
 
@@ -64,6 +68,13 @@ function antagonizeTarget(world) {
 export function updateRage(world, input, dt) {
   const p = world.player;
   const rage = TUNING.rage;
+
+  // Taunt countdown: any press or movement cancels it.
+  if (p.taunt > 0) {
+    const moving = Math.hypot(input.move.x, input.move.y) > 0.05;
+    const pressed = Object.values(input.pressed).some(Boolean);
+    p.taunt = moving || pressed ? 0 : Math.max(0, p.taunt - dt);
+  }
 
   // Idle drain: after a quiet spell the bar slowly empties.
   p.idleTime += dt;

@@ -23,11 +23,11 @@ test('every clip the weapon data references exists', () => {
   }
 });
 
-test('the 13 whip and 13 axe moves each have a clip, and there are 3 abuses per weapon', () => {
-  eq(GROUPS.whip.length, 13, 'whip clips');
-  eq(GROUPS.axe.length, 13, 'axe clips');
-  eq(GROUPS.abuse.filter((n) => n.startsWith('abuse_whip_')).length, 3, 'whip abuses');
-  eq(GROUPS.abuse.filter((n) => n.startsWith('abuse_axe_')).length, 3, 'axe abuses');
+test('every weapon has its own carry clips and three abuses', () => {
+  for (const w of Object.keys(WEAPONS)) {
+    for (const n of ['idle', 'walk', 'run', 'ninja', 'guard', 'block', 'deflect', 'runDeflect', 'jump', 'rise', 'fall', 'hover', 'land', 'hurt', 'taunt_1', 'taunt_2', 'taunt_3']) ok(CLIPS[`${w}_${n}`], `${w}_${n} missing`);
+    eq(GROUPS.abuse.filter((n) => n.startsWith(`abuse_${w}_`)).length, 3, `${w} abuses`);
+  }
 });
 
 test('all bone names in clips are valid', () => {

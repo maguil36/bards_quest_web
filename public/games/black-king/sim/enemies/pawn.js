@@ -1,13 +1,14 @@
 // pawn.js: the shared pawn brain. Pawn-core types (pawn, shieldPawn, rangedPawn) take their numbers from
 // ENEMIES[e.type] and share the morale, panic, scatter and attack states here. A type may add a kit
-// (see makePawnBrain) to override one state, add a hook, or change how it strikes.
-// Morale and tokens: squad.js. Shared enemy rules (physics, stun, death): enemies/index.js.
+// (see makePawnBrain) to override one state, add a hook, change how it strikes, or give it a move set (`moves`).
+// Morale and tokens: squad.js. Melee moves: pawnMoves.js. Slots, flanks, backoff: slots.js.
+// Shared enemy rules (physics, stun, death): enemies/index.js.
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
-import { statusFactor } from '../statusEffects.js';
-import { PAWN_AI } from '../../data/enemyAI.js';
+import { PAWN_AI, PAWN_MOVE_SETS } from '../../data/enemyAI.js';
 import { livingAllies } from '../squad.js';
-import { callHurt } from '../projectiles.js';
+import { beginWindup, moveWindup, moveStrike, recoverTime, approach } from './pawnMoves.js';
+import { slotPoint, backoffStep } from './slots.js';
 
 // Types that run on this brain. squad rally only joins these.
 export const PAWN_CORE_TYPES = new Set(['pawn', 'shieldPawn', 'rangedPawn']);
@@ -17,13 +18,15 @@ const PANIC_FROM = new Set(['idle', 'circle', 'advance', 'windup', 'recover']);
 const MORALE_STATES = new Set(['scared', 'flee', 'regroup', 'rally']);
 // States in which the attack owns the body (a shield is down here, for example).
 export const ATTACK_STATES = new Set(['windup', 'strike', 'recover']);
+// States in which a pawn holds its slot.
+const SLOT_STATES = new Set(['advance', 'windup', 'strike', 'recover']);
 
 const KITS = {};
 const NO_KIT = {};
 
 // A kit may set: init(world, e); pre(world, e, dt) -> true to end the step; post(world, e, dt) after the state;
-// states{ name: fn(world, e, dt, allies) };
-// enter(world, e, state); strikeEnter(world, e) (replaces the melee hit); noScatter (never scatter from her).
+// states{ name: fn(world, e, dt, allies) }; enter(world, e, state); strikeEnter(world, e) (replaces the melee hit);
+// noScatter (never scatter from her); moves (the move set, PAWN_MOVE_SETS); strikeTime(e) for kits without moves.
 export function makePawnBrain(type, kit = NO_KIT) {
   KITS[type] = kit;
   return {
@@ -32,7 +35,7 @@ export function makePawnBrain(type, kit = NO_KIT) {
   };
 }
 
-export const pawnBrain = makePawnBrain('pawn');
+export const pawnBrain = makePawnBrain('pawn', { moves: PAWN_MOVE_SETS.pawn });
 
 function initPawn(world, e) {
   const D = ENEMIES[e.type], r = world.rng, ai = e.ai;
@@ -42,6 +45,8 @@ function initPawn(world, e) {
   ai.angle = r.range(0, Math.PI * 2);
   ai.loneTime = 0; ai.fleeTime = 0; ai.landTimer = 0; ai.airborne = false;
   ai.scatterTo = null; ai.scatterWait = 0; ai.desperate = false; ai.abuseNoted = false; ai.brave = false;
+  ai.slot = null; ai.flank = false; ai.backoff = 0; ai.rush = false;
+  ai.move = null; ai.step = 0; ai.hitDone = false; ai.moveHist = [];
   e.cooldown = r.range(D.cooldown[0], D.cooldown[1]);
 }
 
@@ -62,6 +67,7 @@ function pawnUpdate(world, e, dt, kit) {
     enter(world, e, 'regroup');
     return;
   }
+  if ((e.state === 'circle' || e.state === 'advance' || e.state === 'idle') && backoffStep(world, e, dt)) return;
   if (kit.pre && kit.pre(world, e, dt) === true) return;
   dispatch(world, e, dt, kit, allies);
   if (kit.post) kit.post(world, e, dt);
@@ -75,18 +81,20 @@ function dispatch(world, e, dt, kit, allies) {
   switch (e.state) {
     case 'idle': enter(world, e, 'circle'); break;
     case 'circle': circle(world, e, dt); break;
-    case 'advance': advance(world, e, dt); break;
+    case 'advance': advance(world, e, dt, kit); break;
     case 'windup':
+      if (kit.moves) { moveWindup(world, e, dt); break; }
       faceTarget(world, e); halt(e, dt);
       if (e.stateTime >= D.windup) enter(world, e, 'strike');
       break;
     case 'strike':
+      if (kit.moves) { moveStrike(world, e, dt); break; }
       halt(e, dt);
       if (e.stateTime >= strikeTime(kit, e)) enter(world, e, 'recover');
       break;
     case 'recover':
       halt(e, dt);
-      if (e.stateTime >= D.recover) finishAttack(world, e);
+      if (e.stateTime >= (kit.moves ? recoverTime(e) : D.recover)) finishAttack(world, e);
       break;
     case 'scared':
       halt(e, dt);
@@ -116,13 +124,18 @@ function strikeTime(kit, e) {
 export function enter(world, e, state) {
   e.state = state;
   const kit = KITS[e.type] || NO_KIT;
+  if (!SLOT_STATES.has(state)) { e.ai.slot = null; e.ai.flank = false; }
   if (state === 'windup') {
-    faceTarget(world, e);
-    world.events.push({ type: 'windup', time: world.time, enemyId: e.id, duration: ENEMIES[e.type].windup });
+    if (kit.moves) {
+      const m = beginWindup(world, e, kit.moves);
+      world.events.push({ type: 'windup', time: world.time, enemyId: e.id, duration: m.windup, attack: e.ai.move });
+    } else {
+      faceTarget(world, e);
+      world.events.push({ type: 'windup', time: world.time, enemyId: e.id, duration: ENEMIES[e.type].windup, attack: 'burst' });
+    }
   } else if (state === 'strike') {
-    world.events.push({ type: 'enemySwing', time: world.time, enemyId: e.id });
+    world.events.push({ type: 'enemySwing', time: world.time, enemyId: e.id, attack: e.ai.move || 'burst' });
     if (kit.strikeEnter) kit.strikeEnter(world, e);
-    else strikeHit(world, e);
   } else if (state === 'scared') {
     world.events.push({ type: 'scared', time: world.time, enemyId: e.id });
     if (e.grounded) e.vel.y = PAWN_AI.hopSpeed;
@@ -158,15 +171,20 @@ function circle(world, e, dt) {
   e.cooldown -= dt;
   e.wantsToken = e.cooldown <= 0;
   ai.angle += ai.orbit * PAWN_AI.orbitSpeed * dt;
-  steer(e, p.x + Math.cos(ai.angle) * ai.circleR, p.z + Math.sin(ai.angle) * ai.circleR, speedOf(e) * PAWN_AI.circleSpeedFactor, dt);
+  const far = planar(e.pos, p) > PAWN_AI.runDistance;
+  const f = far ? PAWN_AI.runFactor : PAWN_AI.circleSpeedFactor;
+  steer(e, p.x + Math.cos(ai.angle) * ai.circleR, p.z + Math.sin(ai.angle) * ai.circleR, speedOf(e) * f, dt);
 }
 
-function advance(world, e, dt) {
+// Walks to its slot around her (slots.js). Starts the attack once it is within reach.
+function advance(world, e, dt, kit) {
   if (!e.hasToken) { enter(world, e, 'circle'); return; }
   e.wantsToken = false;
   const p = world.player.pos;
   if (planar(e.pos, p) <= reachOf(world, e)) { enter(world, e, 'windup'); return; }
-  steer(e, p.x, p.z, advanceSpeed(e), dt);
+  if (!kit.moves) { steer(e, p.x, p.z, advanceSpeed(e), dt); return; }
+  const s = slotPoint(world, e);
+  steer(e, s.x, s.z, advanceSpeed(e), dt);
 }
 
 function flee(world, e, dt, allies) {
@@ -250,39 +268,14 @@ function chooseScatter(world, e) {
   e.ai.scatterTo = { x: clampTo(p.x + Math.cos(a) * d, lim), y: 0, z: clampTo(p.z + Math.sin(a) * d, lim) };
 }
 
-// The swing: a hit test at the moment of entering strike. One call to hurtPlayer per swing.
-function strikeHit(world, e) {
-  const D = ENEMIES[e.type];
-  const p = world.player;
-  const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z;
-  const d = Math.hypot(dx, dz);
-  if (d > reachOf(world, e)) return;
-  if (Math.abs(p.pos.y - e.pos.y) > PAWN_AI.strikeHeight) return;
-  if (d > 1e-6) {
-    const facingDot = (e.facing.x * dx + e.facing.z * dz) / d;
-    if (facingDot < Math.cos((PAWN_AI.arc / 2) * Math.PI / 180)) return;
-  }
-  const amount = D.damage * (e.antagonized ? TUNING.antagonize.damage : 1) * statusFactor(e, 'damage');
-  callHurt(world, { amount, from: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, sourceId: e.id });
-}
-
 // Moves toward (tx, tz) on the floor plane, accelerating with a limit. Turns the facing to the way it moves.
 export function steer(e, tx, tz, speed, dt) {
-  const dx = tx - e.pos.x, dz = tz - e.pos.z;
-  const d = Math.hypot(dx, dz);
-  let wx = 0, wz = 0;
-  if (d > 0.01 && speed > 0) {
-    const s = speed * Math.min(1, d);
-    wx = (dx / d) * s; wz = (dz / d) * s;
-  }
-  const max = PAWN_AI.accel * dt;
-  e.vel.x += clampTo(wx - e.vel.x, max);
-  e.vel.z += clampTo(wz - e.vel.z, max);
+  approach(e, tx, tz, speed, dt);
   const sp = Math.hypot(e.vel.x, e.vel.z);
   if (sp > 0.2) { e.facing.x = e.vel.x / sp; e.facing.z = e.vel.z / sp; }
 }
 
-export function halt(e, dt) { steer(e, e.pos.x, e.pos.z, 0, dt); }
+export function halt(e, dt) { approach(e, e.pos.x, e.pos.z, 0, dt); }
 
 export function faceTarget(world, e) {
   const p = world.player.pos;

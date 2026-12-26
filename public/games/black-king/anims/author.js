@@ -76,6 +76,9 @@ export function mirror(spec) {
   return out;
 }
 
+// The parent's rotation, plus the shortest turn that points the bone along `to`.
+const swing = (parent, rest, to) => qMul(qFromTo(qVec(parent, rest), to), parent);
+
 // Solve a spec into the contract's pose: { hips: offset metres, pose: { bone: [rx, ry, rz] } } for POSED_BONES.
 export function solve(spec) {
   const s = over(READY, spec);
@@ -101,8 +104,9 @@ export function solve(spec) {
     const knee = ik(hipJ, ankle, 0.45, 0.43, s.poles[`shin.${side}`] || add(hipJ, [0, -0.1, 1]));
     const thighDir = nrm(sub(knee, hipJ));
     const shinDir = nrm(sub(ankle, knee));
-    Q[`thigh.${side}`] = qFromTo(REST_DIR[`thigh.${side}`], thighDir);
-    Q[`shin.${side}`] = qFromTo(REST_DIR[`shin.${side}`], shinDir);
+    // Each limb bone swings from where its parent leaves it, so it never spins round its own axis (seen on skinned models).
+    Q[`thigh.${side}`] = swing(Q.hips, REST_DIR[`thigh.${side}`], thighDir);
+    Q[`shin.${side}`] = swing(Q[`thigh.${side}`], REST_DIR[`shin.${side}`], shinDir);
     const fd = s.dirs[`foot.${side}`];
     Q[`foot.${side}`] = fd ? qMul(qTwist(fd, fd[3] || 0), qFromTo(REST_DIR[`foot.${side}`], fd)) : qFromTo(REST_DIR[`foot.${side}`], [0, 0, 1]);
     // Arms.
@@ -111,8 +115,8 @@ export function solve(spec) {
     const elbow = ik(shJ, wrist, 0.28, 0.25, s.poles[`foreArm.${side}`] || add(shJ, [side === 'L' ? 0.2 : -0.2, -0.6, -1]));
     const upDir = nrm(sub(elbow, shJ));
     const foreDir = nrm(sub(wrist, elbow));
-    Q[`upperArm.${side}`] = qFromTo(REST_DIR[`upperArm.${side}`], upDir);
-    Q[`foreArm.${side}`] = qFromTo(REST_DIR[`foreArm.${side}`], foreDir);
+    Q[`upperArm.${side}`] = swing(Q.chest, REST_DIR[`upperArm.${side}`], upDir);
+    Q[`foreArm.${side}`] = swing(Q[`upperArm.${side}`], REST_DIR[`foreArm.${side}`], foreDir);
     const hd = s.dirs[`hand.${side}`];
     Q[`hand.${side}`] = hd ? qMul(qTwist(hd, hd[3] || 0), qFromTo(REST_DIR[`hand.${side}`], hd)) : qFromTo(REST_DIR[`hand.${side}`], foreDir);
   }

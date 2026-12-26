@@ -1,0 +1,110 @@
+// poser.js: decides which clips Alexis plays each frame. The base clip moves the whole body. An overlay moves only the
+// upper body, so she can walk while aiming or guarding and swat shots without breaking her stride. Attack clips come
+// from events (render/actors.js setOverride) and win over everything here.
+import { CLIP_NAMES } from '../data/visuals.js';
+
+const STILL = 0.7;       // m/s: slower than this she stands
+const LEG_TURN = 1.35;   // rad: the legs turn at most this far from the chest; past it she walks backwards
+
+export function createPoser(clips) {
+  const own = (w, name) => (clips[`${w}_${name}`] ? `${w}_${name}` : null);
+  const pick = (w, name, old) => own(w, name) || (clips[name] ? name : CLIP_NAMES[old || name] || CLIP_NAMES.idle);
+
+  // Speed over the ground and how far its direction is off her facing (radians, to her left).
+  function motion(ent, out) {
+    const { vel, up, facing } = ent;
+    const d = vel.x * up.x + vel.y * up.y + vel.z * up.z;
+    const x = vel.x - up.x * d, y = vel.y - up.y * d, z = vel.z - up.z * d;
+    out.up = d;
+    out.speed = Math.hypot(x, y, z);
+    // left = up x facing
+    const lx = up.y * facing.z - up.z * facing.y, ly = up.z * facing.x - up.x * facing.z, lz = up.x * facing.y - up.y * facing.x;
+    out.angle = out.speed > 0.2 ? Math.atan2(x * lx + y * ly + z * lz, x * facing.x + y * facing.y + z * facing.z) : 0;
+    return out;
+  }
+
+  // The charge clip of the move she is holding.
+  const chargeClip = (ent) => own(ent.weapon, `${ent.attack.key}_charge`) || own(ent.weapon, 'charge');
+
+  // { base, over, gait }: clip names. gait: the base clip's legs follow the ground.
+  function choose(ent, m) {
+    const w = ent.weapon, moving = ent.grounded && m.speed > STILL;
+    const charging = ent.state === 'attack' && ent.attack && ent.attack.charging;
+    if (charging) {
+      const c = chargeClip(ent);
+      if (c) return moving ? { base: pick(w, 'walk', 'run'), over: c, gait: true } : { base: c, over: null };
+    }
+    switch (ent.state) {
+      case 'dead': return { base: CLIP_NAMES.dead };
+      case 'hurt': return { base: pick(w, 'hurt') };
+      case 'dodge': return { base: CLIP_NAMES.dodge };
+      case 'attack': return { base: ent.attack ? pick(w, 'idle') : 'annihilate_stance' };   // blade mode holds the attack state with no attack
+      case 'abuse': return { base: pick(w, 'idle') };
+      default: break;
+    }
+    if (ent.flying) return { base: m.speed > 6 ? 'fly_fast' : m.speed > 0.6 ? 'fly_move' : 'fly_idle' };
+    const guard = ent.state === 'block';
+    if (!ent.grounded) {
+      if (guard || ent.gliding) return { base: pick(w, 'hover', 'fall'), over: own(w, 'guard') };
+      if (ent.ninja) return { base: pick(w, 'ninja', 'run') };
+      return { base: ent.rising ? pick(w, 'rise', 'jump') : m.up > 0 ? pick(w, 'jump') : pick(w, 'fall') };
+    }
+    if (guard) return moving ? { base: pick(w, 'walk', 'run'), over: own(w, 'guard'), gait: true } : { base: pick(w, 'guard', 'block') };
+    if (!moving) return { base: pick(w, 'idle') };
+    return { base: pick(w, ent.ninja ? 'ninja' : 'run', 'run'), gait: true };
+  }
+
+  const M = { speed: 0, angle: 0, up: 0 };
+
+  // Called each frame while no override is playing. `vis` is the actor's visual.
+  function pose(vis, ent, dt) {
+    const A = vis.animator, m = motion(ent, M), c = choose(ent, m);
+    const charging = ent.state === 'attack' && ent.attack && ent.attack.charging;
+    if (vis.clip !== c.base) {
+      vis.clip = c.base;
+      const clip = clips[c.base];
+      // A drawn bow holds its last frame, and the draw takes as long as the charge does.
+      const held = charging && !c.over && !clip.loop;
+      if (clip) A.play(clip, { fade: 0.12, duration: held ? ent.attack.def.charge.full : undefined });
+      if (held || (charging && !c.over)) A.seek(vis.chargeAt || 0, true);
+    }
+    const over = c.over ? clips[c.over] : null;
+    if (over && A.overClip !== over && !vis.overUntil) {
+      A.playOver(over, { fade: 0.1, hold: !over.loop, duration: charging && !over.loop ? ent.attack.def.charge.full : undefined });
+      if (charging) A.seekOver(vis.chargeAt || 0);
+    } else if (!over && A.overClip && !vis.overUntil) A.stopOver(0.1);
+
+    // The wind-up spin speeds up as the charge fills.
+    const rate = charging ? 1 + 1.2 * (ent.attack.charge || 0) : 1;
+    vis.chargeAt = charging ? (vis.chargeAt || 0) + dt * rate : 0;
+    if (over) A.setOverSpeed(rate);
+
+    let yaw = 0, speed = charging && !c.over ? rate : 1;
+    const base = clips[c.base];
+    if (c.gait && base) {
+      let a = m.angle, back = 1;
+      if (Math.abs(a) > LEG_TURN + 0.3) { a -= Math.sign(a) * Math.PI; back = -1; }
+      yaw = Math.max(-LEG_TURN, Math.min(LEG_TURN, a));
+      if (base.speed) speed = back * Math.max(0.55, Math.min(1.7, m.speed / base.speed));
+    }
+    A.speed = speed;
+    A.legYaw += (yaw - A.legYaw) * Math.min(1, dt * 14);
+    if (Math.abs(A.legYaw) < 0.002) A.legYaw = 0;
+  }
+
+  // A reaction on top of what she is doing: the upper body only while she moves, else the whole body.
+  // Returns the clip's name when the caller must play it as an override.
+  function react(vis, ent, name, seconds, worldTime) {
+    const clip = clips[name];
+    if (!clip || !vis.animator) return null;
+    const m = motion(ent, M);
+    if ((ent.grounded && m.speed > STILL) || ent.ninja || !ent.grounded) {
+      vis.animator.playOver(clip, { duration: seconds, fade: 0.05 });
+      vis.overUntil = worldTime + seconds;
+      return null;
+    }
+    return name;
+  }
+
+  return { pose, react, pick, own };
+}

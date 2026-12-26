@@ -1,5 +1,5 @@
 // gamepad.js: controller mapping. The reader is pure (a pad snapshot in, actions out) so Node can test it.
-// Standard mapping: buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 9 Start, 11 right stick click,
+// Standard mapping: buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 Back, 9 Start, 11 right stick click,
 // 12-15 D-pad up/down/left/right. Axes 0-1 left stick, 2-3 right stick.
 
 export const PAD_DEADZONE = 0.18;
@@ -12,7 +12,7 @@ const DPAD_LEFT = 14;
 // Buttons that send a motif while D-pad left is held (A, B, X, Y, RB = motif1..5).
 const MOTIF_BUTTONS = { 0: 'motif1', 1: 'motif2', 2: 'motif3', 3: 'motif4', 5: 'motif5' };
 const BUTTONS = {
-  0: ['jump'], 1: ['abuse', 'heal'], 2: ['light'], 3: ['heavy'], 4: ['gravity'], 5: ['avenge'],
+  0: ['jump'], 1: ['abuse', 'heal'], 2: ['light'], 3: ['heavy'], 5: ['avenge'], 7: ['ninja'], 8: ['deck'],
   9: ['pause'], 11: ['lock'], 12: ['antagonize'], 13: ['invincible'], 14: ['anthem'], 15: ['extend']
 };
 
@@ -69,7 +69,7 @@ export function readPad(pad, mem, now) {
   // Other buttons: a press sends its buttons and a release lets go of exactly those.
   const anthemHeld = down[DPAD_LEFT];
   for (let i = 0; i < 16; i++) {
-    if (i === LT || i === 7 || i === 8 || i === 10) continue; // LT is handled above; RT, Back, LS are unbound
+    if (i === LT || i === 10) continue; // LT is handled above; the left stick click is unbound
     const was = mem.heldBy[i];
     if (down[i] && !was) {
       const names = padButtons(i, anthemHeld && i !== DPAD_LEFT);

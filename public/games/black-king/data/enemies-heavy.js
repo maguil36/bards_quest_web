@@ -2,7 +2,7 @@
 // Read at use time, so the debug panel can edit these objects live. data/enemies.js merges HEAVY_ENEMIES in.
 export const HEAVY_ENEMIES = {
   rook: { hp: 400, radius: 0.9, height: 2.8, speed: 2, large: true, parry: 'counter', damage: 30 },
-  bishop: { hp: 120, radius: 0.4, height: 2.0, speed: 6, parry: 'reflect', damage: 12 },
+  bishop: { hp: 120, radius: 0.6, height: 2.5, speed: 6, parry: 'reflect', damage: 12 },
 };
 
 // Rook: large and slow. No morale, never panics. Heavy hits build stagger; a parry staggers it outright.
@@ -22,7 +22,13 @@ export const ROOK_AI = {
     windup: 1.0, strike: 0.15, recover: 0.8, damage: 30, reach: 2.4, arc: 120,
     shock: { radius: 2.5, damage: 10, time: 0.25, height: 0.9 }   // ground ring; she is safe above `height`
   },
+  // Stomp: the slam with a longer telegraph. Its shock ring is the same.
+  stomp: { windup: 0.7, strike: 0.15, recover: 0.8, damage: 30, reach: 2.4, arc: 120,
+    shock: { radius: 2.5, damage: 10, time: 0.25, height: 0.9 } },
   sweep: { windup: 0.8, strike: 0.2, recover: 0.7, damage: 22, reach: 2.6, arc: 140 },
+  // Backhand: the sweep, aimed at what is behind it.
+  backhand: { windup: 0.6, strike: 0.2, recover: 0.7, damage: 22, reach: 2.6, arc: 140 },
+  behindCos: -0.3,         // she is behind the rook below this cos of her bearing from its facing
   charge: { windup: 0.9, speed: 9, time: 0.5, damage: 24, reach: 0.8, recover: 1.0 },
   chainWindup: 0.6,        // enraged: the slam that follows a sweep winds up this fast
   kneel: 2,                // s kneeling at full stagger
@@ -38,10 +44,17 @@ export const BISHOP_AI = {
   stationMin: 18,          // m from her, behind its allies
   stationMax: 24,
   behind: 3,               // m beyond the farthest ally
-  hoverY: 1.8,             // m, height of the feet above the floor
   bobAmp: 0.12,            // m
   bobSpeed: 1.6,           // rad/s
   hoverGain: 6,            // per second: how fast it corrects its height
+  flyCd: [5, 8],           // s on the ground between flights
+  flyFor: [3, 4],          // s circling over her
+  flyHeight: [5, 7],       // m, height of the feet over the floor
+  flyRadius: [4, 6],       // m from her while circling
+  flySpeed: 7,             // m/s while circling
+  flyTurn: 0.6,            // rad/s the circle turns
+  takeoffTime: 0.5,        // s to climb
+  landTime: 0.5,           // s to come down
   moveAccel: 8,            // m/s²
   moveSpeed: 6,            // m/s back to its station
   bearingRate: 0.5,        // rad/s the station bearing turns

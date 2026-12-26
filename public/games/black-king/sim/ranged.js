@@ -1,24 +1,22 @@
-// ranged.js: the bow and the RPG. Quick shots, aim mode (hold heavy), charged aimed shots, shot spawning and recoil.
-// combat.js calls into this file; shots themselves are projectiles (sim/projectiles.js).
+// ranged.js: the bow and the RPG. Quick shots, aimed shots (a charge with `aim`), aim steering and shot spawning.
+// Charging itself is in combat.js; shots themselves are projectiles (sim/projectiles.js).
 import { v, add, sub, scale, dot, len, norm, flat, cross, copy } from './vec.js';
 import { TUNING } from '../data/tuning.js';
 import { WEAPONS } from '../data/weapons.js';
 import { AIM, AIM_CAM } from '../data/ranged.js';
 import { CAMERA } from '../data/visuals.js';
-import { setState, moveBasis } from './player.js';
+import { moveBasis } from './player.js';
 import { spawnProjectile } from './projectiles.js';
-import { reprojectFacing } from './gravity.js';
-import { findEnemy, startMove, playerDamageFactor } from './combat.js';
+import { findEnemy, playerDamageFactor } from './combat.js';
 
 const Y = v(0, 1, 0);
 const COS_CONE = Math.cos((AIM.cone * Math.PI) / 180);
-// The move record of an aim. Not a real move: it only lets the attack object carry the usual fields.
-const AIM_DEF = { clip: null, startup: 0, active: 0, recovery: 0, damage: 0, reach: 0, arc: 0, knock: 0, lift: 0, lunge: 0, hitstop: 0, next: {} };
 
 export const isRanged = (weapon) => !!(WEAPONS[weapon] && WEAPONS[weapon].ranged);
 
 const alive = (e) => !!e && e.state !== 'dead' && e.hp > 0;
-const planeDir = (vec, up) => {
+const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
+export const planeDir = (vec, up) => {
   const f = flat(vec, up);
   const l = len(f);
   return l > 1e-6 ? scale(f, 1 / l) : null;
@@ -130,13 +128,13 @@ function shotDir(world, p, s, aim) {
   return aim;
 }
 
-// Spawns the shots of one move, with damage from Rage and the charge. Applies recoil from the first shot.
+// Spawns the shots of one move. Damage is Rage times the charge (a.chargeMult). Recoil comes from the first shot.
+// Arrows never pierce: the shot ends on the first enemy it hits.
 function fireShots(world, a, aim) {
   const p = world.player;
   const s = a.def.shot;
   const from = muzzle(p);
-  const charge = a.aimed && s.chargeable ? a.charge : 0;
-  const mult = playerDamageFactor(world) * (1 + (AIM.chargeDamage - 1) * charge);
+  const mult = playerDamageFactor(world) * a.chargeMult;
   let first = null;
   for (let i = 0; i < (s.count || 1); i++) {
     const d = spread(world, shotDir(world, p, s, aim), s.spread || 0);
@@ -144,8 +142,8 @@ function fireShots(world, a, aim) {
     spawnProjectile(world, {
       owner: 'player', weapon: a.weapon, pos: from, vel: scale(d, s.speed), radius: s.radius, damage: s.damage * mult,
       blast: s.blast ? { radius: s.blast.radius, damage: s.blast.damage * mult } : null,
-      life: s.life, type: s.type, gravity: s.gravity || 0, pierce: !!s.pierce,
-      headMult: s.headMult || 1, drift: s.drift || 0
+      life: s.life, type: s.type, gravity: s.gravity || 0,
+      headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock
     });
   }
   if (s.recoil && first) {
@@ -158,76 +156,23 @@ export function fireOnActive(world, a) {
   const s = a.def.shot;
   if (!s || a.shot) return;
   a.shot = true;
+  if (a.def.combo && !a.comboDone) { a.comboDone = true; emit(world, 'combo', { id: a.def.combo }); }
   const p = world.player;
   const aim = a.aimed && a.aimDir ? a.aimDir : quickDir(world, p, p.look || v(0, 0, -1));
   fireShots(world, a, aim);
 }
 
-// ---------- heavy: tap, hold, aim ----------
-
-// Heavy presses for bow and RPG. A tap is a normal H1. A hold past AIM.hold enters aim mode. Returns true when it
-// used the step (so the buffered heavy does not start a move on its own).
-export function updateHeavyHold(world, input, dt) {
-  const p = world.player;
-  const h = p.heavyHold;
-  if (!h) {
-    // Held counts too: a press during the last shot carries on into aim mode once she is free.
-    if (!(input.pressed.heavy || input.held.heavy) || !isRanged(p.weapon) || p.attack || p.state !== 'free' || !p.grounded || p.flying) return false;
-    if (input.move && input.move.y < -0.5) return false;   // back + heavy is the launcher
-    p.heavyHold = { t: 0 };
-    if (p.buffer && p.buffer.button === 'heavy') p.buffer = null;
-    return true;
-  }
-  if (p.state !== 'free' || !isRanged(p.weapon)) { p.heavyHold = null; return false; }
-  h.t += dt;
-  if (!input.held.heavy) {
-    p.heavyHold = null;
-    startMove(world, 'H1', p.weapon, { heavy: true });
-    return true;
-  }
-  if (h.t >= AIM.hold) {
-    p.heavyHold = null;
-    beginAim(world);
-  }
-  return true;
-}
-
-function beginAim(world) {
-  const p = world.player;
-  p.attack = {
-    weapon: p.weapon, key: 'AIM', def: AIM_DEF, heavy: true, air: false, time: 0, phase: 'recovery',
-    startup: 0, active: 0, recovery: 0, hitIds: [], hitTimes: {}, target: null, lungeLeft: 0,
-    queued: null, pendingSwap: null, aiming: true, charge: 0
-  };
-  setState(p, 'attack');
-}
-
-// Aim mode, each step: walk at AIM.walk speed, turn to the camera, charge. Releasing fires the aimed shot.
-// Returns true when aim mode used this step.
-export function updateAim(world, input, dt) {
-  const p = world.player;
-  const a = p.attack;
-  if (!a || !a.aiming) return false;
-  a.time += dt;
-  a.charge = Math.min(1, a.time / AIM.chargeTime);
-  if (!input.held.heavy) { releaseAim(world); return true; }
-  const look = p.look || v(0, 0, -1);
-  const f = planeDir(look, p.up);
-  if (f) { p.facing = f; reprojectFacing(p); }
-  steerAim(p, input, look, dt);
-  return true;
-}
-
-// Sets her plane velocity toward the walk speed. steer() in player.js removes one step of velocity each step (aim is
-// a friction state there), so the velocity is raised by that amount to end up on the target.
-function steerAim(p, input, look, dt) {
+// Aim steering while an aim charge is held: she walks at the weapon's charge walk speed, along the camera.
+// steer() in player.js removes one step of velocity each step (a charge is a friction state there), so the velocity
+// is raised by that amount to end up on the target.
+export function aimSteer(p, input, look, dt, walk) {
   const { forward, right } = moveBasis(p, look);
   let mx = input.move.x, my = input.move.y;
   const m = Math.hypot(mx, my);
   if (m > 1) { mx /= m; my /= m; }
   const mag = Math.min(1, m);
   const dir = v(right.x * mx + forward.x * my, right.y * mx + forward.y * my, right.z * mx + forward.z * my);
-  const want = scale(dir, TUNING.player.runSpeed * AIM.walk * mag);
+  const want = scale(dir, TUNING.player.runSpeed * walk * mag);
   const rate = p.grounded ? TUNING.player.accel : TUNING.player.airAccel;
   const step = rate * dt;
   const cur = flat(p.vel, p.up);
@@ -239,16 +184,4 @@ function steerAim(p, input, look, dt) {
   const lift = nl > 1e-6 ? scale(next, step / nl) : v();
   const upPart = scale(p.up, dot(p.vel, p.up));
   p.vel = add(add(next, lift), upPart);
-}
-
-// Releasing: the aim ends and the aimed H1 fires along the camera ray, with the charge.
-function releaseAim(world) {
-  const p = world.player;
-  const a = p.attack;
-  const look = p.look || v(0, 0, -1);
-  const aimDir = aimedDir(world, p, look);
-  const charge = Math.min(1, a.time / AIM.chargeTime);
-  p.attack = null;
-  setState(p, 'free');
-  startMove(world, 'H1', p.weapon, { heavy: true, aim: aimDir, aimed: true, aimDir, charge });
 }

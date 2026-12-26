@@ -1,12 +1,13 @@
-// avenge.js: block, parry and the Tempest Tonic dodge. judgeHit decides what happens to each hit that reaches her.
+// avenge.js: guard, parry and the Tempest Tonic dodge. judgeHit decides what happens to each hit that reaches her.
+// Spec section 2: the guard turns her to the threat, starts from attack recovery and dodge end, and blocks shots too.
 import { v, sub, add, scale, dot, len, norm, flat } from './vec.js';
 import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
 import { setState, moveBasis } from './player.js';
+import { reprojectFacing } from './gravity.js';
 import { startAbuse } from './abuse.js';
 import { motifHook } from './motifs/index.js';
 
-const REPRESS_WINDOW = 0.3;   // s after a release in which a new press gets no fresh parry window
 const DODGE_DEADZONE = 0.2;   // stick deflection below which the dodge goes straight back
 
 const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
@@ -19,26 +20,71 @@ function planeDir(vec, up) {
   return l > 1e-6 ? scale(f, 1 / l) : null;
 }
 
-// Is the point `from` inside the block arc in front of her?
-function inFront(p, from) {
+// Is the point `from` inside an arc of arcDeg degrees centred on her facing?
+function inFront(p, from, arcDeg = TUNING.avenge.blockArc) {
   if (!from) return true;
   const rel = flat(sub(from, p.pos), p.up);
   const d = len(rel);
   const f = planeDir(p.facing, p.up);
   if (d < 1e-6 || !f) return true;
-  return dot(scale(rel, 1 / d), f) >= Math.cos((TUNING.avenge.blockArc * Math.PI) / 360);
+  return dot(scale(rel, 1 / d), f) >= Math.cos((arcDeg * Math.PI) / 360);
 }
 
-// Free, or in the recovery of an attack: the only times she can start to block or dodge.
-const canAct = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && p.attack.phase === 'recovery');
+// Free, or in the recovery of an attack: the only times she can start a guard or a dodge.
+// Free, in an attack's recovery, or holding a charge (which the guard then drops).
+const canAct = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && (p.attack.charging || p.attack.phase === 'recovery'));
+// The guard also needs her on her feet or on a surface, not in flight.
+const canGuard = (p) => !p.flying && canAct(p);
+
+// Where the guard should face: an enemy winding up or striking, else a shot coming at her, else the nearest enemy.
+function guardTarget(world, p) {
+  const A = TUNING.avenge;
+  let best = null, bestD = Infinity;
+  for (const e of world.enemies) {
+    if (e.state !== 'windup' && e.state !== 'strike') continue;
+    const d = len(flat(sub(e.pos, p.pos), p.up));
+    if (d < bestD) { best = e.pos; bestD = d; }
+  }
+  if (best) return best;
+  for (const s of world.projectiles) {
+    if (s.owner === 'player') continue;
+    const toHer = sub(p.pos, s.pos);
+    const d = len(toHer);
+    if (d > A.shotAimRange || dot(s.vel, toHer) <= 0) continue;
+    if (d < bestD) { best = s.pos; bestD = d; }
+  }
+  if (best) return best;
+  for (const e of world.enemies) {
+    if (e.state === 'dead') continue;
+    const d = len(flat(sub(e.pos, p.pos), p.up));
+    if (d <= A.aimRange && d < bestD) { best = e.pos; bestD = d; }
+  }
+  return best;
+}
+
+// Snaps her facing to the guard target, so the guard always faces the danger.
+function aimGuard(world, p) {
+  const t = guardTarget(world, p);
+  if (!t) return;
+  const d = planeDir(sub(t, p.pos), p.up);
+  if (!d) return;
+  p.facing.x = d.x; p.facing.y = d.y; p.facing.z = d.z;
+  reprojectFacing(p);
+}
+
+function dropCharge(world, p) {
+  if (p.attack && p.attack.charging) emit(world, 'chargeCancel', { weapon: p.attack.weapon });
+}
 
 function enterBlock(world, p) {
+  dropCharge(world, p);
   p.attack = null;
+  // A re-press within repressLockout of a release gets no parry window (no mashing for free parries).
   const sinceRelease = world.time - (p.avengeReleasedAt ?? -Infinity);
-  // A quick re-press after a release gets no parry window.
-  p.blockTime = sinceRelease < REPRESS_WINDOW ? TUNING.avenge.parryWindow : 0;
+  p.blockTime = sinceRelease < TUNING.avenge.repressLockout ? TUNING.avenge.parryWindow : 0;
   p.blocking = true;
   setState(p, 'block');
+  aimGuard(world, p);
 }
 
 function releaseBlock(world, p) {
@@ -47,7 +93,8 @@ function releaseBlock(world, p) {
   setState(p, 'free');
 }
 
-function startDodge(p, input) {
+function startDodge(world, p, input) {
+  dropCharge(world, p);
   p.attack = null;
   // Like walking, the dodge follows the camera. With no direction held she hops back.
   const { forward, right } = moveBasis(p, input.look);
@@ -72,21 +119,22 @@ export function updateAvenge(world, input, dt) {
     if (p.dodgeTime >= TUNING.dodge.time) { setState(p, 'free'); p.dodgeRecover = TUNING.dodge.recover; }
     return;
   }
+  // Held avenge is the guard. A press during start-up or hurt simply waits: the guard starts once she is free.
+  const held = !!input.held.avenge;
   if (p.state === 'block') {
-    if (input.held.avenge) p.blockTime += dt;
+    if (held) { p.blockTime += dt; aimGuard(world, p); }
     else releaseBlock(world, p);
     return;
   }
-  if (!canAct(p)) return;
-  // In Tempest Tonic, avenge is a dodge on press and never a block.
+  // In Tempest Tonic, avenge is a dodge on press and never a guard.
   if (world.motif && world.motif.id === 'tempest-tonic') {
-    if (input.pressed.avenge && p.dodgeRecover <= 0) startDodge(p, input);
+    if (input.pressed.avenge && p.dodgeRecover <= 0 && canAct(p)) startDodge(world, p, input);
     return;
   }
-  if (input.held.avenge) enterBlock(world, p);
+  if (held && canGuard(p)) enterBlock(world, p);
 }
 
-// Decides a hit on her. Mutates hit.amount when blocked. Returns 'hit' | 'blocked' | 'parried' | 'dodged'.
+// Decides a hit on her. Mutates hit.amount when blocked. Returns 'hit' | 'blocked' | 'parried' | 'dodged' | 'immune'.
 export function judgeHit(world, hit) {
   const p = world.player;
   const pos = copyV(hit.from || p.pos);
@@ -103,22 +151,42 @@ export function judgeHit(world, hit) {
     motifHook(world, 'dodge', { perfect, sourceId });
     return 'dodged';
   }
+  // Ninja run: shots from the front are deflected for free. Melee is not blocked.
+  if (hit.projectile && p.ninja && inFront(p, hit.from, TUNING.ninja.arc)) {
+    emit(world, 'deflect', { mode: 'run', weapon: p.weapon, pos });
+    return 'immune';
+  }
   if (p.state !== 'block' || !inFront(p, hit.from)) return 'hit';
-  if (p.blockTime < TUNING.avenge.parryWindow && parry(world, p, hit)) return 'parried';
-  hit.amount = hit.amount * TUNING.avenge.blockFactor;
-  emit(world, 'blocked', { pos, amount: hit.amount });
+  if (hit.projectile) return guardShot(world, p, hit, pos);
+  return guardMelee(world, p, hit, pos);
+}
+
+// A shot on the guard: parried inside the window (it goes back), else deflected for no damage.
+function guardShot(world, p, hit, pos) {
+  if (p.blockTime < TUNING.avenge.parryWindow) {
+    emit(world, 'parry', { projectile: true, weapon: p.weapon, enemyId: hit.sourceId ?? null, pos });
+    return 'parried';
+  }
+  hit.amount = 0;
+  emit(world, 'deflect', { mode: 'guard', weapon: p.weapon, pos });
   return 'blocked';
 }
 
-function parry(world, p, hit) {
-  if (hit.projectile) {
-    // projectiles.js sends the shot back when it sees 'parried'.
-    emit(world, 'parry', { enemyId: hit.sourceId ?? null, pos: copyV(hit.from || p.pos) });
-    return true;
-  }
+// A melee hit on the guard: parried inside the window, else 80% less damage and a small push back.
+function guardMelee(world, p, hit, pos) {
+  if (p.blockTime < TUNING.avenge.parryWindow && parryMelee(world, p, hit)) return 'parried';
+  hit.amount = hit.amount * TUNING.avenge.blockFactor;
+  p.guardHit = world.time;
+  const f = planeDir(p.facing, p.up);
+  if (f) p.vel = add(p.vel, scale(f, -TUNING.avenge.blockPush));
+  emit(world, 'blocked', { weapon: p.weapon, pos, enemyId: hit.sourceId ?? null });
+  return 'blocked';
+}
+
+function parryMelee(world, p, hit) {
   const e = findEnemy(world, hit.sourceId);
   if (!e || e.state === 'dead') return false;
-  emit(world, 'parry', { enemyId: e.id, pos: copyV(e.pos) });
+  emit(world, 'parry', { enemyId: e.id, pos: copyV(e.pos), weapon: p.weapon });
   const rule = (ENEMIES[e.type] || {}).parry ?? 'counter';
   if (rule === 'abuse' && startAbuse(world, e, { forced: true })) return true;
   // Counter: stagger the enemy and open a counter window for her.

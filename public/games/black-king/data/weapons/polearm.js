@@ -1,19 +1,25 @@
-// Polearm: crowd control. Long reach, wide arcs, and 360 degree sweeps that push groups back. Fields as in whip.js.
+// Polearm: the ONLY weapon that hits crowds. Long sweeps that carry into each other. Fields: build.js.
+import { makeMoves } from './build.js';
+const ALL = { targets: 99 };
 export const polearm = {
-  id: 'polearm', name: 'Polearm', start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW' },
-  moves: {
-    L1: { clip: 'polearm_L1', startup: 0.17, active: 0.12, recovery: 0.28, damage: 10, reach: 2.9, arc: 150, knock: 2.5, lift: 0, lunge: 0.3, hitstop: 0.03, next: { light: 'L2', heavy: 'E1' } },
-    L2: { clip: 'polearm_L2', startup: 0.15, active: 0.12, recovery: 0.28, damage: 10, reach: 2.9, arc: 150, knock: 2.5, lift: 0, lunge: 0.3, hitstop: 0.03, next: { light: 'L3', heavy: 'E1' } },
-    L3: { clip: 'polearm_L3', startup: 0.2, active: 0.16, recovery: 0.3, damage: 10, reach: 3.1, arc: 360, knock: 4, lift: 0, lunge: 0, hitstop: 0.04, next: { light: 'L4', heavy: 'E2' } },
-    L4: { clip: 'polearm_L4', startup: 0.26, active: 0.14, recovery: 0.4, damage: 18, reach: 3.5, arc: 90, knock: 9, lift: 2, lunge: 0.6, hitstop: 0.08, next: {} },
-    H1: { clip: 'polearm_H1', startup: 0.3, active: 0.12, recovery: 0.42, damage: 22, reach: 3.5, arc: 20, knock: 6, lift: 0, lunge: 1.0, hitstop: 0.08, next: { heavy: 'H2' } },
-    H2: { clip: 'polearm_H2', startup: 0.34, active: 0.18, recovery: 0.5, damage: 24, reach: 3.1, arc: 360, knock: 10, lift: 0, lunge: 0, hitstop: 0.1, next: {} },
-    E1: { clip: 'polearm_E1', startup: 0.3, active: 0.14, recovery: 0.44, damage: 16, reach: 3.1, arc: 180, knock: 6, lift: 0, lunge: 0.2, hitstop: 0.08, next: { heavy: 'H2' } },
-    E2: { clip: 'polearm_E2', startup: 0.3, active: 0.2, recovery: 0.46, damage: 16, reach: 3.3, arc: 360, knock: 7, lift: 3, lunge: 0, hitstop: 0.08, next: {} },
-    LA: { clip: 'polearm_LA', startup: 0.24, active: 0.12, recovery: 0.38, damage: 12, reach: 2.9, arc: 60, knock: 0, lift: 9, lunge: 0, hitstop: 0.07, next: { light: 'A1' } },
-    A1: { clip: 'polearm_A1', startup: 0.12, active: 0.12, recovery: 0.24, damage: 9, reach: 2.9, arc: 120, knock: 1, lift: 3, lunge: 0.5, hitstop: 0.04, next: { light: 'A2', heavy: 'AS' } },
-    A2: { clip: 'polearm_A2', startup: 0.12, active: 0.14, recovery: 0.26, damage: 10, reach: 3.1, arc: 360, knock: 2, lift: 3, lunge: 0, hitstop: 0.04, next: { light: 'A1', heavy: 'AS' } },
-    AS: { clip: 'polearm_AS', startup: 0.2, active: 0.16, recovery: 0.42, damage: 18, reach: 3.1, arc: 180, knock: 4, lift: -14, lunge: 0, hitstop: 0.09, next: {} },
-    SW: { clip: 'polearm_SW', startup: 0.1, active: 0.14, recovery: 0.3, damage: 10, reach: 2.9, arc: 180, knock: 3, lift: 0, lunge: 0.3, hitstop: 0.04, next: { light: 'L2', heavy: 'E1' } }
-  }
+  id: 'polearm', name: 'Polearm', cancel: 0.08, beat: 0.18,
+  start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW' },
+  moves: makeMoves('polearm', {
+    L1: [0.18, 0.14, 0.34, 9, 3.6, 170, 2.5, 0, 0.3, 0.03, { ...ALL, next: { light: 'L2', heavy: 'S1' } }],
+    L2: [0.17, 0.14, 0.36, 9, 3.6, 200, 2.5, 0, 0.3, 0.03, { ...ALL, next: { light: 'L3', heavy: 'C1', heavyLate: 'V1' } }],
+    L3: [0.2, 0.18, 0.36, 10, 3.8, 360, 3, 0, 0, 0.04, { ...ALL, next: { light: 'L4', heavy: 'C1' } }],
+    L4: [0.24, 0.24, 0.5, 18, 4.2, 360, 9, 2, 0, 0.09, { ...ALL, opens: 'flung', combo: 'polearm-full-circle' }],
+    S1: [0.26, 0.12, 0.46, 20, 5, 34, 5, 0, 1.4, 0.08, { ...ALL, combo: 'polearm-skewer', next: { light: 'W1' } }],
+    W1: [0.26, 0.2, 0.5, 14, 3.8, 200, 1, 9, 0.2, 0.07, { ...ALL, opens: 'launched', combo: 'polearm-hay-bale', next: { light: 'A1' } }],
+    C1: [0.3, 0.16, 0.52, 18, 4.2, 360, 14, 1, 0, 0.1, { ...ALL, opens: 'flung', combo: 'polearm-crowd-breaker' }],
+    V1: [0.42, 0.16, 0.56, 30, 4, 360, 7, 4, 2.6, 0.14, { ...ALL, breaksBlock: true, opens: 'dazed', daze: 1, combo: 'polearm-pole-vault' }],
+    H1: [0.3, 0.2, 0.42, 14, 3.8, 360, 2, 0, 0.3, 0.05, { ...ALL, next: { heavy: 'H2', light: 'S1' } }],
+    H2: [0.12, 0.36, 0.42, 7, 3.8, 360, 1, 0, 0.5, 0.03, { ...ALL, hits: 2, next: { heavy: 'H3', light: 'S1' } }],
+    H3: [0.12, 0.5, 0.6, 7, 4.2, 360, 6, 2, 0.6, 0.04, { ...ALL, hits: 3, opens: 'flung', combo: 'polearm-merry-go-round' }],
+    LA: [0.26, 0.14, 0.42, 12, 3.6, 120, 0, 10, 0, 0.07, { ...ALL, opens: 'launched', next: { light: 'A1' } }],
+    A1: [0.14, 0.14, 0.28, 9, 3.6, 160, 0, 3, 0.4, 0.04, { ...ALL, next: { light: 'A2', heavy: 'AS' } }],
+    A2: [0.14, 0.18, 0.3, 10, 3.8, 360, 1, 3, 0, 0.04, { ...ALL, next: { light: 'A1', heavy: 'AS' } }],
+    AS: [0.22, 0.16, 0.46, 20, 3.8, 360, 5, -16, 0, 0.1, { ...ALL, opens: 'dazed', daze: 0.8 }],
+    SW: [0.14, 0.16, 0.34, 10, 3.6, 220, 3, 0, 0.3, 0.05, { ...ALL, next: { light: 'L2', heavy: 'S1' } }]
+  })
 };

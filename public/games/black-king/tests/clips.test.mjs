@@ -1,10 +1,12 @@
 // The renderer asks for clips by name. A wrong name only shows as a missing animation, so check them all here.
-import { test, ok } from './kit.mjs';
+import { test, ok, eq } from './kit.mjs';
 import { CLIPS } from '../anims/index.js';
 import { CLIP_NAMES, ENEMY_CLIPS } from '../data/visuals.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
 import { WEAPONS } from '../data/weapons.js';
 import { ABUSES } from '../data/abuses.js';
+import { faults, weaponOf } from '../tools/checkClips.mjs';
+import { isPair } from '../anims/index.js';
 test('every clip the renderer names exists', () => {
   const names = [...Object.values(CLIP_NAMES), ...Object.values(ENEMY_CLIPS).flatMap((c) => [c.clip, c.move].filter(Boolean))];
   for (const l of Object.values(ENEMY_LOOK)) for (const set of [l.clips, l.brokenClips]) for (const c of Object.values(set || {})) names.push(c.clip, ...(c.move ? [c.move] : []));
@@ -19,4 +21,14 @@ test('the whip tip flies out to each move\'s real reach', () => {
     ok(Math.abs(far - m.reach) < 0.01, `${k}: tip ${far}, reach ${m.reach}`);
     for (let i = 1; i < CLIPS[m.clip].balls.length; i++) ok(CLIPS[m.clip].balls[i].t > CLIPS[m.clip].balls[i - 1].t, `${k}: tip times out of order`);
   }
+});
+
+test('no clip pushes a weapon or a foot through the floor, and no joint snaps', () => {
+  const bad = [], lim = { weapon: 0.7, body: 0.2, turn: 80 };   // looser than the tool: a slam may bite into the floor
+  for (const [name, c] of Object.entries(CLIPS)) {
+    const id = weaponOf(name);
+    const list = isPair(c) ? [...faults(name, c.attacker, id, false, lim), ...faults(name, c.victim, null, true, lim)] : faults(name, c, id, false, lim);
+    if (list.length) bad.push(`${name}: ${list.join('; ')}`);
+  }
+  eq(bad.join(' | '), '', 'faults (node tools/checkClips.mjs lists them)');
 });

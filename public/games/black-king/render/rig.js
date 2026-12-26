@@ -1,5 +1,6 @@
 // rig.js: stick-figure characters, weapon meshes, the whip rope and ball and chain (verlet chains), GLB loading and rig export.
 // One character is one merged SkinnedMesh (rigid skinning, one bone per part), plus one mesh per weapon.
+import { updateProps } from './props.js';
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/addons/GLTFLoader.js';
 import { GLTFExporter } from '../vendor/addons/GLTFExporter.js';
@@ -8,7 +9,7 @@ import { BONE_NAMES, BONE_PARENT, REST_OFFSET, POSED_BONES, canonicalName } from
 
 const BASE_HEIGHT = 1.7;
 const WEAPON_IDS = ['whip', 'polearm', 'dualKnife', 'rpg', 'bow', 'ballAndChain', 'axe', 'pawnSword', 'blaster', 'club', 'staff'];
-const WEAPON_HAND = { whip: 'R', polearm: 'R', dualKnife: 'R', rpg: 'R', bow: 'R', ballAndChain: 'R', axe: 'R', pawnSword: 'R' };
+const WEAPON_HAND = { whip: 'R', polearm: 'R', dualKnife: 'R', rpg: 'R', bow: 'L', ballAndChain: 'R', axe: 'R', pawnSword: 'R' };
 
 // ---- geometry helpers (rest pose, world space of the rig) ----
 
@@ -81,20 +82,25 @@ function weaponParts(id) {
       add(box(v(0.34, 0, 0), [0.4, 0.075, 0.03]), COL.steel);
       add(new THREE.ConeGeometry(0.05, 0.14, 4).applyQuaternion(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -Math.PI / 2)).translate(0.6, 0, 0), COL.steel);
       break;
-    case 'rpg':
-      add(segment(v(0, 0, 0), v(0.95, 0, 0), 0.09, 0.09, 9), COL.dark);
-      add(new THREE.ConeGeometry(0.13, 0.22, 9).applyQuaternion(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -Math.PI / 2)).translate(1.06, 0, 0), COL.red);
-      add(box(v(0.22, -0.13, 0), [0.1, 0.22, 0.07]), COL.dark);
+    case 'rpg': // the tube lies across the shoulder: it runs 0.55 m behind the grip and 0.7 m in front of it
+      add(segment(v(-0.5, 0, 0), v(0.7, 0, 0), 0.085, 0.085, 9), COL.dark);
+      add(segment(v(-0.62, 0, 0), v(-0.48, 0, 0), 0.14, 0.09, 9), COL.steel);
+      add(segment(v(0.62, 0, 0), v(0.72, 0, 0), 0.1, 0.1, 9), COL.gold);
+      add(box(v(0.02, -0.14, 0), [0.07, 0.2, 0.06]), COL.dark);
+      add(box(v(0.34, -0.14, 0), [0.06, 0.16, 0.06]), COL.wood);
+      add(box(v(0.2, 0.13, 0), [0.12, 0.09, 0.03]), COL.steel);
       break;
-    case 'bow': {
+    case 'rocket': // the warhead on the tube, a mesh of its own so it can be gone after a shot
+      add(new THREE.ConeGeometry(0.13, 0.26, 9).applyQuaternion(new THREE.Quaternion().setFromAxisAngle(v(0, 0, 1), -Math.PI / 2)).translate(0.84, 0, 0), COL.red);
+      break;
+    case 'bow': { // limbs along Y, bent back toward the archer. The string and the arrow are drawn by makeString.
       const pts = [];
-      for (let i = 0; i <= 12; i++) {
-        const th = (-1 + (2 * i) / 12) * (Math.PI * 0.42);
-        pts.push(v(0, 0.6 * Math.sin(th), -0.16 * (1 - Math.cos(th))));
+      for (let i = 0; i <= 14; i++) {
+        const th = (-1 + (2 * i) / 14) * (Math.PI * 0.42);
+        pts.push(v(-0.24 * (1 - Math.cos(th)), 0.68 * Math.sin(th), 0));
       }
-      for (let i = 0; i < pts.length - 1; i++) add(segment(pts[i], pts[i + 1], 0.02, 0.02, 4), COL.wood);
-      add(segment(pts[0], pts[pts.length - 1], 0.004, 0.004, 3), COL.bone);
-      add(segment(v(0, 0, 0), v(0.7, 0, 0), 0.008, 0.008, 4), COL.bone);
+      for (let i = 0; i < pts.length - 1; i++) { const w = 0.028 - 0.012 * Math.abs(i - 6.5) / 6.5; add(segment(pts[i], pts[i + 1], w, w, 5), Math.abs(i - 6.5) < 1.6 ? COL.dark : COL.wood); }
+      add(ball(pts[0], 0.024, 5, 4), COL.gold); add(ball(pts[14], 0.024, 5, 4), COL.gold);
       break;
     }
     case 'ballAndChain':
@@ -322,6 +328,7 @@ export function createStickFigure({ color = 0xe9d8c0, scale = 1, height, build =
     baseColor: bodyMat.color.getHex(), setForm(f) { return setForm(rig, f); },
     setColor(c) { bodyMat.color.set(c); rig.baseColor = bodyMat.color.getHex(); },
     setWeapon(id) { return setWeapon(rig, id); },
+    setLoaded(on) { rig.loaded = on; },
     setOffhand(id) { return setOffhand(rig, id); },
     update(dt, anim) { updateRope(rig, dt, anim); },
     weaponBone(side = 'R') { return bones[`weapon.${side}`]; },
@@ -352,6 +359,7 @@ export function setWeapon(rig, id) {
   for (const m of Object.values(rig.weaponMeshes)) { m.parent && m.parent.remove(m); m.geometry.dispose(); }
   rig.weaponMeshes = {};
   if (rig.rope) { rig.root.remove(rig.rope.mesh); rig.rope.mesh.geometry.dispose(); if (rig.rope.ball) rig.root.remove(rig.rope.ball); rig.rope = null; }
+  if (rig.string) { rig.string.group.removeFromParent(); rig.string = null; }
   rig.weaponId = id;
   if (!id || !WEAPON_IDS.includes(id)) { rig.weaponId = id || null; return rig; }
   const side = WEAPON_HAND[id] || 'R';
@@ -361,6 +369,8 @@ export function setWeapon(rig, id) {
   mesh.frustumCulled = false;
   rig.bones[`weapon.${side}`].add(mesh);
   rig.weaponMeshes[side] = mesh;
+  rig.warhead = null;
+  if (id === 'rpg') { rig.warhead = new THREE.Mesh(weaponParts('rocket'), mat); rig.warhead.frustumCulled = false; mesh.add(rig.warhead); }
   if (id === 'dualKnife') {
     const mesh2 = new THREE.Mesh(weaponParts(id), mat);
     mesh2.name = 'weapon:dualKnife:L';
@@ -369,6 +379,7 @@ export function setWeapon(rig, id) {
     rig.weaponMeshes.L = mesh2;
   }
   rig.rope = makeChain(rig, id);
+  rig.string = id === 'bow' ? makeString(rig, rig.bones['weapon.L']) : null;
   return rig;
 }
 
@@ -378,7 +389,8 @@ export function setWeapon(rig, id) {
 // which puts the ball at the move's reach on contact. Without a track, the end falls, drags and rests on the floor.
 const CHAINS = {
   whip: { n: 24, length: 8, rest: 0.34, radius: 0.018, ring: 5, color: 0x3a2a22, gravity: 7, anchor: 0.3, ballR: 0 },
-  ballAndChain: { n: 18, length: 3.7, radius: 0.035, ring: 6, color: 0x9aa0aa, gravity: 9.8, anchor: 0.45, ballR: 0.3, ballColor: 0x4a4f58 },
+  // taut: while a clip throws the ball, the chain is as long as the throw. rest is what hangs from her hands.
+  ballAndChain: { n: 22, length: 7.4, rest: 0.36, taut: true, radius: 0.035, ring: 6, color: 0x9aa0aa, gravity: 9.8, anchor: 0.45, ballR: 0.3, ballColor: 0x4a4f58 },
 };
 const CHAIN_ITER = 8;
 const TRACK_IN = 0.08;   // seconds for the pin to take hold
@@ -434,7 +446,7 @@ function createChain(rig, id) {
   return {
     spec, n: N, seg: (spec.length / (N - 1)) * (spec.rest ?? 1), full: spec.length / (N - 1), out: spec.rest ?? 1, mesh, ball,
     P: new Float64Array(N * 3), Q: new Float64Array(N * 3), L: new Float64Array(N * 3),
-    anchor: new Float64Array(3), target: new Float64Array(3), w: 0, ready: false,
+    anchor: new Float64Array(3), target: new Float64Array(3), last: new Float64Array(3), from: new Float64Array(3), clip: null, blend: 0, w: 0, ready: false,
     local: new THREE.Vector3(), track: { x: 0, y: 0, z: 0 },
   };
 }
@@ -499,7 +511,8 @@ function stepChain(c, h, ax, ay, az, pinned) {
   P[0] = ax; P[1] = ay; P[2] = az; Q[0] = ax; Q[1] = ay; Q[2] = az;
   for (let i = 1; i < n; i++) {
     const o = i * 3;
-    const vx = (P[o] - Q[o]) * damp, vy = (P[o + 1] - Q[o + 1]) * damp, vz = (P[o + 2] - Q[o + 2]) * damp;
+    let vx = (P[o] - Q[o]) * damp, vy = (P[o + 1] - Q[o + 1]) * damp, vz = (P[o + 2] - Q[o + 2]) * damp;
+    if (ballR && !pinned && i === n - 1) { vx *= 0.97; vz *= 0.97; if (vy > 0) vy *= 0.6; }   // iron: it swings out, it does not bounce
     Q[o] = P[o]; Q[o + 1] = P[o + 1]; Q[o + 2] = P[o + 2];
     P[o] += vx; P[o + 1] += vy - g; P[o + 2] += vz;
   }
@@ -520,8 +533,9 @@ function stepChain(c, h, ax, ay, az, pinned) {
       } else if (hard && i === n - 1) {
         P[a] += dx * f; P[a + 1] += dy * f; P[a + 2] += dz * f;
       } else {
-        P[a] += dx * f * 0.5; P[a + 1] += dy * f * 0.5; P[a + 2] += dz * f * 0.5;
-        P[b] -= dx * f * 0.5; P[b + 1] -= dy * f * 0.5; P[b + 2] -= dz * f * 0.5;
+        const wb = ballR && i === n - 1 ? 0.12 : 0.5, wa = 1 - wb;   // the ball drags the chain more than the chain drags it
+        P[a] += dx * f * wa; P[a + 1] += dy * f * wa; P[a + 2] += dz * f * wa;
+        P[b] -= dx * f * wb; P[b + 1] -= dy * f * wb; P[b + 2] -= dz * f * wb;
       }
     }
   }
@@ -553,7 +567,7 @@ function updateChain(rig, c, dt, anim) {
   c.anchor[0] = ax; c.anchor[1] = ay; c.anchor[2] = az;
   // rig.tether (world space) ties the end to something she holds with it, before any clip track.
   const tied = rig.tether || null;
-  const tracked = !!tied || (!!anim && readBallTrack(anim.current, anim.t, _tr));
+  const tracked = !!tied || (!!anim && readBallTrack(anim.track || anim.current, anim.trackT ?? anim.t, _tr));
   if (tracked) {
     // Character space to world, clamped to the chain's length from the hand.
     if (tied) _w.copy(tied);
@@ -561,13 +575,26 @@ function updateChain(rig, c, dt, anim) {
     let dx = _w.x - ax, dy = _w.y - ay, dz = _w.z - az;
     const l = Math.hypot(dx, dy, dz);
     if (l > c.spec.length) { const s = c.spec.length / l; dx *= s; dy *= s; dz *= s; }
+    // A new clip takes the end over from where it is, so it never jumps.
+    const cur = anim && (anim.track || anim.current);
+    if (cur && c.clip !== cur) { c.clip = cur; c.blend = 1; c.from[0] = c.last[0]; c.from[1] = c.last[1]; c.from[2] = c.last[2]; }
+    if (c.blend > 0) {
+      c.blend = Math.max(0, c.blend - dt / 0.09);
+      const k = c.w > 0.5 ? c.blend * c.blend * (3 - 2 * c.blend) : 0;
+      dx += (c.from[0] - dx) * k; dy += (c.from[1] - dy) * k; dz += (c.from[2] - dz) * k;
+    }
+    c.last[0] = dx; c.last[1] = dy; c.last[2] = dz;
     c.target[0] = ax + dx; c.target[1] = ay + dy; c.target[2] = az + dz;
   }
   c.w = tracked ? Math.min(1, c.w + dt / TRACK_IN) : Math.max(0, c.w - dt / TRACK_OUT);
   // A whip is gathered in the hand at rest (spec.rest, a share of its length) and pays out while a move throws it.
   const rest = c.spec.rest ?? 1;
   if (rest < 1) {
-    c.out = tracked ? Math.min(1, c.out + dt / 0.08) : Math.max(rest, c.out - dt / 0.5);
+    // `taut` on the clip (she holds someone with it): the line is only as long as the pull.
+    const pull = tracked && (c.spec.taut || (anim && anim.current && anim.current.taut && anim.track === anim.current));
+    if (pull) c.out = Math.max(0.12, Math.hypot(c.last[0], c.last[1], c.last[2]) / c.spec.length);
+    else if (c.spec.taut) c.out += (rest - c.out) * Math.min(1, dt * 4);
+    else c.out = tracked ? Math.min(1, c.out + dt / 0.08) : Math.max(rest, c.out - dt / 0.5);
     c.seg = c.full * c.out;
   }
   const h = Math.min(dt, 1 / 30);
@@ -584,7 +611,59 @@ function makeChain(rig, id) {
 }
 
 function updateRope(rig, dt, anim) {
+  updateProps(rig, anim);
   if (rig.rope) updateChain(rig, rig.rope, dt, anim);
+  if (rig.string) updateString(rig, rig.string, dt, anim);
+}
+
+// ---- the bow's string and the arrow on it ----
+// A clip's `nock` lists the [from, to] times when the right hand holds the string. Then the string bends to the hand
+// and an arrow lies on it. Outside those times the string snaps back and hums for a moment.
+const STRING_TIP = [-0.24 * (1 - Math.cos(Math.PI * 0.42)), 0.68 * Math.sin(Math.PI * 0.42)];
+function makeString(rig, hold) {
+  const mat = new THREE.MeshBasicMaterial({ color: 0xf4efe2 });
+  const geo = new THREE.CylinderGeometry(0.006, 0.006, 1, 4);
+  const top = new THREE.Mesh(geo, mat), low = new THREE.Mesh(geo, mat);
+  const parts = [colored(segment(v(0, 0, 0), v(0.92, 0, 0), 0.012, 0.012, 5), COL.wood),
+    colored(new THREE.ConeGeometry(0.032, 0.11, 5).applyQuaternion(X).translate(0.97, 0, 0), COL.steel),
+    colored(box(v(0.07, 0, 0), [0.14, 0.07, 0.006]), COL.red), colored(box(v(0.07, 0, 0), [0.14, 0.006, 0.07]), COL.red)];
+  const arrow = new THREE.Mesh(BGU.mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)), false), new THREE.MeshLambertMaterial({ vertexColors: true }));
+  const group = new THREE.Group();
+  group.name = 'bowString';
+  for (const m of [top, low, arrow]) { m.frustumCulled = false; group.add(m); }
+  hold.add(group);
+  return { group, top, low, arrow, nock: new THREE.Vector3(STRING_TIP[0], 0, 0), hum: 0, held: false };
+}
+const _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _x1 = new THREE.Vector3(1, 0, 0);
+function stretch(mesh, y, to) {
+  _s.set(to.x - STRING_TIP[0], to.y - y, to.z);
+  const l = _s.length();
+  mesh.position.set((to.x + STRING_TIP[0]) / 2, (to.y + y) / 2, to.z / 2);
+  mesh.scale.set(1, l, 1);
+  mesh.quaternion.setFromUnitVectors(_up, _s.multiplyScalar(1 / l));
+}
+function updateString(rig, st, dt, anim) {
+  const clip = anim && (anim.track || anim.current), t = anim ? anim.trackT ?? anim.t : 0;
+  const held = !!clip && !!clip.nock && clip.nock.some((r) => t >= r[0] && t <= r[1]);
+  if (held) {
+    rig.root.updateMatrixWorld(true);
+    rig.bones['weapon.R'].getWorldPosition(st.nock);
+    st.group.worldToLocal(st.nock);
+    st.nock.x = Math.min(st.nock.x, STRING_TIP[0]);
+  } else {
+    if (st.held) st.hum = 0.3;
+    st.hum = Math.max(0, st.hum - dt);
+    st.nock.set(STRING_TIP[0] + Math.sin(st.hum * 190) * st.hum * 0.18, 0, 0);
+  }
+  st.held = held;
+  stretch(st.top, STRING_TIP[1], st.nock);
+  stretch(st.low, -STRING_TIP[1], st.nock);
+  st.arrow.visible = held;
+  if (held) {
+    st.arrow.position.copy(st.nock);
+    _s.set(-st.nock.x, 0.03 - st.nock.y, -st.nock.z).normalize();
+    st.arrow.quaternion.setFromUnitVectors(_x1, _s);
+  }
 }
 
 // ---- loading ----
@@ -637,6 +716,7 @@ export async function loadCharacter(name, { color } = {}) {
     weaponMeshes: {}, weaponId: null, rope: null, offhandId: null, offhandMesh: null, setColor() {},
     form: 'normal', setForm(f) { return setForm(rig, f); },
     setWeapon(id) { return setWeapon(rig, id); },
+    setLoaded(on) { rig.loaded = on; },
     setOffhand(id) { return setOffhand(rig, id); },
     update(dt, anim) { updateRope(rig, dt, anim); },
     weaponBone(side = 'R') { return found[`weapon.${side}`]; },

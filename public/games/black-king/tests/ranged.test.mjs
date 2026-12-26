@@ -32,6 +32,32 @@ function runUntil(w, seconds, input, stop) {
   }
   return false;
 }
+// Presses a button, holds it until the charge is ready (plus `extra` steps), and lets go. Returns the events.
+// Hit-stop eats input, so the release is repeated until the charge has ended.
+function holdUntilReady(w, button, events = [], extra = 6) {
+  const tick = (input) => { step(w, { ...emptyInput(), ...input }); for (const e of w.events) events.push({ ...e }); };
+  const charging = () => w.player.attack && w.player.attack.charging;
+  const ready = () => !!(w.player.attack && w.player.attack.ready);
+  tick({ pressed: { [button]: true }, held: { [button]: true } });
+  // Wait for the charge to be ready. A press queued in a chain starts its charge later, so wait for that too.
+  for (let i = 0; i < 600 && !ready() && (charging() || w.player.attack || i < 60); i++) tick({ held: { [button]: true } });
+  for (let i = 0; i < extra; i++) tick({ held: { [button]: true } });
+  for (let i = 0; i < 30 && charging(); i++) tick({});
+  return events;
+}
+// One charged shot, then two seconds of nothing so it has finished.
+function chargeShot(w, button, extra = 6) {
+  const events = holdUntilReady(w, button, [], extra);
+  for (let i = 0; i < 120; i++) { step(w, emptyInput()); for (const e of w.events) events.push({ ...e }); }
+  return events;
+}
+// Charged presses one after another: each press lands during the move before it (a chain).
+function drawSeq(w, buttons) {
+  const events = [];
+  for (const b of buttons) holdUntilReady(w, b, events);
+  for (let i = 0; i < 120; i++) { step(w, emptyInput()); for (const e of w.events) events.push({ ...e }); }
+  return events;
+}
 const isShot = (type) => (e) => e.type === 'shot' && e.shotType === type;
 const swings = (ev) => ev.filter((e) => e.type === 'swing').map((e) => e.move);
 const shotsOf = (ev, type = null) => ev.filter((e) => e.type === 'shot' && (!type || e.shotType === type));
@@ -65,26 +91,30 @@ test('an arrow at 60 m/s does not tunnel through a pawn in one step', () => {
   ok(e.hp < 100, `pawn hp ${e.hp}`);
 });
 
-test('a rocket blast hits every pawn in its group', () => {
+test('a rocket blast damages only the nearest pawn in its group; the others are knocked down', () => {
   const w = fresh('rpg');
   const a = foe(w, v(0, 0, -10));
   const b = foe(w, v(2, 0, -10));
   const c = foe(w, v(-2, 0, -11));
   spawnProjectile(w, { owner: 'player', pos: v(0, 0.9, -10), vel: v(0, 0, 0), damage: 0, life: 0.02, blast: { radius: 4.5, damage: 35 } });
   run(w, 0.1);
-  ok(a.hp < 100 && b.hp < 100 && c.hp < 100, `group hp ${a.hp} ${b.hp} ${c.hp}`);
+  ok(a.hp < 100, `nearest hp ${a.hp}`);
+  eq(b.hp, 100, 'second pawn undamaged');
+  eq(c.hp, 100, 'third pawn undamaged');
+  ok(b.state !== 'idle' || b.vel.y > 0, `second pawn knocked (${b.state})`);
+  ok(c.state !== 'idle' || c.vel.y > 0, `third pawn knocked (${c.state})`);
 });
-
 test('rocket blast damage falls off with distance', () => {
-  const w = fresh('rpg');
-  const near = foe(w, v(0, 0, -9.5));
-  const far = foe(w, v(0, 0, -6.5));
-  spawnProjectile(w, { owner: 'player', pos: v(0, 0.8, -10), vel: v(0, 0, 0), damage: 0, life: 0.02, blast: { radius: 4.5, damage: 35 } });
-  run(w, 0.1);
-  ok(near.hp < far.hp, `near ${near.hp} should be below far ${far.hp}`);
-  ok(far.hp < 100, 'far pawn still hurt inside the radius');
+  const hurt = (z) => {
+    const w = fresh('rpg');
+    const e = foe(w, v(0, 0, z));
+    spawnProjectile(w, { owner: 'player', pos: v(0, 0.8, -10), vel: v(0, 0, 0), damage: 0, life: 0.02, blast: { radius: 4.5, damage: 35 } });
+    run(w, 0.1);
+    return 100 - e.hp;
+  };
+  const near = hurt(-9.5), far = hurt(-6.5);
+  ok(near > far && far > 0, `near ${near} should be above far ${far}, which is inside the radius`);
 });
-
 test('a rocket blast outside its radius leaves a pawn alone', () => {
   const w = fresh('rpg');
   const e = foe(w, v(0, 0, -15));
@@ -114,13 +144,13 @@ test('a rocket never damages her, even right on top of her', () => {
 
 test('a rocket is less accurate than an arrow on a small target at 25 m (200 seeded shots)', () => {
   const hits = { arrow: 0, rocket: 0 };
-  // Direct hits: a 'hit' event of kind 'shot' on the target.
-  for (const [kind, weapon, move] of [['arrow', 'bow', 'H1'], ['rocket', 'rpg', 'H1']]) {
+  // Direct hits: a 'hit' event of kind 'shot' on the target. Both fire their first light move (a quick shot).
+  for (const [kind, weapon] of [['arrow', 'bow'], ['rocket', 'rpg']]) {
     for (let seed = 1; seed <= 200; seed++) {
       const w = fresh(weapon, seed);
       const e = foe(w, v(0, 0, -25));
       w.player.look = v(0, 0, -1);
-      startMove(w, move, weapon, { heavy: true });
+      startMove(w, 'L1', weapon);
       const events = run(w, 1.6);
       if (events.some((x) => x.type === 'hit' && x.enemyId === e.id && x.kind === 'shot')) hits[kind]++;
     }
@@ -128,56 +158,64 @@ test('a rocket is less accurate than an arrow on a small target at 25 m (200 see
   eq(hits.arrow, 200, 'arrow direct hits');
   ok(hits.rocket < hits.arrow / 2, `rocket direct hits ${hits.rocket} of 200`);
 });
-
-test('aim mode starts after a hold, and a short tap fires a normal H1', () => {
-  const tap = fresh('bow');
-  foe(tap, v(0, 0, -10));
-  const evTap = run(tap, 0.6, (i) => (i === 0 ? { pressed: { heavy: true }, held: { heavy: true } } : i < 4 ? { held: { heavy: true } } : { held: {} }));
-  ok(swings(evTap).includes('H1'), 'tap swings H1');
-  ok(!tap.player.attack || !tap.player.attack.aiming, 'no aim after a tap');
-
-  const hold = fresh('bow');
-  run(hold, 0.4, (i) => (i === 0 ? { pressed: { heavy: true }, held: { heavy: true } } : { held: { heavy: true } }));
-  ok(hold.player.attack && hold.player.attack.aiming, 'aiming after a hold');
+test('a tap on light with the bow fires nothing: the charge is cancelled', () => {
+  const w = fresh('bow');
+  foe(w, v(0, 0, -10));
+  const ev = run(w, 1.2, (i) => (i === 0 ? { pressed: { light: true }, held: { light: true } } : i === 1 ? { held: {} } : {}));
+  ok(ev.some((e) => e.type === 'chargeCancel'), 'charge cancelled');
+  eq(shotsOf(ev).length, 0, 'no shot');
+  eq(swings(ev).length, 0, 'no swing');
+  ok(w.player.state === 'free', 'she is free');
 });
 
-test('aiming: walking runs at 40% speed', () => {
+test('a bow charge walks at its chargeWalk speed (half of run speed)', () => {
   const w = fresh('bow');
-  run(w, 0.4, (i) => (i === 0 ? { pressed: { heavy: true }, held: { heavy: true } } : { held: { heavy: true } }));
+  run(w, 0.05, { pressed: { light: true }, held: { light: true }, look: v(0, 0, -1) });
   const z0 = w.player.pos.z;
-  run(w, 1, { held: { heavy: true }, move: { x: 0, y: 1 }, look: v(0, 0, -1) });
+  run(w, 1, { held: { light: true }, move: { x: 0, y: 1 }, look: v(0, 0, -1) });
   const dz = z0 - w.player.pos.z;
-  ok(dz > 2.4 && dz < 3.2, `walked ${dz.toFixed(2)} m in 1 s (40% of 7.5 is 3)`);
+  ok(dz > 3.2 && dz < 4.1, `walked ${dz.toFixed(2)} m in 1 s (50% of 7.5 is 3.75)`);
 });
 
-test('aiming: she turns to face the camera look', () => {
+test('a bow charge turns her to face the camera look', () => {
   const w = fresh('bow');
-  run(w, 0.4, (i) => (i === 0 ? { pressed: { heavy: true }, held: { heavy: true } } : { held: { heavy: true } }));
-  run(w, 0.5, { held: { heavy: true }, look: v(1, 0, 0) });
+  run(w, 0.05, { pressed: { light: true }, held: { light: true } });
+  run(w, 0.5, { held: { light: true }, look: v(1, 0, 0) });
   ok(w.player.facing.x > 0.95, `facing ${JSON.stringify(w.player.facing)}`);
 });
 
-test('releasing the aim fires a charged shot along the camera ray', () => {
+test('a charge becomes ready at its min and full at its full time, and fires the drawn shot', () => {
   const w = fresh('bow');
-  const e = foe(w, v(0, 0, -12));
-  run(w, 0.4, (i) => (i === 0 ? { pressed: { heavy: true }, held: { heavy: true } } : { held: { heavy: true } }));
-  run(w, 0.3, { held: { heavy: true }, look: v(0, 0, -1) });
-  let dirOk = false;
-  const fired = runUntil(w, 0.6, { held: {} }, isShot('arrow'));
-  ok(fired, 'arrow fired on release');
-  const pr = w.projectiles[0];
-  dirOk = pr && dot(norm(pr.vel), v(0, 0, -1)) > 0.999;
-  ok(dirOk, `aimed arrow direction ${pr && JSON.stringify(norm(pr.vel))}`);
-  run(w, 0.5, { held: {} });
-  ok(e.hp < 100, 'the arrow reached the target');
+  foe(w, v(0, 0, -10));
+  const ev = chargeShot(w, 'light', 70);
+  const start = ev.findIndex((e) => e.type === 'chargeReady');
+  ok(start >= 0, 'chargeReady');
+  ok(ev.some((e) => e.type === 'chargeFull'), 'chargeFull');
+  eq(shotsOf(ev, 'arrow').length, 1, 'one arrow');
 });
 
 test('a fully charged bow shot deals three times the base damage', () => {
   const w = fresh('bow');
-  run(w, 0.4, (i) => (i === 0 ? { pressed: { heavy: true }, held: { heavy: true } } : { held: { heavy: true } }));
-  run(w, 1.5, { held: { heavy: true }, look: v(0, 0, -1) });
-  ok(runUntil(w, 0.6, { held: {} }, isShot('arrow')), 'a shot was fired');
-  near(w.projectiles[0].damage, 36, 0.01, 'charged damage');
+  const e = foe(w, v(0, 0, -10));
+  const ev = chargeShot(w, 'light', 70);
+  const hit = ev.find((x) => x.type === 'hit' && x.enemyId === e.id && x.kind === 'shot');
+  ok(hit, 'the arrow hit');
+  near(hit.amount, WEAPONS.bow.moves.L1.shot.damage * 3, 0.01, 'charged damage');
+});
+
+test('releasing a charged bow shot fires along the camera ray and hits what is under the crosshair', () => {
+  const w = fresh('bow');
+  const e = foe(w, v(0, 0, -12));
+  chargeShot(w, 'light');
+  ok(e.hp < 100, `the arrow reached the target (${e.hp})`);
+});
+
+test('a press during a bow shot chains into the next drawn shot: L1, L2, L3', () => {
+  const w = fresh('bow');
+  foe(w, v(0, 0, -30));
+  const ev = drawSeq(w, ['light', 'light', 'light']);
+  eq(swings(ev).join(','), 'L1,L2,L3', 'swing order');
+  eq(shotsOf(ev, 'arrow').length, 3, 'three arrows');
 });
 
 test('a quick shot goes to the locked enemy', () => {
@@ -222,44 +260,24 @@ test('the look direction is stored on her every step', () => {
   near(w.player.look.x, 0.6, 1e-6, 'stored look x');
 });
 
-test('the light string is four quick shots', () => {
-  const w = fresh('bow');
-  foe(w, v(0, 0, -30));
-  const presses = new Set([0, 12, 30, 50]);
-  const ev = run(w, 1.5, (i) => (presses.has(i) ? press('light') : {}));
-  eq(swings(ev).join(','), 'L1,L2,L3,L4', 'swing order');
-  ok(shotsOf(ev, 'arrow').length >= 4, 'four or more arrows');
-});
-
-test('heavy in the air fires a downward volley', () => {
-  const w = fresh('bow');
-  w.player.pos = v(0, 5, 0);
-  w.player.grounded = false;
-  const ev = run(w, 0.4, press('heavy'));
-  ok(swings(ev).includes('AS'), 'air heavy plays AS');
-  const shots = shotsOf(ev, 'arrow');
-  eq(shots.length, 4, 'volley of four');
-  ok(w.projectiles.length === 0 || w.projectiles.every((p) => p.vel.y < 0), 'all shots go down');
-});
-
 test('firing the RPG pushes her back opposite the shot', () => {
   const w = fresh('rpg');
   foe(w, v(0, 0, -30));
   w.player.look = v(0, 0, -1);
-  startMove(w, 'H1', 'rpg');
+  holdUntilReady(w, 'light');
   ok(runUntil(w, 0.6, {}, isShot('rocket')), 'rocket fired');
   ok(dot(w.player.vel, v(0, 0, -1)) < -5, `recoil velocity ${JSON.stringify(w.player.vel)}`);
 });
-
-test('an RPG rocket fired down in the air kicks her up (rocket jump)', () => {
+test('the RPG rocket jump (back plus heavy) fires its hop: she goes up', () => {
   const w = fresh('rpg');
-  w.player.pos = v(0, 6, 0);
-  w.player.grounded = false;
-  run(w, 0.02, press('heavy'));
-  ok(runUntil(w, 0.6, {}, isShot('rocket')), 'air rocket fired');
-  ok(w.player.vel.y > 0, `vertical velocity after the air rocket: ${w.player.vel.y}`);
+  foe(w, v(0, 0, -30));
+  run(w, 0.02, { pressed: { heavy: true }, move: { x: 0, y: -1 } });
+  let up = 0;
+  for (let i = 0; i < 90 && up === 0; i++) { step(w, { ...emptyInput(), move: { x: 0, y: 0 } }); if (w.player.vel.y > 5) up = w.player.vel.y; }
+  ok(swings(w.events).length === 0, 'no swing left in the last step');
+  ok(up > 5, `vertical velocity after the hop: ${up}`);
+  ok(!w.player.grounded, 'she left the ground');
 });
-
 test('a player shot hits an enemy that is not on the +Y axis of the arena (wall)', () => {
   const w = fresh('bow');
   w.player.up = v(-1, 0, 0);
@@ -320,9 +338,10 @@ test('the morale table is optional: hurting an enemy without one does not throw'
 });
 
 test('every ranged move has a clip and the abuse pairs match data/abuses.js', () => {
-  for (const id of ['bow', 'rpg']) {
+  // Move counts follow data/weapons: bow 12 keys, rpg 9.
+  for (const [id, count] of [['bow', 12], ['rpg', 9]]) {
     const moves = WEAPONS[id].moves;
-    eq(Object.keys(moves).length, 13, `${id} move count`);
+    eq(Object.keys(moves).length, count, `${id} move count`);
     for (const m of Object.values(moves)) ok(CLIPS[m.clip], `${id} missing clip ${m.clip}`);
     const pool = ABUSES[id];
     const clips = id === 'bow' ? ABUSES_BOW : ABUSES_RPG;
@@ -335,13 +354,4 @@ test('every ranged move has a clip and the abuse pairs match data/abuses.js', ()
     }
   }
   ok(BOW_CLIPS.bow_H1 && RPG_CLIPS.rpg_H1, 'named clips exist');
-});
-test('heavy pressed during a shot and kept held goes into aim mode afterwards', () => {
-  const w = createWorld({ seed: 3, scenario: 'empty' });
-  w.player.weapon = 'bow';
-  run(w, 0.02, { pressed: { light: true } });
-  ok(!!w.player.attack, 'a light shot is running');
-  run(w, 0.02, { pressed: { heavy: true }, held: { heavy: true } });
-  run(w, 4, { held: { heavy: true } });
-  ok(!!w.player.attack && w.player.attack.aiming, `not aiming, state ${w.player.state}`);
 });

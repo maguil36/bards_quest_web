@@ -1,69 +1,29 @@
-// abuses/bow.js: three paired abuses for the bow. Names, durations and hit times match data/abuses.js.
-// Attacker is Alexis, victim is a pawn 1.1 m in front. Cartoon, no gore.
-import { READY, over, key, clip, pair } from '../author.js';
-import { sequence } from '../weapons/frames.js';
+// abuses/bow.js: a fencing lesson, a very large arrow, and target practice.
+import { KITS } from '../weapons/kits.js';
+import { choreo, victim, pair, hers, FLAT, FLAIL, LIMP } from './stage.js';
+const K = KITS.bow;
+const DRAWN = (up = 0) => ({ yaw: -64, lean: -2, az2: 2, el2: 15 + up, ext2: 0.62, wz2: -2, we2: -15, cant2: -8, az: -116, el: 62 - up * 0.6, ext: 0.21, wz: 116, we: 0, elbow: 0.75, head: -up * 0.5, headYaw: 4 });
+const NOCK = (up = 0) => ({ az: -4, el: 6 + up, ext: 0.42, wz: 4, we: 0, elbow: 0.3, yaw: -50, az2: 4, el2: 8 + up, ext2: 0.58, wz2: -4, we2: -6 });
+const FLY = { az: -128, el: 24, ext: 0.46, elbow: 0.3 };
 
-const V = (x) => over(READY, x);
-const hips = (y, z = 0, x = 0) => [x, y, z];
-const LYING = { hips: [0, 0.2, 0.25], torso: { hips: [-85, 0, 0], spine: [-86, 0, 0], chest: [-88, 0, 0], neck: [-88, 0, 0], head: [-80, 0, 0] },
-  hands: { 'hand.L': [0.55, 0.1, -0.2], 'hand.R': [-0.55, 0.1, -0.2] }, feet: { 'foot.L': [0.12, 0.07, 0.95], 'foot.R': [-0.12, 0.07, 0.9] } };
-const archer = (bow, draw, yaw = -12, lean = 4) => ({ hips: [0, 0.9, 0], torso: { hips: [lean * 0.25, yaw * 0.35, 0], spine: [6 + lean * 0.6, yaw * 0.6, 0], chest: [10 + lean, yaw, 0], neck: [-4, -yaw * 0.25, 0], head: [-6, 0, 0] }, hands: { 'hand.L': bow, 'hand.R': draw } });
-const JAB = { bow: [0.4, 1.1, 1.25], draw: [0.2, 1.1, 0.6] };    // bow thrust out in front
-const BACK = { bow: [0.4, 1.25, 0.5], draw: [-0.2, 1.4, 0.2] };  // bow pulled back to the hip
+// 1. Fencing Lesson: the tip of the bow, twice in the ribs, once across the face, and a salute.
+const EPEE = { we2: 72, wz2: 0, cant2: 90 };   // the bow turned so its lower limb points ahead like a sword
+const v1 = victim(2.2, [[0.14, { hy: 0.86, lean: 0, az: -20, el: 10, az2: 20, el2: 0, ext: 0.36, ext2: 0.36 }], [0.26, { lean: 34, hy: 0.8, head: -20 }], [0.36, { lean: 4, hy: 0.86 }], [0.46, { lean: 36, hy: 0.78 }], [0.56, { lean: 4, hy: 0.84, ...LIMP }], [0.67, { turn: 90, lean: -10, limp: 40, ...FLAIL }], [0.78, { turn: 400, side: 10, limp: 0 }], [0.84, { turn: 440, hy: 0.8 }], [0.95, { ...FLAT, turn: 540 }]]);
+const guard = { ...EPEE, az2: 0, el2: 6, ext2: 0.42, az: -130, el: 50, ext: 0.4, yaw: -50, lean: 0, hy: 0.76, feet: 'lungeL' }, lunge = { ...EPEE, az2: 0, el2: 6, ext2: 0.6, az: -130, el: -10, ext: 0.48, yaw: -50, lean: 14, hy: 0.62, feet: 'deepL' };
+const a1 = choreo(K, 2.2, [[0.14, guard], [0.2, { ...guard, ext2: 0.36, hy: 0.78 }], [0.26, lunge], [0.35, guard], [0.4, { ...guard, ext2: 0.36, el2: 0 }], [0.46, { ...lunge, el2: 14 }], [0.56, { ...guard, az2: -60, el2: 20, wz2: -20, turn: 0 }], [0.67, { ...EPEE, az2: 40, el2: 26, ext2: 0.6, wz2: 40, yaw: 0, lean: 6, hy: 0.84, feet: 'square' }],
+  [0.8, { ...EPEE, az2: 8, el2: 20, ext2: 0.34, yaw: -20, lean: 0, hy: 0.9, feet: 'together', az: -60, el: -60, ext: 0.44 }], [0.88, { az2: 60, el2: -30, ext2: 0.5, lean: 24, head: 14 }], [0.95, { lean: 4, head: 0 }]], { samples: 60 });
 
-// 1. Fencing Lesson (1.4 s, hits 0.35 0.6 0.85): three jabs with the bow tip, each one pushes the pawn back.
-const fenceAtt = sequence(null, [
-  [0, READY], [0.2, archer(BACK.bow, BACK.draw)], [0.35, archer(JAB.bow, JAB.draw, -4, 10)], [0.45, archer(BACK.bow, BACK.draw)],
-  [0.6, archer(JAB.bow, JAB.draw, -4, 10)], [0.7, archer(BACK.bow, BACK.draw)], [0.85, archer(JAB.bow, JAB.draw, -4, 10)],
-  [1, READY],
-], 1.4);
-const fenceVic = clip(1.4, [
-  key(0, V({})),
-  key(0.35, V({ hips: hips(0.9, -0.15), torso: { spine: [14, 0, 0], chest: [18, 0, 0] } }), 'out'),
-  key(0.6, V({ hips: hips(0.9, -0.2), torso: { spine: [18, 20, 0], chest: [22, 30, 0], head: [-6, 30, 0] } }), 'out'),
-  key(0.85, V({ hips: hips(0.9, -0.25), torso: { spine: [22, -20, 0], chest: [26, -26, 0] } }), 'out'),
-  key(1, V({ hips: hips(0.85), torso: { spine: [12, 0, 0], chest: [16, 0, 0] } }), 'inOut'),
-]);
-const fence = pair({ duration: 1.4, attacker: fenceAtt, victim: fenceVic, offset: [0, 0, 1.1], hits: [0.35, 0.6, 0.85] });
+// 2. Express Delivery: it goes on the string feet first, and leaves head first.
+const v2 = victim(2.6, [[0.1, { lean: 10 }], [0.2, { ...FLAIL, hy: 0.86, lean: -10 }], [0.32, { turn: 180, flip: 60, Y: 0.5, Z: 0.7, feet: 'together', ...FLAIL }], [0.42, { turn: 180, flip: 84, lean: 0, head: -40, feet: 'together', az: -30, el: 70, az2: 30, el2: 70 }], [0.66, { turn: 180, flip: 84 }], [0.745, { turn: 180, flip: 86, Z: 1.6, Y: 0.42, az: -10, el: 88, az2: 10, el2: 88, head: -30 }], [0.9, { Z: 24, Y: 0.8, turn: 180, flip: 88 }], [0.97, { Z: 30, Y: 0.2 }]],
+  { ride: { bone: 'foot.L', at: hers(() => a2, 'hand.R', [0, 0, 0.05]), from: 0.36, to: 0.74, soft: 0.05 } });
+const a2 = choreo(K, 2.6, [[0.1, { az: -20, el: 10, ext: 0.4, yaw: -10, lean: 10, feet: 'lungeL' }], [0.17, { az: 0, el: -20, ext: 0.56, lean: 26, hy: 0.72 }], [0.28, { ...NOCK(), hy: 0.84, lean: -6, feet: 'ready' }], [0.42, { ...NOCK(), hy: 0.8, feet: 'lungeL' }], [0.64, { ...DRAWN(), hy: 0.72, lean: -14, feet: 'deepL' }], [0.72, { ...DRAWN(), hy: 0.71, lean: -16 }],
+  [0.755, { ...FLY, el2: 14, we2: -34, lean: 8, hy: 0.74 }], [0.86, { az: -30, el: 58, ext: 0.3, elbow: 0.3, az2: 20, el2: -20, we2: 0, yaw: -20, lean: 0, hy: 0.88, feet: 'ready' }], [0.94, { az: -30, el: 58 }]], { samples: 64, nock: [[0.3, 0.735]] });
 
-// 2. String Snap (2.0 s, hit 0.55): the string loops the throat, the pawn is hauled up and yanked down.
-const snapAtt = sequence(null, [
-  [0, READY],
-  [0.25, archer([0.1, 1.9, 0.5], [-0.5, 1.8, 0.2])],
-  [0.45, archer([0.1, 1.8, 0.7], [-0.6, 1.7, 0.1], -10, -8)],
-  [0.55, archer([0.2, 1.1, 0.6], [-0.7, 0.9, -0.1], -16, -18)],
-  [0.8, archer([0.2, 1.2, 0.8], [-0.4, 1.3, 0.3], -8, 2)],
-  [1, READY],
-], 2.0);
-const snapVic = clip(2.0, [
-  key(0, V({})),
-  key(0.4, V({ hips: hips(1.1), torso: { spine: [-8, 0, 0], chest: [-10, 0, 0], neck: [-20, 0, 0] } }), 'in'),
-  key(0.55, V({ hips: hips(0.5, 0.2), torso: { hips: [-40, 0, 0], spine: [-60, 0, 0], chest: [-70, 0, 0] }, hands: { 'hand.L': [0.4, 1.4, 0.2], 'hand.R': [-0.4, 1.3, 0.2] } }), 'in'),
-  key(0.75, V({ hips: hips(0.25, 0.3), torso: { hips: [-80, 0, 0], spine: [-86, 0, 0], chest: [-88, 0, 0] } }), 'out'),
-  key(1, LYING, 'in'),
-]);
-const snap = pair({ duration: 2.0, attacker: snapAtt, victim: snapVic, offset: [0, 0, 1.1], hits: [0.55] });
+// 3. Clay Pigeon: kicked into the air and kept there, arrow by arrow.
+const shots = [0.36, 0.56, 0.78];
+const v3 = victim(2.6, [[0.09, { lean: 10 }], [0.14, { ...FLAIL, Y: 0.5, flip: -30, lean: -20, feet: 'split' }], [0.26, { Y: 2.4, Z: 1.9, flip: -140 }], [0.34, { Y: 2.2, flip: -200 }], [0.37, { Y: 2.4, lean: 30, flip: -230, side: 20 }], [0.46, { Y: 3.1, Z: 2.2, flip: -420, lean: -10 }], [0.55, { Y: 2.4, flip: -500 }], [0.575, { Y: 2.6, lean: 30, side: -20 }], [0.66, { Y: 3.4, Z: 2.5, flip: -760, lean: -10 }], [0.77, { Y: 2.4, flip: -800, side: 0 }], [0.8, { Y: 2.5, Z: 2.9, lean: 40 }], [0.93, { ...FLAT, flip: -808, Z: 4.6 }]], { prop: [1, 2, 3].map((n) => ({ id: `arrow${n}`, from: shots[n - 1] + 0.01, to: 1 })) });
+const cycle = (t, up, hy, feet, next) => [[t - 0.1, { ...NOCK(up), hy, feet }], [t - 0.035, { ...DRAWN(up), hy, feet }], [t - 0.01, { ...DRAWN(up), hy, feet }], [t + 0.03, { ...FLY, el2: 15 + up, we2: -30 }], ...(next ? [[t + 0.075, { az: -150, el: 66, ext: 0.3, elbow: 0.7, yaw: -40 }]] : [])];
+const a3 = choreo(K, 2.6, [[0.06, { lean: 10, hy: 0.76, feet: [[0.12, 0.07, 0.1], [-0.12, 0.2, -0.4]] }], [0.13, { feet: 'kickR', lean: -24, hy: 0.88, az: -90, el: 0, ext: 0.48 }], [0.2, { feet: 'ready', lean: 0, az: -150, el: 66, ext: 0.3 }],
+  ...cycle(shots[0], 40, 0.84, 'ready', true), ...cycle(shots[1], 44, 0.74, 'lungeL', true), ...cycle(shots[2], 34, 0.56, 'kneelR', false), [0.9, { az2: 24, el2: 10, we2: -70, hy: 0.7, lean: 0 }]], { samples: 72, nock: shots.map((t) => [t - 0.11, t - 0.005]) });
 
-// 3. Arrow Fan (2.3 s, hits 0.25 0.45 0.65 0.85): four quick shots into the floor around its feet, then it is pinned.
-const fanAtt = sequence(null, [
-  [0, READY],
-  [0.15, archer([0.45, 1.3, 1.0], [-0.1, 1.5, 0.2], -20)],
-  [0.25, archer([0.45, 1.4, 1.0], [-0.1, 1.5, 0.2], -20)],
-  [0.35, archer([0.45, 0.9, 1.0], [-0.2, 1.1, 0.4], -30, 12)],
-  [0.45, archer([0.45, 1.4, 1.0], [-0.1, 1.5, 0.2], -20)],
-  [0.55, archer([0.45, 1.0, 1.0], [-0.2, 1.1, 0.4], 10, 8)],
-  [0.65, archer([0.45, 1.4, 1.0], [-0.1, 1.5, 0.2], -20)],
-  [0.8, archer([0.45, 1.3, 0.9], [-0.1, 1.4, 0.2], -6, 0)],
-  [1, READY],
-], 2.3);
-const fanVic = clip(2.3, [
-  key(0, V({})),
-  key(0.25, V({ hips: hips(0.9, -0.1), torso: { spine: [10, 0, 0], chest: [12, 0, 0] } }), 'out'),
-  key(0.45, V({ hips: hips(0.9, -0.15), torso: { spine: [12, 16, 0], chest: [14, 16, 0] } }), 'out'),
-  key(0.65, V({ hips: hips(0.88, -0.1), torso: { spine: [10, -16, 0], chest: [12, -16, 0] } }), 'out'),
-  key(0.85, V({ hips: hips(0.5, 0.1), torso: { hips: [-60, 0, 0], spine: [-70, 0, 0], chest: [-74, 0, 0] } }), 'in'),
-  key(1, LYING, 'in'),
-]);
-const fan = pair({ duration: 2.3, attacker: fanAtt, victim: fanVic, offset: [0, 0, 1.1], hits: [0.25, 0.45, 0.65, 0.85] });
-
-export const ABUSES_BOW = { abuse_bow_1: fence, abuse_bow_2: snap, abuse_bow_3: fan };
+export const ABUSES_BOW = { abuse_bow_1: pair(2.2, [0.26, 0.46, 0.67], a1, v1), abuse_bow_2: pair(2.6, [0.74], a2, v2), abuse_bow_3: pair(2.6, [0.13, ...shots], a3, v3) };

@@ -1,6 +1,7 @@
-// bishop.js: the bishop brain. Floats in the backfield, behind its allies, 18 to 24 m from her. It buffs allies
-// (bless), slows her with a homing orb (hex) and fires bolts. Blinks away when she comes within 5 m.
-// Enraged (antagonized): no buffs, walks in to 8 m and fires bolts nonstop.
+// bishop.js: the bishop brain. Walks on the ground in the backfield, behind its allies, 18 to 24 m from her. It buffs
+// allies (bless), slows her with a homing orb (hex) and fires bolts. Every 5 to 8 s it takes off and circles over her
+// for 3 to 4 s, casting, then lands. Blinks away when she comes within 5 m, on the ground or in the air.
+// Enraged (antagonized): no buffs, no flights, walks in to 8 m and fires bolts nonstop.
 import { BISHOP_AI } from '../../data/enemies-heavy.js';
 import { TUNING } from '../../data/tuning.js';
 import { spawnProjectile } from '../projectiles.js';
@@ -13,7 +14,7 @@ const planar = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
 const lim = () => TUNING.arena.half - 2;
 
-export const bishopBrain = { init, update, absorbFlinch };
+export const bishopBrain = { init, update, absorbFlinch, interrupt };
 
 function init(world, e) {
   const ai = e.ai, r = world.rng;
@@ -23,8 +24,11 @@ function init(world, e) {
   ai.castCd = r.range(B.castGap[0], B.castGap[1]);
   ai.spell = null; ai.windupLen = 0; ai.spellIdx = 0; ai.orb = null;
   ai.saved = { state: 'float', time: 0 };
+  ai.flying = false; ai.flyCd = r.range(B.flyCd[0], B.flyCd[1]);
+  ai.flyT = 0; ai.flyH = 0; ai.flyR = 0; ai.flyAng = 0; ai.flyFor = 0; ai.flyDir = r.next() < 0.5 ? -1 : 1;
+  ai.landFrom = 0; ai.hoverTarget = null;
   e.state = 'float';
-  e.pos.y = B.hoverY;
+  e.pos.y = 0;
 }
 
 function update(world, e, dt) {
@@ -32,13 +36,18 @@ function update(world, e, dt) {
   ai.saved = { state: e.state, time: e.stateTime };
   ai.blinkCd = Math.max(0, ai.blinkCd - dt);
   ai.castCd = Math.max(0, ai.castCd - dt);
+  if (!ai.flying) ai.flyCd = Math.max(0, ai.flyCd - dt);
   orbStep(world, e, dt);
+  ai.hoverTarget = null;
   switch (e.state) {
     case 'windup': windup(world, e, dt); break;
     case 'blink': blink(world, e, dt); break;
+    case 'takeoff': takeoff(world, e, dt); break;
+    case 'fly': fly(world, e, dt); break;
+    case 'land': land(world, e, dt); break;
     default: float(world, e, dt); break;
   }
-  hover(e, dt);
+  if (ai.flying) hover(e, dt, ai.hoverTarget ?? ai.flyH);
 }
 
 // A bishop does not flinch. Whatever stunned it for a frame is undone and the spell or move goes on.
@@ -46,6 +55,13 @@ function absorbFlinch(world, e) {
   const s = e.ai.saved || { state: 'float', time: 0 };
   e.state = s.state;
   e.stateTime = s.time;
+}
+
+// Dazed or antagonized: the flight ends (it falls to the floor) and the spell stops. A daze lasts half as long.
+function interrupt(world, e, why) {
+  const ai = e.ai;
+  ai.flying = false; ai.spell = null;
+  if (why === 'daze' && e.dazeTime != null) e.dazeTime *= 0.5;
 }
 
 function float(world, e, dt) {
@@ -58,6 +74,69 @@ function float(world, e, dt) {
   if (planar(e.pos, p) <= B.blinkRange && ai.blinkCd <= 0) { startBlink(world, e); return; }
   moveToStation(world, e, dt);
   if (ai.castCd <= 0) startSpell(world, e, chooseSpell(world, e));
+  else if (ai.flyCd <= 0) startTakeoff(world, e);
+}
+
+// ---------- flight ----------
+
+function pickRange(world, pair) {
+  return world.rng.range(pair[0], pair[1]);
+}
+
+function startTakeoff(world, e) {
+  const ai = e.ai, r = world.rng;
+  ai.flying = true;
+  ai.flyH = pickRange(world, B.flyHeight);
+  ai.flyR = pickRange(world, B.flyRadius);
+  ai.flyT = 0;
+  ai.flyFor = pickRange(world, B.flyFor);
+  const p = world.player.pos;
+  ai.flyAng = Math.atan2(e.pos.z - p.z, e.pos.x - p.x);
+  ai.flyDir = r.next() < 0.5 ? -1 : 1;
+  e.state = 'takeoff';
+}
+
+// Climbs over B.takeoffTime, circling as it goes.
+function takeoff(world, e, dt) {
+  orbit(world, e, dt);
+  e.ai.hoverTarget = Math.min(1, e.stateTime / B.takeoffTime) * e.ai.flyH;
+  if (e.stateTime >= B.takeoffTime) e.state = 'fly';
+}
+
+// Circles over her at its radius and height, casting when it can and blinking when she is under it.
+function fly(world, e, dt) {
+  const ai = e.ai, p = world.player.pos;
+  ai.flyT += dt;
+  ai.flyAng += ai.flyDir * B.flyTurn * dt;
+  orbit(world, e, dt);
+  if (planar(e.pos, p) <= B.blinkRange && ai.blinkCd <= 0) { startBlink(world, e); return; }
+  if (ai.castCd <= 0) { startSpell(world, e, chooseSpell(world, e)); return; }
+  if (ai.flyT >= ai.flyFor) {
+    ai.landFrom = e.pos.y;
+    e.state = 'land';
+  }
+}
+
+// Comes down over B.landTime.
+function land(world, e, dt) {
+  const ai = e.ai;
+  orbit(world, e, dt);
+  const k = Math.min(1, e.stateTime / B.landTime);
+  ai.hoverTarget = ai.landFrom * (1 - k);
+  if (e.stateTime >= B.landTime) {
+    ai.flying = false;
+    ai.flyCd = world.rng.range(B.flyCd[0], B.flyCd[1]);
+    e.pos.y = 0; e.vel.y = 0;
+    e.state = 'float';
+  }
+}
+
+// Steers to the point on its flight circle (around her, at its radius) for the current angle.
+function orbit(world, e, dt) {
+  const ai = e.ai, p = world.player.pos;
+  const tx = clampTo(p.x + Math.cos(ai.flyAng) * ai.flyR, lim());
+  const tz = clampTo(p.z + Math.sin(ai.flyAng) * ai.flyR, lim());
+  steer(e, tx, tz, B.flySpeed, dt);
 }
 
 // ---------- position ----------
@@ -134,12 +213,12 @@ function steer(e, tx, tz, speed, dt) {
   e.vel.z += clampTo(wz - e.vel.z, max);
 }
 
-// Holds the height: a proportional pull toward the bob line, with gravity cancelled for this step.
-function hover(e, dt) {
+// Holds the height: a proportional pull toward the target (plus a bob), with gravity cancelled for this step.
+function hover(e, dt, target) {
   const ai = e.ai;
   ai.bob += dt * B.bobSpeed;
-  const target = B.hoverY + Math.sin(ai.bob) * B.bobAmp;
-  e.vel.y = (target - e.pos.y) * B.hoverGain + TUNING.player.gravity * dt;
+  const h = target + Math.sin(ai.bob) * B.bobAmp;
+  e.vel.y = (h - e.pos.y) * B.hoverGain + TUNING.player.gravity * dt;
 }
 
 // Blink: a short telegraph, then a jump to a station on a new bearing away from her.
@@ -159,7 +238,7 @@ function blink(world, e, dt) {
   e.pos.z = clampTo(p.z + Math.sin(ai.bearing) * D2, lim());
   e.vel.x = 0; e.vel.z = 0;
   ai.blinkCd = B.blinkCooldown;
-  e.state = 'float';
+  e.state = ai.flying ? 'fly' : 'float';
   emit(world, 'cast', { enemyId: e.id, spell: 'blink', targetId: null });
 }
 
@@ -202,9 +281,9 @@ function windup(world, e, dt) {
 
 function release(world, e) {
   const ai = e.ai, spell = ai.spell;
-  e.state = 'float';
   ai.spell = null;
   ai.castCd = e.antagonized ? B.enragedBoltGap : world.rng.range(B.castGap[0], B.castGap[1]);
+  e.state = ai.flying ? 'fly' : 'float';
   if (spell === 'bless') bless(world, e);
   else if (spell === 'hex') hex(world, e);
   else if (spell === 'bolt') bolt(world, e);

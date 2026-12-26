@@ -16,6 +16,10 @@ import { v, norm } from '../vec.js';
 export const BRAINS = { pawn: pawnBrain, shieldPawn: shieldBrain, rangedPawn: rangedBrain, rook: rookBrain, bishop: bishopBrain };
 
 const STUN = new Set(['flinch', 'launched', 'broken']);
+// States in which an antagonized enemy is caught in an attack, so it does not enrage until the attack ends.
+const IN_ATTACK = new Set(['windup', 'strike', 'recover', 'charge', 'blink']);
+// The state an enemy goes back to when a daze or an enrage ends.
+const FREE_STATE = { rook: 'walk', bishop: 'float' };
 
 export function spawnEnemy(world, type, pos) {
   const data = ENEMIES[type];
@@ -68,6 +72,10 @@ function tick(world, e, dt) {
     world.events.push({ type: 'enemyBroken', time: world.time, enemyId: e.id });
   }
   // Heavies shrug off a flinch, until they are nearly dead: then they stagger open for an Abuse like the rest.
+  // A flinch never breaks a daze or an enrage: the state goes on (the damage has already counted).
+  if (e.state === 'flinch' && !e.broken && (e.prevState === 'dazed' || e.prevState === 'enraged')) e.state = e.prevState;
+  enrageCheck(world, e);
+  if (e.state === 'dazed' || e.state === 'enraged') { holdTimed(world, e, dt); return; }
   if (e.state === 'flinch' && !e.broken) BRAINS[e.type]?.absorbFlinch?.(world, e);
   settleStun(world, e, dt);
   if (STUN.has(e.state) || world.debug.freezeAI) {
@@ -81,6 +89,39 @@ function tick(world, e, dt) {
   if (e.state === 'broken') e.wobble += dt * ENEMY_STUN.wobbleSpeed;
   integrate(world, e, dt);
   clampArena(e);
+}
+
+// Antagonize: an enemy enters `enraged` for 0.9 s after the flag turns on. In the middle of an attack, or while
+// launched, dazed or abused, the enrage waits until it is free.
+function enrageCheck(world, e) {
+  const ai = e.ai;
+  if (e.antagonized && !ai.antagSeen) { ai.antagSeen = true; ai.enragePending = true; }
+  if (!ai.enragePending) return;
+  // An enemy in the middle of an attack finishes it first, then loses its temper.
+  if (IN_ATTACK.has(e.state)) return;
+  if (e.state === 'dead' || e.state === 'launched' || e.state === 'dazed' || e.state === 'abused' || e.state === 'enraged') return;
+  ai.enragePending = false;
+  ai.enrageT = 0;
+  e.state = 'enraged';
+}
+
+// Dazed and enraged enemies stand still until their time is up. Entering each one calls the brain's interrupt hook.
+function holdTimed(world, e, dt) {
+  if (e.prevState !== e.state) BRAINS[e.type]?.interrupt?.(world, e, e.state === 'dazed' ? 'daze' : 'enrage');
+  const k = Math.max(0, 1 - 6 * dt);
+  e.vel.x *= k; e.vel.z *= k;
+  if (e.state === 'dazed') {
+    if (e.stateTime >= (e.dazeTime ?? 1)) freeFromHold(e);
+  } else {
+    e.ai.enrageT = (e.ai.enrageT || 0) + dt;
+    if (e.ai.enrageT >= ENEMY_STUN.enraged) { e.cooldown = 0; freeFromHold(e); }   // back in the fight at once
+  }
+  integrate(world, e, dt);
+  clampArena(e);
+}
+
+function freeFromHold(e) {
+  e.state = e.broken ? 'broken' : (FREE_STATE[e.type] || 'circle');
 }
 
 // Flinch and launch timers, and the broken state (a broken enemy staggers in place until it dies or is abused).

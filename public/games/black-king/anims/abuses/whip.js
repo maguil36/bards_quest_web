@@ -1,79 +1,34 @@
-// abuses/whip.js: three paired abuses for the whip. Attacker is Alexis, victim is a pawn. Cartoon and showy, no gore.
-// Each pair: { duration, attacker, victim, offset (victim relative to attacker, m), hits (normalized t) }.
-import { READY, over, key, clip, pair } from '../author.js';
-import { sequence } from '../weapons/frames.js';
+// abuses/whip.js: she plays with them. A carousel, a walk on the leash, and a spinning top.
+import { KITS } from '../weapons/kits.js';
+import { choreo, victim, pair, on, tie, pts, FLAT, PRONE, HANDS_KNEES, PINNED, CHOKE, LIMP, FLAIL } from './stage.js';
+const K = KITS.whip, D = Math.PI / 180;
 
-const W = { two: false };
-const V = (x) => over(READY, x);
-const hips = (y, z = 0, x = 0) => [x, y, z];
-const LYING = { hips: [0, 0.2, 0.25], torso: { hips: [-85, 0, 0], spine: [-86, 0, 0], chest: [-88, 0, 0], neck: [-88, 0, 0], head: [-80, 0, 0] },
-  hands: { 'hand.L': [0.55, 0.1, -0.2], 'hand.R': [-0.55, 0.1, -0.2] }, feet: { 'foot.L': [0.12, 0.07, 0.95], 'foot.R': [-0.12, 0.07, 0.9] } };
+// 1. Lash Carousel: roped by the ankle, twice round over her head, and down.
+const spin = (t) => { const u = Math.min(1, Math.max(0, (t - 0.24) / 0.5)); return 720 * u * u * (1.6 - 0.6 * u); };
+const ringKeys = Array.from({ length: 25 }, (_, i) => { const t = 0.26 + (0.48 * i) / 24, a = spin(t); return [t, { X: Math.sin(a * D) * 2.3, Z: Math.cos(a * D) * 2.3, turn: a, Y: 0.9 + 0.5 * Math.min(1, i / 8), flip: -92 }]; });
+const v1 = victim(2.4, [[0.1, { lean: 4 }], [0.18, { ...FLAIL, lean: -10 }], [0.22, { flip: -60, Y: 0.2, Z: 1.5, turn: 0, feet: 'together' }], ...ringKeys,
+  [0.8, { X: 0, Z: 2.3, turn: 720, Y: 1.5, flip: -92 }], [0.86, { ...FLAT, X: 0, Z: 2.1, turn: 720 }], [0.9, { Y: -0.5 }], [0.95, { Y: -0.72 }]]);
+const a1 = choreo(K, 2.4, [[0.06, { az: -100, el: 20, ext: 0.44, yaw: -10, lean: -6 }], [0.12, { az: 0, el: -10, ext: 0.56, wz: 0, we: 0, lean: 18, feet: 'lungeR' }], [0.2, { az: -60, el: 60, lean: -16, feet: 'square' }],
+  [0.3, { az: 0, el: 86, ext: 0.48, we: 0, lean: 0, yaw: 0, hx: 0.06, feet: 'wide', az2: 80, el2: -10, ext2: 0.46 }], [0.4, { hx: -0.06, side: 6 }], [0.5, { hx: 0.06, side: -6 }], [0.6, { hx: -0.05, side: 6 }], [0.7, { hx: 0, side: 0, el: 92, lean: -12, hy: 0.92 }],
+  [0.79, { el: 96, lean: -20, hy: 0.94 }], [0.86, { az: 0, el: -34, ext: 0.54, lean: 46, hy: 0.58, feet: 'deepR' }], [0.94, { hy: 0.62 }]],
+{ samples: 60, taut: true, balls: () => [...pts([[0.05, -2, 1.6, -1.4], [0.12, 0.05, 0.2, 1.1]]), ...tie(on(() => v1, 'foot.L'), 0.14, 0.88, 60)] });
 
-// 1. Lasso spin: the pawn is wrapped up, spun three times, then slammed into the ground.
-const lassoAtt = sequence(W, [
-  [0, [[-0.4, 1.3, -0.3], [-0.3, 0.2, 0.9], { yaw: -10 }]],
-  [0.2, [[-0.5, 1.6, -0.3], [-0.3, 0.3, 0.9], { yaw: -30, lean: 6 }]],
-  [0.35, [[0.2, 1.4, 0.5], [0, 0.1, 1], { yaw: 0, lean: 10 }]],
-  [0.5, [[0.7, 1.3, 0.3], [0.5, 0.1, 0.8], { yaw: 90, lean: 6 }]],
-  [0.62, [[0.0, 1.4, 0.7], [0, 0.1, 1], { yaw: 200, lean: 6 }]],
-  [0.74, [[-0.7, 1.2, 0.3], [-0.5, 0.1, 0.8], { yaw: 300, lean: 6 }]],
-  [0.84, [[0.0, 0.25, 1.2], [0, -0.6, 0.8], { yaw: 360, lean: 30, hipY: 0.8 }]],
-  [1, V({})],
-], 2.0);
-const lassoVic = clip(2.0, [
-  key(0, V({}), 'out'),
-  key(0.3, V({ hips: hips(0.95), torso: { hips: [0, 0, 0], spine: [-6, 0, 0], chest: [-6, 0, 0] } }), 'out'),
-  key(0.5, V({ hips: hips(1.25), torso: { hips: [0, 90, 0], spine: [-8, 90, 0], chest: [-8, 90, 0], head: [-10, 90, 0] } }), 'inOut'),
-  key(0.64, V({ hips: hips(1.35), torso: { hips: [0, 200, 0], spine: [-8, 200, 0], chest: [-8, 200, 0] } }), 'inOut'),
-  key(0.78, V({ hips: hips(1.25), torso: { hips: [0, 300, 0], spine: [-8, 300, 0], chest: [-8, 300, 0] } }), 'inOut'),
-  key(0.84, V({ hips: hips(1.1), torso: { hips: [0, 360, 0], spine: [-30, 360, 0], chest: [-40, 360, 0] } }), 'in'),
-  key(1, LYING, 'in'),
-]);
-const lasso = pair({ duration: 2.0, attacker: lassoAtt, victim: lassoVic, offset: [0, 0, 1.1], hits: [0.84] });
+// 2. Leash Yank: down on all fours, her boot on its back, two smacks, and flattened.
+const v2 = victim(2.4, [[0.1, { lean: -4 }], [0.2, { ...CHOKE, lean: -12, hy: 0.86 }], [0.32, { ...HANDS_KNEES, Z: 1.62 }], [0.4, { head: -50 }], [0.55, { side: 4 }], [0.6, { Y: -0.52, head: -10 }], [0.65, { Y: -0.4, head: -50 }], [0.74, { Y: -0.53, head: -10 }], [0.79, { Y: -0.4, head: -50 }], [0.88, { ...HANDS_KNEES, Z: 1.62 }], [0.92, { ...PRONE, Z: 1.62 }]]);
+const back = on(() => v2, 'chest', [0, 0.14, 0]), rump = on(() => v2, 'hips', [0, 0.2, 0]);
+const a2 = choreo(K, 2.4, [[0.06, { az: -110, el: 30, ext: 0.44, lean: -8 }], [0.13, { az: 0, el: 10, ext: 0.56, wz: 0, we: 0, lean: 14, feet: 'lungeR' }], [0.24, { az: -30, el: 10, ext: 0.34, lean: -10 }], [0.32, { az: -10, el: -50, ext: 0.4, lean: 26, hy: 0.68, feet: 'lungeL' }],
+  [0.44, { az: -40, el: 34, ext: 0.42, lean: -6, hy: 0.88, feet: 'square', side: -6, az2: 70, el2: 60, ext2: 0.48 }], [0.54, { az2: 60, el2: 76, side: -4 }], [0.6, { az2: 24, el2: -24, ext2: 0.56, lean: 24, side: 8 }], [0.68, { az2: 64, el2: 74, lean: -2, side: -4 }], [0.74, { az2: 24, el2: -24, lean: 24, side: 8 }],
+  [0.84, { az2: 90, el2: 20, lean: -8, side: 0, hy: 0.92 }], [0.92, { lean: 22, hy: 0.76, az2: 90, el2: -10 }]],
+{ samples: 60, taut: true, grab: [{ part: 'foot.R', at: back, from: 0.42, to: 0.79 }, { part: 'foot.R', at: (t) => { const p = rump(t); return [p[0], p[1] + (t < 0.86 ? 0.5 : 0), p[2] - 0.5]; }, from: 0.85, to: 0.96, soft: 0.03 }],
+  balls: () => [...pts([[0.05, -2, 1.8, -1.4]]), ...tie(on(() => v2, 'neck'), 0.14, 0.97)] });
 
-// 2. Yank and hurl: she pulls the pawn in, then throws it down in front of her.
-const yankAtt = sequence(W, [
-  [0, [[-0.5, 1.4, -0.4], [-0.3, 0.2, 0.9], { yaw: -18, lean: -6 }]],
-  [0.25, [[-0.3, 1.2, -0.1], [-0.2, 0.2, 0.95], { yaw: -6, lean: -14 }]],
-  [0.42, [[0.1, 1.1, -0.4], [0.0, 0.1, 1.0], { yaw: 4, lean: -18 }]],
-  [0.5, [[0.1, 2.1, 0.3], [0, 0.6, 0.8], { yaw: 0, lean: 6 }]],
-  [0.6, [[0.2, 0.4, 1.2], [0.1, -0.7, 0.7], { yaw: 4, lean: 30, hipY: 0.8 }]],
-  [0.7, [[0.2, 0.3, 1.25], [0.0, -0.8, 0.6], { yaw: 4, lean: 30, hipY: 0.8 }]],
-  [1, V({})],
-], 1.9);
-const yankVic = clip(1.9, [
-  key(0, V({}), 'out'),
-  key(0.3, V({ hips: [0, 0.9, -0.2], torso: { spine: [-6, 0, 0], chest: [-6, 0, 0], head: [-10, 0, 0] } }), 'in'),
-  key(0.44, V({ hips: [0, 0.9, -0.6], torso: { spine: [-6, 0, 0], chest: [-6, 0, 0] }, hands: { 'hand.L': [0.3, 1.2, 0.3], 'hand.R': [-0.3, 1.2, 0.3] } }), 'out'),
-  key(0.6, V({ hips: [0, 1.6, 0.2], torso: { spine: [-40, 0, 0], chest: [-50, 0, 0], head: [-30, 0, 0] } }), 'out'),
-  key(0.8, V({ hips: [0, 0.6, 0.7], torso: { spine: [-70, 0, 0], chest: [-80, 0, 0] } }), 'in'),
-  key(1, LYING, 'in'),
-]);
-const yank = pair({ duration: 1.9, attacker: yankAtt, victim: yankVic, offset: [0, 0, 1.2], hits: [0.5, 0.78] });
+// 3. Spinning Top: wound up in the rope, pulled, left to spin, and pushed over with one finger.
+const v3 = victim(2.8, [[0.1, { lean: 0 }], [0.18, { ...PINNED, lean: 0, head: 0, hy: 0.9 }], [0.32, { turn: 0 }], [0.4, { turn: 540, side: 0, Y: 0.05 }], [0.5, { turn: 1500, side: 5 }], [0.6, { turn: 2340, side: -8 }], [0.7, { turn: 2800, side: 12, ...LIMP }],
+  [0.78, { turn: 2880, side: -10, limp: 20, lean: 6, hy: 0.84, feet: 'wide' }], [0.84, { side: 6, limp: -16, lean: -4 }], [0.88, { lean: -8 }], [0.96, { ...FLAT, turn: 2880, Z: 1.4 }]], { prop: { id: 'rope', from: 0.17, to: 0.39 } });
+const a3 = choreo(K, 2.8, [[0.06, { az: -120, el: 10, ext: 0.44, lean: 0 }], [0.13, { az: 30, el: 0, ext: 0.54, wz: 0, we: 0, lean: 12, feet: 'lungeR' }], [0.2, { az: -20, el: 14, ext: 0.4 }], [0.3, { az: -10, el: 6, ext: 0.52, lean: 14 }],
+  [0.4, { az: -130, el: 24, ext: 0.52, lean: -14, yaw: -30, hy: 0.78, hz: -0.1, feet: 'deepR' }], [0.54, { az: -60, el: -50, ext: 0.44, lean: -4, yaw: 10, side: 8, hy: 0.88, feet: 'readyR', az2: 70, el2: -40, ext2: 0.26 }], [0.7, { side: 10, headYaw: 10, limp: 12 }],
+  [0.8, { az2: 20, el2: 30, ext2: 0.4, side: 0, limp: 0 }], [0.87, { az2: 0, el2: 16, ext2: 0.58, lean: 16, feet: 'lungeL' }], [0.95, { az2: 80, el2: 0, lean: 0 }]],
+{ samples: 60, taut: true, grab: [{ part: 'hand.L', at: on(() => v3, 'head', [0, 0.05, -0.16]), from: 0.86, to: 0.88, soft: 0.04 }],
+  balls: () => [...pts([[0.05, -2, 1.4, -1.6]]), ...Array.from({ length: 13 }, (_, i) => ({ t: 0.12 + i * 0.012, ball: [Math.sin(i * 60 * D) * 0.34, 1.2 - i * 0.035, 1.1 - Math.cos(i * 60 * D) * 0.34] })), ...tie(on(() => v3, 'spine'), 0.27, 0.32, 6), ...pts([[0.4, -2.6, 1.6, 0.4], [0.48, -3, 0.6, -1.6]])] });
 
-// 3. Crack cascade: three quick cracks rattle the pawn, then an uppercut lifts it.
-const crackAtt = sequence(W, [
-  [0, [[0.6, 1.3, 0.6], [0.3, 0.1, 0.9], { yaw: 20 }]],
-  [0.18, [[-0.7, 1.3, 0.6], [-0.4, 0.0, 0.9], { yaw: -26, lean: 6 }]],
-  [0.3, [[0.6, 1.5, 0.8], [0.3, 0.2, 0.9], { yaw: 20, lean: 8 }]],
-  [0.42, [[-0.6, 1.25, 0.6], [-0.4, 0.0, 0.9], { yaw: -24, lean: 8 }]],
-  [0.58, [[0.5, 1.5, 0.8], [0.3, 0.2, 0.9], { yaw: 20, lean: 8 }]],
-  [0.7, [[0.2, 0.7, 1.2], [0.1, 0.0, 1.0], { yaw: 10, lean: 20, hipY: 0.84 }]],
-  [0.82, [[0.2, 2.2, 0.8], [0.0, 0.8, 0.6], { yaw: 0, lean: -10, hipY: 0.95 }]],
-  [1, V({})],
-], 2.0);
-const crackVic = clip(2.0, [
-  key(0, V({}), 'out'),
-  key(0.2, V({ hips: [0, 0.9, -0.1], torso: { spine: [-20, 0, 0], chest: [-24, 0, 0], head: [-30, 0, 0] } }), 'out'),
-  key(0.32, V({}), 'inOut'),
-  key(0.44, V({ hips: [0, 0.9, -0.12], torso: { spine: [-20, 0, 0], chest: [-24, 0, 0] } }), 'out'),
-  key(0.56, V({}), 'inOut'),
-  key(0.64, V({ hips: [0, 0.9, -0.12], torso: { spine: [-20, 0, 0], chest: [-24, 0, 0] } }), 'out'),
-  key(0.72, V({}), 'inOut'),
-  key(0.86, V({ hips: [0, 1.7, 0.2], torso: { spine: [-16, 0, 0], chest: [-20, 0, 0], head: [-26, 0, 0] },
-    hands: { 'hand.L': [0.5, 1.9, 0.1], 'hand.R': [-0.5, 1.9, 0.1] } }), 'out'),
-  key(1, LYING, 'in'),
-]);
-const crack = pair({ duration: 2.0, attacker: crackAtt, victim: crackVic, offset: [0, 0, 1.0], hits: [0.22, 0.44, 0.6, 0.84] });
-
-export const ABUSES_WHIP = { abuse_whip_1: lasso, abuse_whip_2: yank, abuse_whip_3: crack };
+export const ABUSES_WHIP = { abuse_whip_1: pair(2.4, [0.2, 0.42, 0.62, 0.86], a1, v1), abuse_whip_2: pair(2.4, [0.32, 0.6, 0.74, 0.92], a2, v2), abuse_whip_3: pair(2.8, [0.16, 0.38, 0.87], a3, v3) };

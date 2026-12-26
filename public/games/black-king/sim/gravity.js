@@ -1,4 +1,4 @@
-// gravity.js: gravity, collision with the arena box, and the gravity button (spec section 3).
+// gravity.js: gravity, collision with the arena box, and wall and ceiling attach (spec section 2).
 // The arena is a box. Floor, ceiling and walls are planes at its faces. An actor stands on the face that
 // matches its `up`. Upright actors are also held inside the walls. Attached actors can slide past a face's
 // edge; then nothing holds them and they fall off (player.js kills them outside the arena).
@@ -112,20 +112,24 @@ export function integrate(world, actor, dt) {
   return 0;
 }
 
-// Candidate faces for the gravity button: walls and the ceiling, never the face she stands on.
+// Faces she can attach to: walls and the ceiling, never the face she stands on.
 const CANDIDATES = [[0, 1], [0, -1], [2, 1], [2, -1], [1, -1]];
 
-// The nearest wall or ceiling within surfaceReach, or null.
-function nearestSurface(p) {
-  const reach = TUNING.player.surfaceReach;
+// The nearest wall or ceiling she touches (within surfaceTouch), or null. `dir` is her move direction in the plane
+// of up. A wall needs movement toward it, or a rise; the ceiling needs only the touch.
+export function touchingSurface(p, dir, rising) {
+  const T = TUNING.player;
   const h = TUNING.arena.half, top = TUNING.arena.wallHeight;
-  let best = null, bestD = Infinity;
+  let best = null, bestGap = Infinity;
   for (const [k, s] of CANDIDATES) {
     const n = setAxis({ x: 0, y: 0, z: 0 }, k, s);
     if (dot(n, p.up) > 0.5) continue;
     const plane = faceCoord(k, s);
-    const d = (p.pos[AXES[k]] - plane) * s;
-    if (d < -0.5 || d > reach || d >= bestD) continue;
+    // Distance from the body to the face: the radius for a wall, the height for the ceiling.
+    const ext = k === 1 ? p.height || T.height : T.radius;
+    const gap = (p.pos[AXES[k]] - plane) * s - ext;
+    if (gap < -0.5 || gap > T.surfaceTouch || gap >= bestGap) continue;
+    if (k !== 1 && !rising && !(dir && dot(dir, n) < -T.wallTowards)) continue;
     // The tangent coordinates must lie on that face.
     let inside = true;
     for (let t = 0; t < 3; t++) {
@@ -135,7 +139,7 @@ function nearestSurface(p) {
       if (AXES[t] === 'y' ? (c < -1 || c > limit + 1) : Math.abs(c) > limit + 1) inside = false;
     }
     if (!inside) continue;
-    best = { n, k, s, plane }; bestD = d;
+    best = { n, k, s, plane }; bestGap = gap;
   }
   return best;
 }
@@ -148,35 +152,25 @@ function dropInto(actor, n) {
 
 function emit(world, type, data) { world.events.push({ type, time: world.time, ...data }); }
 
-// The gravity button. Spec section 3, in priority order.
-export function pressGravity(world) {
+// Makes the touched surface her down. Gravity then pulls her onto it, so nothing snaps.
+export function attachSurface(world, hit) {
   const p = world.player;
-  const T = TUNING.player;
-  if (p.state === 'dead') return;
-  // 1. A wall or ceiling in reach becomes her down.
-  const near = nearestSurface(p);
-  if (near) {
-    p.up = { x: near.n.x, y: near.n.y, z: near.n.z };
-    dropInto(p, p.up);
-    // No snap: gravity now pulls her onto the surface, so the move reads on screen.
-    p.grounded = false;
-    reprojectFacing(p);
-    emit(world, 'surface', { up: { ...p.up } });
-    return;
-  }
-  // 2. Back to normal gravity.
-  if (p.up.y < 0.99) {
-    dropInto(p, p.up);
-    p.up = v(0, 1, 0);
-    p.grounded = false;
-    reprojectFacing(p);
-    emit(world, 'surface', { up: { ...p.up } });
-    return;
-  }
-  // 3. Airborne: cancel the fall speed and open the soft-landing window.
-  if (!p.grounded) {
-    if (dot(p.vel, p.up) < 0) setUpSpeed(p, 0);
-    p.softLand = T.softLandWindow;
-    emit(world, 'fallCancel', {});
-  }
+  p.up = { x: hit.n.x, y: hit.n.y, z: hit.n.z };
+  dropInto(p, p.up);
+  p.grounded = false;
+  reprojectFacing(p);
+  emit(world, 'surface', { up: { ...p.up } });
+}
+
+// Pushes her off her surface: wallPush m/s along the old up, then normal gravity again.
+export function pushOffSurface(world) {
+  const p = world.player;
+  const old = { x: p.up.x, y: p.up.y, z: p.up.z };
+  const push = TUNING.player.wallPush;
+  const c = dot(p.vel, old);
+  p.vel.x += old.x * (push - c); p.vel.y += old.y * (push - c); p.vel.z += old.z * (push - c);
+  p.up = v(0, 1, 0);
+  p.grounded = false;
+  reprojectFacing(p);
+  emit(world, 'surface', { up: { ...p.up } });
 }

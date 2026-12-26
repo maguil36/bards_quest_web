@@ -1,8 +1,9 @@
-// trails.js: slash arcs coloured per weapon, plus the shared up/facing orientation helper.
-// An arc is a flat crescent around the player, drawn for the length of the swing.
+// trails.js: swing ribbons that follow the held weapon (render/ribbon.js), plus the shared up/facing orientation helper.
+// A ribbon samples two world points on the weapon each render frame while the attack is in contact, and lasts
+// `life` seconds of world time (frozen in hit-stop and pause). Two ribbons: the right hand, and the left for the knives.
 import * as THREE from '../vendor/three.module.js';
 import { WEAPON_VISUALS, EFFECTS } from '../data/visuals.js';
-import { WEAPONS } from '../data/weapons.js';
+import { createRibbon } from './ribbon.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const tmpM = new THREE.Matrix4();
@@ -23,115 +24,108 @@ export function orientQuat(out, up, facing) {
   return true;
 }
 
-const geoCache = new Map();
-// Tapered crescent in the XZ plane, facing +Z, spanning `deg` degrees. Radius 1 (scaled per swing).
-// The tail is a point, the lead is thick. Vertex colour is a hued body (the material colour) with a bright leading edge,
-// and alpha rises toward the lead, so the arc never reads as a flat slab.
-function arcGeometry(deg) {
-  const key = Math.round(deg);
-  if (geoCache.has(key)) return geoCache.get(key);
-  const seg = 18, half = (key * Math.PI) / 360;
-  const pos = [], idx = [], col = [];
-  for (let i = 0; i <= seg; i++) {
-    const t = i / seg;
-    const a = -half + (2 * half * i) / seg;
-    const thick = 0.34 * Math.pow(t, 1.4);
-    const inner = 1 - thick;
-    const sx = Math.sin(a), sz = Math.cos(a);
-    pos.push(sx * inner, 0, sz * inner);
-    pos.push(sx, 0, sz);
-    const alpha = Math.pow(t, 1.3);
-    // Inner edge: the hued body. Outer edge: brighter toward the lead, reaching white only at the tip.
-    col.push(0.5 + 0.2 * t, 0.5 + 0.2 * t, 0.5 + 0.2 * t, alpha * 0.8);
-    const lead = Math.pow(t, 4);
-    col.push(0.6 + 1.6 * lead, 0.6 + 1.6 * lead, 0.6 + 1.6 * lead, alpha);
-    if (i < seg) {
-      const b = i * 2;
-      idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+const CONTACT_FROM = 0.72; // the animator plays contact over the last 28% of the start-up
+
+// Local x extent of a weapon mesh (weapon space: grip at 0, long axis +X). Cached per geometry.
+const bounds = new WeakMap();
+function extent(mesh) {
+  const g = mesh.geometry;
+  if (!bounds.has(g)) { g.computeBoundingBox(); bounds.set(g, { min: g.boundingBox.min.x, max: g.boundingBox.max.x }); }
+  return bounds.get(g);
+}
+
+const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _d = new THREE.Vector3();
+const _b = new THREE.Vector3(), _t = new THREE.Vector3();
+
+// Writes the base and tip of one weapon (world space) into b and t. False when the rig has no such weapon.
+function weaponPoints(rig, side, cfg, b, t) {
+  const bone = rig.bones && rig.bones[`weapon.${side}`];
+  const mesh = rig.weaponMeshes && rig.weaponMeshes[side];
+  if (!bone) return false;
+  if (cfg.style === 'blade') {
+    if (!mesh) return false;
+    const e = extent(mesh);
+    _p.set(e.min + (e.max - e.min) * cfg.base, 0, 0);
+    _q.set(e.max, 0, 0);
+    bone.localToWorld(_p); bone.localToWorld(_q);
+    b.copy(_p); t.copy(_q);
+    return true;
+  }
+  const rope = rig.rope;
+  if (!rope || !rope.P) return false;
+  const P = rope.P, n = rope.n;
+  if (cfg.style === 'line') { // whip: from the middle of the lash to its end, thin
+    const mid = n >> 1;
+    _t.set(P[(n - 1) * 3], P[(n - 1) * 3 + 1], P[(n - 1) * 3 + 2]);
+    _b.set(P[mid * 3], P[mid * 3 + 1], P[mid * 3 + 2]);
+    b.lerpVectors(_b, _t, 0.5); t.copy(_t);
+    return true;
+  }
+  // smear (ball and chain): a short fat stroke along the chain at the ball
+  _t.set(P[(n - 1) * 3], P[(n - 1) * 3 + 1], P[(n - 1) * 3 + 2]);
+  _b.set(P[(n - 3) * 3], P[(n - 3) * 3 + 1], P[(n - 3) * 3 + 2]);
+  _d.subVectors(_t, _b);
+  if (_d.lengthSq() < 1e-9) return false;
+  _d.normalize().multiplyScalar(0.3);
+  b.copy(_t).sub(_d); t.copy(_t).add(_d);
+  return true;
+}
+
+export function createTrails(scene, actors = null) {
+  let actorsRef = actors;
+  // Each ribbon remembers its attack and style, so it keeps fading after the swing ends.
+  const slots = [0, 1].map(() => ({ r: createRibbon(scene), cfg: null, owner: null }));
+  const tmpB = new THREE.Vector3(), tmpT = new THREE.Vector3();
+
+  function inContact(a) {
+    if (a.phase === 'active') return true;
+    return a.phase === 'startup' && a.time >= a.startup * CONTACT_FROM;
+  }
+
+  function rigOf() {
+    const vis = actorsRef && actorsRef.visual('player');
+    return vis && vis.rig ? vis.rig : null;
+  }
+
+  function redraw(world) {
+    for (const s of slots) {
+      if (!s.cfg) continue;
+      const crack = !!s.cfg.ribbon.crack && s === slots[0];
+      s.r.draw(world.time, {
+        life: s.cfg.ribbon.life, hex: s.cfg.color, steps: EFFECTS.ribbonSteps,
+        hot: s.cfg.ribbon.hot, taper: s.cfg.ribbon.taper, crack
+      });
     }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
-  g.setIndex(idx);
-  geoCache.set(key, g);
-  return g;
-}
-
-function weaponMove(weapon, move) {
-  return WEAPONS[weapon] && WEAPONS[weapon].moves && WEAPONS[weapon].moves[move];
-}
-
-export function createTrails(scene) {
-  const pool = [];
-  for (let i = 0; i < EFFECTS.arcPool; i++) {
-    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, vertexColors: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
-    const mesh = new THREE.Mesh(arcGeometry(120), mat);
-    mesh.visible = false;
-    mesh.renderOrder = 5;
-    scene.add(mesh);
-    pool.push({ mesh, t: 0, dur: 0, radius: 1, active: false, age: 0 });
-  }
-  const q = new THREE.Quaternion();
-  const sweep = new THREE.Quaternion();
-  const tilt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.3); // the arc leans out of the horizontal
-
-  function spawn(e, player) {
-    // Oldest entry if the pool is full.
-    let slot = pool.find((s) => !s.active) || pool.reduce((a, b) => (a.age > b.age ? a : b));
-    const vis = WEAPON_VISUALS[e.weapon] || WEAPON_VISUALS.axe;
-    const move = weaponMove(e.weapon, e.move);
-    const reach = move && move.reach ? move.reach : vis.radius;
-    const arc = move && move.arc ? move.arc : vis.arc;
-    slot.mesh.geometry = arcGeometry(arc);
-    slot.mesh.material.color.setHex(vis.color);
-    slot.mesh.material.opacity = 0.85;
-    slot.mesh.scale.set(reach, 1, reach);
-    slot.mesh.visible = false;
-    // The arc shows only while the weapon can connect, plus a short fade.
-    const total = move ? move.startup + move.active + move.recovery : 1;
-    const rate = (e.duration || 0.3) / total;
-    slot.t = move ? -move.startup * rate : 0;
-    slot.dur = (move ? move.active * rate : 0.1) + EFFECTS.arcFade;
-    slot.radius = reach;
-    slot.active = true;
-    slot.age = 0;
-    slot.yaw = 0;
-    slot.owner = player;
-    slot.ownerPos = { x: 0, y: 0, z: 0 };
   }
 
   return {
+    attach(a) { actorsRef = a; },
+    reset() { for (const s of slots) { s.r.clear(); s.r.flashWhip(-1); s.cfg = null; s.owner = null; } },
     handle(events, world) {
       for (const e of events) {
-        if (e.type === 'swing') spawn(e, world.player);
+        if (e.type === 'hit' && e.weapon === 'whip') slots[0].r.flashWhip(world.time + 0.12);
       }
     },
     update(dt, world) {
-      for (const s of pool) {
-        s.age += dt;
-        if (!s.active) continue;
-        s.t += dt;
-        if (s.t < 0) continue;
-        s.mesh.visible = true;
-        const k = s.t / s.dur;
-        if (k >= 1) {
-          s.active = false;
-          s.mesh.visible = false;
-          continue;
+      const p = world.player;
+      const a = p && p.attack;
+      const cfg = a ? WEAPON_VISUALS[a.weapon] : null;
+      const rig = rigOf();
+      const hasRibbon = !!(cfg && cfg.ribbon);
+      if (rig && rig.root && hasRibbon && world.hitstop <= 0 && inContact(a)) {
+        // Frozen during hit-stop: nothing is sampled then, and time does not move in the sim either.
+        rig.root.updateMatrixWorld(true);
+        const count = a.weapon === 'dualKnife' ? 2 : 1;
+        for (let i = 0; i < count; i++) {
+          const side = i === 0 ? 'R' : 'L';
+          const slot = slots[i];
+          if (!weaponPoints(rig, side, cfg.ribbon, tmpB, tmpT)) continue;
+          if (slot.owner !== a) { slot.r.clear(); slot.owner = a; }
+          slot.cfg = cfg;
+          slot.r.push(world.time, tmpB, tmpT);
         }
-        const p = world.player;
-        const up = p.up;
-        s.mesh.position.set(p.pos.x, p.pos.y, p.pos.z).addScaledVector(tmpU.set(up.x, up.y, up.z), 0.9);
-        if (orientQuat(q, up, p.facing)) {
-          // The crescent sweeps across during its life.
-          sweep.setFromAxisAngle(Y, (k - 0.5) * 1.2);
-          s.mesh.quaternion.copy(q).multiply(tilt).multiply(sweep);
-        }
-        s.mesh.material.opacity = 0.85 * (1 - k * k);
-        const grow = 1 + k * 0.12;
-        s.mesh.scale.set(s.radius * grow, 1, s.radius * grow);
       }
+      redraw(world);
     }
   };
 }

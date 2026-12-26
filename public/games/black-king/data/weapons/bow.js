@@ -1,26 +1,25 @@
-// Bow: precise. Quick arrows, a charged aimed shot, and weak-spot headshots (3x).
-// Shot fields: type, speed (m/s), damage, spread (degrees), blast, gravity, pierce, count, headMult,
-// chargeable (aimed shots scale with charge), dir ('up' | 'down', else along the aim), drift, recoil (m/s), life (s).
-// Moves with reach 0 fire only; moves with reach > 0 also swing.
-const ARROW = { type: 'arrow', speed: 60, damage: 12, spread: 0, blast: null, gravity: 0, pierce: false, count: 1, headMult: 3, life: 3 };
-const arrow = (o) => ({ ...ARROW, ...o });
-
+// Bow: precise, ONE small target. Hold light to draw, release to loose: an undrawn arrow never fires. Heavy strikes with
+// the bow itself. Shot fields: type, speed (m/s), damage, spread (degrees), blast, gravity, count, headMult, dir, drift,
+// recoil (m/s), life (s). Damage at full draw is damage x charge.mult. Move fields: build.js.
+import { makeMoves } from './build.js';
+const arrow = (o = {}) => ({ type: 'arrow', speed: 60, damage: 16, spread: 0, blast: null, gravity: 0, pierce: false, count: 1, headMult: 3, life: 3, ...o });
+const draw = (min, full, mult = 3) => ({ min, full, mult, aim: true });
+const shoot = (rec, charge, shot, extras = {}) => [0.03, 0.06, rec, 0, 0, 360, 0, 0, 0, 0.03, { charge, shot, ...extras }];
 export const bow = {
-  id: 'bow', name: 'Bow', ranged: true,
+  id: 'bow', name: 'Bow', ranged: true, cancel: 0, beat: 0.3, chargeWalk: 0.5,
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW' },
-  moves: {
-    L1: { clip: 'bow_L1', startup: 0.12, active: 0.06, recovery: 0.2, damage: 12, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.03, shot: arrow({}), next: { light: 'L2', heavy: 'E1' } },
-    L2: { clip: 'bow_L2', startup: 0.1, active: 0.06, recovery: 0.18, damage: 12, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.03, shot: arrow({}), next: { light: 'L3', heavy: 'E1' } },
-    L3: { clip: 'bow_L3', startup: 0.12, active: 0.06, recovery: 0.2, damage: 12, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.03, shot: arrow({}), next: { light: 'L4', heavy: 'E1' } },
-    L4: { clip: 'bow_L4', startup: 0.16, active: 0.08, recovery: 0.36, damage: 12, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.05, shot: arrow({ count: 2, spread: 2, damage: 10 }), next: {} },
-    H1: { clip: 'bow_H1', startup: 0.22, active: 0.06, recovery: 0.34, damage: 12, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.04, shot: arrow({ chargeable: true }), next: { heavy: 'H2' } },
-    H2: { clip: 'bow_H2', startup: 0.2, active: 0.06, recovery: 0.4, damage: 10, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.04, shot: arrow({ count: 2, spread: 2, damage: 10 }), next: {} },
-    E1: { clip: 'bow_E1', startup: 0.16, active: 0.08, recovery: 0.3, damage: 14, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.05, shot: arrow({ damage: 14, pierce: true }), next: {} },
-    E2: { clip: 'bow_E2', startup: 0.2, active: 0.08, recovery: 0.36, damage: 8, reach: 0, arc: 360, knock: 0, lift: 0, lunge: 0, hitstop: 0.05, shot: arrow({ count: 3, spread: 4, damage: 8 }), next: {} },
-    LA: { clip: 'bow_LA', startup: 0.2, active: 0.12, recovery: 0.36, damage: 12, reach: 2.4, arc: 80, knock: 0, lift: 10, lunge: 0, hitstop: 0.08, next: { light: 'A1' } },
-    A1: { clip: 'bow_A1', startup: 0.1, active: 0.06, recovery: 0.2, damage: 12, reach: 0, arc: 360, knock: 0, lift: 2, lunge: 0, hitstop: 0.03, shot: arrow({}), next: { light: 'A2', heavy: 'AS' } },
-    A2: { clip: 'bow_A2', startup: 0.1, active: 0.06, recovery: 0.22, damage: 12, reach: 0, arc: 360, knock: 0, lift: 2, lunge: 0, hitstop: 0.03, shot: arrow({}), next: { light: 'A1', heavy: 'AS' } },
-    AS: { clip: 'bow_AS', startup: 0.18, active: 0.08, recovery: 0.4, damage: 8, reach: 0, arc: 360, knock: 0, lift: -6, lunge: 0, hitstop: 0.04, shot: arrow({ count: 4, spread: 12, damage: 8, dir: 'down', speed: 50 }), next: {} },
-    SW: { clip: 'bow_SW', startup: 0.12, active: 0.1, recovery: 0.3, damage: 8, reach: 2.2, arc: 180, knock: 6, lift: 0, lunge: 0.4, hitstop: 0.06, shot: arrow({ damage: 6 }), next: { light: 'L2', heavy: 'E1' } }
-  }
+  moves: makeMoves('bow', {
+    L1: shoot(0.4, draw(0.45, 1), arrow(), { combo: 'bow-clean-shot', next: { light: 'L2', heavy: 'H1' } }),
+    L2: shoot(0.36, draw(0.32, 0.75), arrow(), { next: { light: 'L3', heavy: 'H1' } }),
+    L3: shoot(0.5, draw(0.22, 0.5), arrow({ speed: 80, damage: 22 }), { opens: 'dazed', daze: 1.4, combo: 'bow-quick-nock' }),
+    H1: [0.16, 0.1, 0.36, 10, 2.1, 90, 1, 0, 0.8, 0.05, { next: { heavy: 'H2', light: 'P1' } }],
+    H2: [0.18, 0.12, 0.38, 12, 2.2, 90, 0, 0, 0.6, 0.06, { opens: 'dazed', daze: 1, combo: 'bow-string-slap', next: { heavy: 'H3', light: 'P1' } }],
+    H3: [0.16, 0.1, 0.4, 14, 2.1, 80, 7, 1, 0, 0.08, { hop: [11, 6], opens: 'flung', combo: 'bow-kick-off', next: { light: 'L3' } }],
+    P1: shoot(0.5, draw(0.25, 0.6, 2.4), arrow({ damage: 24, knock: 14 }), { opens: 'flung', combo: 'bow-point-blank' }),
+    LA: [0.2, 0.12, 0.38, 12, 2.2, 80, 0, 11, 0.4, 0.08, { opens: 'launched', next: { light: 'K1' } }],
+    K1: shoot(0.5, draw(0.25, 0.6, 2.4), arrow({ damage: 26, speed: 80 }), { combo: 'bow-skeet' }),
+    A1: shoot(0.36, draw(0.35, 0.8), arrow(), { next: { light: 'A1', heavy: 'AS' } }),
+    AS: [0.2, 0.14, 0.4, 18, 2.2, 120, 0, -18, 0, 0.09, {}],
+    SW: [0.12, 0.1, 0.3, 10, 2.2, 120, 4, 0, 0.6, 0.06, { next: { heavy: 'H2', light: 'P1' } }]
+  })
 };

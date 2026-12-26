@@ -1,13 +1,12 @@
 // hud.js: the on-screen interface. Reads the world and its events, never changes them.
 // Writes to the DOM only when a value changes. The pure view functions at the top are testable in Node.
 import { TUNING } from '../data/tuning.js';
-import { WEAPON_ORDER } from '../data/weapons.js';
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
 import { MOTIFS } from '../sim/motifs/index.js';
+import { WEAPON_NAMES, COMBO_NAMES } from './deckData.js';
+import { createStrifeDeck } from './strifeDeck.js';
 
-export const WEAPON_NAMES = {
-  whip: 'Whip', polearm: 'Polearm', dualKnife: 'Dual Knife', rpg: 'RPG', bow: 'Bow', ballAndChain: 'Ball & Chain', axe: 'Axe'
-};
+export { WEAPON_NAMES };
 export const MOTIF_NAMES = {
   'fury-fugue': 'Fury Fugue', 'tempest-tonic': 'Tempest Tonic', 'vengeful-vibrato': 'Vengeful Vibrato',
   'raucous-ritardando': 'Raucous Ritardando', 'discordant-crescendo': 'Discordant Crescendo'
@@ -95,15 +94,20 @@ export function healView(world) {
   return { rage, gain, show: isBetweenWaves(world) && rage > 0 && world.player.hp < world.player.maxHp };
 }
 
-const PAUSE_ROWS = [
+// The controls table (spec section 2): one row per action.
+export const PAUSE_ROWS = [
   ['Move / camera', 'WASD / mouse', 'Left stick / right stick'],
   ['Light / heavy', 'Left / right click', 'X / Y'],
-  ['Jump', 'Space', 'A'],
-  ['Gravity', 'C', 'LB'],
-  ['Avenge / dodge', 'Shift', 'RB'],
+  ['Jump', 'Space, once from the ground', 'A'],
+  ['Rise', 'Keep holding Space', 'Hold A'],
+  ['Wall and ceiling', 'Land on one with Space; hold Space 0.25 s to push off', 'Same'],
+  ['Avenge', 'Shift', 'RB'],
+  ['Cancel a fall', 'Hold Shift in the air', 'Hold RB'],
+  ['Ninja run', 'Double-tap a direction, keep holding it', 'Hold RT'],
+  ['Alternate', '1-7 or wheel', 'Hold LT + right stick, tap LT'],
+  ['Deck and combos', 'I', 'Back'],
   ['Abuse / heal', 'F (hold to heal)', 'B (hold to heal)'],
   ['Antagonize', 'E', 'D-pad up'],
-  ['Alternate', '1-7 or wheel', 'Hold LT + right stick, tap LT'],
   ['Anthem', 'Hold R, then 1-5', 'Hold D-pad left, then A B X Y RB'],
   ['Extend fraymotif', 'X', 'D-pad right'],
   ['Invincibility', 'V', 'D-pad down'],
@@ -152,16 +156,15 @@ export function createHud(root) {
   q.left = h('div', 'bk-left', '');
   topRight.append(q.wave, q.left);
 
+  // Her strife deck, bottom left (ui/strifeDeck.js): the weapon's name above seven cards.
   const bottom = h('div', 'bk-bottom-left');
-  q.weaponName = h('div', 'bk-weapon-name', '');
-  q.strip = h('div', 'bk-strip');
-  q.slots = WEAPON_ORDER.map((id, i) => {
-    const s = h('div', 'bk-slot');
-    s.append(h('span', 'bk-slot-key', String(i + 1)), h('span', 'bk-slot-name', WEAPON_NAMES[id] || id));
-    q.strip.append(s);
-    return s;
-  });
-  bottom.append(q.weaponName, q.strip);
+  q.deck = createStrifeDeck(bottom);
+
+  // Combo and Link callouts: right side, under the wave count. Pushed lower while a fraymotif panel shows.
+  q.callout = h('div', 'bk-callout');
+  q.calloutTag = h('div', 'bk-callout-tag', '');
+  q.calloutName = h('div', 'bk-callout-name', '');
+  q.callout.append(q.calloutTag, q.calloutName);
 
   // Blue wash over the scene during Tempest Tonic, stronger in its ending. First child, so the panels sit above it.
   q.tint = h('div', 'bk-tint');
@@ -203,13 +206,23 @@ export function createHud(root) {
   q.pause = pause;
 
   root.classList.add('bk-hud');
-  root.append(q.tint, top, topRight, bottom, motif, q.ready, q.abuse, q.heal, q.lock, q.banner, q.toast, pause);
+  root.append(q.tint, top, topRight, bottom, motif, q.callout, q.ready, q.abuse, q.heal, q.lock, q.banner, q.toast, pause);
   pause.style.display = 'none';
 
   let projector = null;
   let usingGamepad = false;
   let bannerTime = 0, toastTime = 0, bannerPersist = false, prevDeath = false, ghost = null;
+  let calloutTime = 0, calloutLow = null;
   let showPause = false;
+
+  // A combo's or a Link's name at the side for a moment. A Link is bigger and gold.
+  function showCallout(tag, name, seconds, link) {
+    calloutTime = seconds;
+    q.callout.classList.toggle('is-link', link);
+    q.callout.classList.add('bk-show');
+    put(cache, 'calloutTag', q.calloutTag, (el, t) => { el.textContent = t; }, tag);
+    put(cache, 'calloutName', q.calloutName, (el, t) => { el.textContent = t; }, name);
+  }
 
   function setBanner(text, seconds, persist = false) {
     bannerTime = seconds; bannerPersist = persist;
@@ -241,6 +254,8 @@ export function createHud(root) {
         case 'anthemFull': setToast('ANTHEM READY', 1.6); break;
         case 'rageFull': setToast('RAGE FULL', 1.2); break;
         case 'heal': setToast(`+${Math.round(e.amount)} HP`, 1); break;
+        case 'combo': showCallout('COMBO', COMBO_NAMES[e.id] || e.id, 1.2, false); break;
+        case 'link': showCallout('LINK', e.name || '', 1.8, true); break;
         default: break;
       }
     }
@@ -271,15 +286,13 @@ export function createHud(root) {
     const left = (world.enemies || []).filter(isAlive).length;
     put(cache, 'left', q.left, (el, t) => { el.textContent = left ? `${left} LEFT` : ''; }, left);
 
-    put(cache, 'weapon', q.weaponName, (el, id) => { el.textContent = WEAPON_NAMES[id] || id; }, p.weapon);
     // Weapons the running fraymotif has finished (data.done, a list of ids) get a stripe. Empty outside a motif.
     const doneIds = (world.motif && world.motif.data && world.motif.data.done) || [];
-    WEAPON_ORDER.forEach((id, i) => {
-      put(cache, `slot${i}`, q.slots[i], (el, on) => { el.classList.toggle('bk-on', on); }, id === p.weapon);
-      put(cache, `done${i}`, q.slots[i], (el, on) => { el.classList.toggle('bk-done', on); }, doneIds.includes(id));
-    });
+    q.deck.update(p.weapon, doneIds);
 
     const mv = motifView(world.motif);
+    // The callout sits under the fraymotif panel while that panel shows.
+    if (calloutLow !== !!mv) { calloutLow = !!mv; q.callout.classList.toggle('bk-low', calloutLow); }
     const tempest = !!mv && mv.id === 'tempest-tonic';
     put(cache, 'tint', q.tint, (el, t) => { el.className = `bk-tint${t ? ` bk-${t}` : ''}`; }, !tempest ? '' : mv.ending ? 'end' : 'on');
     // Anthem full and no motif running: the list of fraymotifs she can start. An overlay, so nothing around it moves.
@@ -317,6 +330,10 @@ export function createHud(root) {
       toastTime -= dt;
       if (toastTime <= 0) put(cache, 'toast', q.toast, (el, t) => { el.textContent = t; }, '');
     }
+    if (calloutTime > 0) {
+      calloutTime -= dt;
+      if (calloutTime <= 0) q.callout.classList.remove('bk-show');
+    }
     const dead = p.state === 'dead';
     if (dead !== prevDeath) {
       prevDeath = dead;
@@ -340,7 +357,7 @@ export function createHud(root) {
   return {
     update,
     // A new world: no banner, toast or health ghost from the old one.
-    reset() { setBanner('', 0); setToast('', 0); prevDeath = false; ghost = null; },
+    reset() { setBanner('', 0); setToast('', 0); calloutTime = 0; q.callout.classList.remove('bk-show'); prevDeath = false; ghost = null; },
     // fn(pos) -> { x, y, visible } in root pixels. Supplied by the renderer.
     setProjector(fn) { projector = fn; },
     setDevice(gamepad) { usingGamepad = !!gamepad; },
