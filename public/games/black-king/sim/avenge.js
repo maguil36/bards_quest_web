@@ -1,6 +1,7 @@
 // avenge.js: guard, counter, parry and the Tempest Tonic dodge. judgeHit decides what happens to each hit that reaches her.
 // Held: nothing gets through, from any side. An attack pressed after a block is a counter (p.riposte, combat.js).
 // Pressed just before the blow: a parry, which goes straight into an Abuse on small ones.
+// Held through an attack: the move plays to its end, but its recovery is covered (p.covered): a blow then meets the guard.
 import { v, sub, add, scale, dot, len, norm, flat } from './vec.js';
 import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -113,6 +114,7 @@ function startDodge(world, p, input) {
 
 export function updateAvenge(world, input, dt) {
   const p = world.player;
+  p.covered = false;
   if (p.dodgeRecover > 0) p.dodgeRecover = Math.max(0, p.dodgeRecover - dt);
   if (p.state === 'dodge') {
     p.dodgeTime += dt;
@@ -135,6 +137,8 @@ export function updateAvenge(world, input, dt) {
     return;
   }
   if (p.flying) return;
+  p.covered = held && p.state === 'attack' && canAct(p) && !p.attack.charging && !input.pressed.avenge;
+  if (p.covered) return;
   const reeling = p.state === 'hurt' && p.stateTime >= TUNING.avenge.hurtGuard;   // one blow may land, not a second
   if ((held && (reeling || (canAct(p) && !isAttack(p.buffer)))) || (input.pressed.avenge && canBreakOff(p))) enterBlock(world, p);
 }
@@ -161,6 +165,7 @@ export function judgeHit(world, hit) {
     emit(world, 'deflect', { mode: 'run', weapon: p.weapon, pos });
     return 'immune';
   }
+  if (p.covered && p.state === 'attack' && p.attack.phase === 'recovery') { enterBlock(world, p); p.blockTime = TUNING.avenge.parryWindow; }   // no parry: that takes a press
   if (p.state !== 'block') return 'hit';
   if (hit.projectile) return guardShot(world, p, hit, pos);
   return guardMelee(world, p, hit, pos);

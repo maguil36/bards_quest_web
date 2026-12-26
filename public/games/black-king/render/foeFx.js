@@ -73,7 +73,7 @@ export function createFoeFx(scene, shared) {
         case 'counter': {
           const at = { x: p.pos.x + p.up.x, y: p.pos.y + p.up.y, z: p.pos.z + p.up.z }, hex = (WEAPON_VISUALS[e.weapon] || {}).color || GOLD;
           shared.ring(at, hex, 1.7, 0.25); shared.ring(at, WHITE, 1.1, 0.16);
-          shared.star(at, hex, 1.2, { time: 0.2 });
+          shared.star(at, hex, 0.7, { time: 0.12 });
           break;
         }
         case 'disarm': shared.star(e.pos, GOLD, 0.9, { time: 0.2 }); shared.ring(e.pos, WHITE, 0.8, 0.2); burst(e.pos, 10, 5, GOLD); break;

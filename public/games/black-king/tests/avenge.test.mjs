@@ -118,14 +118,34 @@ test('a hit from out of aim range behind her is stopped too', () => {
   eq(w.player.hp, 100);
 });
 
-test('blocking from attack recovery cancels the attack', () => {
+test('pressing the guard in the recovery cancels the attack', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   ok(startMove(w, 'L1'));
   run(w, 0.3, {});
   eq(w.player.attack.phase, 'recovery');
-  hold(w, 0.02);
+  once(w, { pressed: { avenge: true }, held: { avenge: true } });
   eq(w.player.state, 'block');
   eq(w.player.attack, null);
+});
+
+test('the guard held through an attack lets it play out, then comes up', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  const m = WEAPONS[w.player.weapon].moves.L1;
+  ok(startMove(w, 'L1'));
+  hold(w, m.startup + m.active + m.recovery * 0.6);
+  eq(w.player.state, 'attack');
+  hold(w, m.recovery * 0.4 + 0.1);
+  eq(w.player.state, 'block');
+});
+
+test('a blow in the recovery meets the held guard, but it is never a parry; in the start-up it lands', () => {
+  for (const [late, want] of [[true, 'blocked'], [false, 'hit']]) {
+    const w = createWorld({ seed: 1, scenario: 'empty' }), e = foe(w), m = WEAPONS[w.player.weapon].moves.L1;
+    ok(startMove(w, 'L1'));
+    hold(w, late ? m.startup + m.active + 0.08 : m.startup * 0.5);
+    eq(w.player.attack.phase, late ? 'recovery' : 'startup');
+    eq(hurtPlayer(w, { amount: 10, from: e.pos, sourceId: e.id }), want);
+  }
 });
 
 test('blocking is not possible in the startup of an attack', () => {

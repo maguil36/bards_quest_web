@@ -214,6 +214,7 @@ export function createGuardFx(scene, shared) {
     handle(e, world) {
       const p = world.player;
       switch (e.type) {
+        case 'counter': shield.reset(); break;   // the shield makes way for the blow
         case 'beat': {
           // Now is the moment to go on with a pause combo: a twinkle on the end of her weapon.
           const g = e.pos || tipOf(world, e.weapon);
