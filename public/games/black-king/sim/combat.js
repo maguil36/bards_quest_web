@@ -16,6 +16,7 @@ import { linkFor, cashLink, openEnemy, stateExempt } from './links.js';
 import { reprojectFacing } from './gravity.js';
 import { hookTarget, canSling, takeHold, reelIn, isAnchor, updateTow, windSling, sling, faceSling } from './tow.js';
 import { carryKey } from './strings.js';
+import { startCarry, canCarry, updateCarry, lightFuse, updateFuses } from './carry.js';
 import { disarm } from './enemies/disarmed.js';
 import { motifHook, endMotif } from './motifs/index.js';
 
@@ -362,6 +363,8 @@ export function updateCombat(world, input, dt) {
   updatePulled(world, dt);
   updateThrown(world);
   updateTow(world, input, dt, damageEnemy);
+  updateCarry(world, dt, damageEnemy, playerDamageFactor(world));
+  updateFuses(world, dt);
   updateLock(world, input);
   updateWeaponInput(world, input);
   storeLook(world, input);
@@ -579,7 +582,7 @@ function hitActive(world, a) {
   if (!(def.reach > 0)) return;   // shot-only moves fire through ranged.js
   const maxHits = def.hits || 1;
   const max = def.targets || 1;
-  const cands = world.enemies.filter((e) => alive(e) && e.state !== 'abused' && inReach(p, e, def));
+  const cands = world.enemies.filter((e) => alive(e) && e.state !== 'abused' && ((p.carry && p.carry.id === e.id) || inReach(p, e, def)));
   // Order: the aim's target first, then by how near the centre of her facing they are.
   const f = planeDir(p.facing, p.up);
   const cosTo = (e) => {
@@ -622,6 +625,8 @@ function applyMove(world, a, e) {
     hitstop: def.hitstop, canKill: true, shieldCost, weapon: a.weapon, heavy
   });
   if (!dealt || !alive(e)) return;
+  if (def.fuse) lightFuse(world, e, def.fuse, def.fuse.damage * playerDamageFactor(world));
+  if (def.carry && canCarry(e) && (!p.carry || p.carry.id === e.id)) { startCarry(world, a, e); return; }
   openEnemy(world, e, def, a.weapon);
   if (def.tow) { takeHold(world, e, def.tow); return; }
   if (isAnchor(e) && (def.grab === 'pull' || def.disarm)) { reelIn(world, e); return; }

@@ -158,7 +158,7 @@ function fireShots(world, a, aim) {
       owner: 'player', weapon: a.weapon, pos: from, vel: scale(d, s.speed), radius: s.radius, damage: s.damage * mult,
       blast: s.blast ? { radius: s.blast.radius, damage: s.blast.damage * mult } : null,
       life: s.life, type: s.type, gravity: s.gravity || 0,
-      headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock
+      headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock, lift: s.lift
     });
   }
   if (s.recoil && first) {

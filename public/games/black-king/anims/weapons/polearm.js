@@ -40,6 +40,13 @@ const S1 = p([
   [0.48, { az: -8, el: 0, ext: 0.56, wz: 8, we: -2, yaw: -26, lean: 28, hy: 0.6, hz: 0.12, grip: 0.36, feet: 'deepL' }],
   [0.62, { az: -8, el: -2, ext: 0.55, wz: 8, lean: 30 }],
   [0.8, { az: -70, el: -20, ext: 0.4, wz: 72, we: 20, yaw: -20, lean: 12, hy: 0.74, feet: 'lungeL' }]]);
+// Flag Day: it stays on the end of the pole. Up over her head, waved left and right on her toes, and flicked off.
+const F1 = p([
+  [0.16, { az: -8, el: -10, ext: 0.44, wz: 8, we: 0, yaw: -20, lean: 16, hy: 0.66, hz: 0, feet: 'lungeL' }], [0.34, { az: -6, el: 0, ext: 0.56, wz: 6, we: 0, yaw: -10, lean: 28, hy: 0.62, hz: 0.12, feet: 'deepL' }],
+  [0.375, { az: 0, el: 40, ext: 0.52, wz: 0, we: 10, yaw: 0, lean: -10, hy: 0.86, hz: 0, feet: 'square' }], [0.4, { el: 78, ext: 0.5, we: 0, lean: -16, hy: 0.94, head: -20 }],
+  [0.418, { az: 56, el: 66, side: -10, hx: 0.08, hy: 0.98, feet: [[0.2, 0.07, 0], [-0.2, 0.3, 0.1]] }], [0.44, { az: -56, el: 66, side: 10, hx: -0.08, feet: [[0.2, 0.3, 0.1], [-0.2, 0.07, 0]] }], [0.462, { az: 56, el: 66, side: -10, hx: 0.08, feet: [[0.2, 0.07, 0], [-0.2, 0.3, 0.1]] }],
+  [0.482, { az: 0, el: 84, side: 0, hx: 0, lean: -26, hy: 0.96, feet: 'square', head: 0 }], [0.505, { el: 6, ext: 0.57, we: 0, lean: 34, hy: 0.64, hz: 0.12, feet: 'deepL' }],
+  [0.6, { el: -6, lean: 30 }], [0.72, { az: 10, el: 30, ext: 0.4, wz: 0, we: 50, lean: 0, hy: 0.86, hz: 0, feet: 'square', side: 6 }], [0.86, { side: 6, head: -6 }]], { samples: 150, lag: 0.004 });
 // Hay Bale: dig in low and pitch everyone over her shoulder.
 const W1 = p([
   [0.18, { az: 10, el: -50, ext: 0.48, wz: -6, we: 24, lean: 36, hy: 0.56, feet: 'deepL' }],
@@ -100,5 +107,5 @@ const SW = p([
   [0.35, { az: 60, el: 10, ext: 0.46, wz: 20, we: 0, turn: -60, feet: 'crossL' }],
   [0.5, { az: 0, el: -4, ext: 0.5, wz: 0, turn: -330, hy: 0.74, lean: 14, feet: 'lungeL' }], [0.66, { az: -70, wz: -26, turn: -372 }], [0.8, { turn: -360 }]]);
 
-export const POLEARM_CLIPS = { polearm_L1: L1, polearm_L2: L2, polearm_L3: L3, polearm_L4: L4, polearm_S1: S1, polearm_W1: W1, polearm_C1: C1, polearm_V1: V1,
+export const POLEARM_CLIPS = { polearm_L1: L1, polearm_L2: L2, polearm_L3: L3, polearm_L4: L4, polearm_S1: S1, polearm_F1: F1, polearm_W1: W1, polearm_C1: C1, polearm_V1: V1,
   polearm_H1: whirl(1, 0), polearm_H2: whirl(2, 0.06, SPUN), polearm_H3: whirl(3, 0.12, SPUN), polearm_LA: LA, polearm_A1: A1, polearm_A2: A2, polearm_AS: AS, polearm_SW: SW };

@@ -37,6 +37,10 @@ const DK = drawn(38, { hy: 0.56, feet: 'kneelR', lean: -14, yaw: -52 });
 const K1 = loose(DK, [ // skeet: on one knee, straight up, then she follows the arrow with her eyes
   [0.48, { ...FLY, el: -4, we2: -30 }],
   [0.7, { az2: 14, el2: 30, we2: -60, hy: 0.62, head: -24 }], [0.86, { hy: 0.8, feet: 'ready', head: 0 }]]);
+// Clay Pigeon: up off the knee for the second, and the third over her shoulder on tiptoe, with a turn away from it before it lands.
+const DK2 = drawn(44, { hy: 0.74, feet: 'lungeL', lean: -10, yaw: -50 }), DK3 = drawn(50, { hy: 0.95, feet: 'square', lean: -20, yaw: -56 });
+const K2 = loose(DK2, [[0.48, { ...FLY, we2: -30 }], [0.7, { az: -150, el: 66, ext: 0.3, elbow: 0.7, az2: 10, el2: 40, we2: -20, head: -26 }], [0.86, { head: -10 }]]);
+const K3 = loose(DK3, [[0.48, { ...FLY, we2: -34, hy: 0.98 }], [0.6, { turn: 150, hy: 0.88, lean: 0, head: 0, feet: 'crossR', az2: 60, el2: 0, we2: 0, az: -60, el: -20 }], [0.74, { turn: 200, yaw: 0, side: 6, az2: 70, el2: -30, feet: 'readyR' }], [0.84, { turn: 200, headYaw: 30 }], [0.96, { turn: 360, headYaw: 0 }]]);
 const AIR = { hy: 0.98, feet: 'tuck' };
 const DA = drawn(-22, { hy: 1.02, feet: 'split', roll: -26, lean: 10 });
 const A1 = loose(DA, [ // from the air: she lies on her side in it, and the shot rolls her over backwards
@@ -72,6 +76,6 @@ const SW = choreo(SLAP, 1, [
   [0.36, { turn: 120, az2: 60, el2: 10, ext2: 0.54, feet: 'crossR' }],
   [0.5, { turn: 340, az2: 10, el2: 4, ext2: 0.58, wz2: 10, yaw: -10, lean: 12, feet: 'lungeL' }], [0.68, { turn: 380, az2: 70, wz2: 30 }], [0.84, { turn: 360 }]]);
 
-export const BOW_CLIPS = { bow_L1: L1, bow_L2: L2, bow_L3: L3, bow_P1: P1, bow_K1: K1, bow_A1: A1, bow_H1: H1, bow_H2: H2, bow_H3: H3, bow_LA: LA, bow_AS: AS, bow_SW: SW,
+export const BOW_CLIPS = { bow_L1: L1, bow_L2: L2, bow_L3: L3, bow_P1: P1, bow_K1: K1, bow_K2: K2, bow_K3: K3, bow_A1: A1, bow_H1: H1, bow_H2: H2, bow_H3: H3, bow_LA: LA, bow_AS: AS, bow_SW: SW,
   bow_charge: draw(D1), bow_L2_charge: draw(D2, { hy: 0.78, feet: 'lungeL' }), bow_L3_charge: draw(D3, { hy: 0.64, lean: 12, feet: 'deepL' }), bow_P1_charge: draw(DP, { hy: 0.7, feet: 'lungeL' }),
-  bow_K1_charge: draw(DK, { hy: 0.6, feet: 'kneelR' }), bow_A1_charge: draw(DA, { hy: 1, feet: 'hang' }, AIR) };
+  bow_K1_charge: draw(DK, { hy: 0.6, feet: 'kneelR' }), bow_K2_charge: draw(DK2, { hy: 0.76, feet: 'lungeL', head: -20 }), bow_K3_charge: draw(DK3, { hy: 0.9, feet: 'square', head: -24 }), bow_A1_charge: draw(DA, { hy: 1, feet: 'hang' }, AIR) };

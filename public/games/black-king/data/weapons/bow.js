@@ -1,6 +1,6 @@
 // Bow: precise, ONE small target. Hold light to draw, release to loose: an undrawn arrow never fires. Heavy strikes with
 // the bow itself. Shot fields: type, speed (m/s), damage, spread (degrees), blast, gravity, count, headMult, dir, drift,
-// recoil (m/s), life (s). Damage at full draw is damage x charge.mult. `assist`: the draw looks for an enemy in
+// recoil (m/s), life (s), lift (m/s up). Damage at full draw is damage x charge.mult. `assist`: the draw looks for an enemy in
 // the air within this many degrees of the view, the camera tilts to it, and the arrow goes there. Move fields: build.js.
 import { makeMoves } from './build.js';
 const arrow = (o = {}) => ({ type: 'arrow', speed: 60, damage: 16, spread: 0, blast: null, gravity: 0, pierce: false, count: 1, headMult: 3, life: 3, ...o });
@@ -19,7 +19,9 @@ export const bow = {
     P1: shoot(0.5, draw(0.25, 0.6, 2.4), arrow({ damage: 24, knock: 14 }), { opens: 'flung', combo: 'bow-point-blank' }),
     CO: [0.12, 0.2, 0.34, 9, 3, 360, 1, 0, 1.4, 0.05, { hits: 3, opens: 'dazed', daze: 1.4, combo: 'bow-counter', next: { light: 'P1', heavy: 'H3' } }],
     LA: [0.2, 0.12, 0.38, 12, 2.2, 80, 0, 11, 0.4, 0.08, { opens: 'launched', next: { light: 'K1' } }],
-    K1: shoot(0.5, { ...draw(0.25, 0.6, 2.4), assist: 75 }, arrow({ damage: 26, speed: 80 }), { combo: 'bow-skeet' }),
+    K1: shoot(0.4, { ...draw(0.25, 0.6, 2.4), assist: 75 }, arrow({ damage: 26, speed: 80, lift: 8 }), { opens: 'launched', combo: 'bow-skeet', next: { light: 'K2' } }),
+    K2: shoot(0.36, { ...draw(0.16, 0.45, 2), assist: 75 }, arrow({ damage: 20, speed: 80, lift: 8 }), { opens: 'launched', next: { light: 'K3' } }),
+    K3: shoot(0.6, { ...draw(0.16, 0.45, 2.4), assist: 75 }, arrow({ damage: 34, speed: 90, knock: 16, lift: 5 }), { opens: 'flung', combo: 'bow-clay-pigeon' }),
     A1: shoot(0.36, draw(0.35, 0.8), arrow(), { next: { light: 'A1', heavy: 'AS' } }),
     AS: [0.2, 0.14, 0.4, 18, 2.2, 120, 0, -18, 0, 0.09, {}],
     SW: [0.12, 0.1, 0.3, 10, 2.2, 120, 4, 0, 0.6, 0.06, { next: { heavy: 'H2', light: 'P1' } }]

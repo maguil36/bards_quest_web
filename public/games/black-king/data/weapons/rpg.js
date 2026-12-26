@@ -9,7 +9,8 @@ export const rpg = {
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW' },
   moves: makeMoves('rpg', {
     L1: fire(1, aim(0.4, 0.8), rocket(), { combo: 'rpg-return-postage', next: {} }),
-    H1: [0.26, 0.12, 0.44, 14, 2.4, 100, 4, 0, 0.7, 0.08, { next: { heavy: 'H2', light: 'P1' } }],
+    H1: [0.26, 0.12, 0.44, 14, 2.4, 100, 4, 0, 0.7, 0.08, { next: { heavy: 'H2', light: 'P1', heavyLate: 'B1' } }],
+    B1: [0.36, 0.1, 0.62, 4, 2.6, 100, 0, 0, 0.8, 0.04, { hop: [19, 5], opens: 'dazed', daze: 1.5, fuse: { time: 1.15, radius: 4, damage: 95 }, combo: 'rpg-hold-this' }],
     H2: [0.28, 0.12, 0.46, 16, 2.4, 100, 2, 0, 0.7, 0.09, { opens: 'dazed', daze: 1.4, combo: 'rpg-tube-time', next: { heavy: 'H3', light: 'P1' } }],
     H3: [0.38, 0.14, 0.7, 30, 2.6, 100, 18, 5, 1, 0.16, { opens: 'flung', combo: 'rpg-batter-up' }],
     P1: fire(1, aim(0.3, 0.6), rocket({ spread: 0, drift: 0, damage: 40, recoil: 15 }), { opens: 'launched', combo: 'rpg-danger-close' }),

@@ -49,6 +49,11 @@ const X3 = k([ // Pincushion: six alternating stabs, chest pumping, marching in
   [0.3, { az: -100, el: -10, ext: 0.3, wz: 100, we: 10, az2: 100, el2: -10, ext2: 0.3, wz2: -100, we2: 10, lean: 14, hy: 0.7, feet: 'lungeL' }],
   stab(0.48, true, 8), stab(0.53, false, -14), stab(0.58, true, -6), stab(0.63, false, 16), stab(0.68, true, -24), stab(0.74, false, 4),
   [0.62, { lean: 30, hy: 0.64, feet: 'lungeR' }], [0.8, { lean: 30 }], [0.88, { feet: 'lungeL', yaw: 0, hy: 0.7 }]].sort((a, b) => a[0] - b[0]), { from: LOW });
+// Already Dead: she turns her back on it, walks two steps, folds the blades together, and looks over her shoulder. Click.
+const Q1 = k([
+  [0.07, { turn: 90, lean: 14, hy: 0.74, az: -100, el: 10, ext: 0.52, wz: 0, we: 0, az2: 100, el2: 10, ext2: 0.52, wz2: 0, we2: 0, yaw: 0, feet: 'crossL' }], [0.14, { turn: 180, hy: 0.84, lean: 4, el: 30, el2: 30, feet: 'lungeL', pz: -0.15 }],
+  [0.24, { turn: 180, hy: 0.88, lean: 0, az: -40, el: 34, ext: 0.44, we: 50, az2: 40, el2: 34, ext2: 0.44, we2: 50, feet: 'lungeR', pz: -0.35 }], [0.32, { az: -16, el: 12, ext: 0.4, wz: 26, we: 60, az2: 16, el2: 14, ext2: 0.42, wz2: -26, we2: 60, head: 14, feet: 'square' }],
+  [0.355, { az: 4, az2: -4, wz: 40, wz2: -40, hy: 0.85 }], [0.5, { hy: 0.87, head: 0 }], [0.6, { headYaw: 60, side: 5, feet: 'readyR' }], [0.76, { headYaw: 60, turn: 180, pz: -0.35 }], [0.88, { turn: 330, headYaw: 0, pz: -0.1, hy: 0.76, lean: 16, feet: 'crossR' }], [0.95, { turn: 360, pz: 0 }]], { samples: 64 });
 const spinCut = (s, low, high) => [ // Fan Dance: a full spin with both arms out like a fan
   [0.18, { turn: -30 * s, az: -60, el: -10, ext: 0.36, az2: 60, el2: -10, ext2: 0.36, lean: 18, hy: 0.68, feet: 'together' }],
   [0.35, { turn: 90 * s, az: -92, el: low, ext: 0.52, wz: -14 * s, we: 0, az2: 92, el2: high, ext2: 0.52, wz2: -14 * s, we2: 0, side: 10 * s, hy: 0.82, feet: 'crossL' }],
@@ -90,5 +95,5 @@ const SW = k([[0.18, { turn: -60, az: 60, el: 0, az2: 70, el2: 10, hy: 0.7, feet
   [0.5, { turn: -350, az: 10, el: 0, ext: 0.54, we: 0, az2: -10, el2: 8, ext2: 0.52, we2: 0, lean: 26, hy: 0.68, feet: 'lungeR' }], [0.7, { turn: -360, az: 60, az2: -40 }]]);
 
 export const DUAL_KNIFE_CLIPS = { dualKnife_L1: L1, dualKnife_L2: L2, dualKnife_L3: L3, dualKnife_L4: L4, dualKnife_L5: L5, dualKnife_L6: L6, dualKnife_X1: X1, dualKnife_X2: X2,
-  dualKnife_X3: X3, dualKnife_X4: X4, dualKnife_X5: X5, dualKnife_Z1: Z1, dualKnife_H1: H1, dualKnife_H2: H2, dualKnife_LA: LA, dualKnife_A1: A1, dualKnife_A2: A2, dualKnife_A3: A3,
+  dualKnife_X3: X3, dualKnife_Q1: Q1, dualKnife_X4: X4, dualKnife_X5: X5, dualKnife_Z1: Z1, dualKnife_H1: H1, dualKnife_H2: H2, dualKnife_LA: LA, dualKnife_A1: A1, dualKnife_A2: A2, dualKnife_A3: A3,
   dualKnife_AS: AS, dualKnife_SW: SW };

@@ -86,9 +86,14 @@ const AS = a([
   [0.16, { az: 0, el: 90, ext: 0.52, wz: 0, we: 60, hy: 1.2, lean: -30, feet: 'ball' }],
   [0.36, { az: 0, el: 104, we: 90, hy: 1.32, lean: -36, feet: 'split' }],
   [0.5, { az: 0, el: -36, ext: 0.55, we: -20, hy: 0.6, lean: 52, feet: 'deepR' }], [0.62, { el: -48, hy: 0.46, lean: 58 }], [0.86, { el: -46, hy: 0.5, lean: 50, feet: 'deepR' }]], { from: AIR });
+// Grindstone: hooks it on the blade, goes round three times on her heels, and heaves it up. The active part is t 0.35..0.5.
+const E3 = a([
+  [0.14, { az: -80, el: -30, ext: 0.44, wz: -20, we: 0, lean: 26, hy: 0.62, feet: 'wide' }], [0.34, { az: 0, el: -2, ext: 0.54, wz: 0, we: 0, lean: 14, hy: 0.76, turn: 0, feet: 'lungeL' }],
+  [0.375, { turn: 150, lean: -10, el: 2, feet: 'crossL' }], [0.4, { turn: 340, lean: -20, hy: 0.72, feet: 'crossR' }], [0.425, { turn: 530, feet: 'crossL' }], [0.45, { turn: 720, feet: 'crossR' }], [0.475, { turn: 905, feet: 'crossL' }],
+  [0.5, { turn: 1080, az: 0, el: 20, ext: 0.55, lean: -6, hy: 0.7, feet: 'wide' }], [0.58, { el: 92, we: 30, lean: -26, head: -24, hy: 1.02, feet: 'square' }], [0.8, { el: 98, we: 60, lean: -20, head: -28, hy: 0.88 }], [0.92, { head: 0 }]], { from: { az: 0, el: -46, wz: 0, we: -12, lean: 40, hy: 0.6, feet: 'deepL' }, samples: 160, lag: 0.004 });
 const SW = a([
   [0.18, { az: 60, el: 60, wz: 30, we: 20, turn: -60, hy: 0.84, feet: 'crossL' }],
   [0.35, { az: -90, el: 20, ext: 0.46, wz: -30, we: 10, turn: 140, feet: 'crossR' }],
   [0.49, { az: 0, el: -10, ext: 0.54, wz: 0, we: 0, turn: 356, lean: 22, hy: 0.7, feet: 'lungeL' }], [0.66, { az: 90, el: -10, wz: 36, turn: 376 }], [0.84, { turn: 360 }]]);
 
-export const AXE_CLIPS = { axe_L1: L1, axe_L2: L2, axe_L3: L3, axe_E1: E1, axe_E2: E2, axe_H1: H1, axe_H2: H2, axe_H3: H3, axe_B1: B1, axe_LA: LA, axe_A1: A1, axe_A2: A2, axe_AS: AS, axe_SW: SW };
+export const AXE_CLIPS = { axe_L1: L1, axe_L2: L2, axe_L3: L3, axe_E1: E1, axe_E2: E2, axe_E3: E3, axe_H1: H1, axe_H2: H2, axe_H3: H3, axe_B1: B1, axe_LA: LA, axe_A1: A1, axe_A2: A2, axe_AS: AS, axe_SW: SW };

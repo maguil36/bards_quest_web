@@ -328,6 +328,15 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
         } else rocketAcc.set(p, acc);
       }
     }
+    // A rocket with the fuse lit, in someone's hands (sim/carry.js): it smokes. A rook or a bishop has it standing at its feet.
+    for (const e of world.enemies) {
+      if (!e.fuse) continue;
+      const own = e.state === 'dazed', r = e.radius + 0.25, x = e.pos.x + e.facing.x * r, y = e.pos.y + (own ? 1 : 0.3), z = e.pos.z + e.facing.z * r, pool = projPools.rocket;
+      if (!own && pool.n < EFFECTS.projCapacity) pool.mesh.setMatrixAt(pool.n++, projM.compose(projP.set(x, y + 0.2, z), projQ.setFromUnitVectors(Z, projDir.set(0, 1, 0)), projS));
+      const acc = (rocketAcc.get(e) || 0) + dt, on = acc > 0.05;
+      rocketAcc.set(e, on ? 0 : acc);
+      if (on) smoke.emit(x, y, z, (Math.random() - 0.5) * 0.8, 0.9, (Math.random() - 0.5) * 0.8, 0.5, COLORS.smoke);
+    }
     for (const type of PROJ_TYPES) {
       const pool = projPools[type];
       pool.mesh.count = pool.n;

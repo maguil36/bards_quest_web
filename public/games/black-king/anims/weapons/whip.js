@@ -71,6 +71,13 @@ const T1 = w([
   [0.32, { az: -40, el: 0, ext: 0.48 }], [0.4, { az: 20, el: 6, ext: 0.52, hy: 0.66, lean: 26, feet: 'lungeL' }], [0.48, { az: 4, el: -44, ext: 0.56, lean: 34, hy: 0.6 }],
   [0.6, { az: -96, el: 30, ext: 0.46, wz: 60, lean: -20, side: -10, hy: 0.82, feet: 'lungeL' }], [0.8, { az: -90, el: 22, lean: -12 }]],
 [[0.08, 30, 1.6, 3.4], [0.18, -26, 0.5, 3.8], [0.28, 26, 0.3, 4.2], [0.38, -18, 0.3, 4.6], [0.5, 0, 0.2, 5], [0.58, -8, 0.4, 3.8], [0.68, -60, 1.4, 2.4]]);
+// Carousel: round and round over her head by the ankle, she leaning out against it, then down over the front knee.
+const round = [[0.35, 0, 0.5, 3], [0.368, 40, 0.8, 3], [0.425, 380, 0.9, 2.8], [0.479, 660, 2.6, 2.8], [0.5, 720, 0.3, 3]];   // = the path of W1 in data/weapons/whip.js
+const W1 = w([
+  [0.12, { az: -30, el: -30, ext: 0.4, wz: 0, we: 0, lean: 6, hy: 0.7, yaw: 0, feet: 'lungeL' }], [0.25, { az: 10, el: -20, ext: 0.56, lean: 22, feet: 'lungeR' }], [0.35, { az: -30, el: 10, ext: 0.4, lean: -14, hy: 0.76, feet: 'deepR' }],
+  [0.375, { az: 20, el: 52, ext: 0.52, lean: 0, hy: 0.8, side: -8, feet: 'wide' }], [0.397, { az: 180, el: 60, side: 8, hx: 0.08 }], [0.42, { az: 360, el: 66, side: -8, hx: -0.08, hy: 0.84 }], [0.442, { az: 480, el: 78, side: 8, hx: 0.08, turn: 0, feet: 'square' }], [0.464, { az: 600, side: -8, hx: -0.08, hy: 0.94 }],
+  [0.482, { az: 690, el: 88, side: 0, hx: 0, lean: -22, hy: 0.98, feet: 'square' }], [0.504, { az: 720, el: -34, ext: 0.55, lean: 46, hy: 0.6, feet: 'deepL' }], [0.64, { lean: 42, hy: 0.62 }], [0.8, { az: 690, el: -30, ext: 0.4, lean: 4, hy: 0.84, feet: 'square' }]],
+[[0.1, -40, 0.4, 2], [0.27, 0, 0.3, 6], ...round, [0.62, 720, 0.2, 2.8], [0.76, 700, 0.1, 2.2]], { samples: 150, lag: 0.004, end: { az: 672 } });
 // Yo-yo 2: hoist it over her head, bending right back.
 const H2 = w([
   [0.2, { az: -14, el: -40, ext: 0.5, lean: 30, hy: 0.64, az2: 14, el2: -40, ext2: 0.5, feet: 'lungeR' }],
@@ -170,4 +177,4 @@ const SW = w([
 [[0.12, -90, 2, 1.6], [0.32, -200, 2, 4], [0.5, 0, 1, 6], [0.64, 80, 0.7, 4]]);
 
 export const WHIP_CLIPS = { whip_L1: L1, whip_L2: L2, whip_L3: L3, whip_L4: L4, whip_B1: B1, whip_B2: B2, whip_P1: pull(false), whip_H1: pull(true),
-  whip_T1: T1, whip_D1: D1, whip_D2: D2, whip_G1: G1, whip_G2: G2, whip_Z1: Z1, whip_Z2: Z2, whip_H2: H2, whip_H3: H3, whip_K1: K1, whip_LA: LA, whip_A1: A1, whip_A2: A2, whip_AS: AS, whip_SW: SW };
+  whip_T1: T1, whip_W1: W1, whip_D1: D1, whip_D2: D2, whip_G1: G1, whip_G2: G2, whip_Z1: Z1, whip_Z2: Z2, whip_H2: H2, whip_H3: H3, whip_K1: K1, whip_LA: LA, whip_A1: A1, whip_A2: A2, whip_AS: AS, whip_SW: SW };

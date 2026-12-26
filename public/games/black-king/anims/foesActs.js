@@ -22,8 +22,18 @@ const empty = act(BARE, 0.55, [
 const fetchRun = loop(BARE, 0.38, sway(9, 0.78, 0.03).map(([t, f]) => [t, t === 0.25 ? { ...f, el: 14 } : t === 0.75 ? { ...f, el2: 14 } : f]),
   { ...BARE.guard, az: -12, el: -8, ext: 0.54, az2: 12, el2: -8, ext2: 0.54, yaw: -9, hy: 0.78, lean: 38, head: -28 }, { gait: gait({ stride: 0.46, duty: 0.34, kick: 0.52, knee: 0.4, width: 0.1 }), speed: 6 });
 const pickUp = act(BARE, 0.45, [[0.34, { hy: 0.5, lean: 62, head: -10, az: -8, el: -56, ext: 0.56, az2: 40, el2: -30, feet: 'wide' }], [0.5, { hy: 0.5, lean: 60 }], [0.76, { hy: 0.92, lean: -16, head: -20, az: -30, el: 70, ext: 0.54, az2: 60, el2: 20, feet: 'square' }]]);
+// Hung over the end of the pole by the middle, like washing: head and arms down in front, legs down behind, all of it swinging.
+const HUNG = { ...BARE.guard, hy: 0.9, lean: 118, head: 30, side: 0, az: -16, el: -84, ext: 0.54, az2: 16, el2: -84, ext2: 0.54, feet: [[0.12, 0.14, -0.1], [-0.12, 0.2, -0.02]] };
+const hung = loop(BARE, 0.4, [
+  [0.25, { roll: 14, az: -50, el: -66, az2: -20, feet: [[0.3, 0.2, -0.06], [0.06, 0.12, 0.06]], head: 10 }], [0.75, { roll: -14, az: 20, az2: 50, el2: -66, feet: [[-0.06, 0.12, 0.06], [-0.3, 0.2, -0.06]], head: 40 }]], HUNG, { free: true });
+// Handed a rocket. It looks at it, looks for whose it is, looks again, and then it knows.
+const HOLD = { ...BARE.guard, az: -14, el: -6, ext: 0.42, az2: 14, el2: -6, ext2: 0.42, lean: -4, hy: 0.88, feet: 'square' };
+const holds = act(BARE, 1.15, [
+  [0.1, { ...HOLD, hy: 0.8, lean: 6 }], [0.22, { head: 30 }], [0.34, { head: -4, headYaw: 40 }], [0.46, { headYaw: -40 }], [0.56, { headYaw: 0, head: 34 }], [0.66, { head: 34, lean: 2 }],
+  [0.72, { head: -26, lean: -16, az: -8, el: 2, ext: 0.54, az2: 8, el2: 2, ext2: 0.54, hy: 1, feet: 'hang' }], [0.78, { hy: 0.76, feet: 'wide', limp: 30 }], [0.84, { limp: -30, headYaw: 30 }], [0.9, { limp: 30, headYaw: -10 }], [0.96, { limp: -20, headYaw: 20 }]], { from: HOLD, end: { ...HOLD, head: -26, lean: -16, hy: 0.76, feet: 'wide' } });
+holds.prop = { id: 'shell', from: 0, to: 1 };
 // The bodies on the rope may cross the floor (tools/checkClips.mjs).
-towed.loose = true;
+for (const c of [towed, hung]) c.loose = true;
 
 
 // ---------- quirks: what a pawn does when it has a moment (costumes: render/foeDress.js) ----------
@@ -98,7 +108,7 @@ const bishopTut = act(BISHOP, 1.3, [
   [0.18, { az2: 10, el2: 40, ext2: 0.4, lean: -8, head: -6, hy: 0.92, hx: -0.05 }], [0.3, { az2: -16, headYaw: 12, side: 4 }], [0.42, { az2: 30, headYaw: -12, side: -4 }], [0.54, { az2: -16, headYaw: 12, side: 4 }], [0.66, { az2: 30, headYaw: -12, side: -4 }], [0.84, { az2: 60, el2: 0, ext2: 0.46, headYaw: 0, lean: 0 }]]);
 
 export const FOE_ACTS = {
-  pawn_towed: towed, pawn_empty: empty, pawn_fetch: fetchRun, pawn_pickUp: pickUp,
+  pawn_towed: towed, pawn_hung: hung, pawn_holds: holds, pawn_empty: empty, pawn_fetch: fetchRun, pawn_pickUp: pickUp,
   quirk_showoff: showoff, quirk_lazy: lazy, quirk_hothead: hothead, quirk_dancer: dancer, quirk_polite: polite, quirk_clumsy: clumsy,
   quirk_watchClap: clap, quirk_watchPopcorn: popcorn, quirk_watchEyes: eyes, quirk_watchHeart: heart, quirk_watchHead: headHold,
   quirk_gloat: gloat, quirk_trip: trip, quirk_order: order, quirk_rookScratch: rookScratch, quirk_rookStuck: rookStuck, quirk_bishopHat: bishopHat, quirk_bishopTut: bishopTut

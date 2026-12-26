@@ -168,6 +168,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.downUntil = 0;
       vis.fallDead = null;
       vis.root.scale.setScalar(1);
+      vis.squash = 0;
       if (vis.animator) vis.animator.reset();
     } else {
       vis = buildVisual(kind, type);
@@ -232,12 +233,15 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
   function handleEvent(e, world) {
     const player = live.get('player');
     switch (e.type) {
+      // Pressed flat by a blow from above (data/weapons: squash). Hit-stop holds it there.
+      case 'hit': { const at = world.player.attack, vis = live.get(e.enemyId); if (vis && e.amount > 0 && at?.def.squash && at.weapon === e.weapon) { vis.squash = at.def.squash; vis.squashT = 0; } break; }
       case 'swing': {
         // Damage and hit-stop land on the first active step, so the blade must be through its arc by then:
         // the clip's contact part plays over the last quarter of the start-up.
         const at = world.player.attack;
-        const lead = at ? at.startup * 0.28 : 0;
-        if (player) setOverride(player, e.clip, e.duration, at ? [at.startup - lead, lead + 0.02, at.active + at.recovery - 0.02] : undefined);
+        // A `paced` move acts out its whole active part (three turns, three blows), so that part keeps its own length.
+        const lead = at && !at.def.paced ? at.startup * 0.28 : 0;
+        if (player) setOverride(player, e.clip, e.duration, !at ? undefined : at.def.paced ? [at.startup, at.active, at.recovery] : [at.startup - lead, lead + 0.02, at.active + at.recovery - 0.02]);
         break;
       }
       case 'abuseStart': {
@@ -359,6 +363,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     if (!ent) return CLIP_NAMES.idle;
     const look = ENEMY_LOOK[ent.type] || {};
     if (ent.state === 'act' && ent.ai?.act) return ent.ai.act.clip;
+    if (ent.state === 'towed' && ent.carried) return ent.carried;
+    if (ent.state === 'dazed' && ent.fuse) return 'pawn_holds';
     if (ent.state === 'disarmed' && ent.dropped) return DISARMED_CLIPS[ent.dropped.phase];
     const own = (ent.ai?.shieldBroken && look.brokenClips) || look.clips;
     const entry = (own && own[ent.state]) || ENEMY_CLIPS[ent.state] || ENEMY_CLIPS.idle;
@@ -386,7 +392,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
   }
 
   // Grabbed, disarmed, on the whip, or watching her with both hands busy: no weapon in its hand.
-  const unarmed = (ent) => ent.state === 'abused' || !!ent.dropped || ent.state === 'towed' || (ent.state === 'act' && ent.ai?.act?.name === 'watch');
+  const unarmed = (ent) => ent.state === 'abused' || !!ent.fuse || !!ent.dropped || ent.state === 'towed' || (ent.state === 'act' && ent.ai?.act?.name === 'watch');
 
   // Enemy legs follow the ground: step rate from speed, hips turned toward where it is really going.
   function walkLegs(vis, ent, clip, dt) {
@@ -481,6 +487,15 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     vis.shadow.quaternion.premultiply(tmpQ);
   }
 
+  // Flat, then too tall, then right again.
+  function squash(vis, dt) {
+    if (!vis.squash) return;
+    vis.squashT += dt;
+    const k = vis.squashT > 0.7 ? 0 : vis.squash * Math.exp(-5 * vis.squashT) * Math.cos(20 * vis.squashT);
+    vis.root.scale.set(1 + k * 0.5, 1 - k, 1 + k * 0.5);
+    if (!k) vis.squash = 0;
+  }
+
   function draw(vis, alpha, dt, now, animDt) {
     const ent = vis.ent;
     if (!ent || vis.cutHold) return;
@@ -497,7 +512,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.shadow.position.set(0, 0.02 - above, 0);
       vis.shadow.scale.setScalar(vis.radius * 4.5 * Math.max(0.35, 1 - above / 24));
     }
-    if (vis.kind === 'player') tumble(vis, ent, animDt);
+    if (vis.kind === 'player') tumble(vis, ent, animDt); else squash(vis, animDt);
     if (vis.overrideName && worldTime >= vis.overrideUntil) vis.overrideName = null;
     // An attack that was interrupted stops animating at once.
     if (vis.kind === 'enemy' && vis.overrideName !== '__pair' && INTERRUPTED.has(ent.state)) vis.overrideName = null;

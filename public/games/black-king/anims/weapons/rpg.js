@@ -22,6 +22,11 @@ const P1 = choreo(K, 1, [ // danger close: from the hip into their belly; the bl
   [0.46, { ...DP, hz: -0.2, lean: -20, we: 60, hy: 0.96, feet: 'hang' }],
   [0.62, { flip: -190, hy: 1.45, lean: 10, feet: 'ball', az: -60, el: 10, we: 20, az2: 80, el2: 10 }],
   [0.76, { flip: -360, hy: 0.86, lean: 24, feet: 'hang' }], [0.82, { hy: 0.62, feet: 'wide' }], [0.9, { hy: 0.74, lean: 10 }]], { from: DP });
+// Hold This: off the tube, into its hands, a pat on the cheek, and a hop back with her fingers in her ears.
+const B1 = choreo(K, 1, [
+  [0.1, { az2: -14, el2: 36, ext2: 0.42, lean: 0, yaw: 6, feet: 'ready' }], [0.18, { az2: -6, el2: 30, ext2: 0.46 }], [0.34, { az2: 4, el2: -2, ext2: 0.58, lean: 18, yaw: -20, hy: 0.76, feet: 'lungeL' }],
+  [0.42, { az2: 14, el2: 18, ext2: 0.5, lean: 8 }], [0.46, { az2: -4, el2: 18 }], [0.54, { az2: 40, el2: 30, ext2: 0.4, lean: -8, hy: 0.98, feet: 'ball', yaw: 0 }], [0.66, { az2: 60, el2: 50, ext2: 0.24, az: -60, el: 40, ext: 0.26, lean: 30, hy: 0.6, head: 24, feet: 'together' }],
+  [0.88, { az2: 60, el2: 50, ext2: 0.24, lean: 40, hy: 0.54 }]], { empty: 0.16 });
 const AIR = { hy: 0.98, feet: 'tuck' };
 const DA = aimed(-24, { hy: 1.04, lean: 18, feet: 'split', roll: 20 });
 const A1 = choreo(K, 1, [ // the kick spins her like a top
@@ -56,5 +61,5 @@ const SW = choreo(BAT, 1, [
   [0.18, { az: 70, el: 10, wz: 40, we: 10, turn: 50, hy: 0.76, feet: 'crossR' }], [0.36, { az: 50, el: 0, ext: 0.48, wz: 20, we: 0, turn: -120, feet: 'crossL' }],
   [0.5, { az: 0, el: 0, wz: 0, turn: -350, lean: 14, feet: 'lungeR' }], [0.68, { az: -80, wz: -30, turn: -390 }], [0.86, { turn: -360 }]]);
 
-export const RPG_CLIPS = { rpg_L1: L1, rpg_P1: P1, rpg_A1: A1, rpg_H1: H1, rpg_H2: H2, rpg_H3: H3, rpg_LA: LA, rpg_AS: AS, rpg_SW: SW,
+export const RPG_CLIPS = { rpg_L1: L1, rpg_P1: P1, rpg_A1: A1, rpg_H1: H1, rpg_B1: B1, rpg_H2: H2, rpg_H3: H3, rpg_LA: LA, rpg_AS: AS, rpg_SW: SW,
   rpg_charge: raise(D1), rpg_P1_charge: raise(DP), rpg_A1_charge: raise(DA, AIR) };
