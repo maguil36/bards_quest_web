@@ -3,6 +3,7 @@
 import { TUNING } from '../data/tuning.js';
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
 import { MOTIFS } from '../sim/motifs/index.js';
+import { findBroken } from '../sim/abuse.js';
 import { WEAPON_NAMES, COMBO_NAMES } from './deckData.js';
 import { createStrifeDeck } from './strifeDeck.js';
 
@@ -33,17 +34,11 @@ export function guardView(p) {
   return { show: g < 0.995 || (!!p && p.state === 'block'), frac: Math.round(g * 1000) / 1000, low: g < 0.3, down: !!(p && p.guardDown) };
 }
 
-// The enemy the player can Abuse right now: broken, alive, and within reach. Nearest first. Or null.
+// The enemy a press would Abuse right now (the whip reaches further), or null.
 export function abuseTarget(world) {
   const p = world.player;
   if (p.state === 'abuse' || p.state === 'dead') return null;
-  let best = null, bestD = Infinity;
-  for (const e of world.enemies || []) {
-    if (!isAlive(e) || !e.broken) continue;
-    const d = dist(e.pos, p.pos);
-    if (d <= TUNING.abuse.range + 0.5 && d < bestD) { best = e; bestD = d; }
-  }
-  return best;
+  return findBroken(world);
 }
 
 // 'open' while an attack is a counter: she has just blocked. Null otherwise.
@@ -119,7 +114,8 @@ export const PAUSE_ROWS = [
   ['Jump', 'Space, once from the ground', 'A'],
   ['Zero gravity', 'Double-tap Space and hold: you keep drifting the way you were going', 'Double-tap A and hold'],
   ['Stop dead', 'The same double tap while drifting', 'Same'],
-  ['Wall and ceiling', 'Drift into one to land on it; hold Space 0.25 s to push off', 'Same'],
+  ['Air combo', 'Back and right click launches; keep holding it to go up too, then left click', 'Back and Y, held, then X'],
+  ['Wall and ceiling', 'Sprint into a wall to run up it, or push toward it and press Space; hold Space to push off', 'Same with A'],
   ['Avenge: guard', 'Hold Shift: nothing gets through; each blow wears the guard meter', 'Hold RB; each blow wears the guard meter'],
   ['Avenge: counter', 'Shift held, click right after the block; early clicks do not count', 'RB held, X or Y right after the block; early presses do not count'],
   ['Avenge: parry', 'Tap Shift just as the enemy glints red; missed taps shut the window for a moment', 'Tap RB just as the enemy glints red; missed taps shut the window for a moment'],
@@ -129,7 +125,7 @@ export const PAUSE_ROWS = [
   ['Deck and combos', 'I', 'Back'],
   ['Abuse', 'F at a staggering enemy, then mash attacks', 'B, then mash X and Y'],
   ['Heal', 'Hold F between waves', 'Hold B'],
-  ['Antagonize', 'E', 'D-pad up'],
+  ['Antagonize', 'E: she taunts one enemy, and if nobody stops her it loses its temper', 'D-pad up'],
   ['Anthem', 'Hold R, then 1-5', 'Hold D-pad left, then A B X Y RB'],
   ['Extend fraymotif', 'X', 'D-pad right'],
   ['Invincibility', 'V', 'D-pad down'],
