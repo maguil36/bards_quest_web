@@ -22,6 +22,7 @@ export const TUNING = {
   disarm: { toss: 9, up: 8, stare: 0.55, pick: 0.45, speed: 1.35 },
   avenge: {
     parryWindow: 0.22, blockPush: 3, recoil: 4,
+    parryTime: 0.3, parryStop: 0.05,   // s the parry move plays before the Abuse of a small enemy starts; s of hit-stop on a parry
     aimRange: 6, shotAimRange: 15, counterFactor: 2, counterTime: 1.2,
     hurtGuard: 0.1,   // s after being hurt that a held guard comes up
     riposteTime: 0.65, riposteRange: 6,  // after a block: s in which an attack is a counter, m within which its target must be

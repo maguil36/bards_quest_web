@@ -5,6 +5,7 @@ import { CLIP_NAMES } from '../data/visuals.js';
 
 const STILL = 0.7;       // m/s: slower than this she stands
 const FIERCE = [44, 50];  // Rage: over the second she moves in anger (the fierce clips, anims/weapons/gaits.js), until it falls under the first
+const DRIVE = 0.55;      // s: a sprint starts low and pushing, like out of the blocks, then she comes up into her stride
 const LEG_TURN = 1.35;   // rad: the legs turn at most this far from the chest; past it she walks backwards
 
 export function createPoser(clips) {
@@ -31,7 +32,7 @@ export function createPoser(clips) {
   const chargeClip = (ent) => own(ent.weapon, `${ent.attack.key}_charge`) || own(ent.weapon, 'charge');
 
   // { base, over, gait }: clip names. gait: the base clip's legs follow the ground.
-  function choose(ent, m) {
+  function choose(ent, m, sprint) {
     const w = ent.weapon, moving = ent.grounded && m.speed > STILL;
     const charging = ent.state === 'attack' && ent.attack && ent.attack.charging;
     if (charging) {
@@ -56,7 +57,7 @@ export function createPoser(clips) {
     }
     if (guard) return moving ? { base: pick(w, 'walk', 'run'), over: own(w, 'guard'), gait: true } : { base: pick(w, 'guard', 'block') };
     if (!moving) return { base: pick(w, 'idle') };
-    return { base: pick(w, ent.ninja ? 'ninja' : 'run', 'run'), gait: true };
+    return { base: ent.ninja && sprint < DRIVE && own(w, 'drive') || pick(w, ent.ninja ? 'ninja' : 'run', 'run'), gait: true };
   }
 
   const M = { speed: 0, angle: 0, up: 0 };
@@ -64,14 +65,16 @@ export function createPoser(clips) {
   // Called each frame while no override is playing. `vis` is the actor's visual.
   function pose(vis, ent, dt) {
     if ((ent.rage || 0) > FIERCE[1]) mood = true; else if ((ent.rage || 0) < FIERCE[0]) mood = false;
-    const A = vis.animator, m = motion(ent, M), c = choose(ent, m);
+    vis.sprint = ent.ninja ? (vis.sprint || 0) + dt : 0;
+    const A = vis.animator, m = motion(ent, M), c = choose(ent, m, vis.sprint);
     const charging = ent.state === 'attack' && ent.attack && ent.attack.charging;
     if (vis.clip !== c.base) {
       vis.clip = c.base;
       const clip = clips[c.base];
       // A drawn bow holds its last frame, and the draw takes as long as the charge does.
       const held = charging && !c.over && !clip.loop;
-      if (clip) A.play(clip, { fade: 0.12, duration: held ? ent.attack.def.charge.full : undefined });
+      const step = !!(clip && clip.speed && A.current && A.current.speed);   // from one pace to another
+      if (clip) A.play(clip, { fade: step ? 0.24 : 0.12, sync: step, duration: held ? ent.attack.def.charge.full : undefined });
       if (held || (charging && !c.over)) A.seek(vis.chargeAt || 0, true);
     }
     const over = c.over ? clips[c.over] : null;

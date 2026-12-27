@@ -53,15 +53,31 @@ test('a hit from behind is blocked too, and she turns to it', () => {
   near(w.player.facing.z, 1, 1e-6, 'turned round');
 });
 
-test('a pawn parried inside the window goes straight into an Abuse, with no damage', () => {
+const PARRY = TUNING.avenge.parryTime + TUNING.avenge.parryStop + 0.05;
+test('a pawn parried inside the window: the parry move plays, nothing reaches her, then its Abuse starts', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
-  const e = foe(w, { pos: v(0, 0, -1) });
+  const e = foe(w, { pos: v(0, 0, -1) }), other = foe(w, { pos: v(1, 0, -1) });
   hold(w, 0.05);
   eq(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }), 'parried');
+  ok(w.events.some((x) => x.type === 'parry' && x.enemyId === e.id), 'parry event');
+  eq(w.player.state, 'block');
+  release(w, 0.15);   // the key may be let go
+  eq(hurtPlayer(w, { amount: 12, from: other.pos, sourceId: other.id }), 'immune', 'another blow in the middle of it');
+  eq(w.player.guard, 1, 'and it wears nothing');
+  release(w, PARRY - 0.15);
   eq(w.player.state, 'abuse');
   eq(e.state, 'abused');
   eq(w.player.hp, 100);
-  ok(w.events.some((x) => x.type === 'parry' && x.enemyId === e.id), 'parry event');
+});
+
+test('a parried pawn that dies before its Abuse starts leaves her free', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  const e = foe(w, { pos: v(0, 0, -1) });
+  hold(w, 0.05);
+  hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id });
+  e.hp = 0; e.state = 'dead';
+  release(w, PARRY);
+  eq(w.player.state, 'free'); eq(w.player.parrying, null);
 });
 
 test('the parry window closes after 0.25 s of holding', () => {
@@ -478,4 +494,16 @@ test('the glint comes a fixed time before the blow, also from a pawn that waits 
     }
   }
   ok(seen > 10, `${seen} blows`);
+});
+
+test('a pawn whose blow is blocked is thrown back: its lunge does not carry it into her', () => {
+  const w = createWorld({ seed: 1, scenario: 'parry' }), e = w.enemies[0], p = w.player;
+  let at = 0, near2 = 9;
+  for (let i = 0; i < 90; i++) {
+    step(w, { ...emptyInput(), held: { avenge: true } });
+    const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+    if (!at && w.events.some((x) => x.type === 'blocked')) at = d;
+    if (at) near2 = Math.min(near2, d);
+  }
+  ok(at > 1.5 && near2 > at - 0.15, `blocked at ${at.toFixed(2)} m, came to ${near2.toFixed(2)} m`);
 });

@@ -260,9 +260,14 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         break;
       }
       case 'playerHurt': if (player && !player.ent.ninja && !e.stands) setOverride(player, poser.pick(player.ent.weapon, 'hurt'), 0.35); break;
-      case 'parry': if (player && world.player.state !== 'abuse') swat(player); break;
+      case 'parry': if (player && world.player.state !== 'abuse') { const name = poser.own(player.ent.weapon, 'parry'); setOverride(player, name, clips[name].duration); } break;
       case 'deflect': if (player) (e.mode === 'run' ? react(player, 'runDeflect', 0.34) : swat(player)); break;
-      case 'blocked': if (player) react(player, 'block', 0.3); break;
+      case 'blocked': {
+        if (player) block(player);
+        const vis = live.get(e.enemyId);   // a small one's weapon bounces off the guard
+        if (vis && ENEMIES[vis.type]?.squad) setOverride(vis, ENEMY_CLIPS.flinch.clip[0], 0.36);
+        break;
+      }
       case 'taunt': if (player) setOverride(player, e.clip, e.duration); break;
       case 'tauntEnd': if (player && !e.done && /_taunt_/.test(player.overrideName || '')) clearOverride(player); break;
       case 'dodge': if (player) setOverride(player, CLIP_NAMES.dodge, 0.35); break;
@@ -283,6 +288,15 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     const full = poser.own(vis.ent.weapon, name);
     if (!full || !vis.animator || (vis.overrideName && vis.ent.state === 'attack')) return;
     if (poser.react(vis, vis.ent, full, seconds, worldTime)) setOverride(vis, full, seconds);
+  }
+
+  // A blow on the guard: her weapon's two blocks take turns, on all of her unless she was walking behind the guard already
+  // (the blow itself pushes her back, which is no walk).
+  function block(vis) {
+    vis.block ^= 1;
+    const name = poser.own(vis.ent.weapon, vis.block ? 'block' : 'block2');
+    if (!name || !vis.animator || (vis.overrideName && vis.ent.state === 'attack')) return;
+    if (clips[vis.clip]?.speed) react(vis, vis.block ? 'block' : 'block2', clips[name].duration); else setOverride(vis, name, clips[name].duration);
   }
 
   // Knocks a shot aside. With two blades the hands take turns.

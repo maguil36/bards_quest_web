@@ -10,8 +10,14 @@ shows the keys 1 to 7, the held weapon in gold, its name, and shots left for the
 
 ## 2. How she carries herself
 
-Two moods, in `anims/weapons/gaits.js`. Proud: upright, chin up, no leaning back, whatever she carries (the ball and chain too). Above 50% Rage every idle, walk, run and
-sprint is replaced by an aggressive one (`fierce*` clips): low, head first, long pounding strides. It ends below 44%.
+Two moods (`anims/weapons/gaits.js`, `running.js`). Proud: upright, chin up, no leaning back, whatever she carries (the ball and
+chain too). Above 50% Rage every idle, walk, run and sprint is replaced by an aggressive one (`fierce*` clips). It ends below 44%.
+
+Two paces, in `anims/weapons/running.js`. The run is an ordinary run: upright, bent arms swinging, moderate knees. The sprint is a
+track sprinter's: thigh up to level, heel to the seat, a full push off the toes, big arm swings. A sprint starts with 0.55 s of
+`drive` (`DRIVE`, `render/poser.js`): low and pushing, like out of the blocks. In anger the run is already driven like a sprint and
+the sprint stays leaned in. The weapon is carried at its balance (`slide`) and swings with that arm. A change of pace keeps the
+step where it was (`sync`, `render/animator.js`).
 Sprinting costs `TUNING.ninja.rage` a second. At 0 Rage she can still sprint.
 
 ## 3. Walls and ceiling
@@ -42,7 +48,10 @@ the one she is already on; the nearest. She keeps turning to it during the start
 - **Counter.** Click after the block, inside `riposteTime`. A click before the blow lands is too early (event `tooEarly`): that
   blow gives no counter.
 - **Parry.** Press just before the blow lands. A press that parries nothing shuts the window for `TUNING.guard.whiffLock`.
-  A parry fills the meter.
+  A parry fills the meter. On a small enemy the parry move plays for `TUNING.avenge.parryTime` (nothing reaches her, `p.parrying`),
+  then its Abuse starts.
+- Every weapon has two blocks, which take turns, and a parry of its own (`anims/weapons/blocks.js`). A small enemy's blow bounces
+  off a block: its lunge ends there and it is thrown back (`ai.bounced`).
 
 ## 7. Weapons
 

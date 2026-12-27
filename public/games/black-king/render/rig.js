@@ -633,7 +633,7 @@ function updateChain(rig, c, dt, anim) {
   if (rest < 1) {
     // `taut` on the clip (she holds someone with it): the line is only as long as the pull.
     const pull = tied || tracked && (c.spec.taut || (anim && anim.current && anim.current.taut && anim.track === anim.current));
-    if (pull) c.out = Math.max(0.12, Math.hypot(c.last[0], c.last[1], c.last[2]) / c.spec.length);
+    if (pull) c.out = Math.max(c.spec.ballR ? 0.12 : 0.03, Math.hypot(c.last[0], c.last[1], c.last[2]) / c.spec.length);
     else if (c.spec.taut) c.out += (rest - c.out) * Math.min(1, dt * 4);
     else c.out = tracked ? Math.min(1, c.out + dt / 0.08) : Math.max(rest, c.out - dt / 0.5);
     c.seg = c.full * c.out;
@@ -654,6 +654,9 @@ function makeChain(rig, id) {
 
 function updateRope(rig, dt, anim) {
   updateProps(rig, anim);
+  // `slide` on a clip: she holds the shaft this far up (at its balance when she runs). Her hand glides along it.
+  const held = rig.weaponMeshes[WEAPON_HAND[rig.weaponId] || 'R'], c = anim && (anim.track || anim.current), to = -((c && c.slide) || 0);
+  if (held && held.position.x !== to) { const x = held.position.x + (to - held.position.x) * Math.min(1, dt * 16); held.position.x = Math.abs(x - to) < 0.002 ? to : x; }
   if (rig.rope) updateChain(rig, rig.rope, dt, anim);
   if (rig.string) updateString(rig, rig.string, dt, anim);
 }

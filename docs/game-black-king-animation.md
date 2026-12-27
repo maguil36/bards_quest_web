@@ -10,9 +10,11 @@ Every move is code: a short list of keys in `public/games/black-king/anims/`. Th
 | `anims/fk.js` | Where a hand, foot or bone of a clip is at time t, so one body can hold another |
 | `anims/weapons/kits.js` | How each weapon is held: one hand, two, dual; the guard pose; how heavy it feels |
 | `anims/weapons/<id>.js` | The attacks of one weapon |
-| `anims/weapons/carry.js` | Everything else she does with each weapon in hand: idle, walk, run, ninja run, guard, block, deflect, jump, rise, hover, fall, land, hurt, taunts |
+| `anims/weapons/carry.js` | The rest of what she does with each weapon in hand: guard, deflect, jump, drift, hover, fall, land, hurt |
 | `anims/abuses/stage.js`, `<id>.js`, `<id>2.js` | The Abuses: two bodies on one stage |
-| `anims/weapons/gaits.js`, `taunts.js`, `skyA.js`, `skyB.js` | How she stands and moves in her two moods, her taunts, the rise and the flying attacks |
+| `anims/weapons/gaits.js`, `running.js` | How she stands and walks; how she runs and sprints. The running legs are joint angles from real running (`swing`), not foot positions |
+| `anims/weapons/blocks.js` | Two blocks and a parry for each weapon |
+| `anims/weapons/taunts.js`, `skyA.js`, `skyB.js` | Her taunts, the rise and the flying attacks |
 | `anims/foesSquad.js` | Timid pawns, the lead pawn and its orders, shooters in cover |
 | `anims/foes.js` | Enemy attacks, and enraged, dazed, beaten and dying rooks and bishops |
 | `anims/foesActs.js` | Enemies on the whip, on a weapon, without a weapon, and their quirks |
@@ -35,7 +37,8 @@ const slash = choreo(PAWN, 1, [            // the kit, the length in seconds, th
 - On the bow `{ hand: 'L', along }` runs along the arrow, not the stave. `we2: 62` lays the stave level (one end forward, like a cane); `we2: -88, cant2: 90` lays it across her with the string up (a seat).
 - **Attacks:** 0 to 0.35 is the wind-up, 0.35 to 0.5 the blow, the rest recovery. The game stretches each part to the move's real timing, so the damage lands as the weapon passes through the enemy. The blow plays just before the damage; for a move marked `paced` in its data it fills the whole active phase instead (three turns, three slams).
 - **What makes a move read:** a wind-up in the opposite direction, hips before chest before weapon, a hold at the end, feet that step. Two moves of the same weapon should not share an outline.
-- **Loops** (`loop: true`) end where they start. `gait` makes walk and run cycles; `speed` is the ground speed they are made for, and the game plays them faster or slower so the feet do not slide.
+- **`slide`** on a clip: how far up the shaft she holds the weapon, in metres. Her hand glides there and back.
+- **Loops** (`loop: true`) end where they start. `gait` makes step cycles; `speed` is the ground speed they are made for, and the game plays them faster or slower so the feet do not slide.
 
 ### Abuses
 

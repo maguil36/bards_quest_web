@@ -144,7 +144,7 @@ function chase(e, p, m, dt) {
 function beginStrike(world, e, m) {
   const ai = e.ai, p = world.player.pos;
   e.state = 'strike';
-  ai.hitDone = false;
+  ai.hitDone = ai.bounced = false;
   emit(world, 'enemySwing', { enemyId: e.id, attack: ai.move, cut: ai.step + 1 });
   if (m.leap) {
     const T = m.strike, g = TUNING.player.gravity;
@@ -155,10 +155,11 @@ function beginStrike(world, e, m) {
   }
 }
 
-// Strike: a lunge along her facing, one hit check per live hit. After the last one, the recovery.
+// Strike: a lunge along her facing, one hit check per live hit. A block stops the lunge. After the last one, the recovery.
 export function moveStrike(world, e, dt) {
   const ai = e.ai, m = PAWN_MOVES[ai.move];
-  if (!m.leap && e.stateTime < m.strike) {
+  if (ai.bounced) approach(e, e.pos.x, e.pos.z, 0, dt);   // blocked: its lunge ends on her guard, and it is thrown back (sim/avenge.js)
+  else if (!m.leap && e.stateTime < m.strike) {
     e.vel.x = e.facing.x * (m.lunge / m.strike);
     e.vel.z = e.facing.z * (m.lunge / m.strike);
   }
@@ -196,6 +197,7 @@ function applyHit(world, e, m, dx, dz) {
   const amount = m.damage * (e.antagonized ? TUNING.antagonize.damage : 1) * statusFactor(e, 'damage');
   const verdict = callHurt(world, { amount, from: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, sourceId: e.id });
   if (verdict === 'hit') e.ai.hitLanded = true;
+  if (verdict === 'blocked') e.ai.bounced = true;
   if (verdict === 'hit' && m.knock) {
     const l = Math.hypot(dx, dz) || 1;
     world.player.vel.x += (dx / l) * m.knock;

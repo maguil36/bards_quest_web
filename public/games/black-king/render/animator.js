@@ -58,6 +58,7 @@ export function createAnimator(rig) {
   const _inv = new Float64Array(4), _sp = new Float64Array(4), _yaw = new Float64Array(4);
   const over = { clip: null, compiled: null, t: 0, elapsed: 0, duration: 0, loop: false, speed: 1, w: 0, fade: 0.08, ending: false, swap: 1 };
 
+  let syncFrom = null;
   let fresh = true;   // nothing has been shown yet, so there is no pose to blend from
 
   const A = {
@@ -69,13 +70,16 @@ export function createAnimator(rig) {
       if (!clip) return A;
       let c = compiled.get(clip);
       if (!c) { c = compileClip(clip, POSED_BONES); compiled.set(clip, c); }
+      // sync: from one step cycle to another. The step goes on where it was, and the old cycle keeps moving while it fades.
+      const phase = opts.sync && A.current && A.compiled ? A.t : -1;
+      syncFrom = phase >= 0 ? A.compiled : null;
       A.current = clip;
       A.name = opts.name || clip.name || '';
       A.phases = opts.phases && opts.phases.length === 3 ? opts.phases.slice() : null;
       A.loop = opts.loop !== undefined ? !!opts.loop : !!clip.loop;
       A.duration = A.phases ? A.phases[0] + A.phases[1] + A.phases[2] : (opts.duration || clip.duration);
       A.speed = opts.speed !== undefined ? opts.speed : 1;
-      A.elapsed = 0; A.done = false; A.t = 0;
+      A.elapsed = phase >= 0 ? phase * A.duration : 0; A.done = false; A.t = Math.max(0, phase);
       A.compiled = c;
       A.fadeDur = fresh ? 0 : opts.fade || 0;
       fresh = false;
@@ -138,6 +142,7 @@ export function createAnimator(rig) {
         }
         sampleCompiled(A.compiled, A.t, NB, Q, H);
         if (A.fadeDur > 0 && A.fadeT < A.fadeDur) {
+          if (syncFrom) sampleCompiled(syncFrom, A.t, NB, fromQ, fromH);
           A.fadeT += dt;
           const w = Math.min(1, A.fadeT / A.fadeDur);
           for (let i = 0; i < NB; i++) slerpInto(Q, i * 4, fromQ, i * 4, Q, i * 4, w);

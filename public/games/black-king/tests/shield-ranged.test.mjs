@@ -10,6 +10,7 @@ import { updateSquad, noteDeath } from '../sim/squad.js';
 import { SCENARIOS } from '../sim/scenarios.js';
 import { v } from '../sim/vec.js';
 import { ENEMIES } from '../data/enemies.js';
+import { TUNING } from '../data/tuning.js';
 
 const fresh = (god = false) => {
   const w = createWorld({ seed: 21, scenario: 'empty' });
@@ -97,13 +98,15 @@ test('an Abuse ignores the shield and kills it', () => {
   eq(e.shield, 6, 'shield untouched by the Abuse');
 });
 
-test('a parry on a shield pawn starts an Abuse at once', () => {
+test('a parry on a shield pawn starts an Abuse as soon as the parry move has played', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'shieldPawn', v(0, 0, -2));
   const p = w.player;
   p.state = 'block'; p.blockTime = 0; p.blocking = true;
   const verdict = hurtPlayer(w, { amount: 12, from: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, sourceId: e.id });
   eq(verdict, 'parried', 'verdict');
+  eq(p.state, 'block', 'the parry move first');
+  run(w, TUNING.avenge.parryTime + TUNING.avenge.parryStop + 0.05);
   eq(p.state, 'abuse', 'she is now in an Abuse');
 });
 

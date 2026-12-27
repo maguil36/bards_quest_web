@@ -4,9 +4,9 @@
 // Empty, the guard breaks: she reels, and it stays down for a while (p.guardDown).
 // An attack just after a block is a counter (p.riposte, combat.js). Clicked while the blow is still on its way it is too
 // early: nothing happens, and that blow gives no counter.
-// Pressed just before the blow (the enemy glints red, event 'tell'): a parry, which fills the meter and goes straight into an
-// Abuse on small ones. A short tap is enough: the guard then stays up for the whole parry window. A press that parries
-// nothing shuts the window for a moment, so tapping away parries nothing.
+// Pressed just before the blow (the enemy glints red, event 'tell'): a parry, which fills the meter and, once the parry move
+// has played (p.parrying), goes on into an Abuse on small ones. A short tap is enough: the guard then stays up for the whole
+// parry window. A press that parries nothing shuts the window for a moment, so tapping away parries nothing.
 import { v, sub, add, scale, dot, len, norm, flat } from './vec.js';
 import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -164,6 +164,7 @@ export function updateAvenge(world, input, dt) {
   // Held avenge is the guard. It comes up out of a hurt too.
   const held = !!input.held.avenge;
   p.guardHeld = held && !dodges && !p.flying && !p.guardDown;
+  if (p.parrying && throughParry(world, p)) return;
   if (p.state === 'block') {
     // Tapped again behind the guard she already has up: a new try at a parry.
     if (press) {
@@ -186,6 +187,17 @@ export function updateAvenge(world, input, dt) {
   const idle = p.state === 'free' || (p.state === 'attack' && !!p.attack && p.attack.charging);
   // Pressed a moment ago, while she could not raise it: that still counts as the press.
   if (reeling || (idle && (!isAttack(p.buffer) || blowComing(world, p)))) enterBlock(world, p, world.time - (p.guardPress ?? -1) < TUNING.input.buffer);
+}
+
+// The parry move plays (nothing reaches her: judgeHit), then the Abuse of the one she parried starts. True while it lasts.
+function throughParry(world, p) {
+  if (p.state === 'block' && world.time < p.parrying.until) return true;
+  const e = findEnemy(world, p.parrying.id), up = p.state === 'block';
+  p.parrying = null;
+  if (!up) return false;
+  if (e && startAbuse(world, e, { forced: true })) return true;
+  releaseBlock(world, p);
+  return true;
 }
 
 // Is a blow on its way? Someone near her with a melee attack is winding up or striking.
@@ -235,6 +247,7 @@ function guardSwing(world, p, stands) {
 export function judgeHit(world, hit, stands = false) {
   const p = world.player;
   const pos = copyV(hit.from || p.pos);
+  if (p.parrying) { hit.amount = 0; return 'immune'; }
   const swinging = p.state === 'attack' && !!p.attack && !!p.guardHeld;
   if (swinging) guardSwing(world, p, stands);
   // The step in which a move ended: she is free, and the guard would only come up in the next one.
@@ -301,7 +314,7 @@ function guardMelee(world, p, hit, pos) {
     p.facing = f;
     reprojectFacing(p);
     p.vel = add(p.vel, scale(f, -A.blockPush));
-    if (e && ENEMIES[e.type].squad) e.vel = add(e.vel, scale(f, A.recoil));
+    if (e && ENEMIES[e.type].squad) e.vel = add(scale(f, A.recoil), scale(p.up, dot(e.vel, p.up)));
   }
   if (e && e.state !== 'dead' && world.time - (p.spoiled ?? -Infinity) > A.spoil) p.riposte = { id: e.id, until: world.time + A.riposteTime };
   emit(world, 'blocked', { weapon: p.weapon, pos, enemyId: hit.sourceId ?? null });
@@ -314,8 +327,15 @@ function parryMelee(world, p, hit) {
   if (!e || e.state === 'dead') return false;
   parried(world, p);
   emit(world, 'parry', { enemyId: e.id, pos: copyV(e.pos), weapon: p.weapon });
+  world.hitstop = Math.max(world.hitstop, TUNING.avenge.parryStop);
   const rule = (ENEMIES[e.type] || {}).parry ?? 'counter';
-  if (rule === 'abuse' && startAbuse(world, e, { forced: true })) return true;
+  // A small one is thrown off its feet by the parry itself, and the Abuse takes over from there.
+  if (rule === 'abuse') {
+    p.parrying = { id: e.id, until: world.time + TUNING.avenge.parryTime };
+    e.state = 'flinch';
+    e.stateTime = 0;
+    return true;
+  }
   // Counter: stagger the enemy and open a counter window for her.
   e.state = 'flinch';
   e.stateTime = 0;

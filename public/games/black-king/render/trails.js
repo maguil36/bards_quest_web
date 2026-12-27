@@ -47,7 +47,7 @@ function weaponPoints(rig, side, cfg, b, t) {
     const e = extent(mesh);
     _p.set(e.min + (e.max - e.min) * cfg.base, 0, 0);
     _q.set(e.max, 0, 0);
-    bone.localToWorld(_p); bone.localToWorld(_q);
+    mesh.localToWorld(_p); mesh.localToWorld(_q);
     b.copy(_p); t.copy(_q);
     return true;
   }

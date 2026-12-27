@@ -1,9 +1,11 @@
-// carry.js: what she does with each weapon when she is not attacking. Standing, walking, running and sprinting are in
-// gaits.js. For every weapon: guard (Avenge held), block (a blow on the guard), deflect (a shot on the guard), runDeflect (a shot during the ninja run,
-// played on the upper body only), jump, rise, fall, hover, land and hurt. The taunts are in taunts.js.
+// carry.js: what she does with each weapon when she is not attacking. Standing and walking are in gaits.js, the run and the
+// sprint in running.js, blocks and parries in blocks.js, taunts in taunts.js. Here, for every weapon: guard (Avenge held),
+// deflect (a shot on the guard), runDeflect (a shot during the sprint, upper body only), jump, drift, fall, hover, land and hurt.
 import { choreo } from '../choreo.js';
 import { KITS } from './kits.js';
 import { GAIT_CLIPS } from './gaits.js';
+import { RUN_CLIPS } from './running.js';
+import { blockClips } from './blocks.js';
 import { TAUNT_CLIPS } from './taunts.js';
 const D = Math.PI / 180;
 const loop = (kit, dur, keys, from, o = {}) => choreo(kit, dur, keys, { loop: true, from, ...o });
@@ -13,7 +15,7 @@ const ring = (n, f) => Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ball
 // Per weapon: `one` is the kit for clips where the left hand is free. ninja (for runDeflect) and guard are the poses (fields of choreo.js).
 const W = {
   whip: {
-    ninja: { az: -136, el: -8, ext: 0.5, wz: -20, we: 0, az2: 138, el2: -6, ext2: 0.5, lean: 40 },
+    ninja: { az: -80, el: -40, ext: 0.4, wz: -92, we: 20 },
     // The whip is spun into a wheel in front of her: nothing gets through the blur.
     guard: { az: -14, el: 14, ext: 0.48, wz: 14, we: -10, az2: 70, el2: -30, ext2: 0.36, yaw: -10, lean: 10, hy: 0.78, feet: 'ready' }, guardDur: 0.34,
     guardKeys: [[0.25, { el: 20, az: -20 }], [0.5, { el: 14, az: -26 }], [0.75, { el: 8, az: -20 }]],
@@ -21,76 +23,72 @@ const W = {
     // She snatches the shot out of the air with the tip and slings it away behind her.
     deflect: [[0.3, { az: 6, el: 10, ext: 0.56, wz: 0, we: 0, lean: 18, feet: 'lungeR' }], [0.62, { az: -120, el: 60, ext: 0.48, wz: -20, we: 10, lean: -8, yaw: -20 }]],
     deflectTip: [[0, 40, 1.9, 1.4], [0.28, 0, 1.3, 3.2], [0.4, -20, 1.7, 2.4], [0.62, -120, 2.6, 2.6], [0.85, -170, 1.6, 3.4]],
-    runDeflect: [[0.3, { az: 40, el: 30, ext: 0.5, wz: 10, lean: 30 }], [0.65, { az: -120, el: 20, ext: 0.5, wz: -20 }]], runTip: [[0, -150, 1, 2], [0.3, 30, 1.7, 2.4], [0.6, -90, 1.6, 2.8], [0.9, -170, 1.1, 3]]
+    runDeflect: [[0.3, { az: 40, el: 30, ext: 0.5, wz: 10, lean: 18 }], [0.65, { az: -120, el: 20, ext: 0.5, wz: -20 }]], runTip: [[0, -150, 1, 2], [0.3, 30, 1.7, 2.4], [0.6, -90, 1.6, 2.8], [0.9, -170, 1.1, 3]]
   },
   polearm: {
-    ninja: { az: -128, el: -24, ext: 0.48, wz: -40, we: 14, az2: 138, el2: -6, ext2: 0.5, lean: 42 },
+    ninja: { az: -76, el: -50, ext: 0.42, wz: 76, we: 52 }, slide: 1.15,
     guard: { az: 0, el: 10, ext: 0.42, wz: 84, we: 34, grip: 0.5, yaw: 0, lean: 8, hy: 0.76, feet: 'lungeL' }, guardDur: 1.6, guardKeys: [[0.5, { hy: 0.75, el: 8 }]],
     // The shaft sweeps across her like a windscreen wiper and knocks the shot out of its way.
     deflect: [[0.12, { wz: 96, we: 16, side: 5 }], [0.36, { wz: 0, we: 72, ext: 0.48, lean: 14, feet: 'deepL' }], [0.62, { az: -20, wz: -70, we: 34, side: -8 }], [0.8, { wz: -20, we: 76 }]],
-    runDeflect: [[0.36, { az: 20, el: 16, ext: 0.5, wz: 10, we: 4, lean: 32 }], [0.7, { az: -90, el: 0, wz: -10, we: 10 }]]
+    runDeflect: [[0.36, { az: 20, el: 16, ext: 0.5, wz: 10, we: 4, lean: 18 }], [0.7, { az: -90, el: 0, wz: -10, we: 10 }]]
   },
   dualKnife: {
-    ninja: { az: -138, el: 4, ext: 0.52, wz: -8, we: 4, az2: 138, el2: 4, ext2: 0.52, wz2: 8, we2: 4, lean: 46 },
+    ninja: { az: -60, el: -40, ext: 0.4, wz: 60, we: 30, az2: 60, el2: -40, ext2: 0.4, wz2: -60, we2: 30 },
     guard: { az: 12, el: 10, ext: 0.42, wz: 26, we: 40, az2: -12, el2: 14, ext2: 0.46, wz2: -26, we2: 40, yaw: 0, lean: 14, hy: 0.74, feet: 'ready' }, guardDur: 1.2, guardKeys: [[0.5, { hy: 0.73, el: 8, el2: 12 }]],
     // One blade flicks each shot aside; the other stays up. The second clip uses the other hand.
     deflect: [[0.3, { az: -60, el: 24, ext: 0.52, wz: -20, we: 10, side: -6, lean: 10 }], [0.6, { az: -74, el: 30 }]],
     deflect2: [[0.3, { az2: 60, el2: 24, ext2: 0.52, wz2: 20, we2: 10, side: 6, lean: 10 }], [0.6, { az2: 74, el2: 30 }]],
-    runDeflect: [[0.16, { az: 30, el: 20, ext: 0.44, az2: -30, el2: 24, ext2: 0.44, we: 20, we2: 20 }], [0.42, { az: -70, el: 26, ext: 0.54, az2: 70, el2: 26, ext2: 0.54, lean: 34 }], [0.7, { az: -110, az2: 110 }]]
+    runDeflect: [[0.16, { az: 30, el: 20, ext: 0.44, az2: -30, el2: 24, ext2: 0.44, we: 20, we2: 20 }], [0.42, { az: -70, el: 26, ext: 0.54, az2: 70, el2: 26, ext2: 0.54, lean: 18 }], [0.7, { az: -110, az2: 110 }]]
   },
   rpg: {
-    // Tucked under the arm, pointing backwards: she runs as if it were pushing her.
-    ninja: { az: -118, el: -28, ext: 0.36, wz: -62, we: 20, az2: 134, el2: -8, ext2: 0.5, lean: 42 },
+    ninja: { az: -72, el: -46, ext: 0.42, wz: 74, we: 50 }, slide: 0.08,
     guard: { az: -8, el: -6, ext: 0.4, wz: 0, we: 88, az2: 16, el2: 26, ext2: 0.42, yaw: -4, lean: 14, hy: 0.7, feet: 'lungeL' }, guardDur: 1.4, guardKeys: [[0.5, { hy: 0.69 }]],
     // The shot goes in at the front of the tube and comes out as a puff behind her.
     deflect: [[0.22, { az: -34, el: 14, ext: 0.42, wz: 34, we: -14, az2: 4, el2: 8, ext2: 0.48, lean: 14 }], [0.4, { hz: -0.14, lean: -10, ext: 0.34, el: 20 }], [0.66, { hz: 0, lean: 6 }]],
-    runDeflect: [[0.3, { az: -20, el: 10, ext: 0.44, wz: 60, we: 10, lean: 30 }], [0.62, { az: -90, el: 10, wz: -40, we: 20 }]]
+    runDeflect: [[0.3, { az: -20, el: 10, ext: 0.44, wz: 60, we: 10, lean: 18 }], [0.62, { az: -90, el: 10, wz: -40, we: 20 }]]
   },
   bow: {
-    ninja: { az: -138, el: -4, ext: 0.5, wz: 0, we: 0, az2: 132, el2: -10, ext2: 0.5, wz2: 10, we2: 0, cant2: -84, yaw: 0, lean: 42 },
+    ninja: { az: -60, el: -40, ext: 0.38, wz: 0, we: 0, az2: 74, el2: -48, ext2: 0.42, wz2: 16, we2: -2, cant2: 90, yaw: 0 },
     guard: { az: -40, el: -10, ext: 0.34, az2: 6, el2: 8, ext2: 0.46, wz2: 40, we2: 0, cant2: -30, yaw: -30, lean: 10, hy: 0.76, feet: 'lungeL' }, guardDur: 1.4, guardKeys: [[0.5, { hy: 0.75, el2: 6 }]],
     // The bow turns like a wheel and the limb swats the shot down.
     deflect: [[0.3, { cant2: 110, az2: 0, el2: 16, ext2: 0.56, wz2: 0, lean: 16 }], [0.66, { cant2: 290, az2: 20, el2: -10 }]], deflectEnd: { cant2: 330 },
-    runDeflect: [[0.3, { az2: 10, el2: 20, ext2: 0.54, cant2: 60, wz2: 0, lean: 30 }], [0.66, { az2: 90, el2: 10, cant2: 220 }]], runEnd: { cant2: 276 }
+    runDeflect: [[0.3, { az2: 10, el2: 20, ext2: 0.54, cant2: 60, wz2: 0, lean: 18 }], [0.66, { az2: 90, el2: 10, cant2: 220 }]], runEnd: { cant2: 276 }
   },
   ballAndChain: {
-    // The chain over her shoulder, the ball ploughing along behind.
-    // At full speed the ball flies behind her like a comet.
-    ninja: { az: -128, el: 14, ext: 0.46, wz: -40, we: 0, az2: 130, el2: 0, ext2: 0.5, lean: 42 }, ninjaBalls: ring(16, (u) => [-0.5 + 0.25 * Math.sin(u * 360 * D), 1.25 + 0.2 * Math.sin(u * 720 * D), -2.6]),
+    ninja: { az: -80, el: -40, ext: 0.42, wz: -96, we: 40 },
     guard: { az: -10, el: 22, ext: 0.42, wz: 10, we: 40, grip: 0.16, yaw: -6, side: 0, lean: 10, hy: 0.74, feet: 'wide' }, guardDur: 1.4, guardKeys: [[0.5, { hy: 0.73 }]],
     guardBalls: ring(10, (u) => [0.02, 1.02 + 0.03 * Math.sin(u * 360 * D), 0.82]),
     // She kicks the ball into the shot.
     deflect: [[0.28, { feet: 'kickR', lean: -14, hy: 0.86, el: 40, ext: 0.44 }], [0.5, { feet: 'stompR', lean: -4 }], [0.72, { feet: 'wide' }]],
     deflectBalls: [[0, 0.02, 1.02, 0.82], [0.12, 0, 0.8, 0.74], [0.3, 0, 1.3, 2.3], [0.5, 0, 1.6, 1.8], [0.8, 0.02, 1.02, 0.82], [1, 0.02, 1.02, 0.82]],
-    runDeflect: [[0.35, { az: 10, el: 60, ext: 0.48, wz: 0, we: 0, lean: 30 }], [0.7, { az: -90, el: 30 }]], runBallsD: [[0, -0.5, 1.25, -2.6], [0.2, -1.4, 2.2, -0.6], [0.4, 0.2, 1.4, 2.0], [0.65, 1.7, 1.3, -0.4], [1, -0.5, 1.25, -2.6]]
+    runDeflect: [[0.35, { az: 10, el: 60, ext: 0.48, wz: 0, we: 0, lean: 18 }], [0.7, { az: -90, el: 30 }]], runBallsD: [[0, -0.5, 1.25, -2.6], [0.2, -1.4, 2.2, -0.6], [0.4, 0.2, 1.4, 2.0], [0.65, 1.7, 1.3, -0.4], [1, -0.5, 1.25, -2.6]]
   },
   axe: {
-    // The head drags behind and throws sparks.
-    ninja: { az: -128, el: -40, ext: 0.5, wz: -20, we: 2, az2: 136, el2: -4, ext2: 0.5, lean: 44 },
+    ninja: { az: -72, el: -46, ext: 0.4, wz: 76, we: 48 }, slide: 0.56,
     guard: { az: -4, el: 2, ext: 0.4, wz: 30, we: 74, grip: 0.4, yaw: -8, side: 0, lean: 10, hy: 0.74, feet: 'lungeL' }, guardDur: 1.6, guardKeys: [[0.5, { hy: 0.73 }]],
     // She bats it like a ball.
     deflect: [[0.14, { az: -60, el: 10, wz: -20, we: 30, yaw: -20 }], [0.36, { az: 30, el: 14, ext: 0.52, wz: 10, we: 0, lean: 14, yaw: 10 }], [0.6, { az: 80, el: 30, wz: 40, we: 10 }]],
-    runDeflect: [[0.34, { az: 10, el: 10, ext: 0.5, wz: 0, we: 0, lean: 30 }], [0.64, { az: 60, el: 40, wz: 10 }]]
+    runDeflect: [[0.34, { az: 10, el: 10, ext: 0.5, wz: 0, we: 0, lean: 18 }], [0.64, { az: 60, el: 40, wz: 10 }]]
   }
 };
 
-const mk = {};
+const mk = blockClips(Object.fromEntries(Object.entries(W).map(([id, w]) => [id, w.guard])));
 for (const [id, w] of Object.entries(W)) {
   const kit = KITS[id];
   const one = { ...kit, mode: kit.mode === 'two' ? 'one' : kit.mode, guard: { az2: 60, el2: -50, ext2: 0.38, ...kit.guard } };
   const pts = (list) => list && list.map(([t, x, y, z]) => ({ t, ball: [x, y, z] }));
   const put = (name, clip) => { mk[`${id}_${name}`] = clip; };
 
-  const nin = { head: -26, side: 0, hx: 0, yaw: -5, hy: 0.74, feet: 'square', ...w.ninja };
+  const nin = { head: -4, side: 0, hx: 0, yaw: -5, lean: 12, hy: 0.92, feet: 'square', az2: 62, el2: -40, ext2: 0.36, ...w.ninja };
 
   const g = { ...kit.guard, ...w.guard };
   const gk = { ...kit, guard: g };
   put('guard', loop(gk, w.guardDur, w.guardKeys, undefined, { balls: w.guardBalls }));
-  put('block', choreo(gk, 0.32, [[0.18, { hz: -0.16, lean: -10, hy: g.hy - 0.06, ext: (g.ext || 0.4) - 0.1, ext2: (g.ext2 ?? 0.4) - 0.1, head: 10 }], [0.5, { hz: -0.12, lean: 0 }]], { balls: w.guardBalls && w.guardBalls.slice(0, 2).map((b, i) => ({ t: i, ball: w.guardBalls[0].ball })) }));
   const dx = { tip: w.deflectTip, balls: pts(w.deflectBalls), end: w.deflectEnd && { ...g, ...w.deflectEnd } };
   put('deflect', choreo(gk, 0.36, w.deflect, dx));
   if (w.deflect2) put('deflect2', choreo(gk, 0.36, w.deflect2, dx));
   put('runDeflect', choreo({ ...one, guard: { ...one.guard, ...nin } }, 0.34, w.runDeflect, { tip: w.runTip, balls: pts(w.runBallsD), end: w.runEnd }));
+  if (w.slide) mk[`${id}_runDeflect`].slide = w.slide;
 
   // In the air the weapon stays in her guard; the body does the talking.
   put('jump', choreo(kit, 0.5, [[0.2, { hy: 1.02, lean: -8, feet: 'hang', head: -12 }], [0.55, { hy: 1.0, lean: 4, feet: 'split' }]], { from: { hy: 0.64, lean: 26, feet: 'square' }, end: { hy: 0.98, feet: 'tuck', lean: 8 } }));
@@ -108,4 +106,4 @@ for (const [id, w] of Object.entries(W)) {
   put('land', choreo(kit, 0.3, [[0.25, { hy: 0.58, lean: 34, feet: 'wide' }], [0.6, { hy: 0.74, lean: 14 }]], { from: { hy: 0.8, lean: 12, feet: 'hang' } }));
   put('hurt', choreo(one, 0.4, [[0.16, { yaw: 34, lean: -22, side: 12, hz: -0.14, hy: 0.8, head: -18, limp: 16, az: -80, el: 20, feet: 'lungeR', az2: 90, el2: 20, ext2: 0.46 }], [0.5, { yaw: 20, lean: 12, side: 4, hz: -0.1, hy: 0.76, limp: 4 }]], {}));
 }
-export const CARRY_CLIPS = { ...mk, ...GAIT_CLIPS, ...TAUNT_CLIPS };
+export const CARRY_CLIPS = { ...mk, ...GAIT_CLIPS, ...RUN_CLIPS, ...TAUNT_CLIPS };
