@@ -26,9 +26,9 @@ function pickQuirk(world) {
   return world.rng.pick(tied);
 }
 
-// Starts an act. Returns false when it cannot (antagonized enemies never act).
+// Starts an act. Returns false when it cannot (antagonized enemies never act, but they too look on during an Abuse).
 export function startAct(world, e, name, clip, time, face = 'player') {
-  if (e.antagonized) return false;
+  if (e.antagonized && name !== 'watch') return false;
   e.ai.act = { name, clip, time, face };
   e.state = 'act';
   e.stateTime = 0;
@@ -96,19 +96,21 @@ export function farAct(world, e, dt, def, name) {
   return startAct(world, e, name, def.act[0], def.act[1]);
 }
 
-// When she starts an Abuse, the pawns near her whose quirk has a watch show it (they stop what they were doing).
-// `sq` is world.squad; it remembers whether she was in an Abuse last step.
-export function startWatchers(world, sq) {
-  const abusing = world.player.state === 'abuse';
-  const starting = abusing && !sq.abusing;
-  sq.abusing = abusing;
-  if (!starting) return;
+// While she Abuses someone nobody attacks: everyone on their feet drops what they were doing, also in mid wind-up, and
+// looks on. Those who are stunned, frightened or in the air carry on with that. Called every step (sim/squad.js).
+const NOT_WATCHING = new Set(['dead', 'abused', 'flinch', 'launched', 'broken', 'dazed', 'enraged', 'towed', 'disarmed', 'confused',
+  'scared', 'flee', 'regroup', 'stagger']);
+export function startWatchers(world) {
+  if (world.player.state !== 'abuse') return;
   for (const e of world.enemies) {
-    if (e.kind !== 'enemy' || e.quirk == null) continue;
-    if (e.state !== 'circle' && e.state !== 'idle') continue;
-    const watch = quirkOf(e).watch;
-    if (!watch || planarTo(e, world.player.pos) > ACTS.watchRange) continue;
-    startAct(world, e, 'watch', watch, Infinity, 'player');
+    const ai = e.ai;
+    if (e.kind !== 'enemy' || NOT_WATCHING.has(e.state)) continue;
+    e.cooldown = Math.max(e.cooldown || 0, ACTS.afterWatch);
+    if (ai.castCd !== undefined) ai.castCd = Math.max(ai.castCd, ACTS.afterWatch);
+    if (ai.act && ai.act.name === 'watch') continue;
+    if (ai.flying) { if (e.state === 'windup') { ai.spell = null; e.state = 'fly'; } continue; }   // a bishop in the air just circles
+    if (!e.grounded) continue;
+    startAct(world, e, 'watch', (e.quirk && quirkOf(e).watch) || ACTS.watch[e.type] || ACTS.watch.pawn, Infinity, 'player');
   }
 }
 

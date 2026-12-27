@@ -1,11 +1,12 @@
 // ninja.js: Ninja run (spec section 2). Held ninja input runs faster; shots from the front are deflected.
 // Starts on the ground with movement. An attack or Avenge ends it, and it stays off until the button is let go.
+// It costs a little Rage. With none left she can still run.
 import { TUNING } from '../data/tuning.js';
 
 function emit(world, type, data) { world.events.push({ type, time: world.time, ...data }); }
 
 // Decides p.ninja for this step. `moving` is true when the stick or keys are pushed.
-export function updateNinja(world, input, moving) {
+export function updateNinja(world, input, moving, dt) {
   const p = world.player;
   const want = !!(input.held.ninja || input.pressed.ninja);
   if (!want) p.ninjaLatch = false;
@@ -18,6 +19,7 @@ export function updateNinja(world, input, moving) {
     p.ninja = on;
     emit(world, 'ninja', { on });
   }
+  if (on && moving && p.rage > 0) p.rage = Math.max(0, p.rage - TUNING.ninja.rage * dt);
 }
 
 // Run speed multiplier, acceleration multiplier and turn rate, read by player.js each step.

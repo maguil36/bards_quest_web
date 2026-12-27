@@ -1,17 +1,27 @@
 // squad.js: attack tokens and squad rules for pawn-like enemies (any type with `squad: true` in data/enemies.js).
 // Fear: only a leader's death scares the squad near it (noteDeath). Runs before enemies each step. Her reach state
-// (world.squad.unreachable) is computed here too.
+// (world.squad.unreachable) is computed here too. The lead pawn's order (world.squad.order) is kept up here: it ends
+// when the lead pawn goes, and a rush order hands its two pawns the attack tokens first.
 import { ENEMIES, MAX_ATTACKERS, MAX_SHOOTERS } from '../data/enemies.js';
-import { PAWN_AI } from '../data/enemyAI.js';
+import { PAWN_AI, NERVE } from '../data/enemyAI.js';
 import { tactics } from './enemies/slots.js';
 import { startWatchers } from './enemies/acts.js';
 import { v } from './vec.js';
 
 // A token is held through the whole attack. Leaving these states (flinch, flee, death...) releases it.
 const TOKEN_STATES = new Set(['advance', 'windup', 'strike', 'recover']);
+// States of a pawn that is frightened (scared, fleeing, cowering, walking back, rallying).
+export const FEAR_STATES = new Set(['scared', 'flee', 'cower', 'regroup', 'rally']);
+// A lead pawn in one of these states cannot keep an order going.
+const ORDER_STOP = new Set([...FEAR_STATES, 'launched', 'broken', 'abused', 'dead']);
 
 export function isSquadMember(e) {
   return e.kind === 'enemy' && e.state !== 'dead' && !!ENEMIES[e.type]?.squad;
+}
+
+// Frightened: in a fear state, or a fright is on its way.
+export function frightened(e) {
+  return FEAR_STATES.has(e.state) || e.ai.frightAt != null;
 }
 
 // Other living squad members, in arena order.
@@ -29,7 +39,8 @@ export function updateSquad(world, dt) {
   const list = world.enemies.filter(isSquadMember);
   startWatchers(world, sq);
   tactics(world, list);
-  updateTokens(world, list);
+  updateOrder(world, sq);
+  updateTokens(world, sq, list);
 }
 
 // She counts as out of reach when she stands on a wall or ceiling, or high in the air, for long enough.
@@ -43,8 +54,10 @@ function updateReach(world, sq, dt) {
 
 // A leader died (a rook, a bishop or a lead pawn): every squad member near it may be scared. Each one a little apart,
 // so they do not all hop on the same frame. Antagonized, broken, abused and launched pawns keep their nerve.
+// A lead pawn's death also ends its order.
 export function noteDeath(world, dead) {
   if (!ENEMIES[dead.type]?.leader) return;
+  if (world.squad && world.squad.order && world.squad.order.by === dead.id) world.squad.order = null;
   world.events.push({ type: 'leaderDied', time: world.time, enemyId: dead.id, pos: v(dead.pos.x, dead.pos.y, dead.pos.z), enemyType: dead.type });
   const r2 = PAWN_AI.frightRadius ** 2;
   for (const o of world.enemies) {
@@ -60,8 +73,55 @@ export function tokenClass(e) {
   return ENEMIES[e.type]?.attack === 'ranged' ? 'ranged' : 'melee';
 }
 
-function updateTokens(world, list) {
-  for (const e of list) if (e.hasToken && !TOKEN_STATES.has(e.state)) e.hasToken = false;
+function tokenLimit(e) {
+  return tokenClass(e) === 'ranged' ? MAX_SHOOTERS : MAX_ATTACKERS + (e.antagonized ? 1 : 0);
+}
+
+// The lead pawn's order: ends when its time is up or the lead pawn can no longer give it. Creeping turns of a
+// surround move on here.
+function updateOrder(world, sq) {
+  const o = sq.order;
+  if (!o) return;
+  const L = world.enemies.find((e) => e.id === o.by);
+  if (!L || world.time >= o.until || L.broken || ORDER_STOP.has(L.state)) {
+    if (o.name === 'rush') for (const id of o.rushIds) { const e = world.enemies.find((x) => x.id === id); if (e && e.state === 'circle') e.ai.slot = null; }
+    sq.order = null;
+    return;
+  }
+  if (o.name === 'surround' && o.n && world.time >= o.turnAt) {
+    o.turn = (o.turn + 1) % o.n;
+    o.turnAt += NERVE.turn;
+  }
+}
+
+// While she plays a taunt the calm ones only stare: whoever is still walking up stops, and nobody new comes. A blow that is
+// already on its way still lands, and those she has made angry before do not care.
+const stares = (world, e) => !!world.player.taunt && !e.antagonized;
+
+// Gives a token to `e` now. A full pool gives up the farthest plain advancer (not one in `protect`). False when none can go.
+function takeToken(world, list, e, holders, protect) {
+  if (stares(world, e)) return false;
+  const cls = tokenClass(e);
+  if (holders[cls] >= tokenLimit(e)) {
+    const p = world.player.pos;
+    let out = null, outD = -1;
+    for (const o of list) {
+      if (!o.hasToken || tokenClass(o) !== cls || o.state !== 'advance' || protect.includes(o.id)) continue;
+      const d = (o.pos.x - p.x) ** 2 + (o.pos.z - p.z) ** 2;
+      if (d > outD) { outD = d; out = o; }
+    }
+    if (!out) return false;
+    out.hasToken = false;
+    holders[cls]--;
+  }
+  e.hasToken = true;
+  e.wantsToken = false;
+  holders[cls]++;
+  return true;
+}
+
+function updateTokens(world, sq, list) {
+  for (const e of list) if (e.hasToken && (!TOKEN_STATES.has(e.state) || (e.state === 'advance' && stares(world, e)))) e.hasToken = false;
   const holders = { melee: 0, ranged: 0 };
   for (const e of list) if (e.hasToken) holders[tokenClass(e)]++;
   const p = world.player.pos;
@@ -69,34 +129,24 @@ function updateTokens(world, list) {
   for (const e of list) {
     if (!e.ai.rush || e.hasToken) continue;
     e.ai.rush = false;
-    const cls = tokenClass(e);
-    const limit = cls === 'ranged' ? MAX_SHOOTERS : MAX_ATTACKERS + (e.antagonized ? 1 : 0);
-    if (holders[cls] >= limit) {
-      let out = null, outD = -1;
-      for (const o of list) {
-        if (!o.hasToken || tokenClass(o) !== cls || o.state !== 'advance') continue;
-        const d = (o.pos.x - p.x) ** 2 + (o.pos.z - p.z) ** 2;
-        if (d > outD) { outD = d; out = o; }
-      }
-      if (!out) continue;
-      out.hasToken = false;
-      holders[cls]--;
-    }
-    e.hasToken = true;
-    e.wantsToken = false;
-    holders[cls]++;
+    takeToken(world, list, e, holders, []);
   }
+  // A rush order: its pawns take the tokens before anyone else, and keep trying while the order lasts.
+  const o = sq.order && sq.order.name === 'rush' ? sq.order : null;
+  if (o) {
+    for (const id of o.rushIds) {
+      const e = list.find((x) => x.id === id);
+      if (!e || e.hasToken || e.state !== 'circle') continue;
+      takeToken(world, list, e, holders, o.rushIds);
+    }
+  }
+  const rushing = o ? o.rushIds : [];
   const wanting = list
     .filter((e) => e.wantsToken && !e.hasToken)
-    .sort((a, b) => ((a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2) - ((b.pos.x - p.x) ** 2 + (b.pos.z - p.z) ** 2));
+    .sort((a, b) => (rushing.includes(a.id) ? 0 : 1) - (rushing.includes(b.id) ? 0 : 1)
+      || ((a.pos.x - p.x) ** 2 + (a.pos.z - p.z) ** 2) - ((b.pos.x - p.x) ** 2 + (b.pos.z - p.z) ** 2));
   for (const e of wanting) {
-    const cls = tokenClass(e);
     // An antagonized melee pawn may take the token past the limit by one.
-    const limit = cls === 'ranged' ? MAX_SHOOTERS : MAX_ATTACKERS + (e.antagonized ? 1 : 0);
-    if (holders[cls] < limit) {
-      e.hasToken = true;
-      e.wantsToken = false;
-      holders[cls]++;
-    }
+    if (holders[tokenClass(e)] < tokenLimit(e)) takeToken(world, list, e, holders, []);
   }
 }

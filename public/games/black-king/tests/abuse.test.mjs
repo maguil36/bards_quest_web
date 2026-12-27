@@ -20,13 +20,15 @@ function foe(world, o = {}) {
   world.enemies.push(e);
   return e;
 }
+const ALL = Object.values(ABUSES).flat().filter((c) => !c.draft);   // `draft`: planned, not drawn yet
 const LONG = Math.max(...Object.values(ABUSES).flat().map((c) => c.duration)) + 0.2;
 const count = (ev, type) => ev.filter((x) => x.type === type).length;
 
 test('an enemy at 20 percent health or less is broken, and one above it is not', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   ok(isBroken(foe(w, { hp: 20 })), 'at 20 percent');
-  ok(!isBroken(foe(w, { hp: 21 })), 'above it');
+  ok(!isBroken(foe(w, { hp: 21, broken: false })), 'above it');
+  ok(isBroken(foe(w, { hp: 40, broken: true })), 'or broken by the whip');
 });
 
 test('findBroken picks the nearest broken enemy within 3 m and ignores healthy ones', () => {
@@ -39,8 +41,19 @@ test('findBroken picks the nearest broken enemy within 3 m and ignores healthy o
 
 test('findBroken returns nothing when the only broken enemy is out of range', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
-  foe(w, { pos: v(0, 0, -5) });
+  w.player.weapon = 'axe';
+  const e = foe(w, { pos: v(0, 0, -5) });
   eq(findBroken(w), null);
+  w.player.weapon = 'whip';
+  eq(findBroken(w), e, 'the whip reaches further');
+});
+
+test('the whip fetches a broken enemy from across the floor and the Abuse starts as it arrives', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  const e = foe(w, { pos: v(0, 0, -6) });
+  const ev = run(w, 0.8, (i) => ({ pressed: i === 0 ? { abuse: true } : {} }));
+  ok(ev.some((x) => x.type === 'swing' && x.move === 'P1'), 'the lash');
+  ok(ev.some((x) => x.type === 'abuseStart' && x.enemyId === e.id), 'the Abuse');
 });
 
 test('findBroken prefers the locked enemy when it is in range', () => {
@@ -167,10 +180,19 @@ test('a dead enemy cannot be abused', () => {
 
 // ----- data table -----
 
-test('the Abuse table has 7 weapons with 3 clips each, 21 in all', () => {
+test('the Abuse table has 7 weapons with 10 clips each, 70 in all, and a draft is never picked', () => {
   eq(Object.keys(ABUSES).length, 7);
-  for (const [weapon, list] of Object.entries(ABUSES)) eq(list.length, 3, `${weapon} count`);
-  eq(Object.values(ABUSES).flat().length, 21);
+  for (const [weapon, list] of Object.entries(ABUSES)) eq(list.length, 10, `${weapon} count`);
+  eq(new Set(ALL.map((c) => c.clip)).size, ALL.length);
+  for (const c of ALL) ok(CLIPS[c.clip], `${c.clip} is ready to be picked, so it has a clip`);
+});
+
+test('no Abuse comes back within five', () => {
+  const w = createWorld({ seed: 3, scenario: 'empty' }), seen = [];
+  w.player.weapon = 'whip';
+  for (let i = 0; i < 40; i++) { ok(startAbuse(w, foe(w), { forced: true })); seen.push(w.player.abuse.clip); w.player.abuse = null; w.player.state = 'free'; }
+  const n = Math.min(5, Math.ceil(ABUSES.whip.filter((c) => !c.draft).length / 2));
+  seen.forEach((c, i) => ok(!seen.slice(Math.max(0, i - n), i).includes(c), `${c} again at ${i}`));
 });
 
 test('every clip is named after its weapon and is unique', () => {
@@ -182,7 +204,7 @@ test('every clip is named after its weapon and is unique', () => {
 });
 
 test('every clip lasts between 3 and 4.5 seconds and has a one-line idea', () => {
-  for (const c of Object.values(ABUSES).flat()) {
+  for (const c of ALL) {
     ok(c.duration >= 3 && c.duration <= 4.5, `${c.clip} duration ${c.duration}`);
     ok(typeof c.idea === 'string' && c.idea.length > 0 && !c.idea.includes('\n'), `${c.clip} idea`);
     ok(typeof c.name === 'string' && c.name.length > 0, `${c.clip} name`);
@@ -190,7 +212,7 @@ test('every clip lasts between 3 and 4.5 seconds and has a one-line idea', () =>
 });
 
 test('every clip has one or more hit times, in order, within the clip', () => {
-  for (const c of Object.values(ABUSES).flat()) {
+  for (const c of ALL) {
     ok(c.hits.length >= 1, `${c.clip} has hits`);
     for (let i = 0; i < c.hits.length; i++) {
       ok(c.hits[i] > 0 && c.hits[i] < c.duration, `${c.clip} hit ${i} in range`);
@@ -201,6 +223,7 @@ test('every clip has one or more hit times, in order, within the clip', () => {
 
 test('a finisher with an explosion marks that one hit', () => {
   for (const [weapon, list] of Object.entries(ABUSES)) list.forEach((data, i) => {
+    if (data.draft) return;
     const w = createWorld({ seed: 1, scenario: 'empty' });
     w.player.weapon = weapon;
     w.debug.forceAbuse = i + 1;
@@ -217,7 +240,7 @@ const forced = (weapon, n) => { const w = createWorld({ seed: 1, scenario: 'empt
 const mashing = (button = 'abuse') => (i) => (i % 8 === 0 ? { pressed: { [button]: true } } : {});
 
 test('every loop lies between the first hit and the last, has a hit in it, and starts and ends in the same pose', () => {
-  for (const c of Object.values(ABUSES).flat()) {
+  for (const c of ALL) {
     const [a, b] = c.loop, last = c.hits[c.hits.length - 1];
     ok(a > 0.5 && b > a + 0.7 && b < last, `${c.clip} loop ${a}..${b}`);
     ok(c.hits.some((t) => t > a && t <= b) || c.clip === 'abuse_polearm_1' || c.clip === 'abuse_axe_1', `${c.clip} has a hit in the loop`);

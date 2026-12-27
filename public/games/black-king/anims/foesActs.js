@@ -87,10 +87,6 @@ const gloat = p(1.2, [
 const trip = p(1.5, [
   [0.1, { lean: 40, az2: 30, el2: 30, ext2: 0.54, az: -40, el: 40, ext: 0.54, hy: 0.86, feet: [[0.12, 0.44, -0.4], [-0.14, 0.12, -0.05]] }], [0.18, { flip: 40, py: -0.18, feet: [[0.13, 0.5, -0.3], [-0.14, 0.5, -0.3]] }], [0.24, { flip: 82, py: -0.72, lean: 0, hy: 0.86, head: -30, az: -30, el: 80, ext: 0.54, we: 0, az2: 30, el2: 80, feet: [[0.14, 0.1, -0.1], [-0.14, 0.4, -0.5]] }],
   [0.3, { py: -0.66 }], [0.36, { py: -0.73, feet: [[0.14, 0.05, 0], [-0.14, 0.05, 0]] }], [0.5, { flip: 80, py: -0.64, hy: 0.86, lean: 0, head: -10, feet: [[0.14, 0.12, -0.04], [-0.14, 0.12, -0.04]] }], [0.6, { flip: 50, py: -0.2, hy: 0.72, feet: [[0.2, 0.4, -0.2], [-0.2, 0.4, -0.2]] }], [0.7, { flip: 0, py: 0, hy: 0.56, lean: 40, az: -40, el: -50, we: -10, az2: 50, el2: -56, feet: 'wide' }], [0.84, { hy: 0.86, lean: -4, headYaw: 40, head: 0, feet: 'square', az2: 60, el2: -50 }], [0.92, { headYaw: -40 }]]);
-// The lead pawn: a stamp, and the sword says who.
-const order = p(1.1, [
-  [0.16, { az: -60, el: 80, ext: 0.54, wz: 0, we: 0, lean: -16, head: -10, hy: 0.92, az2: 80, el2: -50, feet: [[0.17, 0.07, 0], [-0.15, 0.5, 0.24]] }], [0.34, { el: 86 }], [0.46, { az: 0, el: 6, ext: 0.58, wz: 0, we: 0, lean: 24, hy: 0.72, feet: 'lungeR', az2: 120, el2: 0, ext2: 0.46 }], [0.78, { az: 0, el: 8, wz: 0, we: 0, lean: 26 }]]);
-
 // ---------- the big ones ----------
 // The rook scratches its back with the club, finds the spot, and is happy.
 const rookScratch = act(ROOK, 2.2, [
@@ -111,5 +107,5 @@ export const FOE_ACTS = {
   pawn_towed: towed, pawn_hung: hung, pawn_holds: holds, pawn_empty: empty, pawn_fetch: fetchRun, pawn_pickUp: pickUp,
   quirk_showoff: showoff, quirk_lazy: lazy, quirk_hothead: hothead, quirk_dancer: dancer, quirk_polite: polite, quirk_clumsy: clumsy,
   quirk_watchClap: clap, quirk_watchPopcorn: popcorn, quirk_watchEyes: eyes, quirk_watchHeart: heart, quirk_watchHead: headHold,
-  quirk_gloat: gloat, quirk_trip: trip, quirk_order: order, quirk_rookScratch: rookScratch, quirk_rookStuck: rookStuck, quirk_bishopHat: bishopHat, quirk_bishopTut: bishopTut
+  quirk_gloat: gloat, quirk_trip: trip, quirk_rookScratch: rookScratch, quirk_rookStuck: rookStuck, quirk_bishopHat: bishopHat, quirk_bishopTut: bishopTut
 };

@@ -3,7 +3,8 @@ export const TUNING = {
   player: {
     hp: 100, radius: 0.4, height: 1.7, runSpeed: 7.5, accel: 60, airAccel: 25, turnRate: 14,
     jumpSpeed: 9, gravity: 24, maxFall: 40, fallDamageSpeed: 20, fallDamagePerSpeed: 2.5, softLandWindow: 0.25,
-    surfaceTouch: 0.35, surfaceTurnTime: 0.35, wallTowards: 0.3, wallPushTime: 0.25, wallPush: 5,
+    surfaceTouch: 0.35, surfaceTurnTime: 0.28, wallTowards: 0.3, wallPushTime: 0.25, wallPush: 5,
+    cornerTouch: 0.06, cornerWait: 0.12,   // m from a wall at which she walks up it; s before she can turn the next corner
     glideSpeed: 2,
     blockWalk: 0.35, flySpeed: 11, hurtTime: 0.35, hurtInvuln: 0.5
   },
@@ -20,14 +21,32 @@ export const TUNING = {
   },
   disarm: { toss: 9, up: 8, stare: 0.55, pick: 0.45, speed: 1.35 },
   avenge: {
-    parryWindow: 0.25, repressLockout: 0.15, blockPush: 3, recoil: 4,
+    parryWindow: 0.22, blockPush: 3, recoil: 4,
     aimRange: 6, shotAimRange: 15, counterFactor: 2, counterTime: 1.2,
     hurtGuard: 0.1,   // s after being hurt that a held guard comes up
-    riposteTime: 0.9, riposteRange: 6,  // after a block: s in which an attack is a counter, m within which its target must be
-    answerRange: 6,   // m: an enemy winding up this near is a blow on its way. A click behind the guard then waits for it
+    riposteTime: 0.65, riposteRange: 6,  // after a block: s in which an attack is a counter, m within which its target must be
+    answerRange: 6,   // m: an enemy winding up this near is a blow on its way. A click behind the guard is then too early...
+    spoil: 0.5,       // ...and a blow that lands within this many s of it gives no counter
     tell: 0.4         // s before a melee blow that the enemy glints red. A tap 0.2 to 0.38 s after the glint is a parry
   },
-  ninja: { speed: 1.9, accel: 1.5, turnRate: 30, arc: 240 },
+  // The guard meter (p.guard, 0 to 1). What a blow, a rook's or bishop's blow, a shot and a press take off it; what comes back a second,
+  // `wait` s after the last. Empty, it breaks: she reels for `reel` s, and it stays down until the meter is at `back`.
+  // whiffLock: s without a parry window after a press that parried nothing. counter: what a counter gives back; a parry fills it.
+  guard: { block: 0.15, big: 0.32, shot: 0.06, press: 0.05, regen: 0.3, wait: 0.7, reel: 0.9, back: 0.45, whiffLock: 0.55, counter: 0.25 },
+  ninja: { speed: 1.9, accel: 1.5, turnRate: 30, arc: 240, rage: 2.5 },   // rage: what a second of it costs
+  // Whom an attack goes for (sim/targeting.js) and how it closes in (sim/attackMotion.js). stick: how far the stick must be
+  // pushed to point at someone, cone: degrees round it. extra: m past a move's reach it still finds one. keep: m past the
+  // reach within which she stays on the same one. height, airHeight: m above or below her. turnCost: what someone behind her costs.
+  // lunge: factor on every lunge. chase: m more to one out of reach,
+  // less for a long weapon (reach and chase together stay under chaseTo). airRise, flyHeight: m up or down an air attack closes.
+  aim: { stick: 0.35, cone: 65, extra: 4.5, keep: 1.5, height: 3.5, airHeight: 9, heightCost: 0.8, turnCost: 0.25, lunge: 1.3, chase: 2.6, chaseTo: 6, airRise: 2.5, flyHeight: 8 },
+  // Timing (sim/flow.js). damage: more for each clean blow in a row, up to max. sloppy: a mashed move's damage. quick: factor on the wait
+  // after a clean press. wait: s more after a mashed one. fade: s without an attack until it is gone.
+  flow: { max: 5, damage: 0.06, sloppy: 0.65, quick: 0.4, wait: 0.16, fade: 2.5 },
+  // Someone struck in the air by her in the air: s it hangs there, its share of gravity meanwhile, and m/s up from the blow.
+  air: { float: 0.55, floatGravity: 0.3, juggle: 1.4 },
+  // The axe (sim/feller.js). notches: how many fell someone. time: s a big one lies, taking `open` times the damage. knock, lift: a small one flies.
+  feller: { notches: 3, time: 3, open: 1.5, knock: 15, lift: 8 },
   dodge: { time: 0.35, speed: 16, perfectWindow: 0.18, counterTime: 1, recover: 0.15 },
   // loops: how often mashing may repeat the middle of an Abuse. loopRage: Rage for each repeat. motifRate: how much faster
   // an Abuse plays while a fraymotif counts down. overkill: the number on the screen, for show.

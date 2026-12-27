@@ -4,7 +4,7 @@ import * as combat from './combat.js';
 import { TUNING } from '../data/tuning.js';
 import { v, dot, flat, norm } from './vec.js';
 import { statusFactor } from './statusEffects.js';
-import { integrate, touchingSurface, attachSurface, pushOffSurface, reprojectFacing, setPerpendicular, setUpSpeed } from './gravity.js';
+import { integrate, touchingSurface, attachSurface, pushOffSurface, cornerAhead, turnCorner, setUp, reprojectFacing, setPerpendicular, setUpSpeed } from './gravity.js';
 import { updateDrift, endDrift, driftsInto } from './drift.js';
 import { updateNinja, ninjaSpeed, ninjaAccel, ninjaTurnRate } from './ninja.js';
 
@@ -86,7 +86,7 @@ function resetAir(world, p) {
 function fallOff(world) {
   const p = world.player;
   p.pos.x = p.safePos.x; p.pos.y = p.safePos.y; p.pos.z = p.safePos.z;
-  p.up = v(0, 1, 0);
+  setUp(p, v(0, 1, 0));
   p.vel = v();
   p.grounded = true;
   p.attack = null;
@@ -173,7 +173,7 @@ function flyStep(p, input, dir, mag, dt) {
   approach(p.vel, target, T.airAccel, dt, p.up, true);
 }
 
-// Jumps, then the wall and ceiling attach. Order: a buffered press, a held jump on a surface, the attach.
+// Jumps, then the wall and ceiling attach. Order: a buffered press, a held jump on a surface, the attach, the corners.
 function updateJump(world, input, dir, dt) {
   const p = world.player;
   const T = TUNING.player;
@@ -188,7 +188,10 @@ function updateJump(world, input, dir, dt) {
     else if (canJump(p)) {
       p.buffer = null;
       // On a surface a tap jumps off on release; holding it past wallPushTime pushes off instead.
+      // Pressed while she pushes against a wall: she steps up onto it.
+      const wall = surface ? null : cornerAhead(p, dir);
       if (surface) p.holdJump = { t: 0 };
+      else if (wall) { p.attachLock = true; turnCorner(world, wall); }
       else doJump(world);
     }
   }
@@ -209,9 +212,14 @@ function updateJump(world, input, dir, dt) {
 
   // Attach: holding jump in the air, a wall or the ceiling in touch becomes her down. In zero gravity she catches
   // whatever she drifts into.
-  if (!p.grounded && !p.flying && input.held.jump && !p.attachLock && canAttach(p)) {
+  if (!p.grounded && !p.flying && ((input.held.jump && !p.attachLock) || p.ninja) && canAttach(p)) {
     const hit = touchingSurface(p, dir, p.drifting ? (n) => driftsInto(p, n) : null);
     if (hit) { resetAir(world, p); attachSurface(world, hit); }
+  }
+  // Corners: on a wall or the ceiling she walks round every one; off the floor only a sprint takes her up.
+  if (p.grounded && !p.flying && canAttach(p) && (p.up.y < 0.99 || p.ninja) && world.time - (p.turnedAt ?? -1) >= T.cornerWait) {
+    const wall = cornerAhead(p, dir);
+    if (wall) turnCorner(world, wall);
   }
 }
 
@@ -238,8 +246,8 @@ export function updatePlayer(world, input, dt) {
   }
   if (p.state === 'hurt' && p.stateTime >= TUNING.player.hurtTime) setState(p, 'free');
 
-  const { forward, right } = moveBasis(p, input.look);
-  let mx = input.move.x, my = input.move.y;
+  const { forward, right } = moveBasis(p, input.moveLook || input.look);
+  let mx = p.taunt ? 0 : input.move.x, my = p.taunt ? 0 : input.move.y;   // a taunt is given standing
   const m = Math.hypot(mx, my);
   if (m > 1) { mx /= m; my /= m; }
   const mag = Math.min(1, m);
@@ -247,7 +255,7 @@ export function updatePlayer(world, input, dt) {
 
   updateDrift(world, input);
   updateJump(world, input, dir, dt);
-  updateNinja(world, input, mag > 0.1);
+  updateNinja(world, input, mag > 0.1, dt);
   updateGlide(world, input);
 
   if (p.flying) flyStep(p, input, dir, mag, dt);

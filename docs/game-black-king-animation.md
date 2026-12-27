@@ -11,7 +11,9 @@ Every move is code: a short list of keys in `public/games/black-king/anims/`. Th
 | `anims/weapons/kits.js` | How each weapon is held: one hand, two, dual; the guard pose; how heavy it feels |
 | `anims/weapons/<id>.js` | The attacks of one weapon |
 | `anims/weapons/carry.js` | Everything else she does with each weapon in hand: idle, walk, run, ninja run, guard, block, deflect, jump, rise, hover, fall, land, hurt, taunts |
-| `anims/abuses/stage.js`, `<id>.js` | The Abuses: two bodies on one stage |
+| `anims/abuses/stage.js`, `<id>.js`, `<id>2.js` | The Abuses: two bodies on one stage |
+| `anims/weapons/gaits.js`, `taunts.js`, `skyA.js`, `skyB.js` | How she stands and moves in her two moods, her taunts, the rise and the flying attacks |
+| `anims/foesSquad.js` | Timid pawns, the lead pawn and its orders, shooters in cover |
 | `anims/foes.js` | Enemy attacks, and enraged, dazed, beaten and dying rooks and bishops |
 | `anims/foesActs.js` | Enemies on the whip, on a weapon, without a weapon, and their quirks |
 | `anims/foesBody.js` | How enemies stand, run, get hit, fall, flee and die. Pawns have several versions of most of these |
@@ -44,11 +46,13 @@ The tone: play with it first, then far too much force. Slapstick, only with her 
 
 ## 3. Checking a clip
 
-Always look at it. All three tools need the static server (`python3 -m http.server 8131 --directory public`).
+Always look at it. The sheet and the strip need the static server (`python3 -m http.server 8131 --directory public`).
 
 1. `node tools/checkClips.mjs`: lists weapons and feet that go through the floor and joints that snap.
 2. `tools/sheet.html?clips=axe_L1,axe_L2`: a contact sheet, one row per clip. Also `?weapon=axe`, `?weapon=axe&abuse=1`, `yaw`, `dist`, `cols`, and `fold` (frames per row, for long clips). It shows the clip's own time, not the game's.
-3. `tools/strip.js`: films the running game with scripted keys. This is the one that counts: camera, timing, effects and the enemy's reaction are all in it. In the browser console on the game page:
+   Without opening a browser: `tools/sheet.sh abuse_axe_1,axe_L1 out.png` (headless Chrome, about ten seconds).
+3. `node tools/checkAbuse.mjs axe`: for each Abuse of a weapon the faults, the jump of the loop, and what touches what at every hit.
+4. `tools/strip.js`: films the running game with scripted keys. This is the one that counts: camera, timing, effects and the enemy's reaction are all in it. In the browser console on the game page:
 
 ```js
 const { strips } = await import('./tools/strip.js');

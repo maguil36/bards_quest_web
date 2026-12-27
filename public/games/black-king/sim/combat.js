@@ -14,6 +14,11 @@ import * as squad from './squad.js';
 import { storeLook, aimSteer, aimedDir, airTarget, fireOnActive, planeDir } from './ranged.js';
 import { linkFor, cashLink, openEnemy, stateExempt } from './links.js';
 import { reprojectFacing } from './gravity.js';
+import { pickTarget, storeStick } from './targeting.js';
+import { lunge, lungeOf, moveBehind, hop, holdAir } from './attackMotion.js';
+import { flowPress, flowChain, flowWait, flowFactor, updateFlow } from './flow.js';
+import { cutNotch, felledFactor } from './feller.js';
+import { hasAmmo } from './ammo.js';
 import { hookTarget, canSling, takeHold, reelIn, isAnchor, updateTow, windSling, sling, faceSling } from './tow.js';
 import { carryKey } from './strings.js';
 import { startCarry, canCarry, updateCarry, lightFuse, updateFuses } from './carry.js';
@@ -22,16 +27,13 @@ import { motifHook, endMotif } from './motifs/index.js';
 
 // Gameplay numbers that have no home in data yet. Move them to data/ when the main agent next edits it.
 const HIT_HEIGHT = 2.5;   // m above or below her, along her up, that a hit still reaches
-const START_REACH = 3;    // m beyond a move's reach at which the move still picks a target
 const PULL_DIST = 1.5;    // m in front of her where a whip pull drops the enemy
 const PULL_TIME = 0.16;   // s the whip takes to drag an enemy in
 const THROW_REACH = 0.5;  // m of gap between a thrown enemy and another enemy that still counts as a hit
 const THROW_TIME = 1.2;   // s a thrown enemy can still hit others
-const LUNGE_CLEAR = 0.3;  // m kept between a lunge and an enemy ahead of it
 const HEAVY_SHIELD = 2;   // shield hits a heavy costs when the move does not say
 const ANTHEM_MAX = 100;   // percent
 const STEP_SLACK = 1 / 120; // s, half a fixed step (1/60 s)
-const WALL_MARGIN = 1;    // m kept from the arena wall when a behind move puts her there
 // Kinds of hit a Link can cash. Motif damage (cut, abuse) does not.
 const LINKABLE = new Set(['light', 'heavy', 'shot', 'blast']);
 
@@ -201,46 +203,40 @@ function riposteTarget(world) {
   return alive(e) && e.state !== 'abused' && dist(e.pos, p.pos) <= TUNING.avenge.riposteRange ? e : null;
 }
 
+// In the air: is this press a flying attack? With the stick pushed, or at someone the plain swing would not reach. The bow
+// and the RPG fly on heavy, since light aims.
+function flies(world, w, button) {
+  const p = world.player, key = w.start.airDash;
+  if (!key || p.drifting || p.flying || button !== (w.ranged ? 'heavy' : 'light')) return false;
+  if (p.stick) return true;
+  const t = w.ranged ? null : pickTarget(world, w.moves[key].reach);
+  return !!t && len(flat(sub(t.pos, p.pos), p.up)) > w.moves[w.start.airLight].reach + radiusOf(t);
+}
+
 // Which start move a press makes, from the state she is in.
 function startKey(world, w, button, back) {
   const p = world.player;
   if (riposteTarget(world)) return 'CO';
   if (w.start.tow && canSling(world)) return p.drifting ? w.start.driftTow : w.start.tow;
   if (p.drifting && button === 'heavy' && w.start.driftHeavy) return w.start.driftHeavy;
-  if (!p.grounded) return button === 'heavy' ? w.start.airHeavy : w.start.airLight;
+  if (!p.grounded) {
+    if (flies(world, w, button)) return w.start.airDash;
+    return button === 'heavy' ? w.start.airHeavy : w.start.airLight;
+  }
+  if (p.ninja && w.start.sprint) return w.start.sprint;
   if (button === 'heavy') return back ? w.start.launcher : w.start.heavy;
   return w.start.light;
 }
 
-// The enemy a move turns to and lunges at. The lock wins; otherwise the best one near the aim.
-function pickTarget(world, reach, dir) {
-  const p = world.player;
-  const lock = findEnemy(world, p.lockId);
-  if (alive(lock) && lock.state !== 'abused') return lock;
-  let best = null;
-  let bestScore = Infinity;
-  for (const e of world.enemies) {
-    if (!alive(e) || e.state === 'abused') continue;
-    const rel = flat(sub(e.pos, p.pos), p.up);
-    const d = len(rel);
-    if (d > reach + START_REACH + radiusOf(e)) continue;
-    const cos = d > 1e-6 ? dot(scale(rel, 1 / d), dir) : 1;
-    if (cos < 0) continue;
-    const score = d * (2 - cos);
-    if (score < bestScore) { bestScore = score; best = e; }
-  }
-  return best;
-}
-
 // Plays one move now. `charge` is the released charge (0..1), `aim` the world direction of an aimed shot.
-function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = false, aimDir = null, charge = 0, startupScale = 1, depth = 1 } = {}) {
+function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = false, aimDir = null, charge = 0, startupScale = 1, depth = 1, timing = null, target: chosen = null } = {}) {
   const p = world.player;
   const w = WEAPONS[weapon];
   const def = w && w.moves[key];
   if (!def || (p.state !== 'free' && p.state !== 'attack')) return false;
   const k = key === w.start.swap ? swapSpeed(world) : attackSpeed(world);
   const dir = (aim && planeDir(aim, p.up)) || planeDir(p.facing, p.up) || v(0, 0, -1);
-  const target = key === 'CO' && riposteTarget(world) ? riposteTarget(world) : def.hook ? hookTarget(world, p, norm(p.look || p.facing), TUNING.tow.hookRange) : pickTarget(world, def.reach, dir);
+  const target = chosen || (key === 'CO' && riposteTarget(world) ? riposteTarget(world) : def.hook ? hookTarget(world, p, norm(p.look || p.facing), TUNING.tow.hookRange) : pickTarget(world, def.reach, key !== w.start.launcher));
   if (def.sling) faceSling(p);
   else if (target) {
     const t = planeDir(sub(target.pos, p.pos), p.up);
@@ -250,19 +246,22 @@ function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = fals
   }
   p.weapon = weapon;
   p.chain = null;
+  p.targetId = target ? target.id : null;
+  const way = lungeOf(p, def, target);
   const startup = (def.startup * startupScale) / k;
   const active = def.active / k;
   const recovery = def.recovery / k;
   p.attack = {
     weapon, key, def, heavy, depth: key === w.start.swap ? 1 : depth, air: !p.grounded, time: 0, phase: 'startup',
     startup, active, recovery, hitIds: [], hitTimes: {}, victims: [],
-    target: target ? target.id : null, lungeLeft: def.lunge || 0,
-    queued: null, pendingSwap: null, aimed, aimDir, charge, chargeMult: chargeMult(def, charge),
+    target: target ? target.id : null, lunge: way, lungeLeft: way,
+    queued: null, pendingSwap: null, aimed, aimDir, charge, chargeMult: chargeMult(def, charge) * flowFactor(p, timing),
     shot: false, hopped: false, comboDone: false, activeEndAt: null, beatDone: false
   };
   p.idleTime = 0;
   if (key === 'CO') {
     p.riposte = null;
+    p.guard = Math.min(1, (p.guard ?? 1) + TUNING.guard.counter);
     p.counter = Math.max(p.counter, startup + active);
     emit(world, 'counter', { weapon, enemyId: target ? target.id : null });
   }
@@ -278,8 +277,12 @@ export function startMove(world, moveKey, weapon = world.player.weapon, opts = {
 
 // Starts a press's move: a charge move starts charging, any other plays at once.
 function pressMove(world, key, weapon, opts) {
-  const def = WEAPONS[weapon] && WEAPONS[weapon].moves[key];
+  const w = WEAPONS[weapon], def = w && w.moves[key];
   if (!def) return false;
+  if (def.shot && !hasAmmo(world, weapon)) {   // nothing left to shoot: she swings the thing instead
+    emit(world, 'dry', { weapon });
+    return beginMove(world, world.player.grounded ? w.start.heavy : w.start.airHeavy, weapon, { ...opts, heavy: true });
+  }
   return def.charge ? beginCharge(world, key, weapon, opts) : beginMove(world, key, weapon, opts);
 }
 
@@ -327,6 +330,7 @@ function startFree(world, input) {
     const next = riposteTarget(world) ? null : chainKey(world, b.button), c = p.chain,   // a counter beats the string
        carried = !!next && !c.key;
     // After a swap in mid-string the last swing counts as the wind-up: a shorter start, and a charge that is ready at once.
+    if (next && !carried) flowChain(world);
     const opts = { heavy: b.button === 'heavy', button: b.button, depth: next ? c.depth + 1 : 1, startupScale: carried ? MOVES.carryStartup : 1, primed: carried };
     if (pressMove(world, next || startKey(world, w, b.button, b.back), p.weapon, opts)) p.buffer = null;
     return;
@@ -335,7 +339,7 @@ function startFree(world, input) {
   for (const button of ['light', 'heavy']) {
     if (!input.held[button] || used[button]) continue;
     const key = startKey(world, w, button, back);
-    if (w.moves[key] && w.moves[key].charge) { beginCharge(world, key, p.weapon, { heavy: button === 'heavy', button }); return; }
+    if (w.moves[key] && w.moves[key].charge && (!w.moves[key].shot || hasAmmo(world, p.weapon))) { beginCharge(world, key, p.weapon, { heavy: button === 'heavy', button }); return; }
   }
 }
 
@@ -349,9 +353,10 @@ function updateHeld(p, input) {
 function captureBuffer(world, p, a, w) {
   const b = p.buffer;
   if (!b || (b.button !== 'light' && b.button !== 'heavy')) return;
-  const late = a.time >= a.startup + a.active + w.beat;
-  const key = branch(world, w, a.def, b.button, late);
   p.buffer = null;
+  flowPress(world, a);
+  const late = a.timing !== 'sloppy' && a.time >= a.startup + a.active + w.beat;   // mashing never hits the beat
+  const key = branch(world, w, a.def, b.button, late);
   if (!key && a.queued && a.queued.key) return;   // a press with no branch does not undo a chain
   a.queued = { button: b.button, back: b.back, late, key };
 }
@@ -368,13 +373,15 @@ export function updateCombat(world, input, dt) {
   updateLock(world, input);
   updateWeaponInput(world, input);
   storeLook(world, input);
+  storeStick(p, input);
+  updateFlow(world);
   updateHeld(p, input);
   // The chain ends when its window closes, or when she jumps, blocks, is in Abuse or is hurt.
   if (p.chain && (world.time > p.chain.until || p.chain.air !== !p.grounded || input.pressed.jump || p.state === 'block' || p.state === 'abuse' || p.state === 'hurt')) {
     p.chain = null;
   }
   if (p.attack && p.attack.charging) { updateCharge(world, input, dt); return; }
-  if (p.attack) updateAttack(world, dt);
+  if (p.attack) updateAttack(world, dt, input);
   else startFree(world, input);
 }
 
@@ -412,13 +419,9 @@ function updateCharge(world, input, dt) {
 function turnCharge(world, a, input, dt) {
   const p = world.player;
   let want = null;
-  const t = pickTarget(world, a.def.reach, planeDir(p.facing, p.up) || v(0, 0, -1));
+  const t = pickTarget(world, a.def.reach);
   if (t) want = planeDir(sub(t.pos, p.pos), p.up);
-  if (!want && input.move) {
-    const { forward, right } = moveBasis(p, input.look);
-    const dir = v(right.x * input.move.x + forward.x * input.move.y, right.y * input.move.x + forward.y * input.move.y, right.z * input.move.x + forward.z * input.move.y);
-    if (len(dir) > 0.1) want = norm(dir);
-  }
+  if (!want && p.stick) want = p.stick;
   if (!want) return;
   const k = Math.min(1, CHARGE.turnRate * dt);
   const f = p.facing;
@@ -441,7 +444,7 @@ function releaseCharge(world) {
   beginMove(world, a.key, a.weapon, { heavy: a.heavy, aim, aimed: a.aiming, aimDir: aim, charge: a.charge, depth: a.depth });
 }
 
-function updateAttack(world, dt) {
+function updateAttack(world, dt, input) {
   const p = world.player;
   const a = p.attack;
   const w = WEAPONS[a.weapon];
@@ -460,11 +463,19 @@ function updateAttack(world, dt) {
     a.beatDone = true;
     emit(world, 'beat', { weapon: a.weapon });
   }
-  // A queued press with a branch starts its move once the cancel time has passed.
-  if (a.queued && a.queued.key && a.time >= activeEnd + w.cancel) {
+  // Heavy still held as a launcher lands, or jump at any time in it: she goes up with the one she launched.
+  // (Asked again in the step it lands, below: hit-stop follows.)
+  if (!inStartup && !a.rises) a.rises = canRise(world, a, w, input);
+  if (a.rises && a.time >= activeEnd) {
+    if (p.buffer && p.buffer.button === 'jump') p.buffer = null;
+    beginMove(world, w.start.rise, a.weapon, { heavy: true, depth: a.depth + 1 });
+    return;
+  }
+  // A queued press with a branch starts its move once the cancel time has passed: at once if it was clean (flow.js).
+  if (a.queued && a.queued.key && a.time >= activeEnd + flowWait(a, w.cancel)) {
     const q = a.queued;
     a.queued = null;
-    pressMove(world, q.key, a.weapon, { heavy: q.button === 'heavy', button: q.button, depth: a.depth + 1 });
+    pressMove(world, q.key, a.weapon, { heavy: q.button === 'heavy', button: q.button, depth: a.depth + 1, timing: a.timing });
     return;
   }
   if (a.time >= activeEnd + a.recovery) { finishAttack(world); return; }
@@ -477,8 +488,18 @@ function updateAttack(world, dt) {
     if (def.hop && !a.hopped) hop(p, def, a);
     fireOnActive(world, a);
     hitActive(world, a);
+    if (!a.rises) a.rises = canRise(world, a, w, input);
   }
   if (a.air && !p.grounded) holdAir(p, a);
+}
+
+// A launcher that put someone in the air. A new press goes on with the string instead; the ball's heavy is a charge, so there
+// only jump does it.
+function canRise(world, a, w, input) {
+  const p = world.player;
+  const asked = input && (input.held.jump || (input.held.heavy && !a.queued && !w.chargeOnly));
+  return !!asked && !!w.start.rise && p.grounded && a.def.opens === 'launched' && a.def.lift >= 8
+    && a.victims.some((id) => { const e = findEnemy(world, id); return alive(e) && e.state === 'launched'; });
 }
 
 // The move ends. Its move stays open as a chain for MOVES.chainOpen seconds; a queued press with no branch starts now.
@@ -491,73 +512,8 @@ function finishAttack(world) {
   p.chain = { weapon: a.weapon, key: a.key, depth: a.depth, air: !p.grounded, activeEnd: a.activeEndAt ?? world.time, until: world.time + MOVES.chainOpen };
   if (!q) return;
   const w = WEAPONS[a.weapon];
-  pressMove(world, startKey(world, w, q.button, q.back), a.weapon, { heavy: q.button === 'heavy', button: q.button });
-}
-
-// Forward lunge over the startup. It stops short of any enemy in the way.
-function lunge(world, a, dt) {
-  const p = world.player;
-  if (!a.def.lunge || a.lungeLeft <= 0) return;
-  const dir = planeDir(p.facing, p.up);
-  if (!dir) return;
-  const want = Math.min(a.lungeLeft, (a.def.lunge * dt) / a.startup);
-  const step = Math.min(want, clearAhead(world, p, dir));
-  if (step <= 0) return;
-  p.pos = add(p.pos, scale(dir, step));
-  a.lungeLeft -= step;
-}
-
-// `behind` moves: during start-up she slides to the far side of her target, facing it, inside the arena.
-function moveBehind(world, a, dt) {
-  if (!a.def.behind || a.target == null) return;
-  const p = world.player;
-  const t = findEnemy(world, a.target);
-  if (!alive(t)) return;
-  const d = flat(sub(t.pos, p.pos), p.up);
-  const l = len(d);
-  if (l < 1e-6) return;
-  const dir = scale(d, 1 / l);
-  const want = add(t.pos, scale(dir, radiusOf(t) + MOVES.behindGap));
-  const left = Math.max(a.startup - a.time, dt);
-  const delta = scale(flat(sub(want, p.pos), p.up), Math.min(1, dt / left));
-  const h = TUNING.arena.half - WALL_MARGIN;
-  p.pos = v(clamp(p.pos.x + delta.x, -h, h), p.pos.y + delta.y, clamp(p.pos.z + delta.z, -h, h));
-  p.facing = scale(dir, -1);
-  reprojectFacing(p);
-}
-
-// `hop: [back, up]`: on the first active step she is pushed back along her facing and up along her up.
-function hop(p, def, a) {
-  a.hopped = true;
-  const [back, up] = def.hop;
-  const f = planeDir(p.facing, p.up) || v();
-  const vy = dot(p.vel, p.up);
-  p.vel = add(p.vel, add(scale(f, -back), scale(p.up, up - vy)));
-  if (up > 0) p.grounded = false;
-}
-
-function clearAhead(world, p, dir) {
-  let max = Infinity;
-  for (const e of world.enemies) {
-    if (!alive(e) || e.state === 'abused') continue;
-    const rel = flat(sub(e.pos, p.pos), p.up);
-    const t = dot(rel, dir);
-    if (t <= 0) continue;
-    const lateral = len(sub(rel, scale(dir, t)));
-    if (lateral > radiusOf(e) + TUNING.player.radius) continue;
-    max = Math.min(max, t - radiusOf(e) - TUNING.player.radius - LUNGE_CLEAR);
-  }
-  return Math.max(0, max);
-}
-
-// Air attacks hover: no downward speed. An air slam (negative lift) drops her during its active phase.
-function holdAir(p, a) {
-  if (p.flying) return;   // flight sets the height itself
-  const vy = dot(p.vel, p.up);
-  const slam = a.phase === 'active' && a.def.lift < 0;
-  if (p.drifting && !slam) return;   // in zero gravity her momentum stays as it is
-  const target = slam ? a.def.lift : Math.max(vy, 0);
-  if (target !== vy) p.vel = add(p.vel, scale(p.up, target - vy));
+  // Its branch, when a sloppy press had to wait as long as the move lasts. Else the start of a new string.
+  pressMove(world, q.key || startKey(world, w, q.button, q.back), a.weapon, { heavy: q.button === 'heavy', button: q.button, depth: q.key ? a.depth + 1 : 1, timing: a.timing });
 }
 
 // Is the enemy inside the move's reach, height band and arc?
@@ -620,11 +576,18 @@ function applyMove(world, a, e) {
   if (def.combo && !a.comboDone) { a.comboDone = true; emit(world, 'combo', { id: def.combo }); }
   const shieldCost = def.breaksBlock ? e.shield : (def.shieldCost ?? (heavy ? HEAVY_SHIELD : 1));
   const amount = def.damage * playerDamageFactor(world) * a.chargeMult;
+  const high = !e.grounded;
   const dealt = damageEnemy(world, e, {
     amount, kind: heavy ? 'heavy' : 'light', knock: def.knock, lift: def.lift, from: def.tow || def.grab === 'pull' ? null : p.pos,   // a rope goes round a shield
     hitstop: def.hitstop, canKill: true, shieldCost, weapon: a.weapon, heavy
   });
   if (!dealt || !alive(e)) return;
+  // Struck in the air by her in the air, it hangs there for the next blow. A real toss (a big lift) goes its own way.
+  if (high && !p.grounded && def.lift >= 0 && def.lift < 6 && !isAnchor(e)) {
+    e.floatUntil = world.time + TUNING.air.float;
+    e.vel = add(e.vel, scale(e.up, TUNING.air.juggle - dot(e.vel, e.up)));
+  }
+  if (def.notch) cutNotch(world, e, def.notch, p.pos);
   if (def.fuse) lightFuse(world, e, def.fuse, def.fuse.damage * playerDamageFactor(world));
   if (def.carry && canCarry(e) && (!p.carry || p.carry.id === e.id)) { startCarry(world, a, e); return; }
   openEnemy(world, e, def, a.weapon);
@@ -710,7 +673,11 @@ export function damageEnemy(world, e, opts = {}) {
     return 0;
   }
   const link = weapon && LINKABLE.has(kind) ? linkFor(world, e, weapon) : null;
-  let dealt = Math.max(0, amount) * (link ? LINK.damage : 1);
+  const W = weapon ? WEAPONS[weapon] : null, big = isAnchor(e);
+  let dealt = Math.max(0, amount) * (link ? LINK.damage : 1) * felledFactor(world, e) * ((W && big && LINKABLE.has(kind) && W.vsBig) || 1);
+  // The whip finishes nobody: it stops short and leaves them broken, ready for an Abuse.
+  const tame = W && W.tames && kind !== 'abuse' && kind !== 'cut' ? (big ? W.tames.big : W.tames.small) : 0;
+  if (tame) dealt = Math.min(dealt, Math.max(0, e.hp - e.maxHp * W.tames.floor));
   if (!canKill && dealt >= e.hp) dealt = Math.max(0, e.hp - 1);
   e.hp -= dealt;
   if (knock || lift) {
@@ -744,7 +711,7 @@ export function damageEnemy(world, e, opts = {}) {
     e.state = launches ? 'launched' : 'flinch';
     e.stateTime = 0;
   }
-  if (!e.broken && e.hp / e.maxHp <= TUNING.abuse.brokenAt) {
+  if (!e.broken && e.hp / e.maxHp <= Math.max(TUNING.abuse.brokenAt, tame)) {
     e.broken = true;
     if (e.state !== 'launched') { e.state = 'broken'; e.stateTime = 0; }
     emit(world, 'enemyBroken', { enemyId: e.id });
@@ -755,10 +722,11 @@ export function damageEnemy(world, e, opts = {}) {
 // ---------- damage to her ----------
 
 // Returns 'hit' | 'blocked' | 'parried' | 'dodged' | 'immune'. `hit`: { amount, from, sourceId, projectile }.
-// In the middle of a long finisher (a `paced` move, up to the end of its blows) a small enemy costs her health, not the move.
+// In the middle of a long finisher (a `paced` move, up to the end of its blows), or of any swing of the axe (`armour`, the
+// share of the blow she then takes), a small enemy costs her health, not the move.
 function steady(world, p, hit) {
   const a = p.attack, e = findEnemy(world, hit.sourceId);
-  return p.state === 'attack' && !!a && !!a.def.paced && !a.charging && a.phase !== 'recovery' && !!e && !isAnchor(e);
+  return p.state === 'attack' && !!a && (!!a.def.paced || !!WEAPONS[a.weapon].armour) && !a.charging && a.phase !== 'recovery' && !!e && !isAnchor(e);
 }
 
 export function hurtPlayer(world, hit) {
@@ -767,7 +735,7 @@ export function hurtPlayer(world, hit) {
   const stands = steady(world, p, hit), verdict = judgeHit(world, hit, stands);
   if (verdict === 'parried' || verdict === 'dodged' || verdict === 'immune') return verdict;
   if (world.debug.god || p.invincible || p.invuln > 0 || p.state === 'abuse') return 'immune';
-  const amount = Math.max(0, hit.amount || 0) * (p.motifTaken ?? 1);
+  const amount = Math.max(0, hit.amount || 0) * (p.motifTaken ?? 1) * (stands && !p.attack.def.paced ? WEAPONS[p.attack.weapon].armour : 1);
   p.hp = Math.max(0, p.hp - amount);
   p.idleTime = 0;
   if (verdict === 'hit') {

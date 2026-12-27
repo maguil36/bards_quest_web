@@ -1,9 +1,10 @@
 // drift.js: zero gravity. A double tap of jump with the second press held switches gravity off for as long as it is
-// held. She keeps the speed and direction she already had: no lift and no steering. Only something that pushes her
+// held. She keeps the speed and direction she already had, a jump's own included: straight up from a standing jump, forward
+// and up from a running one. Nothing is added and she cannot steer. Only something that pushes her
 // (the whip, a recoil, a hit) changes it. The same double tap while drifting, or just after, stops her dead.
 import { TUNING } from '../data/tuning.js';
 import { v, dot, len, scale } from './vec.js';
-import { reprojectFacing, setUpSpeed } from './gravity.js';
+import { setUp, setUpSpeed } from './gravity.js';
 
 const STATES = new Set(['free', 'block', 'attack', 'hurt']);
 const canDrift = (p) => !p.grounded && !p.flying && !p.canFly && STATES.has(p.state);
@@ -15,23 +16,21 @@ export function endDrift(world, p) {
   world.events.push({ type: 'drift', time: world.time, on: false, stop: false });
 }
 
-function startDrift(world, p, steering) {
+function startDrift(world, p) {
   const T = TUNING.drift;
   const stop = world.time - (p.driftEnd ?? -Infinity) <= T.stopWithin;
   // Off a wall or ceiling the kick counts in full, and she turns upright: letting go drops her to the floor.
   if (p.up.y < 0.99) {
     const away = dot(p.vel, p.up);
     if (away > 0 && away < T.kick) setUpSpeed(p, T.kick);
-    p.up = v(0, 1, 0);
-    reprojectFacing(p);
+    setUp(p, v(0, 1, 0));
   }
   if (stop) p.vel = v();
   else {
-    // The speed she had at the first tap counts: between the taps gravity pulls, and with the stick let go she brakes.
+    // The first tap's speed counts, not what gravity and the stick made of it since. If that tap was the jump, the jump is
+    // her momentum. A fall that has only just begun drifts level.
     const t = p.tapVel;
-    if (t && !steering && Math.hypot(t.x, t.z) > Math.hypot(p.vel.x, p.vel.z)) { p.vel.x = t.x; p.vel.z = t.z; }
-    // A jump's own lift is not momentum, and a fall that has only just begun drifts level.
-    if (t) p.vel.y = t.y > -T.level ? 0 : t.y;
+    if (t) p.vel = v(t.x, t.jump ? TUNING.player.jumpSpeed : t.y > -T.level && t.y < 0 ? 0 : t.y, t.z);
   }
   p.drifting = true;
   world.events.push({ type: 'drift', time: world.time, on: true, stop });
@@ -44,8 +43,8 @@ export function updateDrift(world, input) {
   if (input.pressed.jump || (held && !p.jumpWas)) {
     const twice = world.time - (p.jumpTap ?? -Infinity) <= T.tap;
     p.jumpTap = twice ? -Infinity : world.time;
-    if (!twice) p.tapVel = p.up.y > 0.99 ? { ...p.vel } : null;
-    else if (!p.drifting && canDrift(p)) startDrift(world, p, Math.hypot(input.move.x, input.move.y) > 0.1);
+    if (!twice) p.tapVel = p.up.y > 0.99 ? { ...p.vel, jump: p.grounded } : null;
+    else if (!p.drifting && canDrift(p)) startDrift(world, p);
   }
   p.jumpWas = held;
   if (p.drifting && (!held || !canDrift(p))) endDrift(world, p);

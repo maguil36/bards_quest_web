@@ -407,18 +407,6 @@ test('the rook and bishop data: bishop 2.5 m tall, 0.6 radius; rook has stomp an
   eq(PAWN_PICK.strikeGap[1], 0.6, 'strike gap high');
 });
 
-test('her taunt starts on antagonize while standing free, and a press or move cancels it', () => {
-  const w = fresh();
-  w.player.grounded = true; w.player.state = 'free';
-  const e = spawnEnemy(w, 'pawn', v(0, 0, -4));
-  antagonize(w, e);
-  near(w.player.taunt, 0.6, 1e-9, 'taunt set');
-  run(w, 0.2);
-  ok(w.player.taunt > 0.3 && w.player.taunt < 0.45, `taunt counting: ${w.player.taunt}`);
-  run(w, 0.05, { move: { x: 1, y: 0 } });
-  eq(w.player.taunt, 0, 'movement cancels');
-});
-
 test('the enemy scenarios are registered and set up', () => {
   for (const n of ['slash', 'thrust', 'combo', 'spin', 'leap', 'feint']) ok(!!SCENARIOS[`enemy-${n}`], `enemy-${n}`);
   for (const n of ['enemy-bash', 'enemy-rook-stomp', 'enemy-bishop-fly', 'enemy-enraged', 'enemy-dazed']) ok(!!SCENARIOS[n], n);

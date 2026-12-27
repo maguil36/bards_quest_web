@@ -36,6 +36,12 @@
   font-size: 0.95em; line-height: 1;
 }
 .bk-health-text { justify-content: flex-end; padding: 0 0.6em 0 0; }
+/* Guard meter: a thin bar in the gap under the health bar (absolute, so nothing below moves). Shown while it is not full. */
+.bk-guard { position: absolute; left: 0; right: 0; top: calc(100% + 0.24em); height: 0.16em; display: none; background: var(--ink); }
+.bk-guard.bk-show { display: block; }
+.bk-guard-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(#ffffff, #8fd3ff); }
+.bk-guard.bk-low .bk-guard-fill { background: linear-gradient(#ff8a96, var(--hp)); }
+.bk-guard.bk-down .bk-guard-fill { animation: bk-flicker 0.2s steps(2) infinite; }
 .bk-rage { height: 1.2em; }
 .bk-rage-fill { background: linear-gradient(var(--rage-hi), var(--rage)); box-shadow: inset 0 0.15em 0 rgba(255,255,255,0.35); }
 .bk-rage-label { font-size: 0.8em; color: var(--rage-hi); }

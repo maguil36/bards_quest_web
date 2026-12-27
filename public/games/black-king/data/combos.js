@@ -1,5 +1,5 @@
 // combos.js: every named combo, read by the combo page, the HUD and tests/combos.test.mjs (which plays each one).
-// Inputs: L light, H heavy, ~ wait for the beat (the weapon glints), (L)/(H) hold then release, vH back + heavy, ^ in the air, 0 in zero gravity, B block a blow.
+// Inputs: L light, H heavy, ~ wait for the beat (the weapon glints), (L)/(H) hold then release, vH back + heavy, ^^ keep heavy held (^J: hold jump): up with it, >> out of a sprint, >L or >H with the stick pushed, ^ in the air, 0 in zero gravity, B block a blow.
 // `move` is the move the last input must land on; `id` is that move's `combo`.
 const c = (weapon, slug, name, inputs, move, text) => ({ id: `${weapon}-${slug}`, weapon, name, inputs: inputs.split(' '), move, text });
 export const COMBOS = [
@@ -17,6 +17,9 @@ export const COMBOS = [
   c('whip', 'slingshot', 'Slingshot', '0 H H', 'Z2', 'Throws the one you hold where you look. You go the other way.'),
   c('whip', 'pickpocket', 'Pickpocket', '0 L H', 'D2', 'Takes its weapon and kicks off backwards.'),
   c('whip', 'counter', 'Wrist Slap', 'B L', 'CO', 'Turns under the blow and cracks the whip in its face.'),
+  c('whip', 'running-late', 'Running Late', '>> L', 'FL', 'Out of a sprint: a leaping lash, boots first.'),
+  c('whip', 'zip-line', 'Zip Line', '^ >L', 'AD', 'In the air: the whip bites and she flies in along it, knees first.'),
+  c('whip', 'skip-rope', 'Skip Rope', 'vH ^^ L L L', 'A3', 'Up after it, two lashes, and up it goes again. Do it as often as you can.'),
   c('polearm', 'full-circle', 'Full Circle', 'L L L L', 'L4', 'Sweeps that widen until they go all the way round.'),
   c('polearm', 'skewer', 'Skewer', 'L H', 'S1', 'A long thrust through everyone in a line.'),
   c('polearm', 'hay-bale', 'Hay Bale', 'L H L', 'W1', 'Skewer, then pitch the whole line into the air.'),
@@ -25,6 +28,9 @@ export const COMBOS = [
   c('polearm', 'pole-vault', 'Pole Vault', 'L L ~ H', 'V1', 'Vault forward and crash down on the group.'),
   c('polearm', 'merry-go-round', 'Merry-Go-Round', 'H H H', 'H3', 'One spin becomes two, then three.'),
   c('polearm', 'counter', 'Both Boots', 'B L', 'CO', 'Up the shaft and into its chest. Everyone near it goes too.'),
+  c('polearm', 'hurdle', 'Hurdle', '>> L', 'FL', 'Out of a sprint: vaults over the pole into a wide sweep.'),
+  c('polearm', 'javelin', 'Javelin', '^ >L', 'AD', 'In the air: she flies in as if she had thrown herself.'),
+  c('polearm', 'windmill', 'Windmill', 'vH ^^ L L L', 'A3', 'Up with the whole lot, and a great wheel that bats them out of the sky.'),
   c('dualKnife', 'paper-cuts', 'Paper Cuts', 'L L L L L L', 'L6', 'Six cuts in about a second.'),
   c('dualKnife', 'backstab', 'Backstab', 'L L H', 'X2', 'Slip behind it for two deep stabs.'),
   c('dualKnife', 'held-breath', 'Held Breath', 'L L L ~ L', 'Z1', 'Wait, then one long double lunge.'),
@@ -33,6 +39,9 @@ export const COMBOS = [
   c('dualKnife', 'fan-dance', 'Fan Dance', 'L H L H', 'X5', 'Alternate the buttons to keep spinning.'),
   c('dualKnife', 'crossed-out', 'Crossed Out', 'H H', 'H2', 'Dash in and cut an X.'),
   c('dualKnife', 'counter', 'Excuse Me', 'B L', 'CO', 'Dances past it and cuts it from behind.'),
+  c('dualKnife', 'drive-by', 'Drive-By', '>> L', 'FL', 'Out of a sprint: a sliding cross cut that carries on into anything.'),
+  c('dualKnife', 'swoop', 'Swoop', '^ >L', 'AD', 'In the air: straight at it, spinning like a drill.'),
+  c('dualKnife', 'blender', 'Blender', 'vH ^^ L L L L', 'A4', 'Up after it, four more, and a spin that spits it out.'),
   c('axe', 'lumberjack', 'Lumberjack', 'L L L', 'L3', 'Left, right, gone.'),
   c('axe', 'timber', 'Timber', 'L H', 'E1', 'A chop that breaks any guard.'),
   c('axe', 'grindstone', 'Grindstone', 'L H H', 'E3', 'Hooks it on the axe, goes round three times, and tosses it up.'),
@@ -41,6 +50,9 @@ export const COMBOS = [
   c('axe', 'slow-burn', 'Slow Burn', 'H ~ H', 'H3', 'Wait before the second chop. The biggest axe hit there is.'),
   c('axe', 'shoulder-check', 'Shoulder Check', 'H L', 'B1', 'Barge it away after the swing.'),
   c('axe', 'counter', 'Mind Your Step', 'B L', 'CO', 'Takes its leg, then the rest of it.'),
+  c('axe', 'running-saw', 'Running Saw', '>> L', 'FL', 'Out of a sprint: a leap and a full swing. Cuts a notch.'),
+  c('axe', 'swing-shift', 'Swing Shift', '^ >L', 'AD', 'In the air: she lets the axe pull her in.'),
+  c('axe', 'woodpecker', 'Woodpecker', 'vH ^^ L L L', 'A3', 'Up after it, two chops, and one that nails it to the floor. Cuts a notch.'),
   c('ballAndChain', 'drop', 'Drop', '(L)', 'L1', 'Spin it up, throw it straight.'),
   c('ballAndChain', 'wrecking-ball', 'Wrecking Ball', '(L) (L)', 'L2', 'The ball keeps its speed, so the second charge is quicker.'),
   c('ballAndChain', 'demolition', 'Demolition', '(L) (L) (L)', 'L3', 'Three in a row. Nothing is left standing.'),
@@ -49,6 +61,8 @@ export const COMBOS = [
   c('ballAndChain', 'pendulum', 'Pendulum', '(H) (L)', 'D1', 'Up with the first, back down with the second.'),
   c('ballAndChain', 'meteor', 'Meteor', '^ (H)', 'AS', 'From the air, straight down, with you behind it.'),
   c('ballAndChain', 'counter', 'Chin Up', 'B L', 'CO', 'The ball, from below.'),
+  c('ballAndChain', 'runaway', 'Runaway', '>> L', 'FL', 'The one attack that needs no charge: the sprint was the charge.'),
+  c('ballAndChain', 'tetherball', 'Tetherball', '(H) ^J (L) (L)', 'A2', 'Up after it, knock it up, and spike it.'),
   c('bow', 'clean-shot', 'Clean Shot', '(L)', 'L1', 'Draw fully for triple damage. Heads take triple again.'),
   c('bow', 'quick-nock', 'Quick Nock', '(L) (L) (L)', 'L3', 'Each arrow draws faster. The third one dazes.'),
   c('bow', 'string-slap', 'String Slap', 'H H', 'H2', 'Two slaps with the bow.'),
@@ -57,12 +71,16 @@ export const COMBOS = [
   c('bow', 'skeet', 'Skeet', 'vH (L)', 'K1', 'Toss it up and shoot it before it lands.'),
   c('bow', 'clay-pigeon', 'Clay Pigeon', 'vH (L) (L) (L)', 'K3', 'Three arrows, and it does not come down in between.'),
   c('bow', 'counter', 'En Garde', 'B L', 'CO', 'Three pokes and a slap.'),
+  c('bow', 'hang-time', 'Hang Time', '>> L', 'FL', 'Out of a sprint: a flying kick over the bow.'),
+  c('bow', 'death-from-above', 'Death from Above', '^ >H', 'AD', 'In the air: both heels, from any height.'),
   c('rpg', 'return-postage', 'Return Postage', '(L)', 'L1', 'Fires somewhere near where you aimed.'),
   c('rpg', 'tube-time', 'Tube Time', 'H H', 'H2', 'Clubs it with the launcher.'),
   c('rpg', 'hold-this', 'Hold This', 'H ~ H', 'B1', 'Give it the rocket. Step back.'),
   c('rpg', 'batter-up', 'Batter Up', 'H H H', 'H3', 'A full swing. It goes a long way.'),
   c('rpg', 'danger-close', 'Danger Close', 'H (L)', 'P1', 'Too close to miss. Blows you both apart.'),
   c('rpg', 'rocket-jump', 'Rocket Jump', 'vH', 'LA', 'Fire at your feet. Up you both go.'),
-  c('rpg', 'counter', 'Fore', 'B L', 'CO', 'A full golf swing. It flies.')
+  c('rpg', 'counter', 'Fore', 'B L', 'CO', 'A full golf swing. It flies.'),
+  c('rpg', 'battering-ram', 'Battering Ram', '>> L', 'FL', 'Out of a sprint: the tube under her arm, and everything in front of it gives way.'),
+  c('rpg', 'broomstick', 'Broomstick', '^ >H', 'AD', 'In the air: rides the tube in, then swings it.')
 ];
 export const combosFor = (weapon) => COMBOS.filter((x) => x.weapon === weapon);

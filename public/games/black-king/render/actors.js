@@ -14,7 +14,7 @@ import { createPoser } from './poser.js';
 const tetherAt = new THREE.Vector3();
 const DOWN_TIME = 0.7;   // s on the floor and getting up after a launch
 const DISARMED_CLIPS = { stare: 'pawn_empty', run: 'pawn_fetch', pick: 'pawn_pickUp' };
-const INTERRUPTED = new Set(['flinch', 'launched', 'stagger', 'broken', 'dazed', 'enraged', 'towed', 'disarmed']);
+const INTERRUPTED = new Set(['confused', 'flinch', 'launched', 'stagger', 'broken', 'dazed', 'enraged', 'towed', 'disarmed']);
 
 const EYE_CLEAR = 0.9; // m from the camera to an enemy's surface before it is hidden
 const INK = new THREE.Color(COLORS.inkOutline);
@@ -263,7 +263,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       case 'parry': if (player && world.player.state !== 'abuse') swat(player); break;
       case 'deflect': if (player) (e.mode === 'run' ? react(player, 'runDeflect', 0.34) : swat(player)); break;
       case 'blocked': if (player) react(player, 'block', 0.3); break;
-      case 'antagonized': if (player && world.player.state === 'free' && world.player.grounded) react(player, `taunt_${(player.taunts = ((player.taunts || 0) % 3) + 1)}`, 0.8); break;
+      case 'taunt': if (player) setOverride(player, e.clip, e.duration); break;
+      case 'tauntEnd': if (player && !e.done && /_taunt_/.test(player.overrideName || '')) clearOverride(player); break;
       case 'dodge': if (player) setOverride(player, CLIP_NAMES.dodge, 0.35); break;
       case 'land': if (player && e.speed > 6 && world.player.state === 'free' && !world.player.ninja && horizSpeed(player.ent) < 3) setOverride(player, poser.pick(player.ent.weapon, 'land'), 0.25); break;
       case 'enemyDied': { const vis = live.get(e.enemyId); if (vis && !vis.dying && !vis.cutHold) startDying(vis); break; }
@@ -378,6 +379,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       if (ent.grounded && ent.ai?.airborne) { if (vis.downUntil <= worldTime) vis.downUntil = worldTime + DOWN_TIME; return entry.landed; }
       vis.downUntil = 0;
     } else if (vis.downUntil > worldTime && !INTERRUPTED.has(ent.state)) return ENEMY_CLIPS.launched.landed;
+    const mood = !ent.antagonized && entry.moods && entry.moods[ent.mood];
+    if (mood) return horizSpeed(ent) <= 0.5 ? oneOf(mood[0], vis.roll) : mood[1];
     if (!entry.move || horizSpeed(ent) <= 0.5) return oneOf(entry.clip, vis.roll);
     return (ent.antagonized && entry.enraged) || entry.move;
   }

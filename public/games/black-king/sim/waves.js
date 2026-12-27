@@ -5,6 +5,7 @@ import { TUNING } from '../data/tuning.js';
 import { spawnEnemy } from './enemies/index.js';
 import { setState } from './player.js';
 import { endMotif } from './motifs/flow.js';
+import { refillAmmo } from './ammo.js';
 import { v, copy } from './vec.js';
 
 // world.wave = { n, active, queue, breakTime, restartIn, spawnTimer, won }. n is the wave being fought (or just cleared).
@@ -13,6 +14,7 @@ export function startWave(world, n) {
   const queue = [];
   for (const group of WAVES[n - 1]) for (let i = 0; i < group.count; i++) queue.push(group.type);
   world.wave = { n, active: true, queue, breakTime: 0, restartIn: 0, spawnTimer: 0, won: false };
+  refillAmmo(world);   // shots and arrows refill at the start of every wave
   world.events.push({ type: 'waveStart', time: world.time, n });
 }
 

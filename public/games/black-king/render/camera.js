@@ -47,13 +47,29 @@ export function createCamera(threeCamera) {
   }
 
   // Look vector for input: where the camera points, pitch included (aiming needs it; movement projects it).
-  const fOut = { x: 0, y: 0, z: -1 };
   function forward() {
     const cosP = Math.cos(st.pitch);
-    offset.set(Math.sin(st.yaw) * cosP, 0, Math.cos(st.yaw) * cosP);
-    localToWorld(tmpA, -offset.x, -Math.sin(st.pitch), -offset.z);
-    fOut.x = tmpA.x; fOut.y = tmpA.y; fOut.z = tmpA.z;
-    return fOut;
+    localToWorld(tmpA, -Math.sin(st.yaw) * cosP, -Math.sin(st.pitch), -Math.cos(st.yaw) * cosP);
+    return { x: tmpA.x, y: tmpA.y, z: tmpA.z };
+  }
+
+  // Which way "forward" on the stick goes: the level view as it will be once the frame has rolled over to `up`. So a run at
+  // a wall goes on up it while the view is still turning.
+  function heading(up) {
+    turnGoal(tmpB.set(up.x, up.y, up.z).normalize());
+    tmpA.set(-Math.sin(st.yaw), 0, -Math.cos(st.yaw)).applyQuaternion(st.goal);
+    return { x: tmpA.x, y: tmpA.y, z: tmpA.z };
+  }
+
+  // Turns the goal frame to a new up by the smallest rotation, so her heading carries over. Straight over (floor to
+  // ceiling) it rolls about the view's own line, so forward stays forward.
+  function turnGoal(up) {
+    const c = st.goalUp.dot(up);
+    if (c >= 0.9999) return;
+    if (c < -0.999) tmpQ.setFromAxisAngle(tmpC.set(-Math.sin(st.yaw), 0, -Math.cos(st.yaw)).applyQuaternion(st.goal).normalize(), Math.PI);
+    else tmpQ.setFromUnitVectors(st.goalUp, up);
+    st.goal.premultiply(tmpQ).normalize();
+    st.goalUp.copy(up);
   }
 
   function handle(events) {
@@ -74,11 +90,7 @@ export function createCamera(threeCamera) {
   function update(world, dt, alpha = 1) {
     const p = world.player;
     const up = tmpA.set(p.up.x, p.up.y, p.up.z).normalize();
-    // Turn the goal by the smallest rotation between the old and new up, so her heading carries over.
-    if (st.goalUp.dot(up) < 0.9999) {
-      st.goal.premultiply(tmpQ.setFromUnitVectors(st.goalUp, up)).normalize();
-      st.goalUp.copy(up);
-    }
+    turnGoal(up);
     // Roll to the new up over surfaceTurnTime; alpha-based slerp, so it never flips.
     const k = 1 - Math.pow(0.001, dt / TUNING.player.surfaceTurnTime);
     st.frame.slerp(st.goal, st.ready ? Math.min(1, k) : 1);
@@ -167,7 +179,7 @@ export function createCamera(threeCamera) {
     let dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a) * (1 - ABUSE_CLOSE * st.close) + st.back;
     const focus = tmpC.copy(st.target).add(st.lead);
     // Looking up, the view moves in along its own line instead of going into the ground, so a shot still goes where it points.
-    const drop = -Math.sin(st.pitch), above = upW.set(0, 1, 0).applyQuaternion(st.frame).y > 0.9 ? focus.y - CAMERA.floor : Infinity;
+    const drop = -Math.sin(st.pitch), above = up.y > 0.9 ? focus.y - CAMERA.floor : p.grounded ? tmpB.copy(focus).sub(p.pos).dot(up) - CAMERA.floor : Infinity;
     if (drop > 0.01) dist = Math.min(dist, Math.max(0.9, above / drop));
     const tight = Math.min(1, Math.max(0, (3 - dist) / 1.6));   // close behind her, it looks past her shoulder
     const side = AIM_CAM.side * Math.max(a, tight);
@@ -204,5 +216,5 @@ export function createCamera(threeCamera) {
     return alpha;
   }
 
-  return { update, forward, rotate, handle, setBody(pos) { st.body = pos; }, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.home = null; st.shake = 0; st.swing = 0; st.close = 0; st.back = 0; st.lead.set(0, 0, 0); st.body = null; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
+  return { update, forward, heading, rotate, handle, setBody(pos) { st.body = pos; }, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.home = null; st.shake = 0; st.swing = 0; st.close = 0; st.back = 0; st.lead.set(0, 0, 0); st.body = null; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
 }

@@ -108,6 +108,7 @@ export const ENEMY_CLIPS = {
   flinch: { clip: ['pawn_flinch', 'pawn_flinch2', 'pawn_flinch3'] }, launched: { clip: ['pawn_launched', 'pawn_launched2'], landed: 'pawn_getUp' },
   scared: { clip: 'pawn_scaredHop' }, flee: { clip: ['pawn_flee', 'pawn_flee2'] }, regroup: { clip: 'pawn_regroup', move: 'pawn_run' },
   towed: { clip: 'pawn_towed' }, rally: { clip: 'pawn_rally' }, enraged: { clip: 'pawn_enraged' }, dazed: { clip: 'pawn_dazed' },
+  confused: { clip: 'pawn_dazed', move: 'pawn_dazed' },
   broken: { clip: ['pawn_broken', 'pawn_broken2'] }, abused: { clip: 'pawn_broken' }, dead: { clip: ['pawn_death', 'pawn_death2', 'pawn_death3'] }
 };
 

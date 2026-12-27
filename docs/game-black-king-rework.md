@@ -31,7 +31,7 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 The C key and LB do nothing now. Flight in Discordant Crescendo is unchanged, except that Shift goes down.
 
 **Ninja run:** 1.9x run speed, fast turns, jumps carry the speed. Shots from the front are deflected for free, 0 damage, at any time (event `deflect { mode: 'run' }`). Melee is not blocked. An attack ends it. Not while charging.
-**Avenge:** can start from anything but the start-up and active part of an attack, hurt, Abuse and death; a press during those counts as soon as they end while Shift is held. On start and while held she turns to the nearest threat (an enemy winding up or striking, else a shot coming at her, else the nearest within 6 m), so the guard always faces the danger. The parry window is 0.25 s from the press. Melee blocked: 80% less damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`). **Shift held through an attack:** the move plays to its end and she is covered in its recovery (a blow then meets the guard, never as a parry). A fresh press still cuts the recovery short.
+**Avenge:** can start from anything but the start-up and active part of an attack, hurt, Abuse and death; a press during those counts as soon as they end while Shift is held. On start and while held she turns to the nearest threat (an enemy winding up or striking, else a shot coming at her, else the nearest within 6 m), so the guard always faces the danger. The guard meter, the parry window and the counter: `game-black-king-feel.md` section 6. Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`). **Shift held through an attack:** the move plays to its end and she is covered in its recovery (a blow then meets the guard, never as a parry). A fresh press still cuts the recovery short.
 
 ## 3. Enemies
 Keep the flee and regroup behaviour and the bishop's blink: the user likes them. **Only a leader's death (rook, bishop, lead pawn) scares a squad.** Quirks: `data/quirks.js`.
@@ -43,7 +43,7 @@ Keep the flee and regroup behaviour and the bishop's blink: the user likes them.
 - **Harder to dodge by walking:** `track` on every attack and a small lunge on every strike. Still always parryable.
 - **Blaster** shots a little faster: 18 to 22 m/s, `lead` 0.35 to 0.65.
 - **Bishop:** height 2.5 (rook 2.8), radius 0.6. Stands and walks on the ground. Every 5 to 8 s it takes off and circles or strafes over her head for 3 to 4 s, casting, then lands. Keeps the blink.
-- **Enraging:** an antagonized enemy enters state `enraged` for 0.9 s (roars, invulnerable to flinch), event `antagonized { enemyId }` as now. She plays her taunt (state `taunt`, 0.6 s, any press cancels it).
+- **Enraging:** an antagonized enemy enters state `enraged` for 0.9 s (roars, invulnerable to flinch), event `antagonized { enemyId }` as now. Her taunt comes first (`game-black-king-feel.md` section 8).
 
 ## 4. Interface
 - Weapon bar replaced by her **strife deck**, looking like the Switch game's: the same card art and portfolio frame (`public/images/rage/`), seven cards, keys 1-7, the held one raised.

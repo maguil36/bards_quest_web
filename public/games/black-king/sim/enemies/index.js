@@ -12,6 +12,7 @@ import { leadPawnBrain } from './leadPawn.js';
 import { rookBrain } from './rook.js';
 import { bishopBrain } from './bishop.js';
 import { assignQuirk } from './acts.js';
+import { confusedStep } from './confused.js';
 import { flyDropped, updateDisarmed, updateTowed } from './disarmed.js';
 import { v, norm } from '../vec.js';
 
@@ -64,6 +65,8 @@ export function updateEnemies(world, dt) {
 function tick(world, e, dt) {
   // An act lasts only while the state is 'act' (a hit or a stun ends it).
   if (e.ai.act && e.state !== 'act') e.ai.act = null;
+  // It dropped its attack to look on at an Abuse (acts.js).
+  if (e.state === 'act' && e.prevState !== 'act' && e.ai.act?.name === 'watch') BRAINS[e.type]?.interrupt?.(world, e, 'watch');
   // combat.killEnemy already marks the death and emits enemyDied. This only covers a kill that skipped it.
   if (e.hp <= 0 && !e.deathNoted) {
     e.deathNoted = true;
@@ -103,6 +106,8 @@ function tick(world, e, dt) {
   } else if (e.dropped) {
     if (e.state !== 'disarmed') { BRAINS[e.type]?.interrupt?.(world, e, 'daze'); e.state = 'disarmed'; }
     if (updateDisarmed(world, e, dt)) freeFromHold(e);
+  } else if (confusedStep(world, e, dt, BRAINS[e.type], freeFromHold)) {
+    // Confused (a blast): it staggers about and swings at its neighbours instead of thinking.
   } else {
     BRAINS[e.type]?.update(world, e, dt);
   }

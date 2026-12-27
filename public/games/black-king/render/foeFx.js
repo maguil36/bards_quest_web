@@ -23,12 +23,25 @@ function markerGeometry() {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 }
 
+// The axe's notches: slashes over an enemy's head, lit up to the count. The third fells it (sim/feller.js).
+const CUTS = 3, CUT_MAX = 36;
+function cutMesh() {
+  const s = new THREE.Shape(); s.moveTo(-0.5, -1); s.lineTo(0.1, -1); s.lineTo(0.5, 1); s.lineTo(-0.1, 1); s.closePath();
+  const m = new THREE.InstancedMesh(new THREE.ShapeGeometry(s), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, side: THREE.DoubleSide }), CUT_MAX);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.count = 0; m.frustumCulled = false; m.renderOrder = 9;
+  return m;
+}
+
 export function createFoeFx(scene, shared) {
   const mat = Object.assign(toonMaterial(0xffffff, { owned: true }), { vertexColors: true });
   const geos = {}, down = new Map();   // enemy id -> { mesh, stuck }
   const marker = new THREE.Mesh(markerGeometry(), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, depthTest: false, side: THREE.DoubleSide }));
   marker.visible = false; marker.renderOrder = 9; marker.frustumCulled = false;
   scene.add(marker);
+  const cuts = cutMesh(), M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Vector3(), right = new THREE.Vector3(), tint = new THREE.Color();
+  const fresh = new Map();   // enemy id -> clock of its last notch
+  scene.add(cuts);
   let clock = 0, scrape = 0;
   const foe = (id, world) => world.enemies.find((e) => e.id === id) || null;
   const mid = (e, k = 0.55) => { const h = (e.height || 1.6) * k; return { x: e.pos.x + e.up.x * h, y: e.pos.y + e.up.y * h, z: e.pos.z + e.up.z * h }; };
@@ -38,6 +51,24 @@ export function createFoeFx(scene, shared) {
       shared.spark(at.x, at.y, at.z, Math.cos(a) * s, 1 + Math.random() * speed * 0.5, Math.sin(a) * s, life, hex);
     }
   };
+
+  // Two instances per slash, the dark one behind: at most six enemies wear notches at once.
+  function drawCuts(world, cam) {
+    let k = 0;
+    right.set(1, 0, 0).applyQuaternion(cam.quaternion);
+    for (const e of world.enemies) {
+      if (!e.notches || e.state === 'dead' || k + CUTS * 2 > CUT_MAX) continue;
+      const at = mid(e, 1.24), pop = Math.max(0, 1 - (clock - (fresh.get(e.id) ?? -9)) * 4), size = (e.height || 1.6) * 0.075;
+      for (let i = 0; i < CUTS; i++) {
+        const on = i < e.notches, g = size * (on && i === e.notches - 1 ? 1 + pop * 1.4 : 1);
+        P.set(at.x, at.y, at.z).addScaledVector(right, (i - 1) * size * 1.7);
+        cuts.setMatrixAt(k, M.compose(P, cam.quaternion, Z.setScalar(g * 1.35))); cuts.setColorAt(k++, tint.setHex(0x1a1420));
+        cuts.setMatrixAt(k, M.compose(P, cam.quaternion, Z.setScalar(g))); cuts.setColorAt(k++, tint.setHex(on ? 0xff8a2a : 0x5a5266));
+      }
+    }
+    cuts.count = k;
+    if (k) { cuts.instanceMatrix.needsUpdate = true; cuts.instanceColor.needsUpdate = true; }
+  }
 
   function weaponDown(e) {
     let d = down.get(e.id);
@@ -85,6 +116,12 @@ export function createFoeFx(scene, shared) {
           for (let i = 0; i < 12; i++) shared.spark(at.x, at.y, at.z, -e.dir.x * 6 + (Math.random() - 0.5) * 5, -e.dir.y * 6 + Math.random() * 3, -e.dir.z * 6 + (Math.random() - 0.5) * 5, 0.4, PALE);
           break;
         } break;
+        case 'notch': if (en) { fresh.set(en.id, clock); const at = mid(en, 0.6); shared.star(at, 0xff8a2a, 0.8, { time: 0.16 }); burst(at, 7, 5, 0xffb066, 0.3); } break;
+        case 'felled': if (en) {
+          const low = { x: en.pos.x, y: en.pos.y + 0.12, z: en.pos.z }, k = e.big ? 1.8 : 1;
+          shared.star(mid(en, 0.6), WHITE, 1.5 * k, { time: 0.22 }); shared.shock(low, 0xff8a2a, 4 * k, 0.45); shared.shock(low, WHITE, 2.4 * k, 0.3); burst(mid(en, 0.4), 14, 7, DUST);
+        } break;
+        case 'confused': if (en) shared.ring(mid(en, 1), 0x8fe3ff, 1, 0.3); break;
         case 'order': if (en) { const at = mid(en, 1.1); shared.ring(at, GOLD, 1.4, 0.35); shared.ring(at, RED, 2.2, 0.45); } break;
         // The leader is gone, and everybody saw it: a slow ring that runs out over the squad.
         case 'leaderDied': { const at = { x: e.pos.x, y: e.pos.y + 0.15, z: e.pos.z }; shared.shock(at, GOLD, 9, 0.8); shared.shock(at, WHITE, 5, 0.5); burst({ ...at, y: at.y + 1 }, 18, 8, GOLD, 0.7); break; }
@@ -99,6 +136,7 @@ export function createFoeFx(scene, shared) {
         const at = mid(hook, 0.5), s = (hook.height || 1.6) * (0.5 + 0.03 * Math.sin(clock * 9));
         marker.position.set(at.x, at.y, at.z); marker.quaternion.copy(cam.quaternion); marker.scale.setScalar(s);
       }
+      if (cam) drawCuts(world, cam);
       const t = p.tow ? foe(p.tow.id, world) : null;
       if (t && !p.tow.anchor && t.grounded && Math.hypot(t.vel.x, t.vel.z) > 2) {
         scrape += dt;
@@ -107,6 +145,6 @@ export function createFoeFx(scene, shared) {
       for (const e of world.enemies) if (e.dropped && e.state !== 'dead') weaponDown(e);
       for (const [id, d] of down) { const e = foe(id, world); if (!e || !e.dropped || e.state === 'dead') { scene.remove(d.mesh); down.delete(id); } }
     },
-    reset() { for (const d of down.values()) scene.remove(d.mesh); down.clear(); marker.visible = false; }
+    reset() { for (const d of down.values()) scene.remove(d.mesh); down.clear(); fresh.clear(); cuts.count = 0; marker.visible = false; }
   };
 }

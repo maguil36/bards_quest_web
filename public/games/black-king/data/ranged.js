@@ -31,3 +31,17 @@ export const MOVES = {
   knockLift: 4,          // lift (m/s) that knocks an enemy down (thrown, blast or sweep)
   dazeFactor: { rook: 0.5 }   // daze time factor by enemy type (rooks take half)
 };
+
+// Ammo: shots she carries per limited weapon (weapons not listed have no limit). Bow arrows that lie in the arena count too.
+export const AMMO = { rpg: 6, bow: 12 };
+
+// Picking up an arrow: m from her chest or her feet.
+export const PICKUP = { reach: 1.6 };
+
+// The player's blast: the one that takes the damage is knocked hard, the others in radius less. Every enemy in the blast
+// that is still standing and not broken staggers about (confused) for `confuse` s, or `confuseBig` s for rooks and bishops.
+export const BLAST = { knock: 13, lift: 8, nearKnock: 10, nearLift: 6, confuse: 3.5, confuseBig: 1.4 };
+
+// A confused enemy: a random heading that changes every `stepMin` to `stepMax` s, at `walk` of its walking speed, with
+// stops (`stopChance`). Within `swingRange` m of another living enemy it swings at it once per `swingEvery` s.
+export const CONFUSED = { stepMin: 0.4, stepMax: 0.9, walk: 0.4, stopChance: 0.3, swingRange: 1.8, swingEvery: 1.1, swingDamage: 8, swingKnock: 3 };

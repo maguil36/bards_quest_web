@@ -37,11 +37,12 @@ function hurtPlayerInGuard(w, e, tick) {
 // Plays combo inputs (data/combos.js) through step(). Returns every event.
 // L/H: press, then wait for its swing (a chained press swings when its chain opens). ~: wait for the 'beat' event.
 // (L)/(H): hold until the charge is ready, then let go. vH: heavy with back. ^: in the air, 0: in zero gravity (set before the first token).
+// ^^ (^J: jump): heavy held until she goes up with the one she launched. >>: sprinting. >L and >H: with the stick pushed.
 function play(w, e, tokens) {
   const events = [];
   const tick = (input = {}) => {
     placeDummy(w, e);
-    step(w, { ...emptyInput(), ...input, pressed: input.pressed || {}, held: { ...input.held, jump: !!w.player.drifting } });
+    step(w, { ...emptyInput(), ...input, pressed: input.pressed || {}, held: { ...input.held, jump: !!w.player.drifting || !!input.held?.jump } });
     for (const ev of w.events) events.push({ ...ev });
   };
   const swingCount = () => events.filter((x) => x.type === 'swing').length;
@@ -55,10 +56,17 @@ function play(w, e, tokens) {
       ok(until(() => events.slice(mark).some((x) => x.type === 'beat'), sec(3)), 'a beat came');
       continue;
     }
-    if (tok === 'L' || tok === 'H' || tok === 'vH') {
-      const b = tok === 'H' || tok === 'vH' ? 'heavy' : 'light';
+    if (tok === '>>') { for (let i = 0; i < 20; i++) tick({ held: { ninja: true }, move: { x: 0, y: 1 } }); continue; }
+    if (tok === '^^' || tok === '^J') {
       const before = swingCount();
-      tick({ pressed: { [b]: true }, move: { x: 0, y: tok === 'vH' ? -1 : 0 } });
+      for (let i = 0; i < sec(1) && swingCount() === before; i++) tick({ held: { heavy: tok === '^^', jump: tok === '^J' } });
+      eq(w.player.attack && w.player.attack.key, 'RS', 'she goes up with it');
+      continue;
+    }
+    if (['L', 'H', 'vH', '>L', '>H'].includes(tok)) {
+      const b = tok.endsWith('H') ? 'heavy' : 'light';
+      const before = swingCount();
+      tick({ pressed: { [b]: true }, move: { x: 0, y: tok === 'vH' ? -1 : tok[0] === '>' ? 1 : 0 } });
       until(() => swingCount() > before, sec(2));
       tick();
       continue;

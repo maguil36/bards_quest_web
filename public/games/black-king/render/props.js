@@ -30,6 +30,10 @@ const MAKE = {
   arrow1: () => ['chest', arrow(0.05, 0.1, 0.1, 1.2, 0.3)],
   arrow2: () => ['spine', arrow(-0.06, 0.06, 0.1, 1.5, -0.4)],
   arrow3: () => ['hips', arrow(0.05, -0.02, -0.1, -1.7, 0.2)],
+  arrowHead: () => { const g = arrow(0.3, 0.12, 0, 0, 0); g.rotation.set(0, 0, 1.57); return ['head', g]; },   // in at one ear, out at the other
+  bootL: () => ['foot.L', arrow(0, 0, 0.02, 0.12, 0)],   // through the boot into the floor
+  bootR: () => ['foot.R', arrow(0, 0, 0.02, 0.12, 0)],
+  ropeLegs: () => { const g = new THREE.Group(), geo = new THREE.TorusGeometry(0.13, 0.022, 5, 14), mat = lam(0x3a2a22); for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(geo, mat); m.position.set(0.08, -0.1 - i * 0.07, 0); m.rotation.x = Math.PI / 2 + (i % 2 ? 0.1 : -0.1); m.scale.set(1.5, 1, 1); g.add(m); } return ['shin.L', g]; },
   shell: () => {   // the rocket, held upright in front of it
     const g = new THREE.Group(), body = cyl(0.085, 0.085, 0.42, 0x5b6350), nose = cyl(0.001, 0.13, 0.26, 0xd23b3b, 9), fuse = cyl(0.012, 0.012, 0.12, 0xf5c542, 5);
     nose.position.y = 0.32; fuse.position.y = -0.27;

@@ -1,7 +1,7 @@
 // gravity.js: gravity, collision with the arena box, and wall and ceiling attach (spec section 2).
 // The arena is a box. Floor, ceiling and walls are planes at its faces. An actor stands on the face that
-// matches its `up`. Upright actors are also held inside the walls. Attached actors can slide past a face's
-// edge; then nothing holds them and they fall off (player.js kills them outside the arena).
+// matches its `up`. Upright actors are also held inside the walls. On a wall or the ceiling she walks round every inside
+// corner onto the next face (turnCorner); an attached actor that slides past an edge without walking there falls off.
 import { TUNING } from '../data/tuning.js';
 import { dot, flat, v } from './vec.js';
 
@@ -47,6 +47,25 @@ function normInPlace(a) {
   return a;
 }
 
+// The vector `a` after the smallest turn that takes the up vector `from` to `to`: what pointed at a wall points up it once
+// she stands on it. From the floor to the ceiling (straight over) headings stay as they are.
+export function turnOver(a, from, to) {
+  const c = dot(from, to);
+  if (c < -0.999) return v(a.x, a.y, a.z);
+  const w = v(from.y * to.z - from.z * to.y, from.z * to.x - from.x * to.z, from.x * to.y - from.y * to.x);
+  const x = (p, q) => v(p.y * q.z - p.z * q.y, p.z * q.x - p.x * q.z, p.x * q.y - p.y * q.x);
+  const wa = x(w, a), wwa = x(w, wa), k = 1 / (1 + c);
+  return v(a.x + wa.x + wwa.x * k, a.y + wa.y + wwa.y * k, a.z + wa.z + wwa.z * k);
+}
+
+// Gives an actor a new up. Its facing turns over with it.
+export function setUp(actor, to) {
+  const f = turnOver(actor.facing, actor.up, to);
+  actor.facing.x = f.x; actor.facing.y = f.y; actor.facing.z = f.z;
+  actor.up = v(to.x, to.y, to.z);
+  reprojectFacing(actor);
+}
+
 // Sets the velocity component along up, leaving the rest alone.
 export function setUpSpeed(actor, speed) {
   const cur = dot(actor.vel, actor.up);
@@ -63,7 +82,9 @@ export function integrate(world, actor, dt) {
   const bodyH = actor.height || T.height;
   const wasGrounded = !!actor.grounded;
 
-  if (!actor.flying && !actor.drifting) setUpSpeed(actor, Math.max(dot(vel, up) - T.gravity * dt, -T.maxFall));
+  // floatUntil: someone struck in the air by her in the air hangs there a little (combat.js).
+  const pull = (actor.floatUntil || 0) > world.time ? T.gravity * TUNING.air.floatGravity : T.gravity;
+  if (!actor.flying && !actor.drifting) setUpSpeed(actor, Math.max(dot(vel, up) - pull * dt, -T.maxFall));
   const impact = dot(vel, up);
 
   pos.x += vel.x * dt; pos.y += vel.y * dt; pos.z += vel.z * dt;
@@ -97,7 +118,7 @@ export function integrate(world, actor, dt) {
       const c = pos[AXES[t]];
       if (AXES[t] === 'y' ? (c < -1e-6 || c > lim + 1e-6) : Math.abs(c) > h + 1e-6) off = true;
     }
-    if (off) { actor.up = v(0, 1, 0); reprojectFacing(actor); actor.grounded = false; return 0; }
+    if (off) { setUp(actor, v(0, 1, 0)); actor.grounded = false; return 0; }
   }
   // Upright actors are held by the four walls.
   if (k === 1 && s > 0) {
@@ -112,8 +133,9 @@ export function integrate(world, actor, dt) {
   return 0;
 }
 
-// Faces she can attach to: walls and the ceiling, never the face she stands on.
+// Faces she can attach to: walls and the ceiling, never the face she stands on. CORNERS adds the floor.
 const CANDIDATES = [[0, 1], [0, -1], [2, 1], [2, -1], [1, -1]];
+const CORNERS = [...CANDIDATES, [1, 1]];
 
 // The nearest wall or ceiling she touches (within surfaceTouch), or null. `dir` is her move direction in the plane
 // of up. A wall needs movement toward it; the ceiling needs only the touch. `into(normal)`, when given, decides instead.
@@ -144,10 +166,12 @@ export function touchingSurface(p, dir, into = null) {
   return best;
 }
 
-// Removes the velocity that pushes into the surface with normal n. Sliding along it is kept.
-function dropInto(actor, n) {
+// The speed that pushes into the surface with normal n turns up along it (`old` is the up she had). The rest is kept.
+function turnSpeed(actor, n, old) {
   const c = dot(actor.vel, n);
-  if (c < 0) { actor.vel.x -= n.x * c; actor.vel.y -= n.y * c; actor.vel.z -= n.z * c; }
+  if (c >= 0) return;
+  const k = dot(n, old) < -0.5 ? 0 : -c;   // straight up into the ceiling: there is no "up along it"
+  actor.vel.x += old.x * k - n.x * c; actor.vel.y += old.y * k - n.y * c; actor.vel.z += old.z * k - n.z * c;
 }
 
 function emit(world, type, data) { world.events.push({ type, time: world.time, ...data }); }
@@ -155,11 +179,35 @@ function emit(world, type, data) { world.events.push({ type, time: world.time, .
 // Makes the touched surface her down. Gravity then pulls her onto it, so nothing snaps.
 export function attachSurface(world, hit) {
   const p = world.player;
-  p.up = { x: hit.n.x, y: hit.n.y, z: hit.n.z };
-  dropInto(p, p.up);
+  turnSpeed(p, hit.n, p.up);
+  setUp(p, hit.n);
   p.grounded = false;
-  reprojectFacing(p);
+  p.turnedAt = world.time;
   emit(world, 'surface', { up: { ...p.up } });
+}
+
+// The face she is walking into from the one she stands on, or null. `dir` is her move direction in the plane of up.
+export function cornerAhead(p, dir) {
+  const T = TUNING.player;
+  for (const [k, s] of CORNERS) {
+    const n = setAxis({ x: 0, y: 0, z: 0 }, k, s);
+    if (Math.abs(dot(n, p.up)) > 0.5 || dot(dir, n) > -T.wallTowards) continue;
+    const plane = faceCoord(k, s);
+    if ((p.pos[AXES[k]] - plane) * s <= T.radius + T.cornerTouch) return { n, k, s, plane };
+  }
+  return null;
+}
+
+// Walks her round the corner onto that face: her feet go onto it, and her speed and facing carry on up along it.
+export function turnCorner(world, hit) {
+  const p = world.player, old = { ...p.up }, from = faceOf(old);
+  turnSpeed(p, hit.n, old);
+  setUp(p, hit.n);
+  p.pos[AXES[hit.k]] = hit.plane;
+  p.pos[AXES[from.k]] = faceCoord(from.k, from.s) + from.s * (TUNING.player.radius + TUNING.player.cornerTouch + 0.02);
+  p.grounded = true;
+  p.turnedAt = world.time;
+  emit(world, 'surface', { up: { ...p.up }, corner: true });
 }
 
 // Pushes her off her surface: wallPush m/s along the old up, then normal gravity again.
@@ -169,8 +217,7 @@ export function pushOffSurface(world) {
   const push = TUNING.player.wallPush;
   const c = dot(p.vel, old);
   p.vel.x += old.x * (push - c); p.vel.y += old.y * (push - c); p.vel.z += old.z * (push - c);
-  p.up = v(0, 1, 0);
+  setUp(p, v(0, 1, 0));
   p.grounded = false;
-  reprojectFacing(p);
   emit(world, 'surface', { up: { ...p.up } });
 }

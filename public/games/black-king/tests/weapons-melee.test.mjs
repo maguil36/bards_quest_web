@@ -12,8 +12,8 @@ import { dualKnife } from '../data/weapons/dualKnife.js';
 
 // Move keys as the data has them now (data/weapons/*.js). Polearm and dual knife differ from the axe's table.
 const KEYS = {
-  polearm: ['L1', 'L2', 'L3', 'L4', 'S1', 'W1', 'F1', 'C1', 'V1', 'H1', 'H2', 'H3', 'LA', 'A1', 'A2', 'AS', 'SW', 'CO'],
-  dualKnife: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'X1', 'X2', 'X3', 'Q1', 'X4', 'X5', 'Z1', 'H1', 'H2', 'LA', 'A1', 'A2', 'A3', 'AS', 'SW', 'CO']
+  polearm: ['L1', 'L2', 'L3', 'L4', 'S1', 'W1', 'F1', 'C1', 'V1', 'H1', 'H2', 'H3', 'LA', 'A1', 'A2', 'A3', 'RS', 'AD', 'FL', 'AS', 'SW', 'CO'],
+  dualKnife: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'X1', 'X2', 'X3', 'Q1', 'X4', 'X5', 'Z1', 'H1', 'H2', 'LA', 'A1', 'A2', 'A3', 'A4', 'RS', 'AD', 'FL', 'AS', 'SW', 'CO']
 };
 
 // A pawn with the contract's shape, frozen so only her attacks move things.
@@ -51,10 +51,9 @@ test('both weapons are registered in the weapon table', () => {
   ok(WEAPONS.dualKnife === dualKnife, 'dualKnife registered');
 });
 
-test('each weapon has three abuses, each a pair whose duration and hit times match data/abuses.js', () => {
+test('each Abuse is a pair whose duration and hit times match data/abuses.js', () => {
   for (const id of ['polearm', 'dualKnife']) {
-    eq(ABUSES[id].length, 3, `${id} pool size`);
-    for (const a of ABUSES[id]) {
+    for (const a of ABUSES[id].filter((c) => !c.draft)) {
       const clip = CLIPS[a.clip];
       ok(clip && isPair(clip), `${a.clip} is a pair`);
       eq(clip.duration, a.duration, `${a.clip} duration`);
@@ -84,6 +83,7 @@ test('the polearm H2 spin reaches a pawn behind her, and L1 does not', () => {
   ok(startMove(w, 'H2', 'polearm'), 'H2 starts');
   eq(hitsOf(run(w, totalTime(polearm.moves.H2) + 0.1), back.id), polearm.moves.H2.hits, 'H2 hits behind (its hits count)');
   const w2 = createWorld({ seed: 1, scenario: 'empty' });
+  pawn(w2, v(0, 0, -1.5));
   const back2 = pawn(w2, v(0, 0, 2.0));
   ok(startMove(w2, 'L1', 'polearm'), 'L1 starts');
   eq(hitsOf(run(w2, totalTime(polearm.moves.L1) + 0.1), back2.id), 0, 'L1 misses behind');

@@ -5,19 +5,20 @@
 // Shared enemy rules (physics, stun, death): enemies/index.js.
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
-import { PAWN_AI, PAWN_MOVE_SETS } from '../../data/enemyAI.js';
+import { PAWN_AI, PAWN_MOVE_SETS, NERVE } from '../../data/enemyAI.js';
 import { ACTS } from '../../data/quirks.js';
-import { livingAllies } from '../squad.js';
+import { livingAllies, FEAR_STATES } from '../squad.js';
 import { beginWindup, moveWindup, moveStrike, recoverTime, approach } from './pawnMoves.js';
 import { slotPoint, backoffStep } from './slots.js';
 import { quirkOf, startAct, updateAct, idleActStep, bowFirst } from './acts.js';
+import { timidCircle, TIMID_TYPES } from './nerve.js';
 
 // Types that run on this brain. squad rally only joins these.
 export const PAWN_CORE_TYPES = new Set(['pawn', 'shieldPawn', 'rangedPawn', 'leadPawn']);
 // States a fright can start from. In any other state (flinch, launched, strike...) the fright waits.
 const FRIGHT_FROM = new Set(['idle', 'circle', 'advance', 'windup', 'recover', 'act']);
-// States that only exist because of a fright. Antagonized pawns leave them at once.
-const FEAR_STATES = new Set(['scared', 'flee', 'regroup', 'rally']);
+// The fright states a flinch or launch can break off. The state is kept (ai.fearState) and resumed after it.
+const FEAR_SUB = new Set(['scared', 'flee', 'cower', 'regroup']);
 // States in which the attack owns the body (a shield is down here, for example).
 export const ATTACK_STATES = new Set(['windup', 'strike', 'recover']);
 // States in which a pawn holds its slot.
@@ -48,6 +49,10 @@ function initPawn(world, e) {
   ai.fleeTime = 0; ai.landTimer = 0; ai.airborne = false;
   ai.scatterTo = null; ai.scatterWait = 0; ai.regroupT = 0; ai.regroupTime = 0;
   ai.frightAt = null; ai.abuseNoted = false;
+  ai.fearState = null; ai.cowerT = 0; ai.cowerTime = 0;
+  ai.keep = r.range(NERVE.keep[0], NERVE.keep[1]);            // how far a timid pawn keeps from her
+  ai.patience = r.range(NERVE.patience[0], NERVE.patience[1]); // how long it waits before it attacks anyway
+  ai.waitT = 0; ai.pauseT = 0; ai.nextStop = r.range(NERVE.stopEvery[0], NERVE.stopEvery[1]);
   ai.slot = null; ai.flank = false; ai.backoff = 0; ai.rush = false;
   ai.move = null; ai.step = 0; ai.hitDone = false; ai.hitLanded = false; ai.moveHist = [];
   ai.bowed = false; ai.actT = r.range(ACTS.first[0], ACTS.first[1]);
@@ -59,6 +64,9 @@ function pawnUpdate(world, e, dt, kit) {
   const unreach = !!(sq && sq.unreachable) && !kit.noScatter;
   const allies = livingAllies(world, e);
   if (e.antagonized && FEAR_STATES.has(e.state)) enter(world, e, 'circle');
+  // A flinch or launch broke off the fright: once it is up again, the fright goes on where it was.
+  if (e.state === 'idle' && e.ai.fearState) enter(world, e, e.ai.fearState === 'scared' ? 'flee' : e.ai.fearState, true);
+  if (FEAR_SUB.has(e.state)) e.ai.fearState = e.state;
   if (fright(world, e)) return;
   if (unreach && (e.state === 'circle' || e.state === 'advance' || e.state === 'idle')) {
     chooseScatter(world, e);
@@ -111,6 +119,12 @@ function dispatch(world, e, dt, kit, allies) {
       if (e.stateTime >= PAWN_AI.scaredTime) enter(world, e, 'flee');
       break;
     case 'flee': flee(world, e, dt, allies); break;
+    case 'cower':
+      halt(e, dt);
+      faceTarget(world, e);
+      e.ai.cowerT += dt;
+      if (e.ai.cowerT >= e.ai.cowerTime) enter(world, e, 'regroup');
+      break;
     case 'regroup': regroup(world, e, dt, allies); break;
     case 'rally':
       halt(e, dt);
@@ -125,11 +139,14 @@ function strikeTime(kit, e) {
   return kit.strikeTime ? kit.strikeTime(e) : ENEMIES[e.type].strike;
 }
 
-// Changes state and does the entry effects. Emits the events the render and audio listen for.
-export function enter(world, e, state) {
+// Changes state and does the entry effects. Emits the events the render and audio listen for. `resume`: a fright
+// picked up again after a flinch, so its timers keep what they had.
+export function enter(world, e, state, resume = false) {
   e.state = state;
   const kit = KITS[e.type] || NO_KIT;
   if (!SLOT_STATES.has(state)) { e.ai.slot = null; e.ai.flank = false; }
+  if (state !== 'circle') e.ai.waitT = 0;
+  if (state === 'circle' || state === 'rally') e.ai.fearState = null;
   if (state === 'windup') {
     e.ai.hitLanded = false;
     if (kit.moves) {
@@ -146,12 +163,16 @@ export function enter(world, e, state) {
     world.events.push({ type: 'scared', time: world.time, enemyId: e.id });
     if (e.grounded) e.vel.y = PAWN_AI.hopSpeed;
   } else if (state === 'flee') {
-    e.ai.fleeTime = 0;
-  } else if (state === 'regroup') {
+    if (!resume) e.ai.fleeTime = 0;
+  } else if (state === 'cower') {
     // Stored on entry: a lead pawn alive halves the wait.
-    const leader = world.enemies.some((o) => o.type === 'leadPawn' && o.state !== 'dead');
-    e.ai.regroupT = 0;
-    e.ai.regroupTime = world.rng.range(PAWN_AI.regroupTime[0], PAWN_AI.regroupTime[1]) * (leader ? PAWN_AI.leaderRegroupFactor : 1);
+    if (!resume) {
+      const leader = world.enemies.some((o) => o.type === 'leadPawn' && o.state !== 'dead');
+      e.ai.cowerT = 0;
+      e.ai.cowerTime = world.rng.range(PAWN_AI.regroupTime[0], PAWN_AI.regroupTime[1]) * (leader ? PAWN_AI.leaderRegroupFactor : 1);
+    }
+  } else if (state === 'regroup') {
+    if (!resume) { e.ai.regroupT = 0; e.ai.regroupTime = PAWN_AI.regroupWalk; }
   }
   if (kit.enter) kit.enter(world, e, state);
 }
@@ -181,6 +202,12 @@ function circle(world, e, dt) {
     if (!bowFirst(world, e)) enter(world, e, 'advance');
     return;
   }
+  if (TIMID_TYPES.has(e.type) && !e.antagonized) { timidCircle(world, e, dt); return; }
+  return ringCircle(world, e, dt);
+}
+
+// The old circle: orbits her at its own radius and attacks when its cooldown is up. Antagonized pawns still use it.
+export function ringCircle(world, e, dt) {
   const p = world.player.pos, ai = e.ai;
   e.cooldown -= dt;
   e.wantsToken = e.cooldown <= 0;
@@ -204,6 +231,7 @@ function advance(world, e, dt, kit) {
 
 function flee(world, e, dt, allies) {
   const ai = e.ai, p = world.player.pos, D = ENEMIES[e.type];
+  const wallAt = TUNING.arena.half - 3;   // past this the wall stops a flight
   ai.fleeTime += dt;
   let ax = e.pos.x - p.x, az = e.pos.z - p.z;
   unit(ax, az, (x, z) => { ax = x; az = z; });
@@ -219,7 +247,10 @@ function flee(world, e, dt, allies) {
   const tx = clampTo(e.pos.x + ax * PAWN_AI.fleeLead, lim);
   const tz = clampTo(e.pos.z + az * PAWN_AI.fleeLead, lim);
   steer(e, tx, tz, D.fleeSpeed * ai.trait, dt);
-  if (ai.fleeTime >= PAWN_AI.fleeTime) enter(world, e, 'regroup');
+  // It runs at least fleeTime, and until it is fleeFar away (or the wall stops it, or fleeMax runs out).
+  const far = planar(e.pos, p) >= PAWN_AI.fleeFar;
+  const wall = Math.max(Math.abs(e.pos.x), Math.abs(e.pos.z)) > wallAt;
+  if (ai.fleeTime >= PAWN_AI.fleeTime && (far || wall || ai.fleeTime >= PAWN_AI.fleeMax)) enter(world, e, 'cower');
 }
 
 // Scatters when she is out of reach. Then gathers with the squad, and rallies when the timer runs out or
@@ -244,7 +275,7 @@ function regroup(world, e, dt, allies) {
   for (const o of allies) { cx += o.pos.x; cz += o.pos.z; }
   const n = allies.length + 1;
   cx /= n; cz /= n;
-  if (Math.hypot(cx - e.pos.x, cz - e.pos.z) > PAWN_AI.regroupStop) steer(e, cx, cz, speedOf(e) * 0.8, dt);
+  if (Math.hypot(cx - e.pos.x, cz - e.pos.z) > PAWN_AI.regroupStop) steer(e, cx, cz, speedOf(e), dt);   // back at a walk
   else halt(e, dt);
   if (ai.regroupT >= ai.regroupTime || regroupingNear(e, allies) >= PAWN_AI.groupSize) rallyGroup(world, e);
 }

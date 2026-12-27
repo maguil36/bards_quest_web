@@ -1,4 +1,4 @@
-// Bow: precise, ONE small target. Hold light to draw, release to loose: an undrawn arrow never fires. Heavy strikes with
+// Bow: precise, ONE small target. Twelve arrows, which stay where they hit until she walks over them (sim/arrows.js). Hold light to draw, release to loose: an undrawn arrow never fires. Heavy strikes with
 // the bow itself. Shot fields: type, speed (m/s), damage, spread (degrees), blast, gravity, count, headMult, dir, drift,
 // recoil (m/s), life (s), lift (m/s up). Damage at full draw is damage x charge.mult. `assist`: the draw looks for an enemy in
 // the air within this many degrees of the view, the camera tilts to it, and the arrow goes there. Move fields: build.js.
@@ -8,7 +8,7 @@ const draw = (min, full, mult = 3) => ({ min, full, mult, aim: true });
 const shoot = (rec, charge, shot, extras = {}) => [0.03, 0.06, rec, 0, 0, 360, 0, 0, 0, 0.03, { charge, shot, ...extras }];
 export const bow = {
   id: 'bow', name: 'Bow', ranged: true, cancel: 0, beat: 0.3, chargeWalk: 0.5,
-  start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW' },
+  start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', sprint: 'FL', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('bow', {
     L1: shoot(0.4, draw(0.45, 1), arrow(), { combo: 'bow-clean-shot', next: { light: 'L2', heavy: 'H1' } }),
     L2: shoot(0.36, draw(0.32, 0.75), arrow(), { next: { light: 'L3', heavy: 'H1' } }),
@@ -23,6 +23,9 @@ export const bow = {
     K2: shoot(0.36, { ...draw(0.16, 0.45, 2), assist: 75 }, arrow({ damage: 20, speed: 80, lift: 8 }), { opens: 'launched', next: { light: 'K3' } }),
     K3: shoot(0.6, { ...draw(0.16, 0.45, 2.4), assist: 75 }, arrow({ damage: 34, speed: 90, knock: 16, lift: 5 }), { opens: 'flung', combo: 'bow-clay-pigeon' }),
     A1: shoot(0.36, draw(0.35, 0.8), arrow(), { next: { light: 'A1', heavy: 'AS' } }),
+    RS: [0.07, 0.14, 0.22, 8, 2.4, 360, 0, 10, 0.4, 0.05, { rise: true, hop: [0, 10], next: { light: 'K1', heavy: 'AS' } }],
+    AD: [0.2, 0.12, 0.3, 14, 2.2, 140, 1, 4, 6, 0.07, { fly: true, combo: 'bow-death-from-above', next: { light: 'A1', heavy: 'AS' } }],
+    FL: [0.22, 0.12, 0.34, 14, 2.2, 120, 5, 2, 5.5, 0.07, { combo: 'bow-hang-time', next: { light: 'L2', heavy: 'H2' } }],
     AS: [0.2, 0.14, 0.4, 18, 2.2, 120, 0, -18, 0, 0.09, {}],
     SW: [0.12, 0.1, 0.3, 10, 2.2, 120, 4, 0, 0.6, 0.06, { next: { heavy: 'H2', light: 'P1' } }]
   })

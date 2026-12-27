@@ -15,6 +15,7 @@ import { createRitardandoFx } from './render/ritardandoFx.js';
 import { createFugueFx } from './render/fugueFx.js';
 import { createVibratoFx } from './render/vibratoFx.js';
 import { createCrescendoFx } from './render/crescendoFx.js';
+import { createStuckArrows } from './render/stuckArrows.js';
 import { abortMotif } from './sim/motifs/index.js';
 import { FRAYMOTIFS } from './data/fraymotifs.js';
 import { BUDGET } from './data/visuals.js';
@@ -80,6 +81,7 @@ async function boot() {
   const ritardando = createRitardandoFx(view.scene, view.camera);
   const fugueFx = createFugueFx(view.scene);
   const vibratoFx = createVibratoFx(view.scene);
+  const stuckArrows = createStuckArrows(view.scene);
   const actors = createActors({
     scene: view.scene,
     rig: mods.rig,
@@ -185,6 +187,7 @@ async function boot() {
   function simStep() {
     const sampled = input ? input.sample(camera.forward()) : null;
     const inp = sampled || emptyInput();
+    inp.moveLook = camera.heading(world.player.up);   // the stick follows the view as it will be once it has rolled over
     if (inp.pressed && inp.pressed.deck) { openDeck(); return; }
     if (inp.pressed && inp.pressed.pause) { onPausePress(); return; }
     // Track lengths are read while no motif runs, so each countdown is fixed when it starts.
@@ -295,6 +298,7 @@ async function boot() {
     const animDt = frozen() || world.hitstop > 0 ? 0 : realDt * speed * world.timeScale;
     actors.render(alpha, realDt, now / 1000, animDt, view.camera.position);
     effects.update(realDt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
+    stuckArrows.update(world);
     trails.update(realDt, world);
     tempestFx.update(realDt, world, actors);
     ritardando.update(animDt, world, view.camera, actors);
@@ -318,6 +322,7 @@ async function boot() {
     actors.reset();
     if (overkill) overkill.reset();
     effects.reset();
+    stuckArrows.reset();
     trails.reset();
     tempestFx.reset();
     ritardando.reset();

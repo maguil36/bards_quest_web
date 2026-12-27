@@ -68,8 +68,12 @@ const STAGE_CLIP = (() => {
   return `polygon(${pts.join(', ')})`;
 })();
 
+// The key (1 to 7) that picks a weapon: its place in the deck order.
+export const keyOf = (weapon) => String(WEAPON_ORDER.indexOf(weapon) + 1);
+
 // The open portfolio. onPick(weapon) on a click. refresh(held, picked) marks the held weapon (gold) and the picked one (white).
-export function createFolio(onPick) {
+// opts.keys: put the key number (1 to 7) on each card and chip (the HUD uses this).
+export function createFolio(onPick, opts = {}) {
   const folio = el('div', 'bk-folio');
   folio.setAttribute('role', 'group');
   folio.append(img(`${RAGE}StrifeportfolioFrame.webp`, 'bk-folio-frame'));
@@ -86,6 +90,7 @@ export function createFolio(onPick) {
     px(node, spot.x - STAGE.x, spot.y - STAGE.y, spot.w);
     node.style.clipPath = pocketClip(spot);
     node.dataset.weapon = w;
+    if (opts.keys) node.append(el('span', 'bk-card-key', keyOf(w)));
     node.addEventListener('click', (e) => { e.stopPropagation(); onPick(w); });
     cards[w] = node;
     stage.append(node);
@@ -100,6 +105,7 @@ export function createFolio(onPick) {
     chip.dataset.weapon = w;
     px(chip, STRIP.x + STRIP.every * slot, STRIP.y, STRIP.size, STRIP.size);
     chip.append(weaponImg(w));
+    if (opts.keys) chip.append(el('span', 'bk-slot-key', keyOf(w)));
     chip.addEventListener('click', (e) => { e.stopPropagation(); onPick(w); });
     chips[w] = chip;
     strip.append(chip);

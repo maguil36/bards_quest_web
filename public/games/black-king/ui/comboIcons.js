@@ -1,5 +1,6 @@
 // comboIcons.js: a combo's inputs drawn as button icons. Tokens come from data/combos.js: L, H, (L), (H), ~ (wait for the
-// beat), vH (back + heavy), ^ (in the air), 0 (in zero gravity), B (block a blow). Mouse icons on keyboard and mouse, X / Y and a stick on a controller.
+// beat), vH (back + heavy), ^^ (heavy still held, or ^J jump: up with it), >> (out of a sprint), >L and >H
+// (with the stick pushed), ^ (in the air), 0 (in zero gravity), B (block a blow). Mouse icons on keyboard and mouse, X / Y and a stick on a controller.
 import { el } from './strifeCard.js';
 
 // A mouse with the pressed button in gold: side 'L' (left) or 'R' (right).
@@ -15,6 +16,8 @@ const METRONOME = `<svg viewBox="0 0 16 22" aria-hidden="true">
   <path d="M8 18 L11 7" stroke="#120a1c" stroke-width="1.6"/><rect x="2" y="19" width="12" height="2" fill="#120a1c"/></svg>`;
 const STICK_DOWN = `<svg viewBox="0 0 16 16" aria-hidden="true">
   <circle cx="8" cy="8" r="6.5" fill="#fff6e0" stroke="#120a1c" stroke-width="1.5"/><circle cx="8" cy="10.5" r="2.6" fill="#120a1c"/></svg>`;
+
+const STICK_UP = STICK_DOWN.replace('cy="10.5"', 'cy="5.5"');
 
 // A drawn key: an SVG or a short label on a chip.
 function keyNode(kind) {
@@ -33,7 +36,14 @@ function holdNode(child) {
 }
 
 // The keyboard and mouse icon for one token. The controller icon for the same token is in PAD.
+const both = (a, b) => { const w = el('span', 'bk-combo-pair'); w.append(a, b); return w; };
+const word = (text, title) => keyNode({ name: 'air', text, title });
 const MOUSE_KEYS = {
+  '^J': () => word('HOLD SPACE: GO UP WITH IT', 'Hold jump as the launcher lands: she goes up with the one she launched'),
+  '^^': () => word('HOLD: GO UP WITH IT', 'Keep right click held: she goes up with the one she launched'),
+  '>>': () => word('SPRINT', 'Out of a sprint'),
+  '>L': () => both(keyNode({ name: 'key', text: 'W', title: 'W, or any direction' }), keyNode({ name: 'mouse-l', svg: MOUSE('L'), title: 'A direction + left click' })),
+  '>H': () => both(keyNode({ name: 'key', text: 'W', title: 'W, or any direction' }), keyNode({ name: 'mouse-r', svg: MOUSE('R'), title: 'A direction + right click' })),
   L: () => keyNode({ name: 'mouse-l', svg: MOUSE('L'), title: 'Left click' }),
   H: () => keyNode({ name: 'mouse-r', svg: MOUSE('R'), title: 'Right click' }),
   '(L)': () => holdNode(keyNode({ name: 'mouse-l', svg: MOUSE('L'), title: 'Hold left click, then release' })),
@@ -45,6 +55,11 @@ const MOUSE_KEYS = {
   0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY', title: 'In zero gravity: double-tap jump and hold' })
 };
 const PAD_KEYS = {
+  '^J': () => word('HOLD A: GO UP WITH IT', 'Hold jump as the launcher lands: she goes up with the one she launched'),
+  '^^': () => word('HOLD Y: GO UP WITH IT', 'Keep Y held: she goes up with the one she launched'),
+  '>>': () => word('SPRINT', 'Out of a sprint'),
+  '>L': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }), keyNode({ name: 'pad-x', text: 'X', title: 'Stick + X' })),
+  '>H': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }), keyNode({ name: 'pad-y', text: 'Y', title: 'Stick + Y' })),
   L: () => keyNode({ name: 'pad-x', text: 'X', title: 'X' }),
   H: () => keyNode({ name: 'pad-y', text: 'Y', title: 'Y' }),
   '(L)': () => holdNode(keyNode({ name: 'pad-x', text: 'X', title: 'Hold X, then release' })),

@@ -74,7 +74,7 @@ const shieldBreak = act(SHIELD, 1, [[0.08, { yaw: 50, lean: -34, head: -30, az2:
   [0.54, { az2: 14, el2: 4, ext2: 0.34, lean: 10, head: 24, headYaw: 10, side: 0, hy: 0.84, az: -60, el: -50, we: 0, feet: 'square' }], [0.74, { az2: 12, el2: 10, head: 26 }], [0.88, { head: -4, headYaw: 0, lean: 16 }]]);
 
 // ---------- ranged pawn ----------
-const GUN = { mode: 'one', edge: 'up', lag: 0, follow: 0.4, guard: { az: -22, el: -34, ext: 0.4, wz: 26, we: 20, az2: 18, el2: -34, ext2: 0.44, yaw: -16, lean: 8, hy: 0.84, feet: 'ready' } };
+export const GUN = { mode: 'one', edge: 'up', lag: 0, follow: 0.4, guard: { az: -22, el: -34, ext: 0.4, wz: 26, we: 20, az2: 18, el2: -34, ext2: 0.44, yaw: -16, lean: 8, hy: 0.84, feet: 'ready' } };
 const SIGHT = { az: -12, el: 6, ext: 0.46, wz: 12, we: -6, az2: 10, el2: 2, ext2: 0.54, yaw: -24, lean: 12, head: 6, limp: -10, hy: 0.76, feet: 'lungeL' };
 const gunIdle = loop(GUN, 2.6, [[0.2, { headYaw: -30, hy: 0.86, side: 3 }], [0.4, { headYaw: -26, we: 28 }], [0.6, { headYaw: 30, hy: 0.82, side: -3 }], [0.8, { headYaw: 24, we: 14 }]], { ...GUN.guard, headYaw: 0, side: 0 });
 const gunAim = act(GUN, 0.6, [[0.2, { el: 0, we: 30, hy: 0.88, lean: -4 }], [0.5, SIGHT], [0.62, { el: 7 }]], { end: SIGHT });

@@ -22,18 +22,18 @@ test('the move table has every key, each with its own ballAndChain_<key> clip', 
     ok(CLIPS[m.clip] && !isPair(CLIPS[m.clip]), `${k} clip exists`);
   }
 });
-test('every start and next key exists in the table, every move has a shield cost of 3, and every move but the counter is a charge', () => {
+test('every start and next key exists in the table, every move has a shield cost of 3, and every move is a charge but the counter, the rise and the attack out of a sprint', () => {
   const { start, moves } = ballAndChain;
   for (const [role, key] of Object.entries(start)) if (key) ok(moves[key], `start.${role} -> ${key}`);
   eq(start.swap, null, 'no swap move');
   for (const [k, m] of Object.entries(moves)) {
     for (const [btn, to] of Object.entries(m.next || {})) ok(moves[to], `${k}.next.${btn} -> ${to}`);
     eq(m.shieldCost, 3, `${k} shieldCost`);
-    ok(k === 'CO' || m.charge && m.charge.min < m.charge.full && m.charge.mult >= 1.8, `${k} is a charge`);
+    ok(['CO', 'RS', 'FL'].includes(k) || m.charge && m.charge.min < m.charge.full && m.charge.mult >= 1.8, `${k} is a charge`);
   }
 });
 test('the ball and chain abuses are paired clips with the same name, duration and hit times as data/abuses.js', () => {
-  for (const a of ABUSES.ballAndChain) {
+  for (const a of ABUSES.ballAndChain.filter((c) => !c.draft)) {
     const c = CLIPS[a.clip];
     ok(c && isPair(c), `${a.clip} is a pair`);
     eq(c.duration, a.duration, `${a.clip} duration`);

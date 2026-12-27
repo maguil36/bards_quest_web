@@ -21,13 +21,13 @@ export const DECK_CAPTION = {
 };
 // One plain sentence per weapon, from the comments in data/weapons/*.js.
 export const PURPOSE = {
-  whip: 'Controls one enemy. Lashes pressed on the beat hit harder and harder; hooks pull it in or boot it away.',
-  polearm: 'Long sweeps through everything in reach. The only weapon that hits a crowd.',
+  whip: 'Controls one enemy and finishes none: it leaves them broken, and your Abuse reaches 7 m with it. Lashes on the beat hit harder and harder.',
+  polearm: 'Long sweeps through everything in reach. The only weapon that hits a crowd, and no use against a rook or a bishop.',
   dualKnife: 'The fastest weapon, with the longest strings of cuts, on one enemy at arm\u2019s length.',
-  rpg: 'Loud and wild. Rockets veer off at random; the blast hurts the nearest enemy and only knocks down the rest.',
-  bow: 'Precise arrows at one small target. Draw fully for big hits, and an undrawn arrow never flies.',
+  rpg: 'Loud and wild, six rockets. The blast hurts the nearest enemy and throws the rest; whoever lives is confused and hits its own side.',
+  bow: 'Precise arrows at one small target, twelve of them. They stay where they hit: walk over them to take them back.',
   ballAndChain: 'Works only by charging. Spin the ball, release to throw it, and let the momentum carry into the next.',
-  axe: 'Strong and solid, on one enemy. Few inputs and big hits; waiting makes the last chop bigger.'
+  axe: 'The feller. Big chops cut notches, and the third brings down anything, rooks and bishops too. Small enemies cannot stop a swing.'
 };
 
 // Speed cut-offs for the first light attack's length, in seconds.

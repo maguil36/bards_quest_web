@@ -24,9 +24,11 @@ export const ACTS = {
   bowRange: 5,             // m: a polite pawn bows before its first attack this close
   gloat: ['quirk_gloat', 1.2],
   trip: ['quirk_trip', 1.5],
-  order: ['quirk_order', 1.1],
-  watchRange: 11,          // m: pawns this near her watch an Abuse
+  order: ['quirk_order', 1.1],   // + the order's name: quirk_orderRush
+  // An Abuse stops the fight: everyone looks on, each quirk in its own way (`watch`), the rest like this.
+  watch: { pawn: 'quirk_watchHead', rook: 'rook_idle', bishop: 'bishop_idle' },
   watchLinger: [0.2, 0.7], // s they keep watching after it ends
+  afterWatch: 0.9,         // s after an Abuse before anyone may attack again
   rook: { every: [9, 14], act: ['quirk_rookScratch', 2.2], minDist: 7, stuck: ['quirk_rookStuck', 1.4], stuckChance: 0.35 },
   bishop: { every: [9, 14], act: ['quirk_bishopHat', 1.8], minDist: 9, tut: ['quirk_bishopTut', 1.3], tutWindow: 1.5 }
 };

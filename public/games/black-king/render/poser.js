@@ -4,11 +4,15 @@
 import { CLIP_NAMES } from '../data/visuals.js';
 
 const STILL = 0.7;       // m/s: slower than this she stands
+const FIERCE = [44, 50];  // Rage: over the second she moves in anger (the fierce clips, anims/weapons/gaits.js), until it falls under the first
 const LEG_TURN = 1.35;   // rad: the legs turn at most this far from the chest; past it she walks backwards
 
 export function createPoser(clips) {
   const own = (w, name) => (clips[`${w}_${name}`] ? `${w}_${name}` : null);
-  const pick = (w, name, old) => own(w, name) || (clips[name] ? name : CLIP_NAMES[old || name] || CLIP_NAMES.idle);
+  const pick = (w, name, old) => (mood && own(w, 'fierce' + name[0].toUpperCase() + name.slice(1))) || own(w, name) || (clips[name] ? name : CLIP_NAMES[old || name] || CLIP_NAMES.idle);
+
+  // Above half Rage every stance and stride has an angry version.
+  let mood = false;
 
   // Speed over the ground and how far its direction is off her facing (radians, to her left).
   function motion(ent, out) {
@@ -59,6 +63,7 @@ export function createPoser(clips) {
 
   // Called each frame while no override is playing. `vis` is the actor's visual.
   function pose(vis, ent, dt) {
+    if ((ent.rage || 0) > FIERCE[1]) mood = true; else if ((ent.rage || 0) < FIERCE[0]) mood = false;
     const A = vis.animator, m = motion(ent, M), c = choose(ent, m);
     const charging = ent.state === 'attack' && ent.attack && ent.attack.charging;
     if (vis.clip !== c.base) {

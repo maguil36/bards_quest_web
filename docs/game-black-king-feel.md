@@ -1,0 +1,87 @@
+# Fight the Black King: feel (movement, timing, air, squads)
+
+Rules added after the rework (`game-black-king-rework.md`). Where the two disagree, this file wins. Numbers live in `data/`.
+
+## 1. HUD
+
+The strife portfolio (frame art, seven cards in their pockets, the strip of chips) is the weapon display, bottom left. It
+shows the keys 1 to 7, the held weapon in gold, its name, and shots left for the bow and the RPG. It must read in the comic's
+680 x 425 frame. Under the health bar: a thin guard meter (`p.guard`, 0 to 1), and the flow pips (`p.flow`, 0 to 5) by the weapon's name.
+
+## 2. How she carries herself
+
+Two moods, in `anims/weapons/gaits.js`. Proud: upright, chin up, no leaning back, whatever she carries (the ball and chain too). Above 50% Rage every idle, walk, run and
+sprint is replaced by an aggressive one (`fierce*` clips): low, head first, long pounding strides. It ends below 44%.
+Sprinting costs `TUNING.ninja.rage` a second. At 0 Rage she can still sprint.
+
+## 3. Walls and ceiling
+
+- Sprint into a wall: she runs up it. Without sprinting: push toward it and press Space, or hold Space in the air.
+- On a wall or ceiling she walks round every inside corner by herself: wall to ceiling, wall to wall, wall to floor.
+- Space jumps off and comes back. Space held pushes off and drops her upright.
+- Steering uses the view as it will be once it has rolled over, so "forward" keeps carrying her the way she was going.
+
+## 4. Zero gravity
+
+Double tap Space and hold: she keeps the speed she has. From a standing jump that is straight up. From a running jump it is
+forward and up. Nothing is added. The same double tap again stops her.
+
+## 5. Targeting
+
+A press turns her at once, all the way round if need be. Order: the lock; the enemy the stick points at (camera-relative);
+the one she is already on; the nearest. She keeps turning to it during the start-up, and lunges further if it is out of reach
+(`TUNING.aim`). In the air the lunge goes up and down too.
+
+## 6. Timing
+
+- **Flow.** One press as the blow lands or after it is clean: `p.flow` +1 (at most 5), more damage for each, and the next move
+  comes at once. A press before the blow lands, or two presses for one blow, is mashing: flow drops to 0, the next move waits
+  longer and does `TUNING.flow.sloppy` of its damage. Event `flow { n, clean }`.
+- **Guard.** Holding Shift stops everything, but each blow stopped wears the meter, and so does every press. Empty: the guard
+  breaks (event `guardBreak`), she reels, and it stays down until the meter is back to `TUNING.guard.back`.
+- **Counter.** Click after the block, inside `riposteTime`. A click before the blow lands is too early (event `tooEarly`): that
+  blow gives no counter.
+- **Parry.** Press just before the blow lands. A press that parries nothing shuts the window for `TUNING.guard.whiffLock`.
+  A parry fills the meter.
+
+## 7. Weapons
+
+| Weapon | Role |
+|---|---|
+| Whip | Never kills. It breaks small enemies at 45% health (big ones at 30%) and holds them there. Abuse reaches 7 m with it: the lash drags them in. |
+| Polearm | The crowd weapon. 0.55 damage against rooks and bishops. |
+| Axe | The feller. Swings are not stopped by small enemies (she takes half damage). Every heavy, late or finishing chop cuts a notch (`e.notches`). The third fells: a small one is thrown, a rook or bishop comes down for 3 s and takes 1.5 damage. 1.35 damage against big enemies. |
+| RPG | Six rockets. A blast throws hard; who lives is confused: it staggers about and swings at its own side. |
+| Bow | Twelve arrows. Each stays where it hit, in the enemy or the wall. Walk over it to take it back. |
+
+Shots refill at the start of a wave. Fraymotifs do not use them up.
+
+**Air.** Hold heavy on a launcher and she goes up with it (`RS`). Light in the air with the stick forward is a flying attack
+(`AD`): straight at the target, up or down. An attack out of a sprint leaps (`FL`). Every weapon has all three.
+The ball's heavy is a charge, so there only Space held does the rise. A blow in the air holds both of them up (`TUNING.air.juggle`).
+
+## 8. Antagonize
+
+E plays a taunt at the locked or nearest enemy, and only when it is over does that enemy lose its temper. 13 taunts for each
+weapon (`data/taunts.js`): some for any mood, some proud, some fierce (over half Rage), one for the air, two of the weapon's own. None comes
+back within four. A blow on her, or any other action, breaks it off, and then nobody is angry. While it plays the calm
+pawns only stare: no new attack starts (a blow already on its way still lands).
+
+## 9. Abuse
+
+Ten for each weapon (`data/abuses.js`, clips in `anims/abuses/<weapon>.js` and `<weapon>2.js`); none comes back within five.
+**Nobody attacks during an Abuse.** Every enemy on its feet drops what it is doing, also in mid wind-up, and looks on; for a
+moment after it nobody strikes either (`ACTS.afterWatch`). A row with `draft: true` has no clip yet and is never picked.
+
+## 10. The squad
+
+- **Fear** lasts longer: flight 5 s, then 3 to 4.5 s cowering at a distance. A living leader halves it. Only the death of a rook,
+  bishop or lead pawn causes it.
+- **Pawns** are timid. Faced, they back off and circle. They creep in when she is turned away, in the middle of an attack on
+  someone else, or in an Abuse. They strike when they have an opening, when ordered, or after waiting a long time.
+- **Ranged pawns** look for cover: a big ally, a shield, or simply a body between them and her. They shoot from it. When she
+  looks at them and comes closer, or aims at them, they run for the next cover.
+- **Lead pawns** stay behind the line and call orders, each with a gesture: *surround*, *rush* (two or three together),
+  *cover* (shields in front of the shooters) and *hold*. Without a leader nobody gives any.
+
+What it feels shows (`e.mood`, clips in `anims/foesSquad.js`): *wary* at a distance, *sneak* when creeping in, *duck* in cover, *scurry* when hunted.

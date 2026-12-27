@@ -82,13 +82,52 @@ test('re-pressing within 0.15 s after the guard went down gets no parry window (
   eq(e.state, 'idle');
 });
 
-test('re-pressing after a short release gives a fresh parry window', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  const e = foe(w, { pos: v(0, 0, -1) });
-  hold(w, 0.05);
-  release(w, 0.45);
+test('a press that parried nothing shuts the parry window for a moment; after that a press opens it again', () => {
+  const T = TUNING.guard.whiffLock + TUNING.avenge.parryWindow;
+  for (const [wait, verdict] of [[0.4, 'blocked'], [T + 0.1, 'parried']]) {
+    const w = createWorld({ seed: 1, scenario: 'empty' }), e = foe(w, { pos: v(0, 0, -1) });
+    hold(w, 0.05);
+    release(w, wait);
+    hold(w, 0.02);
+    eq(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }), verdict, `pressed again after ${wait} s`);
+  }
+});
+
+test('two presses for one blow are no parry: tapping away does not work', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' }), e = foe(w, { pos: v(0, 0, -1) });
+  once(w, { pressed: { avenge: true }, held: { avenge: true } });
+  release(w, 0.08);
+  once(w, { pressed: { avenge: true }, held: { avenge: true } });
+  eq(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }), 'blocked');
+});
+
+test('each blow wears the guard; empty, it breaks: she reels, and it stays down until the meter is back', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' }), e = foe(w, { pos: v(0, 0, -1) }), G = TUNING.guard;
+  hold(w, 0.3);
+  const blows = Math.ceil((1 - G.press) / G.block);
+  let broke = 0;
+  for (let i = 0; i < blows; i++) {
+    eq(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }), 'blocked', `blow ${i + 1}`);
+    broke += w.events.filter((x) => x.type === 'guardBreak').length;
+    if (i < blows - 1) { hold(w, 0.3); eq(w.player.state, 'block', `still up after blow ${i + 1}`); }
+  }
+  eq(broke, 1, 'broken by the last one'); eq(w.player.hp, 100, 'which did no damage itself');
+  eq(w.player.state, 'hurt');
+  hold(w, G.reel - 0.1);
+  eq(w.player.state, 'hurt', 'reeling');
+  hold(w, 0.3);
+  ok(w.player.state !== 'block' && w.player.guardDown, 'and it does not come up again yet');
+  release(w, 2);
+  hold(w, 0.1);
+  eq(w.player.state, 'block', 'later it does');
+});
+
+test('a parry fills the guard meter, a counter gives some of it back', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' }), e = foe(w, { pos: v(0, 0, -1) });
+  w.player.guard = 0.3;
   hold(w, 0.02);
   eq(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }), 'parried');
+  eq(w.player.guard, 1);
 });
 
 test('an unknown enemy type parries as a counter: the enemy staggers and she gets a 2x counter window', () => {
@@ -159,18 +198,28 @@ test('with the guard held a blow never gets through, in any part of a swing, and
   }
 });
 
-test('Shift held and clicking away in real waves: no damage from anyone, and nearly every blow is answered with a counter', () => {
-  let blocked = 0, counters = 0;
-  for (const weapon of Object.keys(WEAPONS)) for (const [wave, clicks] of [[3, 8], [5, 12], [8, 20]]) {
-    const w = createWorld({ seed: 3, scenario: `wave-${wave}` });
-    w.player.weapon = weapon;
-    const ev = run(w, 25, (i) => ({ held: { avenge: true }, pressed: i % clicks === 0 ? { light: true } : {} }));
-    eq(ev.filter((x) => x.type === 'playerHurt').length, 0, `${weapon}, wave ${wave}: hurt`);
-    blocked += ev.filter((x) => x.type === 'blocked').length;
-    counters += ev.filter((x) => x.type === 'counter').length;
-  }
-  ok(blocked > 60, `${blocked} blows`);
-  ok(counters > blocked * 0.8, `${counters} counters for ${blocked} blows`);
+// Plays 25 s of a wave standing still, with `policy(world, step, memory)` on the buttons. Returns the count of each event.
+function guarded(seed, wave, policy) {
+  const w = createWorld({ seed, scenario: `wave-${wave}` }), mem = {}, n = { playerHurt: 0, blocked: 0, counter: 0, parry: 0, guardBreak: 0 };
+  w.player.hp = w.player.maxHp = 1e6;
+  run(w, 25, (i, world) => { for (const x of world.events) if (x.type in n) n[x.type]++; return policy(world, i, mem); });
+  return n;
+}
+const total = (policy) => [[1, 2], [2, 3], [3, 5], [4, 1]].map(([s, wave]) => guarded(s, wave, policy)).reduce((a, b) => { for (const k in a) a[k] += b[k]; return a; });
+const SHIFT = { avenge: true };
+
+test('timing beats mashing: a tap on the glint parries unhurt, Shift tapped away breaks the guard', () => {
+  const timed = total((w, i, m) => { if (w.events.some((x) => x.type === 'tell')) m.at = i + 16; return i === m.at ? { held: SHIFT, pressed: SHIFT } : {}; });
+  const mashed = total((w, i) => ({ held: i % 9 < 4 ? SHIFT : {}, pressed: i % 9 === 0 ? SHIFT : {} }));
+  ok(timed.parry > 5 && timed.playerHurt * 2 < timed.parry, `timed: ${timed.parry} parries, hurt ${timed.playerHurt} times`);
+  ok(mashed.playerHurt > timed.playerHurt * 2 && mashed.guardBreak >= 3, `mashed: hurt ${mashed.playerHurt} times, ${mashed.guardBreak} breaks`);
+});
+
+test('a click after the block counters nearly every blow; clicking away behind the guard counters few', () => {
+  const timed = total((w, i, m) => { if (w.events.some((x) => x.type === 'blocked')) m.at = i + 12; return { held: SHIFT, pressed: i === m.at ? { light: true } : {} }; });
+  const mashed = total((w, i) => ({ held: SHIFT, pressed: i % 9 === 0 ? { light: true } : {} }));
+  ok(timed.counter > timed.blocked * 0.8 && timed.playerHurt === 0, `timed: ${timed.counter} counters for ${timed.blocked} blows, hurt ${timed.playerHurt}`);
+  ok(mashed.counter < mashed.blocked * 0.35, `mashed: ${mashed.counter} counters for ${mashed.blocked} blows`);
 });
 
 test('a blow in the very step in which a move ends meets the held guard', () => {
@@ -182,15 +231,22 @@ test('a blow in the very step in which a move ends meets the held guard', () => 
   eq(w.player.hp, 100);
 });
 
-test('a click behind the guard waits for a blow that is on its way, and goes out as the counter', () => {
+test('a click while the blow is still on its way is too early: the guard stays up and that blow gives no counter', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' }), e = foe(w, { pos: v(0, 0, -2) });
   hold(w, 0.3);
   e.state = 'windup';
   once(w, { held: { avenge: true }, pressed: { light: true } });
+  ok(w.events.some((x) => x.type === 'tooEarly'), 'says so');
   hold(w, 0.3);
   eq(w.player.state, 'block', 'the guard stays up');
   eq(hurtPlayer(w, { amount: 10, from: e.pos, sourceId: e.id }), 'blocked');
-  hold(w, 0.05);
+  ok(!w.player.riposte, 'no counter');
+  // The next blow, with no early click, gives one.
+  hold(w, TUNING.avenge.spoil);
+  eq(hurtPlayer(w, { amount: 10, from: e.pos, sourceId: e.id }), 'blocked');
+  e.state = 'recover';
+  hold(w, 0.1);
+  once(w, { held: { avenge: true }, pressed: { light: true } });
   eq(w.player.attack && w.player.attack.key, 'CO');
 });
 

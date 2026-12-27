@@ -16,6 +16,15 @@ test('a ninja run starts on the ground with movement and says so', () => {
   eq(find(ev, 'ninja').on, true, 'ninja {on: true}');
 });
 
+test('a sprint costs a little Rage, and with none left she still runs', () => {
+  const w = fresh();
+  w.player.rage = 5; w.player.idleTime = -100;
+  run(w, 1, run1);
+  near(w.player.rage, 2.5, 0.1, 'Rage after a second');
+  run(w, 2, run1);
+  eq(w.player.rage, 0, 'empty'); ok(w.player.ninja, 'still running');
+});
+
 test('no movement, no ninja run', () => {
   const w = fresh();
   run(w, 0.5, { held: { ninja: true } });
@@ -49,7 +58,7 @@ test('an attack press ends the run, and it must be let go before it starts again
   const ev = run(w, 0.02, { ...run1, pressed: { light: true } });
   ok(!w.player.ninja, 'off after the attack');
   eq(find(ev, 'ninja').on, false, 'ninja {on: false}');
-  run(w, 0.5, run1);
+  run(w, 1, run1);
   ok(!w.player.ninja, 'held on through the attack: no restart');
   run(w, 0.1, { move: { x: 0, y: 1 } });
   run(w, 0.1, run1);

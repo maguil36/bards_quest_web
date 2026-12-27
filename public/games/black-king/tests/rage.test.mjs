@@ -83,12 +83,14 @@ test('pressing invincibility again turns it off', () => {
   eq(w.player.invincible, false);
 });
 
+const taunt = (w, s = 2) => run(w, s, (i) => (i === 0 ? { pressed: { antagonize: true } } : {}));
+
 test('antagonize targets the locked enemy over the nearest one', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const near1 = foe(w, { pos: v(0, 0, -2) });
   const locked = foe(w, { pos: v(0, 0, -5) });
   w.player.lockId = locked.id;
-  run(w, 0.02, { pressed: { antagonize: true } });
+  taunt(w);
   eq(locked.antagonized, true);
   eq(near1.antagonized, false);
 });
@@ -96,10 +98,10 @@ test('antagonize targets the locked enemy over the nearest one', () => {
 test('antagonize takes the nearest enemy in range and ignores ones out of range', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const far = foe(w, { pos: v(0, 0, -30) });
-  run(w, 0.02, { pressed: { antagonize: true } });
+  taunt(w);
   eq(far.antagonized, false, 'beyond 25 m');
   const close = foe(w, { pos: v(0, 0, -10) });
-  run(w, 0.02, { pressed: { antagonize: true } });
+  taunt(w);
   eq(close.antagonized, true);
 });
 

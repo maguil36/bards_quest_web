@@ -3,9 +3,10 @@
 import { v, sub, add, scale, dot, len, flat, dist } from './vec.js';
 import { TUNING } from '../data/tuning.js';
 import { ABUSES } from '../data/abuses.js';
+import { WEAPONS } from '../data/weapons.js';
 import { setState } from './player.js';
 import { addRage } from './rage.js';
-import { killEnemy } from './combat.js';
+import { killEnemy, startMove } from './combat.js';
 import { motifHook } from './motifs/index.js';
 
 const FACE_DIST = 1.1;       // m between her and the enemy during an abuse
@@ -15,7 +16,7 @@ const emit = (world, type, data) => world.events.push({ type, time: world.time, 
 const findEnemy = (world, id) => world.enemies.find((e) => e.id === id) || null;
 
 export function isBroken(e) {
-  return e.state !== 'dead' && e.hp > 0 && e.hp / e.maxHp <= TUNING.abuse.brokenAt;
+  return e.state !== 'dead' && e.hp > 0 && (!!e.broken || e.hp / e.maxHp <= TUNING.abuse.brokenAt);
 }
 
 const canBeAbused = (e) => isBroken(e) && e.state !== 'abused';
@@ -29,7 +30,7 @@ function planeDir(vec, up) {
 // The broken enemy to abuse: the lock if it is in range, else the nearest that she faces.
 export function findBroken(world) {
   const p = world.player;
-  const range = TUNING.abuse.range;
+  const range = WEAPONS[p.weapon].abuseRange || TUNING.abuse.range;
   const lock = findEnemy(world, p.lockId);
   if (lock && canBeAbused(lock) && dist(lock.pos, p.pos) <= range) return lock;
   const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
@@ -55,11 +56,13 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   if (p.state === 'abuse' || p.state === 'dead') return false;
   const pool = ABUSES[p.weapon];
   if (!pool || !pool.length) return false;
-  const last = p.lastAbuse[p.weapon];
-  const choices = pool.length === 1 ? pool : pool.filter((c) => c.clip !== last);
+  // One she has not used on the last few.
+  const last = p.lastAbuse[p.weapon] || (p.lastAbuse[p.weapon] = []), ready = pool.filter((c) => !c.draft);
+  const choices = ready.filter((c) => !last.slice(-Math.ceil(ready.length / 2)).includes(c.clip));
   // The abuse-<weapon>-<n> scenarios force one clip.
   const clip = pool[world.debug.forceAbuse - 1] || world.rng.pick(choices);
-  p.lastAbuse[p.weapon] = clip.clip;
+  last.push(clip.clip);
+  if (last.length > 9) last.shift();
 
   // Face to face.
   if (p.attack && p.attack.charging) emit(world, 'chargeCancel', { weapon: p.attack.weapon });
@@ -87,6 +90,23 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   world.stats.abuses++;
   emit(world, 'abuseStart', { enemyId: enemy.id, clip: clip.clip, name: clip.name, duration: p.abuse.duration });
   return true;
+}
+
+// The whip fetches a broken enemy from across the floor, and the Abuse starts as it arrives.
+function lasso(world, e) {
+  const p = world.player;
+  p.attack = null;
+  setState(p, 'free');
+  p.targetId = e.id;
+  if (!startMove(world, 'P1', 'whip', { target: e })) return;
+  p.lasso = { id: e.id, until: world.time + 1 };
+}
+function reel(world, p) {
+  const e = findEnemy(world, p.lasso.id);
+  if (!e || world.time > p.lasso.until || p.state === 'hurt') { p.lasso = null; return; }
+  if (e.pull || dist(e.pos, p.pos) > TUNING.abuse.range) return;
+  p.lasso = null;
+  startAbuse(world, e);
 }
 
 // Ends an Abuse early or because the enemy is gone. No rewards.
@@ -146,8 +166,12 @@ export function updateAbuse(world, input, dt) {
       // A fraymotif may use the press for something of its own (true = used).
       if (motifHook(world, 'abusePress', { input }) === true) { p.buffer = null; return; }
       const target = findBroken(world);
-      if (target && startAbuse(world, target)) p.buffer = null;
+      // Out of arm's reach, which only the whip allows: the lash fetches it first.
+      if (target && dist(target.pos, p.pos) > TUNING.abuse.range) lasso(world, target);
+      else if (target) startAbuse(world, target);
+      if (target) p.buffer = null;
     }
+    if (p.lasso) reel(world, p);
     return;
   }
   const a = p.abuse;

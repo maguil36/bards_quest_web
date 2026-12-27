@@ -3,6 +3,7 @@ import { test, eq, ok, near } from './kit.mjs';
 import { CLIPS, ABUSES, GROUPS, isPair } from '../anims/index.js';
 import { POSED_BONES, BONE_NAMES } from '../anims/bones.js';
 import { WEAPONS } from '../data/weapons.js';
+import { ABUSES as TABLE } from '../data/abuses.js';
 import { compileClip, sampleCompiled, eulerToQuat, quatToEuler, slerp, remapPhase, qMul, qConj, qFromTo,
   retargetQuat, qDot, qNorm } from '../render/clipMath.js';
 
@@ -23,10 +24,10 @@ test('every clip the weapon data references exists', () => {
   }
 });
 
-test('every weapon has its own carry clips and three abuses', () => {
+test('every weapon has its own carry clips and its Abuses', () => {
   for (const w of Object.keys(WEAPONS)) {
-    for (const n of ['idle', 'walk', 'run', 'ninja', 'guard', 'block', 'deflect', 'runDeflect', 'jump', 'drift', 'fall', 'hover', 'land', 'hurt', 'taunt_1', 'taunt_2', 'taunt_3']) ok(CLIPS[`${w}_${n}`], `${w}_${n} missing`);
-    eq(GROUPS.abuse.filter((n) => n.startsWith(`abuse_${w}_`)).length, 3, `${w} abuses`);
+    for (const n of ['idle', 'walk', 'run', 'ninja', 'guard', 'block', 'deflect', 'runDeflect', 'jump', 'drift', 'fall', 'hover', 'land', 'hurt']) ok(CLIPS[`${w}_${n}`], `${w}_${n} missing`);
+    eq(GROUPS.abuse.filter((n) => n.startsWith(`abuse_${w}_`)).length, TABLE[w].filter((c) => !c.draft).length, `${w} abuses`);
   }
 });
 

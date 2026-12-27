@@ -21,5 +21,5 @@ export const WAVE_TIMING = {
 };
 
 // Scenario data: abuse clips per weapon (the pool size in spec section 4) and the sizes of the test groups.
-export const SCENARIO_ABUSE_CLIPS = 3;
+export const SCENARIO_ABUSE_CLIPS = 10;
 export const SCENARIO_GROUP = { weapon: 3, rage: 3, panic: 6, distance: 6 };

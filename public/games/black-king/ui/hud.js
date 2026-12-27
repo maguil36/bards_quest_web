@@ -23,6 +23,16 @@ const PAD_LABELS = ['A', 'B', 'X', 'Y', 'RB'];   // the controller button for ea
 const isAlive = (e) => e && e.state !== 'dead' && e.hp > 0;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
+// Short messages for the sim's events, shown as a toast below the middle for a moment.
+export const SHORT_MESSAGES = { guardBreak: 'GUARD BROKEN', tooEarly: 'TOO EARLY' };
+export const SHORT_SECONDS = 0.6;
+
+// The guard meter (player.guard, 0 to 1, missing = full). Shown below 99.5% or while she holds the guard. Red under 30%.
+export function guardView(p) {
+  const g = p && p.guard != null ? Math.max(0, Math.min(1, p.guard)) : 1;
+  return { show: g < 0.995 || (!!p && p.state === 'block'), frac: Math.round(g * 1000) / 1000, low: g < 0.3, down: !!(p && p.guardDown) };
+}
+
 // The enemy the player can Abuse right now: broken, alive, and within reach. Nearest first. Or null.
 export function abuseTarget(world) {
   const p = world.player;
@@ -36,11 +46,9 @@ export function abuseTarget(world) {
   return best;
 }
 
-// What the guard prompt says: 'open' = she has just blocked, an attack now is a counter. 'waits' = the click is in and goes
-// out as the blow lands. Null otherwise.
+// 'open' while an attack is a counter: she has just blocked. Null otherwise.
 export function counterCue(world) {
   const p = world.player, r = p.riposte;
-  if (p.state === 'block' && p.answer) return 'waits';
   if (!r || world.time > r.until || !p.grounded || (p.state !== 'block' && p.state !== 'free')) return null;
   const e = (world.enemies || []).find((x) => x.id === r.id);
   return isAlive(e) && dist(e.pos, p.pos) <= TUNING.avenge.riposteRange ? 'open' : null;
@@ -112,9 +120,9 @@ export const PAUSE_ROWS = [
   ['Zero gravity', 'Double-tap Space and hold: you keep drifting the way you were going', 'Double-tap A and hold'],
   ['Stop dead', 'The same double tap while drifting', 'Same'],
   ['Wall and ceiling', 'Drift into one to land on it; hold Space 0.25 s to push off', 'Same'],
-  ['Avenge: guard', 'Hold Shift: nothing gets through', 'Hold RB'],
-  ['Avenge: counter', 'Shift held, click: she answers the next blow', 'RB held, X or Y'],
-  ['Avenge: parry', 'Tap Shift on the red glint: a pawn is Abused at once', 'Tap RB on the red glint'],
+  ['Avenge: guard', 'Hold Shift: nothing gets through; each blow wears the guard meter', 'Hold RB; each blow wears the guard meter'],
+  ['Avenge: counter', 'Shift held, click right after the block; early clicks do not count', 'RB held, X or Y right after the block; early presses do not count'],
+  ['Avenge: parry', 'Tap Shift just as the enemy glints red; missed taps shut the window for a moment', 'Tap RB just as the enemy glints red; missed taps shut the window for a moment'],
   ['Cancel a fall', 'Hold Shift in the air', 'Hold RB'],
   ['Ninja run', 'Double-tap a direction, keep holding it', 'Hold RT'],
   ['Alternate', '1-7 or wheel', 'Hold LT + right stick, tap LT'],
@@ -153,7 +161,10 @@ export function createHud(root) {
   q.healthGhost = bar('bk-health-ghost');
   q.healthFill = bar('bk-health-fill');
   q.healthText = h('span', 'bk-health-text');
-  health.append(q.healthGhost, q.healthFill, q.healthText);
+  q.guard = bar('bk-guard');
+  q.guardFill = bar('bk-guard-fill');
+  q.guard.append(q.guardFill);
+  health.append(q.healthGhost, q.healthFill, q.healthText, q.guard);
   const rage = h('div', 'bk-rage');
   q.rageFill = bar('bk-rage-fill');
   q.rageLabel = h('span', 'bk-rage-label', 'RAGE');
@@ -170,7 +181,7 @@ export function createHud(root) {
   q.left = h('div', 'bk-left', '');
   topRight.append(q.wave, q.left);
 
-  // Her strife deck, bottom left (ui/strifeDeck.js): the weapon's name above seven cards.
+  // Her strife deck, bottom left (ui/strifeDeck.js): the weapon's name above the strife portfolio.
   const bottom = h('div', 'bk-bottom-left');
   q.deck = createStrifeDeck(bottom);
 
@@ -271,6 +282,7 @@ export function createHud(root) {
         case 'heal': setToast(`+${Math.round(e.amount)} HP`, 1); break;
         case 'combo': showCallout('COMBO', COMBO_NAMES[e.id] || e.id, 1.2, false); break;
         case 'link': showCallout('LINK', e.name || '', 1.8, true); break;
+        case 'guardBreak': case 'tooEarly': setToast(SHORT_MESSAGES[e.type], SHORT_SECONDS); break;
         default: break;
       }
     }
@@ -303,7 +315,14 @@ export function createHud(root) {
 
     // Weapons the running fraymotif has finished (data.done, a list of ids) get a stripe. Empty outside a motif.
     const doneIds = (world.motif && world.motif.data && world.motif.data.done) || [];
-    q.deck.update(p.weapon, doneIds);
+    q.deck.update(p.weapon, doneIds, p);
+
+    // The guard meter under the health bar: width only when it changes, flashing while it is down.
+    const guard = guardView(p);
+    put(cache, 'guardOn', q.guard, (el, on) => { el.classList.toggle('bk-show', on); }, guard.show);
+    put(cache, 'guardFill', q.guardFill, (el, v) => { el.style.width = `${v * 100}%`; }, guard.frac);
+    put(cache, 'guardLow', q.guard, (el, on) => { el.classList.toggle('bk-low', on); }, guard.low);
+    put(cache, 'guardDown', q.guard, (el, on) => { el.classList.toggle('bk-down', on); }, guard.down);
 
     const mv = motifView(world.motif);
     // The callout sits under the fraymotif panel while that panel shows.
@@ -333,7 +352,7 @@ export function createHud(root) {
       target ? (usingGamepad ? 'B  ABUSE' : 'F  ABUSE') : '');
     const cue = counterCue(world);
     put(cache, 'counter', q.counter, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
-      cue === 'open' ? (usingGamepad ? 'X  COUNTER' : 'CLICK  COUNTER') : cue === 'waits' ? 'COUNTER READY' : '');
+      cue === 'open' ? (usingGamepad ? 'X  COUNTER' : 'CLICK  COUNTER') : '');
     const heal = healView(world);
     const healText = heal.show ? `${usingGamepad ? 'HOLD B' : 'HOLD F'} TO HEAL  +${Math.round(heal.gain)} HP` : '';
     put(cache, 'heal', q.heal, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, healText);

@@ -15,7 +15,7 @@ const fresh = (seed = 7, god = false) => {
   w.debug.god = god;
   return w;
 };
-const FEAR = ['scared', 'flee', 'regroup', 'rally'];
+const FEAR = ['scared', 'flee', 'cower', 'regroup', 'rally'];
 const ATTACK = ['windup', 'strike', 'recover'];
 const scaredOf = (events, e) => events.some((x) => x.type === 'scared' && x.enemyId === e.id);
 const countOf = (events, type) => events.filter((x) => x.type === type).length;
@@ -157,7 +157,9 @@ test('a pawn gloats after a hit on her, and a polite pawn bows once before its f
   ok(countOf(ev, 'playerHurt') >= 1, 'she was hit');
   ok(ev.some((x) => x.type === 'act' && x.name === 'gloat'), 'it gloated');
 
+  // She looks away, so it has an opening and attacks at once (a faced pawn would wait out its patience).
   const w2 = fresh(6, true);
+  w2.player.facing = v(0, 0, 1);
   const p = spawnEnemy(w2, 'pawn', v(0, 0, -3));
   p.quirk = 'polite'; p.ai.actT = 999; p.cooldown = 0;
   const ev2 = run(w2, 4);
@@ -197,7 +199,9 @@ test('a rook that slams and hits nothing may get stuck for a moment', () => {
   ok(stuck >= 1, `stuck acts over 30 rooks: ${stuck}`);
 });
 
-test('a lead pawn orders two circling pawns, who then go for a token', () => {
+// A lead pawn with two pawns free gives an order (the act, then the order event with its name). What the order does is
+// in squad-feel.test.mjs.
+test('a lead pawn gives an order, with its name, to its free pawns', () => {
   const w = fresh(8, true);
   const lead = spawnEnemy(w, 'leadPawn', v(0, 0, -6));
   const a = spawnEnemy(w, 'pawn', v(2, 0, -6));
@@ -207,7 +211,8 @@ test('a lead pawn orders two circling pawns, who then go for a token', () => {
   const ev = run(w, 3);
   const order = ev.find((x) => x.type === 'order');
   ok(order && order.enemyId === lead.id, 'an order was given');
-  ok(ev.some((x) => x.type === 'windup' && (x.enemyId === a.id || x.enemyId === b.id) && x.time >= order.time), 'one of them attacked after the order');
+  ok(['surround', 'rush', 'cover', 'hold'].includes(order.order), `order ${order.order}`);
+  ok(ev.some((x) => x.type === 'act' && x.name === 'order'), 'the order act');
 });
 
 test('12 enemies for 60 s: no NaN, no acting enemy holds a token, nobody leaves the arena', () => {

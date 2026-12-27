@@ -9,6 +9,7 @@ import { updateAvenge } from './avenge.js';
 import { updateAbuse } from './abuse.js';
 import { updateStatus } from './statusEffects.js';
 import { updateRage } from './rage.js';
+import { updateTaunt } from './taunt.js';
 import { updateEnemies } from './enemies/index.js';
 import { updateSquad } from './squad.js';
 import { updateProjectiles } from './projectiles.js';
@@ -29,7 +30,7 @@ export function createPlayer() {
     grounded: true, safePos: v(), state: 'free', stateTime: 0, weapon: 'whip', attack: null, buffer: null, lockId: null,
     invuln: 0, blocking: false, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0, anthem: 0, flying: false,
     abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0,
-    canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, safeFall: false, tetherId: null, avengeReleasedAt: null, guardHeld: false, answer: null, healed: 0
+    canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, safeFall: false, tetherId: null, guardHeld: false, guard: 1, guardDown: false, flow: 0, stick: null, targetId: null, lasso: null, healed: 0, taunt: null, tauntAt: -1, lastTaunts: []
   };
 }
 
@@ -69,6 +70,7 @@ export function step(world, input) {
   bufferPress(world, input);
   updateMotifs(world, input, dt);
   updateRage(world, input, dt);
+  updateTaunt(world, input, dt);
   updateAvenge(world, input, dt);
   updateAbuse(world, input, dt);
   updateStatus(world, dt);

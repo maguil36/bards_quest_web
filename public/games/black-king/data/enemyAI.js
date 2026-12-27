@@ -11,13 +11,16 @@ export const PAWN_AI = {
   strikeHeight: 2.5,       // max height difference for a strike to connect
   hopSpeed: 4.5,           // startled hop, m/s up
   scaredTime: 0.4,         // s of startle before fleeing
-  fleeTime: 3,             // s of fleeing before regrouping
+  fleeTime: 5,             // s of fleeing at least
+  fleeFar: 14,             // m from her it runs to before it stops (when the arena allows)
+  fleeMax: 8,              // s of fleeing at most, even if it is still near her
   fleeLead: 8,             // m ahead of the pawn to aim a flight step
   allyPull: 0.6,           // how much a flight leans toward the allies
   frightRadius: 30,        // m: a leader's death scares the squad within this
   frightSpread: 0.35,      // s: each pawn is scared a little apart from the others
   frightDrop: 2,           // s: a fright not acted on by then is dropped
-  regroupTime: [1.2, 2.2], // s regrouping before a rally (halved while a lead pawn lives)
+  regroupTime: [3, 4.5],   // s cowering at a distance after the flight (halved while a lead pawn lives)
+  regroupWalk: 4,          // s walking back to the group before it rallies anyway
   leaderRegroupFactor: 0.5,
   groupSize: 3,            // pawns regrouping within groupReach of each other that rally at once
   groupReach: 7,           // m
@@ -41,11 +44,27 @@ export const PAWN_AI = {
 // Lead pawn orders. Seconds; distances in m.
 export const LEAD_AI = {
   orderFirst: 4,           // s before its first order
-  orderEvery: [8, 12],     // s between orders
-  orderNear: 14,           // m: circling pawns this near it can take an order
-  orderMin: 2,             // at least this many must be circling near it
-  orderPick: 2,            // how many get their cooldown cleared
-  orderAt: 0.6             // s into the order act when the orders are given
+  orderEvery: [5, 7],      // s between orders
+  orderAt: 0.6,            // s into the order act when the order is given
+  lineR: 8.5,              // m from her: where the lead pawn waits, behind its pawns
+  orderTime: { surround: 4, rush: 3, cover: 5, hold: 3 },   // how long each order lasts, s
+  holdR: 8,                // m: where everyone waits during a hold
+  holdChance: 0.25         // chance an order is a hold
+};
+
+// Timid pawns (pawn, shieldPawn; not antagonized). Metres and seconds.
+export const NERVE = {
+  keep: [5.5, 7.5],        // m a pawn keeps from her while she faces it (drawn per pawn at spawn)
+  backAt: 4.5,             // m: closer than this while she faces it, it backs away (walking speed, facing her)
+  openAngle: 75,           // deg: she is "not minding" a pawn when her facing is this far off it
+  creepTo: 3,              // m: it creeps in to this when she has an opening
+  patience: [6, 9],        // s it waits for an opening before it attacks anyway (drawn per pawn at spawn)
+  strafe: 0.35,            // rad/s it drifts round her while keeping its distance (slow)
+  stopEvery: [2, 4],       // s between small stops while it drifts
+  stop: [0.4, 0.9],        // s of a small stop
+  surroundR: 5,            // m: the ring a surround order spreads the pawns on
+  surroundCreep: 3.2,      // m: the pawn whose turn it is creeps in to this during a surround
+  turn: 1                  // s between creep turns in a surround
 };
 
 // Pawn melee moves. Read at use time. Seconds and metres.
@@ -97,10 +116,28 @@ export const PAWN_PICK = {
 };
 
 // Ranged pawn movement. Spacing uses the enemy's own standoff (data/enemies.js).
+// Used by the enraged ring only (its old spacing).
 export const RANGED_AI = {
   strafeOffset: 2,         // m of sideways drift in front of its spacing point, so it circles her
   strafeSpeed: 0.7,        // speed factor while strafing
-  retreatSpeed: 1.25       // speed factor while backing off from a close target
+  retreatSpeed: 1.25,      // speed factor while backing off from a close target
+  // Cover (a calm shooter): a new spot every coverEvery s, 2.2 m behind an ally as seen from her.
+  coverEvery: 0.6,
+  behind: 2.2,             // m behind the ally
+  coverMin: 7.5,           // m from her: the spot must be this far to count
+  coverMax: 18,
+  fallbackR: 15.5,         // m: with no ally, the spot is this far from her (14 to 17)
+  fallbackArc: 100,        // deg: the spot is picked within this arc of where it stands, the farthest from her facing
+  coverSpeed: 0.8,         // speed factor walking to a spot
+  coverHere: 1.5,          // m: it counts as in cover this close to its spot
+  sideStep: 1,             // m sideways out of cover when its ally is in the line of fire
+  sideLine: 0.7,           // m: an ally this close to the line from it to her blocks the shot
+  sideWait: 2,             // s before it may step aside again
+  huntFace: 20,            // deg: she faces it this closely...
+  huntClose: 2,            // m/s: ...and closes in faster than this (or she is within huntNear)
+  huntNear: 7,             // m
+  aimFace: 12,             // deg: she is aiming and faces it this closely
+  noShot: 1                // s after being hunted before it may shoot
 };
 
 export const PROJECTILE = {

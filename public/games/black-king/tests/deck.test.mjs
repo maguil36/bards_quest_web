@@ -66,7 +66,7 @@ test('COMBOS: every combo of the weapon, with known input tokens and a damage li
     for (const r of rows) {
       ok(r.name && r.text, `text ${r.name}`);
       ok(r.damage.length > 0, `damage ${r.name}`);
-      for (const t of r.inputs) ok(TOKENS.has(t) || /^\(.\)$/.test(t) || t === 'vH', `token ${t} in ${r.name}`);
+      for (const t of r.inputs) ok(TOKENS.has(t) || /^\(.\)$/.test(t) || ['vH', '^^', '^J', '>>', '>L', '>H'].includes(t), `token ${t} in ${r.name}`);
     }
   }
 });
@@ -96,4 +96,42 @@ test('the Link explanation names the 1.6 second swap window from data', () => {
 test('combo names resolve for the HUD callout', () => {
   eq(COMBO_NAMES['axe-lumberjack'], 'Lumberjack');
   eq(COMBO_NAMES['whip-four-count'], 'Four-Count');
+});
+
+import { ammoView, flowCount, deckScale, cardStates } from '../ui/strifeDeck.js';
+import { keyOf } from '../ui/deckFolio.js';
+test('key numbers: each weapon has its place in the deck order, 1 to 7', () => {
+  WEAPON_ORDER.forEach((w, i) => eq(keyOf(w), String(i + 1), w));
+  eq(keyOf('rpg'), '4');
+  eq(keyOf('axe'), '7');
+});
+test('the held weapon is marked, and only it; finished weapons are marked too', () => {
+  const s = cardStates('bow', ['rpg']);
+  eq(Object.values(s).filter((v) => v.held).length, 1);
+  eq(s.bow.held, true);
+  eq(s.rpg.done, true);
+  eq(s.bow.done, false);
+  eq(cardStates(null, []).bow.held, false);
+});
+test('ammo text: the count of the weapon out of its maximum, red at 0, nothing without ammo', () => {
+  const table = { rpg: 6, bow: 12 };
+  eq(ammoView({ ammo: { rpg: 6, bow: 12 } }, 'rpg', table).text, '6 / 6');
+  eq(ammoView({ ammo: { bow: 9 } }, 'bow', table).text, '9 / 12');
+  eq(ammoView({ ammo: { rpg: 0 } }, 'rpg', table).empty, true);
+  eq(ammoView({ ammo: { rpg: 3 } }, 'rpg', table).empty, false);
+  eq(ammoView({}, 'rpg', table), null, 'no ammo object: nothing');
+  eq(ammoView({ ammo: { rpg: 3 } }, 'axe', table), null, 'a weapon without ammo: nothing');
+  eq(ammoView({ ammo: { rpg: 3 } }, 'rpg', null), null, 'no maximums table: nothing');
+});
+test('flow pips: the flow lights that many, 0 to 5, missing is 0', () => {
+  eq(flowCount({ flow: 3 }), 3);
+  eq(flowCount({ flow: 9 }), 5);
+  eq(flowCount({ flow: -2 }), 0);
+  eq(flowCount({}), 0);
+  eq(flowCount(null), 0);
+});
+test('the portfolio scale: about 0.42 at 680 px, about 0.62 at 1500 px, always bounded', () => {
+  near(deckScale(680), 0.42, 0.005);
+  near(deckScale(1500), 0.62, 0.01);
+  ok(deckScale(200) >= 0.34 && deckScale(5000) <= 0.7);
 });

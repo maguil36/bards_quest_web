@@ -9,6 +9,8 @@
 //   paced: the clip's contact part (t 0.35 to 0.5) lasts the whole active phase; else it plays as the blow lands.
 //     Until its blows are done a small enemy can hurt her but not stop it (a rook or a bishop can)
 //   carry: the one it hits goes along on the weapon; fuse: it is left holding a rocket (both: sim/carry.js)
+//   fly: a flying attack: the lunge also takes her up or down to her target. rise: she goes up with a launched enemy (`hop` too)
+//   notch: how many notches the axe cuts (sim/feller.js)
 //   squash: 0..1, how flat the blow presses it for a moment (render only)
 //   hits, grab ('pull' | 'throw'), breaksBlock, shieldCost, shot, hop: [back m/s, up m/s] (moves her as it lands), combo: id
 export const makeMoves = (id, rows) => Object.fromEntries(Object.entries(rows).map(([key, r]) => {

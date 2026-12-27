@@ -76,16 +76,26 @@ test('holding jump alone never lifts her: she jumps, falls and lands', () => {
   ok(find(ev, 'land') && !find(ev, 'drift'), 'landed, no drift');
 });
 
-test('a double tap with the second press held turns gravity off: she keeps her direction and speed, and does not go up', () => {
+test('a double tap out of a standing jump carries her straight up, wherever the stick points meanwhile', () => {
+  const w = fresh();
+  const ev = run(w, 0.5, (i) => ({ move: { x: 0, y: i > 1 ? 1 : 0 }, pressed: { jump: i === 0 || i === 8 }, held: { jump: i < 3 || i >= 8 } }));
+  const p = w.player;
+  ok(p.drifting && find(ev, 'drift').on, 'drifting');
+  near(p.vel.y, 9, 1e-9, 'the speed of the jump'); near(speedXZ(p), 0, 1e-9, 'nothing sideways');
+  run(w, 2.5, { held: { jump: true } });
+  eq(p.up.y, -1, 'and she lands on the ceiling, upside down');
+});
+
+test('a double tap out of a running jump: she keeps the run and the jump, and gains no speed', () => {
   const w = fresh();
   run(w, 1, { move: { x: 0, y: 1 } });
   const ev = tapTap(w, 0.5, { move: { x: 0, y: 1 } });
   const p = w.player;
   ok(p.drifting && find(ev, 'drift').on && !find(ev, 'drift').stop, 'drifting');
   const y = p.pos.y, z = p.pos.z, vz = p.vel.z;
-  ok(vz < -7, 'kept the run');
+  near(vz, -7.5, 0.05, 'kept the run'); near(p.vel.y, 9, 1e-9, 'and the jump');
   run(w, 1, { held: { jump: true } });
-  near(p.pos.y, y, 1e-6, 'no height gained or lost');
+  near(p.pos.y, y + 9, 1e-6, 'one second further up');
   near(p.pos.z, z + vz, 1e-6, 'one second further along the same line');
 });
 
@@ -366,6 +376,46 @@ test('moveBasis falls back when the look is parallel to up', () => {
   ok(Number.isFinite(forward.x) && Math.hypot(forward.x, forward.y, forward.z) > 0.99, 'forward is unit');
   near(forward.x * p.up.x + forward.y * p.up.y + forward.z * p.up.z, 0, 1e-9, 'forward in plane');
   near(Math.hypot(right.x, right.y, right.z), 1, 1e-9, 'right is unit');
+});
+
+// Runs forward from `pos` (upright) with the view turning over with her, as the camera does.
+const SPRINT = { move: { x: 0, y: 1 }, held: { ninja: true } };
+const ahead = (more) => (i, world) => ({ ...more, moveLook: { ...world.player.facing } });
+
+test('a sprint into a wall runs up it, over the ceiling, down the far wall and back onto the floor', () => {
+  const w = fresh();
+  w.player.pos = v(0, 0, -30);
+  const seen = [];
+  run(w, 22, (i, world) => {
+    const u = world.player.up, name = `${Math.round(u.x)},${Math.round(u.y)},${Math.round(u.z)}`;
+    if (seen[seen.length - 1] !== name) seen.push(name);
+    ok(world.player.grounded, `on a surface at step ${i}`);
+    return ahead(SPRINT)(i, world);
+  });
+  eq(seen.slice(0, 5).join(' '), '0,1,0 0,0,1 0,-1,0 0,0,-1 0,1,0', 'floor, wall, ceiling, wall, floor');
+});
+
+test('a walk into a wall stops there; a press of jump against it steps up onto it', () => {
+  const w = fresh();
+  w.player.pos = v(0, 0, -38);
+  run(w, 1, ahead({ move: { x: 0, y: 1 } }));
+  eq(w.player.up.y, 1, 'still on the floor');
+  const ev = run(w, 0.6, (i, world) => ({ ...ahead({ move: { x: 0, y: 1 } })(i, world), pressed: { jump: i === 0 } }));
+  ok(find(ev, 'surface').corner && !find(ev, 'jump'), 'stepped up, no jump');
+  eq(w.player.up.z, 1, 'on the wall');
+  ok(w.player.pos.y > 2, `walks on up it (${w.player.pos.y.toFixed(1)})`);
+  // And back down again onto the floor.
+  run(w, 1.5, (i, world) => ({ move: { x: 0, y: 1 }, moveLook: v(0, -1, 0) }));
+  eq(w.player.up.y, 1, 'on the floor again');
+});
+
+test('landing on a wall in a run turns the speed up along it', () => {
+  const w = fresh();
+  onWall(w, { x: 0, y: 5, z: -39 }, { x: 0, y: 1, z: 0 });
+  w.player.vel = v(0, 0, -7); w.player.facing = v(0, 0, -1);
+  run(w, 0.1, ahead({ move: { x: 0, y: 1 }, held: { jump: true } }));
+  eq(w.player.up.z, 1, 'attached');
+  ok(w.player.vel.y > 4 && w.player.facing.y > 0.9, 'running up, facing up');
 });
 
 test('facing is re-projected into the new plane when she attaches', () => {

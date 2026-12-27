@@ -4,6 +4,7 @@ import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { MOVES } from '../data/ranged.js';
+import { TUNING } from '../data/tuning.js';
 import { startMove, swapWeapon, damageEnemy, hurtPlayer, playerDamageFactor, attackSpeed } from '../sim/combat.js';
 
 // A hand-made enemy with the contract's shape. Defaults: a pawn 3 m in front of her, facing her.
@@ -44,16 +45,17 @@ test('in the air, light and heavy start the air strings', () => {
   eq(swings(run(heavy, 0.02, { pressed: { heavy: true } }))[0].move, 'AS');
 });
 
-test('a press buffered during startup chains into the next move after the active phase', () => {
+test('a press before the blow lands still chains, but late and weak: mashing', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const t0 = w.time;
   const ev = run(w, 0.6, (i) => ({ pressed: i === 0 || i === 5 ? { light: true } : {} }));
   const s = swings(ev);
   eq(s.length, 2, 'two swings');
   eq(s[1].move, 'L2');
-  // The next move starts `cancel` seconds after L1's active phase: startup + active + cancel.
   const L1 = WEAPONS.whip.moves.L1;
-  near(s[1].time - s[0].time, L1.startup + L1.active + WEAPONS.whip.cancel, 0.03, 'L2 start time');
+  near(s[1].time - s[0].time, L1.startup + L1.active + WEAPONS.whip.cancel + TUNING.flow.wait, 0.03, 'L2 start time');
+  eq(w.player.flow, 0, 'no flow');
+  near(w.player.attack ? w.player.attack.chargeMult : TUNING.flow.sloppy, TUNING.flow.sloppy, 1e-9, 'weak');
   ok(s[0].time >= t0);
 });
 
@@ -81,11 +83,29 @@ test('an enemy in front inside reach takes the light damage', () => {
   ok(ev.some((x) => x.type === 'hit' && x.enemyId === e.id), 'hit event');
 });
 
-test('an enemy behind her, outside the arc, is not hit', () => {
+test('one press as the blow lands is clean: the next move comes sooner, and each one in a row hits harder', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' }), L1 = WEAPONS.whip.moves.L1;
+  const at = Math.ceil((L1.startup + 0.02) * 60);
+  const ev = run(w, 0.5, (i) => ({ pressed: i === 0 || i === at ? { light: true } : {} })), s = swings(ev);
+  ok(s[1].time - s[0].time < L1.startup + L1.active + WEAPONS.whip.cancel, 'sooner');
+  eq(w.player.flow, 1); near(w.player.attack.chargeMult, 1 + TUNING.flow.damage, 1e-9, 'harder');
+  ok(ev.some((e) => e.type === 'flow' && e.clean), 'the event');
+  // A second press for the same blow undoes it.
+  const w2 = createWorld({ seed: 1, scenario: 'empty' });
+  run(w2, 0.35, (i) => ({ pressed: i === 0 || i === at || i === at + 3 ? { light: true } : {} }));
+  eq(w2.player.flow, 0, 'twice is mashing');
+});
+
+test('she turns to an enemy behind her when nobody is in front, and to the one the stick points at', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w, { pos: v(0, 0, 3) });
   run(w, 0.4, { pressed: { light: true } });
-  eq(e.hp, 100);
+  ok(e.hp < 100, 'hit behind her');
+  const w2 = createWorld({ seed: 1, scenario: 'empty' });
+  foe(w2, { pos: v(0, 0, -1.5) });
+  const side = foe(w2, { pos: v(4, 0, 0) });
+  run(w2, 0.1, (i) => ({ move: { x: 1, y: 0 }, pressed: { light: i === 0 } }));
+  eq(w2.player.attack.target, side.id, 'the one the stick points at, though another is nearer');
 });
 
 test('an enemy beyond reach is not hit', () => {
@@ -120,7 +140,7 @@ test('a lunge covers its distance toward the target', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   foe(w, { pos: v(0, 0, -4) });
   run(w, 0.2, { pressed: { light: true } });
-  near(w.player.pos.z, -0.4, 0.02, 'L1 lunges 0.4 m');
+  near(w.player.pos.z, -0.4 * TUNING.aim.lunge, 0.02, 'L1 lunges');
 });
 
 test('a move turns her to face the locked enemy', () => {

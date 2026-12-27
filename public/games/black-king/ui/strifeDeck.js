@@ -1,9 +1,13 @@
-// strifeDeck.js: her strife deck on the HUD, bottom left. Seven strife cards in an overlapping row, the held one raised and
-// bright, the others a little dimmed. Keys 1-7 on the cards, the weapon's name above, and the fraymotif stripe on a card
-// the running fraymotif has finished. Reads the world, never changes it.
+// strifeDeck.js: her strife portfolio on the HUD, bottom left. The same frame and cards as the deck window (deckFolio.js),
+// scaled to the HUD's size. The held weapon is raised and lit, the others dimmed; keys 1-7 on the cards and chips; above
+// the frame, the weapon's name, its shots left (bow, RPG) and the five flow pips. Reads the world, never changes it.
+import * as RANGED from '../data/ranged.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
-import { WEAPON_NAMES, DECK_CAPTION } from './deckData.js';
-import { cardNode, el } from './strifeCard.js';
+import { WEAPON_NAMES } from './deckData.js';
+import { createFolio } from './deckFolio.js';
+import { el } from './strifeCard.js';
+
+export const FLOW_MAX = 5;
 
 // Writes a value only when it differs from the last one written to that slot.
 function put(cache, key, node, fn, value) {
@@ -12,44 +16,105 @@ function put(cache, key, node, fn, value) {
   fn(node, value);
 }
 
-// parent: the HUD's bottom-left box. Returns { update(heldWeapon, doneIds, dt), dispose() }.
+// The portfolio's scale for a HUD this wide: 0.42 at 680 px, 0.62 at 1500 px, kept between 0.34 and 0.7.
+export function deckScale(width) {
+  const s = 0.42 + ((width || 680) - 680) * (0.2 / 820);
+  return Math.round(Math.min(0.7, Math.max(0.34, s)) * 1000) / 1000;
+}
+
+// The shots text for a weapon: { text: '9 / 12', empty } when it has ammo and the player has a count, else null.
+// maxTable is data/ranged.js AMMO (it may be missing: then no weapon shows shots).
+export function ammoView(player, weapon, maxTable = RANGED.AMMO) {
+  const max = maxTable && maxTable[weapon];
+  const ammo = player && player.ammo;
+  if (max == null || !ammo || ammo[weapon] == null) return null;
+  const left = Math.max(0, Math.floor(ammo[weapon]));
+  return { text: `${left} / ${max}`, empty: left === 0 };
+}
+
+// The lit flow pips: player.flow, 0 to FLOW_MAX (missing = 0).
+export function flowCount(player) {
+  return Math.max(0, Math.min(FLOW_MAX, Math.floor((player && player.flow) || 0)));
+}
+
+// Which cards are marked: the held weapon, and the weapons the running fraymotif has finished (doneIds).
+export function cardStates(heldWeapon, doneIds = []) {
+  const states = {};
+  for (const w of WEAPON_ORDER) states[w] = { held: w === heldWeapon, done: doneIds.includes(w) };
+  return states;
+}
+
+// parent: the HUD's bottom-left box. Returns { update(heldWeapon, doneIds, player), dispose() }.
 export function createStrifeDeck(parent) {
   const root = el('div', 'bk-deck');
+  const head = el('div', 'bk-deck-head');
   const name = el('div', 'bk-deck-name', '');
-  const row = el('div', 'bk-deck-row');
-  const cards = WEAPON_ORDER.map((w, i) => {
-    const node = cardNode(w);
-    node.classList.add('bk-hud-card');
-    node.style.setProperty('--i', String(i));
-    node.append(el('span', 'bk-card-key', String(i + 1)));
-    node.append(el('span', 'bk-card-cap', DECK_CAPTION[w]));
-    row.append(node);
-    return node;
-  });
-  root.append(name, row);
+  const ammo = el('div', 'bk-deck-ammo', '');   // empty text hides it (CSS :empty)
+  const pips = el('div', 'bk-flow');
+  const pipNodes = [];
+  for (let i = 0; i < FLOW_MAX; i++) {
+    const pip = el('span', 'bk-pip');
+    pips.append(pip);
+    pipNodes.push(pip);
+  }
+  head.append(name, ammo, pips);
+
+  const frame = el('div', 'bk-deck-frame');
+  const folio = createFolio(() => {}, { keys: true });   // no picking here: the HUD does not take the mouse
+  frame.append(folio.node);
+  root.append(head, frame);
   parent.append(root);
+
+  // The cards and chips by weapon, for the held and done marks.
+  const marked = {};
+  folio.node.querySelectorAll('[data-weapon]').forEach((node) => {
+    const w = node.dataset.weapon;
+    (marked[w] = marked[w] || []).push(node);
+  });
+
+  // The scale is set from the HUD's width: on the first update (the box is attached by then) and on resize.
+  const scaleToHud = () => {
+    const host = parent.parentElement;
+    root.style.setProperty('--folio-scale', String(deckScale((host && host.clientWidth) || window.innerWidth)));
+  };
+  let scaled = false;
+  window.addEventListener('resize', scaleToHud);
 
   const cache = {};
   let held = null;
   return {
-    update(heldWeapon, doneIds = []) {
+    update(heldWeapon, doneIds = [], player = null) {
+      if (!scaled) { scaled = true; scaleToHud(); }
       put(cache, 'name', name, (n, t) => { n.textContent = t; }, WEAPON_NAMES[heldWeapon] || heldWeapon || '');
-      WEAPON_ORDER.forEach((w, i) => {
-        put(cache, `on${i}`, cards[i], (n, on) => { n.classList.toggle('bk-on', on); }, w === heldWeapon);
-        put(cache, `done${i}`, cards[i], (n, on) => { n.classList.toggle('bk-done', on); }, doneIds.includes(w));
-      });
+
+      const shots = ammoView(player, heldWeapon);
+      put(cache, 'ammo', ammo, (n, t) => { n.textContent = t; }, shots ? shots.text : '');
+      put(cache, 'ammoEmpty', ammo, (n, on) => { n.classList.toggle('is-empty', on); }, !!(shots && shots.empty));
+
+      const lit = flowCount(player);
+      put(cache, 'flowZero', pips, (n, on) => { n.classList.toggle('is-zero', on); }, lit === 0);
+      pipNodes.forEach((pip, i) => put(cache, `pip${i}`, pip, (n, on) => { n.classList.toggle('is-on', on); }, i < lit));
+
+      const states = cardStates(heldWeapon, doneIds);
+      for (const w of WEAPON_ORDER) {
+        for (const node of marked[w] || []) {
+          put(cache, `held-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('is-held', on); }, states[w].held);
+          put(cache, `done-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('bk-done', on); }, states[w].done);
+        }
+      }
       // A swap: the card that came up slides in from the left for a moment.
       if (heldWeapon !== held) {
         held = heldWeapon;
-        const i = WEAPON_ORDER.indexOf(heldWeapon);
-        if (i >= 0) {
-          const card = cards[i];
-          card.classList.remove('bk-enter');
-          void card.offsetWidth;
-          card.classList.add('bk-enter');
+        for (const node of marked[heldWeapon] || []) {
+          node.classList.remove('bk-enter');
+          void node.offsetWidth;
+          node.classList.add('bk-enter');
         }
       }
     },
-    dispose() { root.remove(); }
+    dispose() {
+      window.removeEventListener('resize', scaleToHud);
+      root.remove();
+    }
   };
 }

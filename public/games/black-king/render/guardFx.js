@@ -277,6 +277,17 @@ export function createGuardFx(scene, shared) {
           shieldAt(at, from, PALE, 0.7);
           break;
         }
+        case 'guardBreak': {   // the shield bursts, and the pieces fly
+          const at = chestOf(p.pos, p.up);
+          shield.spawn(at, INK, 1.5, 0.3, 0.9); shield.spawn(at, RED, 1.35, 0.28, 0.9);
+          shared.star(at, WHITE, 1.2, { time: 0.16 });
+          for (let i = 0; i < 12; i++) { const d = randomSide(dirTmp), v = 4 + Math.random() * 4; shared.spark(at.x, at.y, at.z, d.x * v, 2 + Math.random() * 3, d.z * v, 0.5, i % 3 ? RED : WHITE); }
+          break;
+        }
+        case 'tooEarly': shield.spawn(handArea(world), 0x8a8496, 0.5, 0.16, 0.1); break;
+        case 'flow': if (e.clean) glint.spawn(tipOf(world, p.weapon), GOLD, 0.34 + 0.05 * Math.min(6, e.n), 0.16, 0.5); break;
+        case 'dry': { const at = handArea(world); for (let i = 0; i < 4; i++) shared.dust(at.x, at.y, at.z, (Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2, 0.4, 0xa9a4b4); break; }
+        case 'arrowPickup': glint.spawn({ x: e.pos.x, y: e.pos.y + 0.3, z: e.pos.z }, GOLD, 0.4, 0.2, 0.5); break;
         case 'parry': {
           const at = chestOf(p.pos, p.up);
           shieldAt(at, e.pos || at, GOLD, 0.9);
@@ -372,18 +383,21 @@ export function createGuardFx(scene, shared) {
       let k = 0;
       if (q) {
         for (const en of world.enemies) {
-          if (en.state !== 'dazed' || !(en.hp > 0)) continue;
+          if ((en.state !== 'dazed' && en.state !== 'confused') || !(en.hp > 0)) continue;
           const h = ((ENEMIES[en.type] && ENEMIES[en.type].height) || 1.8);
           for (let i = 0; i < 3 && k < 12; i++, k++) {
-            const a = clock * 5 + (i * Math.PI * 2) / 3;
-            tmpP.set(en.pos.x + en.up.x * h + Math.cos(a) * 0.35, en.pos.y + en.up.y * h + 0.08 * Math.sin(a * 2), en.pos.z + en.up.z * h + Math.sin(a) * 0.35);
-            tmpS.set(0.14, 0.14, 0.14);
+            // Confused: the other way round, wobbling, and blue.
+            const lost = en.state === 'confused', big = h / 1.7, a = clock * (lost ? -3.4 : 5) + (i * Math.PI * 2) / 3, r = 0.35 * big;
+            tmpP.set(en.pos.x + en.up.x * h + Math.cos(a) * r, en.pos.y + en.up.y * h + (lost ? 0.16 : 0.08) * Math.sin(a * 2 + i), en.pos.z + en.up.z * h + Math.sin(a) * r);
+            tmpS.setScalar(0.14 * big);
+            orbitMesh.setColorAt(k, orbitColor.setHex(lost ? 0x8fe3ff : GOLD));
             orbitMesh.setMatrixAt(k, tmpM.compose(tmpP, tmpQ.copy(q), tmpS));
           }
         }
       }
       for (let i = k; i < 12; i++) orbitMesh.setMatrixAt(i, hidden);
       orbitMesh.instanceMatrix.needsUpdate = true;
+      orbitMesh.instanceColor.needsUpdate = true;
       if (q) {
         for (const pl of pools) pl.update(dt, q);
         streaks.update(dt, cam || tmpP);

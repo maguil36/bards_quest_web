@@ -27,7 +27,16 @@ const SYNTH = {
   link: [[660, 660, 0.14, 'sine', 0.16], [990, 990, 0.24, 'sine', 0.16, 0.08]],
   anger: [[200, 110, 0.3, 'sawtooth', 0.09]],
   ninja: [[420, 900, 0.16, 'sine', 0.08]],
-  soft: [[520, 300, 0.22, 'sine', 0.1]]
+  soft: [[520, 300, 0.22, 'sine', 0.1]],
+  guardBreak: [[900, 120, 0.3, 'square', 0.1], [320, 70, 0.4, 'sawtooth', 0.12, 0.04]],
+  tooEarly: [[240, 190, 0.1, 'square', 0.06]],
+  flow: [[1040, 1040, 0.05, 'triangle', 0.07], [1560, 1560, 0.08, 'triangle', 0.06, 0.04]],
+  dry: [[1400, 900, 0.03, 'square', 0.08], [700, 500, 0.04, 'square', 0.06, 0.05]],
+  pickup: [[880, 1320, 0.09, 'triangle', 0.1]],
+  confused: [[620, 380, 0.16, 'sine', 0.12], [380, 660, 0.16, 'sine', 0.12, 0.16], [660, 330, 0.24, 'sine', 0.12, 0.32]],
+  notch: [[210, 90, 0.12, 'square', 0.12], [1700, 700, 0.05, 'triangle', 0.08]],
+  felled: [[160, 38, 0.6, 'sawtooth', 0.16], [520, 90, 0.22, 'square', 0.08]],
+  order: [[1175, 1175, 0.08, 'square', 0.05], [1568, 1568, 0.2, 'square', 0.05, 0.1]]
 };
 
 // Event type -> sound name (or a function of the event). The one place sounds are chosen.
@@ -61,7 +70,16 @@ export const EVENT_SFX = {
   antagonized: () => 'anger',
   ninja: (e) => (e.on ? 'ninja' : null),
   rise: () => 'jump',
-  fallCancel: () => 'soft'
+  fallCancel: () => 'soft',
+  guardBreak: () => 'guardBreak',
+  tooEarly: () => 'tooEarly',
+  flow: (e) => (e.clean ? 'flow' : null),
+  dry: () => 'dry',
+  arrowPickup: () => 'pickup',
+  confused: () => 'confused',
+  notch: () => 'notch',
+  felled: () => 'felled',
+  order: () => 'order'
 };
 
 // One synthesized cue: short oscillator notes with a quick attack and an exponential tail.

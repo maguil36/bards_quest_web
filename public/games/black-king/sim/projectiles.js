@@ -3,8 +3,9 @@
 import { TUNING } from '../data/tuning.js';
 import { PROJECTILE } from '../data/enemyAI.js';
 import { ENEMIES } from '../data/enemies.js';
-import { AIM, MOVES } from '../data/ranged.js';
+import { AIM, BLAST } from '../data/ranged.js';
 import * as combat from './combat.js';
+import { stickArrow, updateArrows } from './arrows.js';
 import { v, copy, cross, norm, len, sub, scale } from './vec.js';
 
 // Head band: the top 22% of an enemy's height. The head is a sphere centred at 89% of the height.
@@ -69,6 +70,7 @@ export function updateProjectiles(world, dt) {
   for (const pr of world.projectiles) if (!pr.dead) stepProjectile(world, pr, dt);
   const list = world.projectiles;
   for (let i = list.length - 1; i >= 0; i--) if (list[i].dead) list.splice(i, 1);
+  updateArrows(world, dt);   // stuck arrows move with their enemies and can be taken back
 }
 
 function stepProjectile(world, pr, dt) {
@@ -83,7 +85,7 @@ function stepProjectile(world, pr, dt) {
   if (pr.owner === 'player') hitEnemies(world, pr);
   else hitPlayer(world, pr);
   if (!pr.dead) checkSurfaces(world, pr);
-  if (!pr.dead && pr.age >= pr.life) kill(world, pr, pr.pos);
+  if (!pr.dead && pr.age >= pr.life) kill(world, pr, pr.pos, 'life');
 }
 
 // Closest approach of segment a-b to point c. Returns { t, point } when within r, else null.
@@ -172,15 +174,27 @@ function playerBlast(world, pr, at, b) {
     // Large enemies take more of a blast (data/enemies.js: large).
     const large = ENEMIES[e.type] && ENEMIES[e.type].large ? AIM.largeBlast : 1;
     const amount = e === target ? falloff(b, d) * large : 0;
-    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: 8, lift: MOVES.knockLift, from: pr.held && e === direct ? null : copy(v(), at), hitstop: 0.06, canKill: true });
+    // The one that takes the damage is thrown harder than the ones only knocked.
+    const hard = e === target;
+    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: hard ? BLAST.knock : BLAST.nearKnock, lift: hard ? BLAST.lift : BLAST.nearLift, from: pr.held && e === direct ? null : copy(v(), at), hitstop: 0.06, canKill: true });
+    if (e.state !== 'dead' && e.hp > 0 && !e.broken) confuse(world, e);
   }
 }
 
-// Ends a shot at point `at`. A shot with a blast explodes there.
-function kill(world, pr, at) {
+// A blast leaves the enemy staggering about for a while (sim/enemies/confused.js runs it).
+function confuse(world, e) {
+  const big = e.type === 'rook' || e.type === 'bishop';
+  e.confusedUntil = world.time + (big ? BLAST.confuseBig : BLAST.confuse);
+  world.events.push({ type: 'confused', time: world.time, enemyId: e.id });
+}
+
+// Ends a shot at point `at`. A shot with a blast explodes there. A player arrow with no blast stays where it ended
+// (arrows.js). why: 'hit' or 'life' (its life ran out in the air).
+function kill(world, pr, at, why = 'hit') {
   pr.dead = true;
   copy(pr.pos, at);
   if (pr.blast) explode(world, pr, at);
+  else if (pr.type === 'arrow' && pr.owner === 'player') stickArrow(world, pr, at, why, pr.direct);
 }
 
 function falloff(blast, d) {

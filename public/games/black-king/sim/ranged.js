@@ -7,6 +7,7 @@ import { AIM, AIM_CAM } from '../data/ranged.js';
 import { CAMERA } from '../data/visuals.js';
 import { moveBasis } from './player.js';
 import { spawnProjectile } from './projectiles.js';
+import { spendAmmo } from './ammo.js';
 import { findEnemy, playerDamageFactor } from './combat.js';
 
 const Y = v(0, 1, 0);
@@ -160,6 +161,7 @@ function fireShots(world, a, aim) {
       life: s.life, type: s.type, gravity: s.gravity || 0,
       headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock, lift: s.lift
     });
+    spendAmmo(world, a.weapon, 1);   // one shot of ammo per shot spawned
   }
   if (s.recoil && first) {
     p.vel = add(p.vel, scale(first, -s.recoil));

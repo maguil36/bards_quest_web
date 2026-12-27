@@ -1,9 +1,12 @@
 // Whip: control of ONE enemy: pull it, take its weapon, drag it about, and in zero gravity use it to throw herself around.
+// It finishes nobody: it stops at the point where they are broken, and her Abuse reaches further with it (`tames`).
 // A rhythm weapon too: lashes pressed late, on the beat, hit harder and harder. Fields: build.js.
 import { makeMoves } from './build.js';
 export const whip = {
   id: 'whip', name: 'Whip', cancel: 0.05, beat: 0.16,
-  start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', driftHeavy: 'Z1', tow: 'G2', driftTow: 'Z2' },
+  // tames: share of health at which a small or a big enemy is broken by it, and below which it never goes. abuseRange: m.
+  tames: { small: 0.45, big: 0.3, floor: 0.08 }, abuseRange: 7,
+  start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', driftHeavy: 'Z1', tow: 'G2', driftTow: 'Z2', sprint: 'FL', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('whip', {
     L1: [0.16, 0.1, 0.38, 8, 5, 70, 1, 0, 0.4, 0.03, { next: { light: 'L2', heavy: 'P1', lightLate: 'B1' } }],
     L2: [0.14, 0.1, 0.36, 8, 5, 70, 1, 0, 0.4, 0.03, { next: { light: 'L3', heavy: 'T1' } }],
@@ -25,7 +28,11 @@ export const whip = {
     CO: [0.1, 0.1, 0.4, 24, 4.4, 360, 3, 0, 0.3, 0.16, { opens: 'dazed', daze: 1.6, combo: 'whip-counter', next: { light: 'L2', heavy: 'P1' } }],
     LA: [0.22, 0.1, 0.38, 10, 5, 50, 0, 10, 0, 0.06, { opens: 'launched', next: { light: 'A1' } }],
     A1: [0.12, 0.1, 0.28, 8, 5, 90, 0, 3, 0.4, 0.04, { next: { light: 'A2', heavy: 'AS', heavyDrift: 'D2' } }],
-    A2: [0.12, 0.12, 0.3, 10, 5, 90, 0, 3, 0.4, 0.04, { next: { light: 'A1', heavy: 'AS' } }],
+    A2: [0.12, 0.12, 0.3, 10, 5, 90, 0, 3, 0.4, 0.04, { next: { light: 'A3', heavy: 'AS' } }],
+    A3: [0.16, 0.12, 0.34, 14, 5, 90, 0, 7, 0.4, 0.07, { opens: 'launched', combo: 'whip-skip-rope', next: { light: 'A1', heavy: 'AS' } }],
+    RS: [0.07, 0.14, 0.24, 8, 4, 360, 0, 10, 0.3, 0.05, { rise: true, hop: [0, 10], next: { light: 'A1', heavy: 'AS' } }],
+    AD: [0.24, 0.1, 0.3, 16, 2.6, 140, 1, 3, 6, 0.08, { fly: true, combo: 'whip-zip-line', next: { light: 'A2', heavy: 'AS' } }],
+    FL: [0.24, 0.12, 0.36, 18, 2.8, 120, 6, 3, 5, 0.09, { combo: 'whip-running-late', next: { light: 'L2', heavy: 'P1' } }],
     AS: [0.2, 0.16, 0.42, 20, 6, 90, 0, -20, 0, 0.1, { opens: 'dazed', daze: 1 }],
     D2: [0.2, 0.1, 0.4, 10, 6, 90, 0, 0, 0, 0.08, { disarm: true, breaksBlock: true, hop: [8, 0], combo: 'whip-pickpocket' }],
     Z1: [0.14, 0.1, 0.28, 6, 0, 360, 0, 0, 0, 0.05, { hook: true, tow: 2.4, combo: 'whip-grapple', next: { light: 'Z2', heavy: 'Z2' } }],

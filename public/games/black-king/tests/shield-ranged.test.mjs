@@ -193,14 +193,14 @@ test('an enraged shield pawn ends its charge with a bash', () => {
 
 // ---------- ranged pawn ----------
 
-test('a ranged pawn keeps 10 to 16 m away from her', () => {
+test('a ranged pawn keeps 9 to 18 m away from her (cover spots)', () => {
   const w = fresh(true);
   const e = spawnEnemy(w, 'rangedPawn', v(0, 0, -13));
   const d = [];
   run(w, 10, () => { d.push(dxz(e, w.player)); return {}; });
   const late = d.slice(180);
   const lo = Math.min(...late), hi = Math.max(...late);
-  ok(lo >= 9.5 && hi <= 16.5, `distance range ${lo.toFixed(1)} to ${hi.toFixed(1)}`);
+  ok(lo >= 8.5 && hi <= 18.5, `distance range ${lo.toFixed(1)} to ${hi.toFixed(1)}`);
 });
 
 test('a close ranged pawn backs off', () => {
@@ -214,7 +214,7 @@ test('a far ranged pawn moves in to its range', () => {
   const w = fresh(true);
   const e = spawnEnemy(w, 'rangedPawn', v(0, 0, -30));
   run(w, 10);
-  ok(dxz(e, w.player) <= 16.5, `distance ${dxz(e, w.player).toFixed(1)}`);
+  ok(dxz(e, w.player) <= 18.5, `distance ${dxz(e, w.player).toFixed(1)}`);
 });
 
 test('a burst is a 0.6 s windup, then three shots 0.25 s apart at 18 m/s, 8 damage each', () => {
@@ -341,13 +341,13 @@ test('an enraged ranged pawn fires its burst twice as fast', () => {
     const e = spawnEnemy(w, 'rangedPawn', v(0, 0, -13));
     e.antagonized = enraged;
     e.cooldown = 0;
-    const events = run(w, 6);
+    const events = run(w, 9);   // a calm shooter walks to its cover first
     const times = events.filter((x) => x.type === 'shot').map((x) => x.time);
     let best = Infinity;
     for (let i = 1; i < times.length; i++) if (times[i] - times[i - 1] > 0.01) best = Math.min(best, times[i] - times[i - 1]);
     return best;
   };
-  const normal = gap(false), fast = gap(true);
+  const normal = gap(false), fast = gap(true);   // the cover walk comes first; the shots follow
   near(normal, 0.25, 0.03, 'normal gap');
   near(fast, 0.125, 0.03, 'enraged gap');
 });
