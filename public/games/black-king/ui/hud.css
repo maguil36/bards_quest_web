@@ -107,6 +107,7 @@
 }
 .bk-abuse { background: var(--rage-hi); color: var(--ink); }
 .bk-heal { bottom: 30%; background: var(--gold); }
+.bk-counter { bottom: 30%; background: var(--ink); color: var(--gold); }
 
 /* Lock-on marker: a diamond with ink edges, purple when the target is broken */
 .bk-lock {

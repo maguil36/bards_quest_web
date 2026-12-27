@@ -81,8 +81,20 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
     actions.setHeld('ninja', 'keys', ninjaOn);
   };
 
+  // The guard follows the Shift key itself, not only its key-down: if focus was away while Shift went down (or was held),
+  // the next key or mouse event over the game still says that it is down. A Mac sends no repeats for Shift.
+  let shiftSeen = false;
+  const shiftKeyDown = () => heldKeys.has('ShiftLeft') || heldKeys.has('ShiftRight');
+  const syncShift = (e) => {
+    const down = !!e.shiftKey && !shiftKeyDown();
+    if (down === shiftSeen) return;
+    shiftSeen = down;
+    actions.setHeld('avenge', 'shift', down);
+  };
+
   const onKeyDown = (e) => {
     if (!isBindable(e)) return;
+    if (e.code !== 'ShiftLeft' && e.code !== 'ShiftRight') syncShift(e);
     if (PAGE_KEYS.has(e.code)) e.preventDefault();
     if (MOVE_KEYS[e.code]) {
       if (!e.repeat) {
@@ -102,19 +114,23 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
     if (heldKeys.has(e.code)) return;
     heldKeys.set(e.code, buttons);
     for (const b of buttons) { actions.press(b); actions.setHeld(b, `key:${e.code}`, true); }
+    syncShift(e);
   };
 
   const onKeyUp = (e) => {
     if (MOVE_KEYS[e.code]) { moveCodes.delete(e.code); syncMove(); syncNinja(); }
     if (e.code === 'KeyR') anthemHeld = false;
     const buttons = heldKeys.get(e.code);
-    if (!buttons) return;
-    heldKeys.delete(e.code);
-    for (const b of buttons) actions.setHeld(b, `key:${e.code}`, false);
+    if (buttons) {
+      heldKeys.delete(e.code);
+      for (const b of buttons) actions.setHeld(b, `key:${e.code}`, false);
+    }
+    if (shiftSeen) syncShift(e);
   };
 
   const onMouseDown = (e) => {
     onDevice('keyboard');
+    syncShift(e);
     if (e.button === 1) e.preventDefault();
     const buttons = mouseButtons(e.button);
     for (const b of buttons) { actions.press(b); actions.setHeld(b, `mouse:${e.button}`, true); }
@@ -130,6 +146,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
     for (let i = 0; i < Math.abs(r.steps); i++) actions.press(r.steps > 0 ? 'weaponNext' : 'weaponPrev');
   };
   const onMouseMove = (e) => {
+    syncShift(e);
     if (doc.pointerLockElement !== canvas) return;
     lookX += e.movementX || 0;
     lookY += e.movementY || 0;
@@ -141,6 +158,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
     moveCodes.clear(); syncMove(); ninjaOn = false; syncNinja();
     for (const [code, buttons] of heldKeys) for (const b of buttons) actions.setHeld(b, `key:${code}`, false);
     heldKeys.clear();
+    shiftSeen = false;
     anthemHeld = false;
     actions.clearHeld();
   };

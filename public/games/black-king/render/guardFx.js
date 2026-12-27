@@ -214,6 +214,13 @@ export function createGuardFx(scene, shared) {
     handle(e, world) {
       const p = world.player;
       switch (e.type) {
+        case 'tell': {   // tap the guard now
+          const en = enemyOf(e.enemyId, world);
+          if (!en) break;
+          const g = chestOf(en.pos, en.up, (en.height || 1.6) * 1.2);
+          glint.spawn(g, RED, 1.5, 0.34, 0.2); glint.spawn(g, WHITE, 0.7, 0.34, 0.2);
+          break;
+        }
         case 'counter': shield.reset(); break;   // the shield makes way for the blow
         case 'beat': {
           // Now is the moment to go on with a pause combo: a twinkle on the end of her weapon.

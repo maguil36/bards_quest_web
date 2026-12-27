@@ -69,6 +69,7 @@ export function beginWindup(world, e, set) {
   ai.move = pickMove(world, e, set);
   ai.step = 0;
   ai.hitDone = false;
+  ai.told = ai.booked = false;
   return PAWN_MOVES[ai.move];
 }
 
@@ -112,10 +113,22 @@ export function moveWindup(world, e, dt) {
   chase(e, p, m, dt);
   const stop = m.feintAt ?? (len - PAWN_AI.trackStop);
   if (e.stateTime < stop) turnToward(e, p.x - e.pos.x, p.z - e.pos.z, m.track ?? PAWN_AI.track, dt);
-  if (e.stateTime < len) return;
-  // The first strike of a use waits for the squad's strike gap. A combo's second cut does not.
-  if (ai.step === 0 && !takeStrikeSlot(world)) return;   // another pawn struck a moment ago: wait, still telegraphing
-  beginStrike(world, e, m);
+  // The first strike of a use waits for the squad's strike gap, still telegraphing. A combo's second cut does not.
+  // The wait comes before the glint: once it has glinted, the blow lands on time.
+  const book = Math.max(0, len - TUNING.avenge.tell);
+  if (ai.step === 0 && !ai.booked && e.stateTime >= book) {
+    if (!takeStrikeSlot(world)) { e.stateTime = book; return; }
+    ai.booked = true;
+  }
+  tellWhenDue(world, e, len + (m.hitFrom ?? 0) - e.stateTime);
+  if (e.stateTime >= len) beginStrike(world, e, m);
+}
+
+// The red glint, once per blow, a fixed time before it lands: the moment to tap the guard for a parry.
+export function tellWhenDue(world, e, timeLeft) {
+  if (e.ai.told || timeLeft > TUNING.avenge.tell) return;
+  e.ai.told = true;
+  emit(world, 'tell', { enemyId: e.id });
 }
 
 // Keeps pace with her at chase speed, holding a little inside the move's reach, so she cannot simply walk out of it
@@ -150,11 +163,12 @@ export function moveStrike(world, e, dt) {
     e.vel.z = e.facing.z * (m.lunge / m.strike);
   }
   const hitFrom = m.hitFrom ?? 0;
+  if (!ai.hitDone) tellWhenDue(world, e, hitFrom - e.stateTime);   // a leap glints in the air
   if (!ai.hitDone && e.stateTime >= hitFrom) strikeCheck(world, e, m);
   if (e.stateTime < m.strike) return;
   if (ai.step + 1 < m.hits) {
     ai.step++;
-    ai.hitDone = false;
+    ai.hitDone = ai.told = false;
     e.state = 'windup';
     emit(world, 'windup', { enemyId: e.id, duration: m.gap, attack: ai.move });
     return;

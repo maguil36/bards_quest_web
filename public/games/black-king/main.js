@@ -387,6 +387,14 @@ async function boot() {
     }
     wasLocked = locked;
   });
+  // In the comic page the game is a small frame: a click beside it gives the page the keyboard, and the game gets no keys at
+  // all. Pause then, so she is not beaten up while the keys go nowhere. A click on the pause screen goes on.
+  const embedded = window.parent !== window && !params.get('scene');
+  if (embedded) window.addEventListener('blur', () => {
+    if (!paused && !deckOpen && !victoryShown && !(input && input.usingGamepad)) setPaused(true);
+  });
+  // Resuming by a click also takes the mouse back, which Esc cannot do.
+  if (hud) hud.onPauseClick(() => { setPaused(false); if (input) input.requestLock(); });
   // First gesture: preload sounds and start the battle music.
   const firstGesture = () => {
     if (audioStarted) return;
@@ -403,7 +411,7 @@ async function boot() {
   view.resize(window.innerWidth, window.innerHeight);
   if (hud) { hud.setProjector(projectPoint); hud.update(world, [], 0); }   // filled in before the first step too
   // Inside the comic page the fight waits for a click, so nothing hits her while the reader is still reading.
-  if (window.parent !== window && !params.get('scene')) {
+  if (embedded) {
     paused = true;
     if (audio && audio.setPaused) audio.setPaused(true);
     startBtn.hidden = false;

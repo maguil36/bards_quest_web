@@ -8,6 +8,7 @@ import { ACTS } from '../../data/quirks.js';
 import { TUNING } from '../../data/tuning.js';
 import { callHurt } from '../projectiles.js';
 import { statusFactor } from '../statusEffects.js';
+import { tellWhenDue } from './pawnMoves.js';
 import { startAct, endAct, updateAct, farAct } from './acts.js';
 
 const clampTo = (x, lim) => Math.max(-lim, Math.min(lim, x));
@@ -105,7 +106,7 @@ export function startRookAttack(world, e, attack, chained = false) {
   const def = ROOK_AI[attack];
   if (!def) return false;
   ai.attack = attack;
-  ai.hitDone = false;
+  ai.hitDone = ai.told = false;
   ai.landed = false;
   ai.windupLen = chained ? ROOK_AI.chainWindup : def.windup;
   if (attack === 'charge') ai.chargeCd = world.rng.range(ROOK_AI.chargeCooldown[0], ROOK_AI.chargeCooldown[1]);
@@ -118,6 +119,7 @@ function windup(world, e, dt) {
   const ai = e.ai;
   halt(world, e, dt);
   faceTarget(world, e, ROOK_AI.windupTurnRate, dt);
+  if (ai.attack !== 'charge') tellWhenDue(world, e, ai.windupLen - e.stateTime);
   if (e.stateTime < ai.windupLen) return;
   if (ai.attack === 'charge') {
     ai.chargeDir = { x: e.facing.x, y: 0, z: e.facing.z };
@@ -196,6 +198,7 @@ function charge(world, e) {
   e.vel.z = dir.z * def.speed;
   e.facing.x = dir.x; e.facing.z = dir.z; e.facing.y = 0;
   const p = world.player;
+  if (!ai.hitDone) tellWhenDue(world, e, (planar(e.pos, p.pos) - e.radius - TUNING.player.radius - def.reach) / def.speed);
   if (!ai.hitDone && planar(e.pos, p.pos) <= e.radius + TUNING.player.radius + def.reach && Math.abs(p.pos.y - e.pos.y) <= 2.5) {
     ai.hitDone = true;
     hurt(world, e, def.damage, e.pos);

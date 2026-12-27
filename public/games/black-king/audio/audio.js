@@ -19,6 +19,7 @@ const HEAVY_MOVE = /^(H|E|AS|LA)/;
 // Synthesized cues: no files. Each note is [fromHz, toHz, seconds, wave, gain, delaySeconds].
 const SYNTH = {
   beat: [[1800, 1800, 0.035, 'square', 0.12]],
+  tell: [[1500, 2200, 0.09, 'triangle', 0.13]],
   chargeStart: [[260, 520, 0.22, 'sine', 0.12]],
   chargeReady: [[880, 880, 0.12, 'triangle', 0.14]],
   chargeFull: [[880, 880, 0.1, 'triangle', 0.16], [1320, 1320, 0.2, 'triangle', 0.16, 0.09]],
@@ -50,6 +51,7 @@ export const EVENT_SFX = {
   waveStart: () => 'wave-start',
   waveClear: () => 'wave-clear',
   beat: () => 'beat',
+  tell: () => 'tell',
   chargeStart: () => 'chargeStart',
   chargeReady: () => 'chargeReady',
   chargeFull: () => 'chargeFull',

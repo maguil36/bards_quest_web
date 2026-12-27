@@ -23,7 +23,9 @@ export const TUNING = {
     parryWindow: 0.25, repressLockout: 0.15, blockPush: 3, recoil: 4,
     aimRange: 6, shotAimRange: 15, counterFactor: 2, counterTime: 1.2,
     hurtGuard: 0.1,   // s after being hurt that a held guard comes up
-    riposteTime: 0.9, riposteRange: 6   // after a block: s in which an attack is a counter, m within which its target must be
+    riposteTime: 0.9, riposteRange: 6,  // after a block: s in which an attack is a counter, m within which its target must be
+    answerRange: 6,   // m: an enemy winding up this near is a blow on its way. A click behind the guard then waits for it
+    tell: 0.4         // s before a melee blow that the enemy glints red. A tap 0.2 to 0.38 s after the glint is a parry
   },
   ninja: { speed: 1.9, accel: 1.5, turnRate: 30, arc: 240 },
   dodge: { time: 0.35, speed: 16, perfectWindow: 0.18, counterTime: 1, recover: 0.15 },

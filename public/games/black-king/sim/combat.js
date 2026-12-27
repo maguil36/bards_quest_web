@@ -764,14 +764,13 @@ function steady(world, p, hit) {
 export function hurtPlayer(world, hit) {
   const p = world.player;
   if (p.state === 'dead') return 'immune';
-  const verdict = judgeHit(world, hit);
+  const stands = steady(world, p, hit), verdict = judgeHit(world, hit, stands);
   if (verdict === 'parried' || verdict === 'dodged' || verdict === 'immune') return verdict;
   if (world.debug.god || p.invincible || p.invuln > 0 || p.state === 'abuse') return 'immune';
   const amount = Math.max(0, hit.amount || 0) * (p.motifTaken ?? 1);
   p.hp = Math.max(0, p.hp - amount);
   p.idleTime = 0;
   if (verdict === 'hit') {
-    const stands = steady(world, p, hit);
     if (!stands) {
       cancelAttack(p, world);
       p.blocking = false;

@@ -1,7 +1,10 @@
 // avenge.js: guard, counter, parry and the Tempest Tonic dodge. judgeHit decides what happens to each hit that reaches her.
-// Held: nothing gets through, from any side. An attack pressed after a block is a counter (p.riposte, combat.js).
-// Pressed just before the blow: a parry, which goes straight into an Abuse on small ones.
-// Held through an attack: the move plays to its end, but its recovery is covered (p.covered): a blow then meets the guard.
+// Held (p.guardHeld): nothing gets through, from any side, also in the middle of a swing: the swing breaks off and the blow
+// meets the guard. With no blow the swing plays to its end.
+// An attack after a block is a counter (p.riposte, combat.js). Pressed too early, while the blow is still on its way, it
+// waits behind the guard (p.answer) and becomes the counter as the blow lands.
+// Pressed just before the blow (the enemy glints red, event 'tell'): a parry, which goes straight into an Abuse on small
+// ones. A short tap is enough: the guard then stays up for the whole parry window.
 import { v, sub, add, scale, dot, len, norm, flat } from './vec.js';
 import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -114,7 +117,6 @@ function startDodge(world, p, input) {
 
 export function updateAvenge(world, input, dt) {
   const p = world.player;
-  p.covered = false;
   if (p.dodgeRecover > 0) p.dodgeRecover = Math.max(0, p.dodgeRecover - dt);
   if (p.state === 'dodge') {
     p.dodgeTime += dt;
@@ -122,31 +124,62 @@ export function updateAvenge(world, input, dt) {
     if (p.dodgeTime >= TUNING.dodge.time) { setState(p, 'free'); p.dodgeRecover = TUNING.dodge.recover; }
     return;
   }
+  // In Tempest Tonic, avenge is a dodge on press and never a guard.
+  const dodges = !!world.motif && world.motif.id === 'tempest-tonic';
   // Held avenge is the guard. It comes up out of a hurt too.
   const held = !!input.held.avenge;
-  if (p.state === 'block') {
-    // An attack from behind the guard: she is free this step and combat.js takes the press.
-    if (isAttack(p.buffer)) { releaseBlock(world, p); return; }
-    if (held) { p.blockTime += dt; aimGuard(world, p); }
-    else releaseBlock(world, p);
-    return;
-  }
-  // In Tempest Tonic, avenge is a dodge on press and never a guard.
-  if (world.motif && world.motif.id === 'tempest-tonic') {
+  p.guardHeld = held && !dodges && !p.flying;
+  if (p.state === 'block') { behindGuard(world, p, held, dt); return; }
+  p.answer = null;
+  if (dodges) {
     if (input.pressed.avenge && p.dodgeRecover <= 0 && canAct(p)) startDodge(world, p, input);
     return;
   }
   if (p.flying) return;
-  p.covered = held && p.state === 'attack' && canAct(p) && !p.attack.charging && !input.pressed.avenge;
-  if (p.covered) return;
+  if (input.pressed.avenge && canBreakOff(p)) { enterBlock(world, p); return; }
+  if (!held) return;
   const reeling = p.state === 'hurt' && p.stateTime >= TUNING.avenge.hurtGuard;   // one blow may land, not a second
-  if ((held && (reeling || (canAct(p) && !isAttack(p.buffer)))) || (input.pressed.avenge && canBreakOff(p))) enterBlock(world, p);
+  const idle = p.state === 'free' || (p.state === 'attack' && !!p.attack && p.attack.charging);
+  if (reeling || (idle && (!isAttack(p.buffer) || blowComing(world, p)))) enterBlock(world, p);
+}
+
+// Is a blow on its way? Someone near her with a melee attack is winding up or striking.
+function blowComing(world, p) {
+  return world.enemies.some((e) => (e.state === 'windup' || e.state === 'strike') && (ENEMIES[e.type] || {}).parry !== 'reflect'
+    && len(sub(e.pos, p.pos)) <= TUNING.avenge.answerRange);
+}
+const riposteOpen = (world, p) => !!p.riposte && world.time <= p.riposte.until && (findEnemy(world, p.riposte.id) || { state: 'dead' }).state !== 'dead';
+
+// In the guard. A click goes out at once as a counter, or as a plain attack when nothing is coming; else it waits for the blow.
+function behindGuard(world, p, held, dt) {
+  const up = held || p.blockTime < TUNING.avenge.parryWindow;
+  if (isAttack(p.buffer)) { p.answer = { button: p.buffer.button, back: !!p.buffer.back }; p.buffer = null; }
+  if (p.answer && (!up || riposteOpen(world, p) || !blowComing(world, p))) {
+    p.buffer = { ...p.answer, age: 0 };
+    p.answer = null;
+    releaseBlock(world, p);   // she is free this step and combat.js takes the press
+  } else if (up) { p.blockTime += dt; aimGuard(world, p); } else releaseBlock(world, p);
+}
+
+// A blow that finds her in mid-swing with the guard held. A long finisher takes it in its stride from a small enemy
+// ('stands'); any other swing gives way to the guard, and a click that was waiting for the next swing becomes the answer.
+function guardSwing(world, p, stands) {
+  if (stands) return;
+  const q = p.attack.queued || (isAttack(p.buffer) ? p.buffer : null);
+  enterBlock(world, p);
+  p.blockTime = TUNING.avenge.parryWindow;   // no parry: that takes a press
+  if (q) { p.answer = { button: q.button, back: !!q.back }; p.buffer = null; }
 }
 
 // Decides a hit on her. Mutates hit.amount when blocked. Returns 'hit' | 'blocked' | 'parried' | 'dodged' | 'immune'.
-export function judgeHit(world, hit) {
+// stands: she is in a move that this blow cannot stop (combat.js).
+export function judgeHit(world, hit, stands = false) {
   const p = world.player;
   const pos = copyV(hit.from || p.pos);
+  const swinging = p.state === 'attack' && !!p.attack && !!p.guardHeld;
+  if (swinging) guardSwing(world, p, stands);
+  // The step in which a move ended: she is free, and the guard would only come up in the next one.
+  else if (p.guardHeld && p.state === 'free') { enterBlock(world, p); p.blockTime = TUNING.avenge.parryWindow; }
   // A fraymotif may decide the hit itself by answering with a verdict.
   const verdict = motifHook(world, 'judge', { hit, front: true });
   if (verdict) return verdict;
@@ -165,7 +198,11 @@ export function judgeHit(world, hit) {
     emit(world, 'deflect', { mode: 'run', weapon: p.weapon, pos });
     return 'immune';
   }
-  if (p.covered && p.state === 'attack' && p.attack.phase === 'recovery') { enterBlock(world, p); p.blockTime = TUNING.avenge.parryWindow; }   // no parry: that takes a press
+  if (swinging && stands) {
+    hit.amount = 0;
+    emit(world, hit.projectile ? 'deflect' : 'blocked', { mode: 'guard', weapon: p.weapon, pos, enemyId: hit.sourceId ?? null });
+    return 'blocked';
+  }
   if (p.state !== 'block') return 'hit';
   if (hit.projectile) return guardShot(world, p, hit, pos);
   return guardMelee(world, p, hit, pos);

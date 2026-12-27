@@ -323,3 +323,34 @@ function bindKeysClock(clock) {
   attachKeyboard(win, doc, canvas, actions, () => {}, clock);
   return { win, actions, key: (code) => win.fire('keydown', { code }), keyUp: (code) => win.fire('keyup', { code }) };
 }
+
+// The game sits in a small frame in the comic page, so it can lose the keyboard while Shift is down.
+const heldNow = (a) => !!a.sample({ x: 0, y: 0, z: -1 }).held.avenge;
+test('Shift still down when the keyboard comes back: the next mouse move brings the guard back, letting go drops it', () => {
+  const { win, canvas, actions, key, keyUp } = bindKeys();
+  key('ShiftLeft', { shiftKey: true });
+  ok(heldNow(actions), 'held');
+  win.fire('blur');
+  ok(!heldNow(actions), 'dropped with the focus');
+  win.fire('mousemove', { shiftKey: true });
+  ok(heldNow(actions), 'back with the mouse move');
+  canvas.fire('mousedown', { button: 0, shiftKey: true });
+  ok(heldNow(actions), 'and through a click');
+  keyUp('ShiftLeft');
+  ok(!heldNow(actions), 'let go');
+});
+test('Shift let go while the keyboard was away does not leave the guard stuck', () => {
+  const { win, actions } = bindKeys();
+  win.fire('mousemove', { shiftKey: true });
+  ok(heldNow(actions));
+  win.fire('mousemove', { shiftKey: false });
+  ok(!heldNow(actions));
+});
+test('a normal Shift hold is not touched by mouse events', () => {
+  const { win, actions, key, keyUp } = bindKeys();
+  key('ShiftLeft', { shiftKey: true });
+  win.fire('mousemove', { shiftKey: true });
+  ok(heldNow(actions));
+  keyUp('ShiftLeft');
+  ok(!heldNow(actions));
+});

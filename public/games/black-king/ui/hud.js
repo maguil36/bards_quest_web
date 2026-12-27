@@ -36,6 +36,16 @@ export function abuseTarget(world) {
   return best;
 }
 
+// What the guard prompt says: 'open' = she has just blocked, an attack now is a counter. 'waits' = the click is in and goes
+// out as the blow lands. Null otherwise.
+export function counterCue(world) {
+  const p = world.player, r = p.riposte;
+  if (p.state === 'block' && p.answer) return 'waits';
+  if (!r || world.time > r.until || !p.grounded || (p.state !== 'block' && p.state !== 'free')) return null;
+  const e = (world.enemies || []).find((x) => x.id === r.id);
+  return isAlive(e) && dist(e.pos, p.pos) <= TUNING.avenge.riposteRange ? 'open' : null;
+}
+
 // The lock-on marker: the locked enemy if it is alive, else null.
 export function lockMarkerData(world) {
   const id = world.player && world.player.lockId;
@@ -102,7 +112,9 @@ export const PAUSE_ROWS = [
   ['Zero gravity', 'Double-tap Space and hold: you keep drifting the way you were going', 'Double-tap A and hold'],
   ['Stop dead', 'The same double tap while drifting', 'Same'],
   ['Wall and ceiling', 'Drift into one to land on it; hold Space 0.25 s to push off', 'Same'],
-  ['Avenge', 'Hold Shift. Attack after a block to counter', 'Hold RB, same'],
+  ['Avenge: guard', 'Hold Shift: nothing gets through', 'Hold RB'],
+  ['Avenge: counter', 'Shift held, click: she answers the next blow', 'RB held, X or Y'],
+  ['Avenge: parry', 'Tap Shift on the red glint: a pawn is Abused at once', 'Tap RB on the red glint'],
   ['Cancel a fall', 'Hold Shift in the air', 'Hold RB'],
   ['Ninja run', 'Double-tap a direction, keep holding it', 'Hold RT'],
   ['Alternate', '1-7 or wheel', 'Hold LT + right stick, tap LT'],
@@ -187,6 +199,7 @@ export function createHud(root) {
 
   q.abuse = h('div', 'bk-prompt bk-abuse', '');
   q.heal = h('div', 'bk-prompt bk-heal', '');
+  q.counter = h('div', 'bk-prompt bk-counter', '');
   q.lock = h('div', 'bk-lock');
   q.banner = h('div', 'bk-banner', '');
   q.toast = h('div', 'bk-toast', '');
@@ -203,12 +216,12 @@ export function createHud(root) {
     row.forEach((cell) => tr.append(h('td', null, cell)));
     table.append(tr);
   }
-  pauseBox.append(table, h('div', 'bk-pause-hint', 'Esc or Start to resume'));
+  pauseBox.append(table, h('div', 'bk-pause-hint', 'Click, Esc or Start to resume'));
   pause.append(pauseBox);
   q.pause = pause;
 
   root.classList.add('bk-hud');
-  root.append(q.tint, top, topRight, bottom, motif, q.callout, q.ready, q.abuse, q.heal, q.lock, q.banner, q.toast, pause);
+  root.append(q.tint, top, topRight, bottom, motif, q.callout, q.ready, q.abuse, q.heal, q.counter, q.lock, q.banner, q.toast, pause);
   pause.style.display = 'none';
 
   let projector = null;
@@ -318,6 +331,9 @@ export function createHud(root) {
     const target = abuseTarget(world);
     put(cache, 'abuse', q.abuse, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
       target ? (usingGamepad ? 'B  ABUSE' : 'F  ABUSE') : '');
+    const cue = counterCue(world);
+    put(cache, 'counter', q.counter, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
+      cue === 'open' ? (usingGamepad ? 'X  COUNTER' : 'CLICK  COUNTER') : cue === 'waits' ? 'COUNTER READY' : '');
     const heal = healView(world);
     const healText = heal.show ? `${usingGamepad ? 'HOLD B' : 'HOLD F'} TO HEAL  +${Math.round(heal.gain)} HP` : '';
     put(cache, 'heal', q.heal, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, healText);
@@ -367,6 +383,7 @@ export function createHud(root) {
       showPause = !!on;
       q.pause.style.display = showPause ? 'flex' : 'none';
     },
+    onPauseClick(fn) { q.pause.addEventListener('click', fn); },
     get paused() { return showPause; },
     dispose() { root.replaceChildren(); root.classList.remove('bk-hud'); }
   };
