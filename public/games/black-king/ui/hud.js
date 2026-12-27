@@ -206,7 +206,7 @@ export function createHud(root) {
 
   const pause = h('div', 'bk-pause');
   const pauseBox = h('div', 'bk-pause-box');
-  pauseBox.append(h('div', 'bk-pause-title', 'PAUSED'));
+  pauseBox.append(h('div', 'bk-pause-title', 'PAUSED'), h('div', 'bk-pause-hint', 'Click, Esc or Start to resume'));   // on top: the small comic frame cuts off the end
   const table = h('table', 'bk-pause-table');
   const head = h('tr');
   for (const t of ['Action', 'Keyboard and mouse', 'Controller']) head.append(h('th', null, t));
@@ -216,7 +216,7 @@ export function createHud(root) {
     row.forEach((cell) => tr.append(h('td', null, cell)));
     table.append(tr);
   }
-  pauseBox.append(table, h('div', 'bk-pause-hint', 'Click, Esc or Start to resume'));
+  pauseBox.append(table);
   pause.append(pauseBox);
   q.pause = pause;
 

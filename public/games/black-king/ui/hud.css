@@ -132,7 +132,7 @@
 
 /* Pause screen: full cover, controls for both devices */
 .bk-pause {
-  inset: 0; background: rgba(18, 10, 28, 0.82); pointer-events: auto; display: flex; align-items: center; justify-content: center;
+  inset: 0; z-index: 5; background: rgba(18, 10, 28, 0.82); pointer-events: auto; display: flex; align-items: center; justify-content: center;
 }
 .bk-pause-box {
   background: var(--paper); color: var(--ink); text-shadow: none; border: 0.25em solid var(--ink);
