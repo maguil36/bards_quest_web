@@ -32,6 +32,7 @@ const slash = choreo(PAWN, 1, [            // the kit, the length in seconds, th
 
 - The clip starts and ends in the kit's guard pose unless `from` and `end` say otherwise.
 - A field moves smoothly through the keys that name it. A key that leaves it out does not hold it still. In an Abuse every key does hold everything (`stage.js`).
+- On the bow `{ hand: 'L', along }` runs along the arrow, not the stave. `we2: 62` lays the stave level (one end forward, like a cane); `we2: -88, cant2: 90` lays it across her with the string up (a seat).
 - **Attacks:** 0 to 0.35 is the wind-up, 0.35 to 0.5 the blow, the rest recovery. The game stretches each part to the move's real timing, so the damage lands as the weapon passes through the enemy. The blow plays just before the damage; for a move marked `paced` in its data it fills the whole active phase instead (three turns, three slams).
 - **What makes a move read:** a wind-up in the opposite direction, hips before chest before weapon, a hold at the end, feet that step. Two moves of the same weapon should not share an outline.
 - **Loops** (`loop: true`) end where they start. `gait` makes walk and run cycles; `speed` is the ground speed they are made for, and the game plays them faster or slower so the feet do not slide.

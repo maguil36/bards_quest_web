@@ -7,8 +7,10 @@
 //   abuses:     abuse_whip_1..10, abuse_axe_1..10 ... (pairs; 1 to 3 in abuses/<weapon>.js, 4 to 10 in abuses/<weapon>2.js)
 import { POLEARM_CLIPS } from './weapons/polearm.js';
 import { ABUSES_POLEARM } from './abuses/polearm.js';
+import POLEARM_2 from './abuses/polearm2.js';
 import { DUAL_KNIFE_CLIPS } from './weapons/dualKnife.js';
 import { ABUSES_DUAL_KNIFE } from './abuses/dualKnife.js';
+import DUAL_KNIFE_2 from './abuses/dualKnife2.js';
 import { RPG_CLIPS } from './weapons/rpg.js';
 import { ABUSES_RPG } from './abuses/rpg.js';
 import RPG_2 from './abuses/rpg2.js';
@@ -37,7 +39,7 @@ import { SKY_A_CLIPS } from './weapons/skyA.js';
 import { SKY_B_CLIPS } from './weapons/skyB.js';
 
 export const ABUSES = { ...ABUSES_WHIP, ...ABUSES_AXE, ...ABUSES_POLEARM, ...ABUSES_DUAL_KNIFE, ...ABUSES_RPG, ...ABUSES_BOW, ...ABUSES_BALL_AND_CHAIN,
-  ...WHIP_2, ...AXE_2, ...RPG_2, ...BOW_2, ...BALL_AND_CHAIN_2 };
+  ...WHIP_2, ...AXE_2, ...RPG_2, ...BOW_2, ...BALL_AND_CHAIN_2, ...POLEARM_2, ...DUAL_KNIFE_2 };
 
 export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...FOE_BODY, ...FOE_CLIPS, ...FOE_ACTS, ...FOE_SQUAD, ...COUNTER_CLIPS, ...CARRY_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ANNIHILATE_CLIPS, ...SKY_A_CLIPS, ...SKY_B_CLIPS, ...MOTIF_CLIPS, ...ABUSES };
 
