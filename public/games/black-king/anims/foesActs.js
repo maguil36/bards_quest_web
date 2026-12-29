@@ -35,7 +35,6 @@ holds.prop = { id: 'shell', from: 0, to: 1 };
 // The bodies on the rope may cross the floor (tools/checkClips.mjs).
 for (const c of [towed, hung]) c.loose = true;
 
-
 // ---------- quirks: what a pawn does when it has a moment (costumes: render/foeDress.js) ----------
 const p = (dur, keys, o) => act(PAWN, dur, keys, o);
 // Show-off: spins the sword round its wrist, flexes, and kisses the arm it is proudest of.

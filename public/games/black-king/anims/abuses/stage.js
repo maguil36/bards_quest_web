@@ -5,7 +5,7 @@ import { choreo as cycle, BASE } from '../choreo.js';
 import { pointAt } from '../fk.js';
 import { ABUSES } from '../../data/abuses.js';
 
-export const GAP = 1.1;
+const GAP = 1.1;
 const S = 0.94;
 export const toVictim = (p) => [-p[0] / S, p[1] / S, (GAP - p[2]) / S];
 export const toHer = (p) => [-p[0] * S, p[1] * S, GAP - p[2] * S];

@@ -15,10 +15,10 @@
 // grab: [{ part: 'hand.R' | 'hand.L' | 'foot.R' | 'foot.L', at: (t) => point, from, to }] holds a hand or foot on a point.
 // ride: { bone, at: (t) => point, from, to } carries the whole body so that bone stays on the point. Both ease in and out.
 // A clip may have `tip`: [[t, az, height, radius], ...], the path of a whip's tip or the ball.
-import { solve, over, qVec } from './author.js';
+import { solve, qVec } from './author.js';
 import { REST_OFFSET, REST_DIR } from './bones.js';
 import { fkKey } from './fk.js';
-import { eulerToQuat, quatToEuler, qMul, qFromTo, qTwist } from '../render/clipMath.js';
+import { eulerToQuat, quatToEuler, qMul, qFromTo } from '../render/clipMath.js';
 
 const D = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
@@ -28,10 +28,10 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const len = (a) => Math.hypot(a[0], a[1], a[2]);
 const nrm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-export const dir = (az, el) => [Math.sin(az * D) * Math.cos(el * D), Math.sin(el * D), Math.cos(az * D) * Math.cos(el * D)];
+const dir = (az, el) => [Math.sin(az * D) * Math.cos(el * D), Math.sin(el * D), Math.cos(az * D) * Math.cos(el * D)];
 
 // Ankle positions [left, right].
-export const STANCES = {
+const STANCES = {
   ready: [[0.15, 0.07, 0.17], [-0.17, 0.07, -0.17]],
   readyR: [[0.17, 0.07, -0.17], [-0.15, 0.07, 0.17]],
   square: [[0.17, 0.07, 0], [-0.17, 0.07, 0]],
@@ -105,10 +105,10 @@ function footAt(keys, t, side) {
 
 // kit: { mode: 'one' | 'two' | 'dual' | 'free', guard: {fields}, lag, edge: 'cut' | 'up' }. guard is the resting pose the
 // clip returns to. opts: { from: fields at t = 0 (default the guard), end: fields at t = 1, loop, tip, times }
-// The keys are worked out on first use: there are hundreds of clips and a fight uses a few dozen. See warmClips.
+// The keys are worked out on first use: there are hundreds of clips. The compiled form comes from the clip worker (render/clipStore.js).
 export function choreo(kit, duration, keys, opts = {}) {
   let made = null;
-  const clip = { duration, loop: !!opts.loop, get keys() { return made || (made = build(kit, keys, opts)); } };
+  const clip = { duration, loop: !!opts.loop, balls: null, get keys() { return made || (made = build(kit, keys, opts)); } };
   if (opts.tip) clip.balls = tipTrack(opts.tip);
   if (opts.taut) clip.taut = true;
   if (opts.empty !== undefined) clip.empty = opts.empty;   // from this time on the tube has no rocket on it
@@ -116,13 +116,6 @@ export function choreo(kit, duration, keys, opts = {}) {
   if (opts.nock) clip.nock = opts.nock;
   if (opts.speed) clip.speed = opts.speed;   // ground speed (m/s) a walk or run cycle is made for
   return clip;
-}
-
-// Works out a few clips at a time, so nothing is left to do in the first fight. Returns true when all are done.
-export function warmClips(list, budgetMs, clock) {
-  const t0 = clock();
-  while (list.length && clock() - t0 < budgetMs) { const c = list.pop(); if (c) void c.keys; }
-  return !list.length;
 }
 
 function build(kit, keys, opts) {
@@ -344,4 +337,3 @@ function cutTwist(name, d, next, prev) {
   const vel = [next[0] - prev[0], next[1] - prev[1], next[2] - prev[2]];
   return len(vel) < 0.03 ? null : twistTo(name, d, vel);
 }
-export { over, qTwist };

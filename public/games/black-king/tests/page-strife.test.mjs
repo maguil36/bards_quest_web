@@ -128,6 +128,18 @@ test('a set waits while paused, and swaps once the game runs again', () => {
   eq(g.swaps.join(','), 'axe', 'swaps on the first frame after the pause');
 });
 
+test('a pick still waiting is there for a reset, and gone after it', () => {
+  const { win, deliver } = fakeWindow();
+  const g = fakeGame('whip');
+  const ps = createPageStrife({ getWorld: () => g.world, swap: g.swap, paused: () => true, win });
+  eq(ps.wanted, null, 'nothing picked');
+  deliver({ type: 'SWITCH_STRIFE_SET', weapon: 'bow' });
+  ps.update();
+  eq(ps.wanted, 'bow', 'waits while paused');
+  ps.reset();
+  eq(ps.wanted, null, 'the new fight has it already');
+});
+
 test('a swap the game refuses is tried again next frame', () => {
   const { win, deliver } = fakeWindow();
   const g = fakeGame('whip', { refuse: true });

@@ -32,7 +32,7 @@ const Z = new THREE.Vector3(0, 0, 1);
 // The bodies a cut can slice: the rig's meshes, not the outlines or the shadow. A rigidly skinned body (one bone per
 // primitive, as the stick figure is) is split by bone first. Each part is then closed on its own, while the whole
 // posed body is open at its joints, so cutting the whole would leave every joint without a cap.
-export function bodyMeshes(root) {
+function bodyMeshes(root) {
   const out = [];
   root.traverse((o) => {
     if (!o.isMesh || o.userData.outline || o.userData.shadow || !o.geometry || !o.geometry.attributes.position) return;
@@ -133,7 +133,11 @@ export function createRitardandoFx(scene, camera = null) {
   scene.add(planeQuad);
 
   // Flash lines: one instanced box for every recent cut. They thin out as they fade.
-  const flashes = new THREE.InstancedMesh(lineGeo, new THREE.MeshBasicMaterial({ color: FLASH_COLOUR, transparent: true, depthWrite: false }), MAX_FLASHES);
+  const flashes = new THREE.InstancedMesh(
+    lineGeo,
+    new THREE.MeshBasicMaterial({ color: FLASH_COLOUR, transparent: true, depthWrite: false }),
+    MAX_FLASHES
+  );
   const NONE = new THREE.Matrix4().makeScale(0, 0, 0);
   for (let i = 0; i < MAX_FLASHES; i++) flashes.setMatrixAt(i, NONE);
   const fm = new THREE.Matrix4(), fq = new THREE.Quaternion(), fs = new THREE.Vector3(), fp = new THREE.Vector3();
@@ -296,7 +300,10 @@ export function createRitardandoFx(scene, camera = null) {
     if (b) {
       const p = planeFor(world.player, b.look, b.angle);
       const q = new THREE.Quaternion().setFromUnitVectors(Z, new THREE.Vector3(p.normal.x, p.normal.y, p.normal.z));
-      const tilt = new THREE.Vector3().crossVectors(new THREE.Vector3(p.normal.x, p.normal.y, p.normal.z), new THREE.Vector3(b.look.x, b.look.y, b.look.z)).normalize();
+      const tilt = new THREE.Vector3().crossVectors(
+        new THREE.Vector3(p.normal.x, p.normal.y, p.normal.z),
+        new THREE.Vector3(b.look.x, b.look.y, b.look.z)
+      ).normalize();
       planeQuad.position.set(p.origin.x, p.origin.y, p.origin.z);
       planeQuad.quaternion.copy(q);
       planeQuad.visible = true;

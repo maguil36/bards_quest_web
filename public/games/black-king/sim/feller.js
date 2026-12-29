@@ -1,10 +1,10 @@
-// feller.js: what the axe does that no other weapon does. Its big chops cut a notch into one enemy, and the third fells it:
-// a small one is thrown, a rook or a bishop comes down and lies open for a while (docs/game-black-king-feel.md section 7).
+// feller.js: what the axe does that no other weapon does. Its big chops cut a notch into one enemy, and the third
+// fells it: a small one is thrown, a rook or a bishop comes down and lies open for a while
+// (docs/game-black-king-feel.md section 7).
 import { add, sub, scale, flat, len, norm, v, copy } from './vec.js';
+import { emit } from './common.js';
 import { TUNING } from '../data/tuning.js';
 import { isAnchor } from './tow.js';
-
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
 
 // More damage on a rook or bishop that lies felled.
 export const felledFactor = (world, e) => ((e.felledUntil || 0) > world.time ? TUNING.feller.open : 1);
@@ -32,8 +32,8 @@ export function cutNotch(world, e, n, knockFrom) {
   return true;
 }
 
-// The clean cut (combat.js applyMove): a blow of the axe that kills, fells or splits a shield carries the swing on. Once per
-// move. The next swing starts sooner and reaches further (combat.js beginMove, updateAttack).
+// The clean cut (combat.js applyMove): a blow of the axe that kills, fells or splits a shield carries the swing on.
+// Once per move. The next swing starts sooner and reaches further (combat.js beginMove, updateAttack).
 export function cleanCut(world, a, p, e) {
   if (a.clean) return;
   a.clean = true;
@@ -41,10 +41,10 @@ export function cleanCut(world, a, p, e) {
   emit(world, 'cleanCut', { enemyId: e.id, pos: copy(v(), e.pos) });
 }
 
-// Quake (X1, Clear Cut): on its first active step, the small enemies near the ground point 1.6 m ahead of her are shoved
-// out of the way, whether the blow lands on anyone or not. The victim of the move is left to its own blow. damageEnemy is
-// passed in: combat.js imports this file.
-export const QUAKE_REACH = 1.6;   // m ahead of her where the quake goes off
+// Quake (X1, Clear Cut): on its first active step, the small enemies near the ground point 1.6 m ahead of her are
+// shoved out of the way, whether the blow lands on anyone or not. The victim of the move is left to its own blow.
+// damageEnemy is passed in: combat.js imports this file.
+const QUAKE_REACH = 1.6;   // m ahead of her where the quake goes off
 export function quake(world, a, p, r, damageEnemy) {
   const fwd = norm(flat(p.facing, p.up));   // planar: she is on whatever face she stands on
   const at = add(p.pos, scale(len(fwd) > 0 ? fwd : v(0, 0, -1), QUAKE_REACH));

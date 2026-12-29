@@ -6,6 +6,7 @@
 // Nothing is allocated per frame. It all hides when the motif is not Fury Fugue; reset() clears it on restart.
 import * as THREE from '../vendor/three.module.js';
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
+import { findEnemy } from '../sim/common.js';
 
 const F = FRAYMOTIFS['fury-fugue'];
 const RING_WIDTH = 0.35;      // m: the ring's thickness, inside the radius
@@ -29,7 +30,9 @@ const HEAT_COLOUR = 0x6e1800;
 
 export function createFugueFx(scene) {
   // Ring and heat tint: both lie on the floor, centred on her.
-  const ringMat = new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const ringMat = new THREE.MeshBasicMaterial({
+    color: RED, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide, fog: false
+  });
   const ring = new THREE.Mesh(new THREE.RingGeometry(F.radius - RING_WIDTH, F.radius, 128).rotateX(-Math.PI / 2), ringMat);
   ring.renderOrder = 4;
   ring.visible = false;
@@ -126,8 +129,14 @@ export function createFugueFx(scene) {
       const vx = cam.x - sx[s], vy = cam.y - sy[s], vz = cam.z - sz[s];
       let wx = dy * vz - dz * vy, wy = dz * vx - dx * vz, wz = dx * vy - dy * vx;
       let wl = Math.hypot(wx, wy, wz);
-      if (wl < 1e-6) { wx = -dz; wy = 0; wz = dx; wl = Math.hypot(wx, wy, wz); }
-      if (wl < 1e-6) { wx = 1; wy = 0; wz = 0; wl = 1; }
+      if (wl < 1e-6) {
+        wx = -dz; wy = 0; wz = dx;
+        wl = Math.hypot(wx, wy, wz);
+      }
+      if (wl < 1e-6) {
+        wx = 1; wy = 0; wz = 0;
+        wl = 1;
+      }
       const t = s / SEGS;
       const half = 0.5 * (WIDTH_NEAR + (WIDTH_TIP - WIDTH_NEAR) * t);
       const ux = wx / wl, uy = wy / wl, uz = wz / wl;
@@ -170,7 +179,7 @@ export function createFugueFx(scene) {
       const from = { x: p.pos.x, y: p.pos.y + HAND, z: p.pos.z };
       for (const id of m.data.held) {
         if (slot >= ARCS_MAX) break;
-        const e = world.enemies.find((o) => o.id === id);
+        const e = findEnemy(world, id);
         if (!e || e.state === 'dead') continue;
         // Aimed at the body: the rook is taller, so its ribbon lands higher.
         const aim = e.height ? e.height * 0.6 : 1;

@@ -1,6 +1,6 @@
-// axeFx.js: the axe's throw and the feller's marks. The thrown axe in flight (its hand is empty meanwhile), the toss and catch
-// rings, the quake rings on the floor, the clean cut's slash, and a shield flying off a blocker. `shared` is the pool set of
-// effects.js, as foeFx.js takes it.
+// axeFx.js: the axe's throw and the feller's marks. The thrown axe in flight (its hand is empty meanwhile),
+// the toss and catch rings, the quake rings on the floor, the clean cut's slash, and a shield flying off a blocker.
+// `shared` is the pool set of effects.js, as foeFx.js takes it.
 import * as THREE from '../vendor/three.module.js';
 import { weaponParts } from './rig.js';
 import { toonMaterial } from './toon.js';
@@ -13,7 +13,9 @@ const FLOOR_Y = 0.06;
 
 const ringGeo = new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2);
 const slashGeo = new THREE.PlaneGeometry(1, 0.05);
-const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...extra });
+const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({
+  color, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...extra
+});
 
 export function createAxeFx(scene, shared) {
   const mat = Object.assign(toonMaterial(0xffffff, { owned: true }), { vertexColors: true });   // foeFx's material
@@ -64,13 +66,16 @@ export function createAxeFx(scene, shared) {
     // Dust all round the ring's edge.
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2, r = radius * (0.7 + Math.random() * 0.3);
-      shared.dust(pos.x + Math.cos(a) * r, 0.1, pos.z + Math.sin(a) * r, Math.cos(a) * 2.5, 1 + Math.random(), Math.sin(a) * 2.5, 0.5, DUST);
+      shared.dust(pos.x + Math.cos(a) * r, 0.1, pos.z + Math.sin(a) * r,
+        Math.cos(a) * 2.5, 1 + Math.random(), Math.sin(a) * 2.5, 0.5, DUST);
     }
   }
 
   function spawnSlash(pos) {
     const s = free(slashes);
-    s.active = true; s.t = 0; s.roll = Math.random() * Math.PI; s.pos = { ...pos };
+    s.active = true; s.t = 0;
+    s.roll = Math.random() * Math.PI;
+    s.pos = { ...pos };
     s.m.visible = true;
   }
 
@@ -144,8 +149,15 @@ export function createAxeFx(scene, shared) {
         s.vel.y -= GRAVITY * dt;
         s.m.position.addScaledVector(s.vel, dt);
         if (s.m.position.y <= 0.15 && s.vel.y < 0) {
-          if (!s.bounced) { s.bounced = true; s.vel.y = -s.vel.y * 0.4; s.vel.x *= 0.6; s.vel.z *= 0.6; }
-          else { s.vel.y = 0; s.m.position.y = 0.15; }
+          if (!s.bounced) {
+            s.bounced = true;
+            s.vel.y = -s.vel.y * 0.4;
+            s.vel.x *= 0.6;
+            s.vel.z *= 0.6;
+          } else {
+            s.vel.y = 0;
+            s.m.position.y = 0.15;
+          }
         }
         s.m.rotation.set(0, s.t * 9, 0);
         const shrink = s.t > SHIELD_SHRINK ? Math.max(0, 1 - (s.t - SHIELD_SHRINK) / (SHIELD_LIFE - SHIELD_SHRINK)) : 1;

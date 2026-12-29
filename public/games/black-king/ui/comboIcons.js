@@ -1,9 +1,9 @@
-// comboIcons.js: a combo's inputs drawn as button icons. Tokens come from data/combos.js: L, H, (L), (H), ~ (wait for the
-// beat), vH (back + heavy), ^^ (heavy still held, or ^J jump: up with it), >> (out of a sprint), >L and >H
-// (with the stick pushed), ^ (in the air), 0 (in zero gravity), B (block a blow; while TUNING.avenge.hold is false, the parry chip). Mouse icons on keyboard and mouse, X / Y and a stick on a controller.
-// The buttons come from input/bindings.js: a mouse button draws the mouse, any other key a key cap with its name.
+// comboIcons.js: a combo's inputs drawn as button icons. Tokens come from data/combos.js: L, H, (L), (H), ~ (wait for
+// the beat), vH (back + heavy), ^^ (heavy still held, or ^J jump: up with it), >> (out of a sprint), >L and >H (with
+// the stick pushed), ^ (in the air), 0 (in zero gravity), B (the parry chip: stick toward a blow, then light as it
+// glints). Mouse icons on keyboard and mouse, X / Y and a stick on a controller. The buttons come from
+// input/bindings.js: a mouse button draws the mouse, any other key a key cap with its name.
 import { el } from './strifeCard.js';
-import { TUNING } from '../data/tuning.js';
 import { keysOf, label, fill } from '../input/bindings.js';
 
 // A mouse with the pressed button in gold: side 'L' (left), 'M' (middle) or 'R' (right).
@@ -34,18 +34,23 @@ function keyNode(kind) {
 // A key cap with its name. A long name (Left click, Shift) gets a wider cap.
 function keyCap(text, title) {
   const node = keyNode({ name: 'key', text, title });
-  if (text.length > 2) { node.style.width = 'auto'; node.style.padding = '0 4px'; }
+  if (text.length > 2) {
+    node.style.width = 'auto';
+    node.style.padding = '0 4px';
+  }
   return node;
 }
 
-// The icon for the button a keyboard control is bound to: a mouse with that button in gold, or a key cap with its name.
+// The icon for the button a keyboard control is bound to:
+// a mouse with that button in gold, or a key cap with its name.
 function pressIcon(id, title) {
   const side = { Mouse0: 'L', Mouse1: 'M', Mouse2: 'R' }[keysOf(id)[0]];
   if (side) return keyNode({ name: `mouse-${side.toLowerCase()}`, svg: MOUSE(side), title });
   return keyCap(label(id), title);
 }
 
-// The controller's chip for a control: X and Y keep their round chips and colours, other buttons a key cap.
+// The controller's chip for a control: X and Y keep their round chips and colours,
+// other buttons a key cap.
 function padChip(id, title) {
   const text = label(id, true);
   if (text === 'X') return keyNode({ name: 'pad-x', text, title });
@@ -61,43 +66,61 @@ function holdNode(child) {
 }
 
 // The keyboard and mouse icon for one token. The controller icon for the same token is in PAD.
-const both = (a, b) => { const w = el('span', 'bk-combo-pair'); w.append(a, b); return w; };
+const both = (a, b) => {
+  const w = el('span', 'bk-combo-pair');
+  w.append(a, b);
+  return w;
+};
 const word = (text, title) => keyNode({ name: 'air', text, title });
 const MOUSE_KEYS = {
-  '^J': () => word(`HOLD ${label('jump').toUpperCase()}: GO UP WITH IT`, 'Hold jump as the launcher lands: she goes up with the one she launched'),
+  '^J': () => word(`HOLD ${label('jump').toUpperCase()}: GO UP WITH IT`,
+    'Hold jump as the launcher lands: she goes up with the one she launched'),
   '^^': () => word('HOLD: GO UP WITH IT', fill('Keep {heavy} held: she goes up with the one she launched')),
   '>>': () => word('SPRINT', 'Out of a sprint'),
-  '>L': () => both(keyCap(label('forward'), fill('{forward}, or any direction')), pressIcon('light', fill('A direction + {light}'))),
-  '>H': () => both(keyCap(label('forward'), fill('{forward}, or any direction')), pressIcon('heavy', fill('A direction + {heavy}'))),
+  '>L': () => both(keyCap(label('forward'), fill('{forward}, or any direction')),
+    pressIcon('light', fill('A direction + {light}'))),
+  '>H': () => both(keyCap(label('forward'), fill('{forward}, or any direction')),
+    pressIcon('heavy', fill('A direction + {heavy}'))),
   L: () => pressIcon('light', fill('{light}')),
   H: () => pressIcon('heavy', fill('{heavy}')),
   '(L)': () => holdNode(pressIcon('light', fill('Hold {light}, then release'))),
   '(H)': () => holdNode(pressIcon('heavy', fill('Hold {heavy}, then release'))),
   '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
-  vH: () => { const w = el('span', 'bk-combo-pair'); w.append(keyCap(label('back'), label('back')), pressIcon('heavy', fill('{back} + {heavy}'))); return w; },
+  vH: () => {
+    const w = el('span', 'bk-combo-pair');
+    w.append(keyCap(label('back'), label('back')), pressIcon('heavy', fill('{back} + {heavy}')));
+    return w;
+  },
   '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' }),
-  B: () => (TUNING.avenge.hold
-    ? keyNode({ name: 'air', text: `${label('avenge').toUpperCase()}: BLOCK A BLOW`, title: fill('Hold {avenge} and block a blow') })
-    : keyNode({ name: 'air', text: 'PARRY A ROOK', title: fill('Move toward it and {light} as it glints red') })),
+  B: () => keyNode({ name: 'air', text: 'PARRY A ROOK', title: fill('Move toward it and {light} as it glints red') }),
   0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY', title: fill('In zero gravity: double-tap {jump} and hold') })
 };
 const PAD_KEYS = {
-  '^J': () => word(`HOLD ${label('jump', true).toUpperCase()}: GO UP WITH IT`, 'Hold jump as the launcher lands: she goes up with the one she launched'),
-  '^^': () => word(`HOLD ${label('heavy', true).toUpperCase()}: GO UP WITH IT`, fill('Keep {heavy} held: she goes up with the one she launched', true)),
+  '^J': () => word(`HOLD ${label('jump', true).toUpperCase()}: GO UP WITH IT`,
+    'Hold jump as the launcher lands: she goes up with the one she launched'),
+  '^^': () => word(`HOLD ${label('heavy', true).toUpperCase()}: GO UP WITH IT`,
+    fill('Keep {heavy} held: she goes up with the one she launched', true)),
   '>>': () => word('SPRINT', 'Out of a sprint'),
-  '>L': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }), padChip('light', fill('Stick + {light}', true))),
-  '>H': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }), padChip('heavy', fill('Stick + {heavy}', true))),
+  '>L': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }),
+    padChip('light', fill('Stick + {light}', true))),
+  '>H': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }),
+    padChip('heavy', fill('Stick + {heavy}', true))),
   L: () => padChip('light', fill('{light}', true)),
   H: () => padChip('heavy', fill('{heavy}', true)),
   '(L)': () => holdNode(padChip('light', fill('Hold {light}, then release', true))),
   '(H)': () => holdNode(padChip('heavy', fill('Hold {heavy}, then release', true))),
   '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
-  vH: () => { const w = el('span', 'bk-combo-pair'); w.append(keyNode({ name: 'stick', svg: STICK_DOWN, title: 'Stick down' }), padChip('heavy', fill('Stick down + {heavy}', true))); return w; },
+  vH: () => {
+    const w = el('span', 'bk-combo-pair');
+    w.append(keyNode({ name: 'stick', svg: STICK_DOWN, title: 'Stick down' }),
+      padChip('heavy', fill('Stick down + {heavy}', true)));
+    return w;
+  },
   '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' }),
-  B: () => (TUNING.avenge.hold
-    ? keyNode({ name: 'air', text: `${label('avenge', true).toUpperCase()}: BLOCK A BLOW`, title: fill('Hold {avenge} and block a blow', true) })
-    : keyNode({ name: 'air', text: 'PARRY A ROOK', title: fill('Left stick toward it and {light} as it glints red', true) })),
-  0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY', title: fill('In zero gravity: double-tap {jump} and hold', true) })
+  B: () => keyNode({ name: 'air', text: 'PARRY A ROOK',
+    title: fill('Left stick toward it and {light} as it glints red', true) }),
+  0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY',
+    title: fill('In zero gravity: double-tap {jump} and hold', true) })
 };
 
 // The inputs of one combo as a row of icons. gamepad: draw the controller's buttons.

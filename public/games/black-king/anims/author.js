@@ -27,7 +27,7 @@ export function qVec(q, v) {
 }
 
 // Two-bone IK. Returns the middle joint. `pole` is a point the middle joint bends toward.
-export function ik(A, T, l1, l2, pole) {
+function ik(A, T, l1, l2, pole) {
   const d = sub(T, A);
   const dl = len(d);
   const dc = Math.min(Math.max(dl, Math.abs(l1 - l2) + 1e-4), l1 + l2 - 1e-4);
@@ -137,7 +137,3 @@ export const key = (t, spec = {}, ease = 'inOut') => {
 
 // A clip. Keys must be in ascending t from 0 to 1.
 export const clip = (duration, keys, loop = false) => ({ duration, loop, keys });
-
-// A paired abuse: attacker and victim are clips for the two rigs. offset is the victim's position relative to the
-// attacker, in metres. hits lists the normalized times of each hit.
-export const pair = ({ duration, attacker, victim, offset, hits }) => ({ duration, attacker, victim, offset, hits });

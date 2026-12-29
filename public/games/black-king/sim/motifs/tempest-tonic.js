@@ -3,9 +3,9 @@
 // projectiles slow down, and she does not. Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md section 7.
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
 import { arm, disarm, beginEnding } from './flow.js';
+import { emit } from '../common.js';
 
 const T = FRAYMOTIFS['tempest-tonic'];
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
 
 export default {
   start(world, m) {

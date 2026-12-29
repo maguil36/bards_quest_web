@@ -1,5 +1,5 @@
-// waves.js: the demo's pawn waves. A wave spawns in a ring around her, is cleared, then a break, then the next.
-// After her death the current wave restarts with full health. After the last wave: gameWon.
+// waves.js: the demo's pawn waves. A wave spawns in a ring around her, is cleared, then a break, then the next. After
+// her death the current wave restarts with full health. After the last wave: gameWon.
 import { WAVES, WAVE_TIMING } from '../data/waves.js';
 import { TUNING } from '../data/tuning.js';
 import { spawnEnemy } from './enemies/index.js';
@@ -7,20 +7,21 @@ import { setState } from './player.js';
 import { endMotif } from './motifs/flow.js';
 import { refillAmmo } from './ammo.js';
 import { v, copy } from './vec.js';
+import { emit, clampTo } from './common.js';
 
-// world.wave = { n, active, queue, breakTime, restartIn, spawnTimer, won }. n is the wave being fought (or just cleared).
-// fresh: a full refill (the bow and the arrows in the arena too). A break between waves passes fresh false.
+// world.wave = { n, active, queue, breakTime, restartIn, spawnTimer, won }. n is the wave being fought (or just
+// cleared). fresh: a full refill (the bow and the arrows in the arena too). A break between waves passes fresh false.
 export function startWave(world, n, { fresh = true } = {}) {
   if (!Number.isInteger(n) || n < 1 || n > WAVES.length) throw new Error(`No wave ${n}. Waves: 1-${WAVES.length}`);
   const queue = [];
   for (const group of WAVES[n - 1]) for (let i = 0; i < group.count; i++) queue.push(group.type);
   world.wave = { n, active: true, queue, breakTime: 0, restartIn: 0, spawnTimer: 0, won: false };
   refillAmmo(world, { arrows: fresh });   // a new wave refills the rockets; the bow and arrows only when fresh
-  world.events.push({ type: 'waveStart', time: world.time, n });
+  emit(world, 'waveStart', { n });
 }
 
 // Clears the field, refills her health and starts the current wave again.
-export function restartWave(world) {
+function restartWave(world) {
   const w = world.wave;
   if (!w) return;
   world.enemies.length = 0;
@@ -35,8 +36,7 @@ export function restartWave(world) {
   p.buffer = null;
   p.abuse = null;
   p.invuln = 0;
-  p.blocking = false;
-  for (const s of p.status || []) world.events.push({ type: 'status', time: world.time, actorId: p.id, id: s.id, on: false });
+  for (const s of p.status || []) emit(world, 'status', { actorId: p.id, id: s.id, on: false });
   p.status = [];
   startWave(world, w.n);
   world.wave.single = w.single;
@@ -72,10 +72,10 @@ export function updateWaves(world, dt) {
 
 function clearWave(world, w) {
   w.active = false;
-  world.events.push({ type: 'waveClear', time: world.time, n: w.n });
+  emit(world, 'waveClear', { n: w.n });
   if (w.n >= WAVES.length) {
     w.won = true;
-    world.events.push({ type: 'gameWon', time: world.time });
+    emit(world, 'gameWon');
     endMotif(world, false);
   } else if (!w.single) {
     w.breakTime = WAVE_TIMING.breakTime;
@@ -102,5 +102,5 @@ function ringPoint(world) {
   let dx = -p.x, dz = -p.z;
   const l = Math.hypot(dx, dz);
   if (l < 1e-6) { dx = 0; dz = 1; } else { dx /= l; dz /= l; }
-  return v(Math.max(-lim, Math.min(lim, p.x + dx * T.spawnMin)), 0, Math.max(-lim, Math.min(lim, p.z + dz * T.spawnMin)));
+  return v(clampTo(p.x + dx * T.spawnMin, lim), 0, clampTo(p.z + dz * T.spawnMin, lim));
 }

@@ -1,6 +1,6 @@
 // abuses/polearm2.js: seven more for the polearm. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { scene, on, hers, FLAT, PRONE, KNEEL, LIMP, FLAIL, CHOKE, CURL } from './stage.js';
+import { scene, on, hers, FLAT, LIMP, FLAIL, CURL } from './stage.js';
 const K = KITS.polearm;
 
 // 4. Pancake: scooped off the floor on the flat of the pole, one flip in the air, caught, and then a bigger toss that lands it flat.

@@ -1,18 +1,16 @@
-// toss.js: the axe that leaves her hand (X3, Hatchet Job). The move's active part is its flight: out at its target (or along
-// her facing), and back to her hand. It hits on the way out (the move's own damage) and on the way back (toss.back). The
-// axe's point is the only thing that moves: she stands still. combat.js calls stepToss on each active step.
+// toss.js: the axe that leaves her hand (X3, Hatchet Job). The move's active part is its flight: out at its target
+// (or along her facing), and back to her hand. It hits on the way out (the move's own damage) and on the way back
+// (toss.back). The axe's point is the only thing that moves: she stands still. combat.js calls stepToss on each
+// active step.
 import { v, add, sub, scale, flat, len, norm, copy, dot } from './vec.js';
+import { emit, clamp, radiusOf, findEnemy } from './common.js';
 import { TUNING } from '../data/tuning.js';
-import { ENEMIES } from '../data/enemies.js';
 
 const TOSS_R = 12;       // m the axe flies with nobody to aim at, and at most
 const CATCH_GAP = 2.5;   // m past its target it flies, so it goes right through
 const SPIN = 22;         // rad/s the axe turns
 const CHEST = 1.1;       // m above her feet: where the axe starts and ends
-const radiusOf = (e) => (ENEMIES[e.type] || ENEMIES.pawn).radius;
 const bodyOf = (e) => add(e.pos, scale(e.up, (e.height || 1.6) * 0.5));
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
 // Distance from point p to the segment a-b.
 function segDist(p, a, b) {
@@ -28,7 +26,8 @@ function inBox(pt) {
   return v(clamp(pt.x, -h, h), clamp(pt.y, FLOOR_GAP, top), clamp(pt.z, -h, h));
 }
 
-// Called from combat.js hitActive on each active step. `applyMove(world, a, e, def)` is passed in (combat.js imports this file).
+// Called from combat.js hitActive on each active step. `applyMove(world, a, e, def)` is passed in (combat.js imports
+// this file).
 export function stepToss(world, a, applyMove) {
   const p = world.player, def = a.def, T = def.toss;
   const chest = add(p.pos, scale(p.up, CHEST));
@@ -38,7 +37,7 @@ export function stepToss(world, a, applyMove) {
   }
   const t = a.toss;
   const u = clamp((a.time - a.startup) / a.active, 0, 1);
-  const tgt = world.enemies.find((e) => e.id === a.target);
+  const tgt = findEnemy(world, a.target);
   const live = !!tgt && tgt.state !== 'dead' && tgt.hp > 0;
   // Out, and until it has hit its target, it aims at the target. After that its path stays as it is.
   if (u < 0.5 && !t.hit.out.includes(a.target)) {

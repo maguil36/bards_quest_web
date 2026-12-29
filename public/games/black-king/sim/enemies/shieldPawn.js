@@ -3,6 +3,7 @@
 import { ENEMIES } from '../../data/enemies.js';
 import { PAWN_MOVE_SETS } from '../../data/enemyAI.js';
 import { makePawnBrain, enter, halt, faceTarget, ATTACK_STATES } from './pawn.js';
+import { emit } from '../common.js';
 
 // States in which it faces her, every step. Attacks turn by their own track rate (pawnMoves.js) instead.
 const FACE = new Set(['idle', 'circle', 'advance']);
@@ -47,7 +48,7 @@ function breakShield(world, e) {
   ai.shieldBroken = true;
   e.shield = 0;
   // Torn off (shield.js 'take') is no shield breaking: the stagger still comes, the event does not.
-  if (!ai.shieldTaken) world.events.push({ type: 'shieldBroken', time: world.time, enemyId: e.id, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z } });
+  if (!ai.shieldTaken) emit(world, 'shieldBroken', { enemyId: e.id, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z } });
   ai.shieldTaken = false;
   enter(world, e, 'stagger');
 }

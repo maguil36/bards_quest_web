@@ -5,6 +5,7 @@
 import { makeMoves } from './build.js';
 export const axe = {
   id: 'axe', name: 'Axe', power: 1.2, cancel: 0.1, beat: 0.26, vsBig: 1.35, armour: 0.5, shield: 'split',   // armour: share of a small enemy's blow she takes in a swing that goes on
+  lunge: 0.85,   // share of a lunge she covers with it: it is heavy
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', sprint: 'FL', sprintHeavy: 'X4', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('axe', {
     L1: [0.22, 0.1, 0.34, 30, 2.7, 90, 3, 0, 0.9, 0.1, { next: { light: 'L2', heavy: 'E1' } }],

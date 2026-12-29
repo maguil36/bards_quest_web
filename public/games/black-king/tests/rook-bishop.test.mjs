@@ -1,6 +1,6 @@
 // rook-bishop.test.mjs: the rook and bishop brains, the status effects they use, and the heavy clips (spec section 8).
 // Registers both types itself when enemies/index.js and data/enemies.js do not yet list them.
-import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, inStance } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { BRAINS, spawnEnemy } from '../sim/enemies/index.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -156,14 +156,14 @@ test('a light hit leaves a kneeling rook kneeling', () => {
   eq(state, 'stagger', 'still kneeling');
 });
 
-heldTest('a parried slam staggers the rook and does no damage', () => {
+test('a parried slam staggers the rook and does no damage', () => {
   const w = fresh();
   const rook = spawnEnemy(w, 'rook', walk(0, -2));
   pl(w).facing = v(0, 0, -1);
   const evs = run(w, 1.4, (i, world) => {
     if (i === 0) startRookAttack(world, rook, 'slam');
-    if (i === 55) { world.player.state = 'block'; world.player.blocking = true; world.player.blockTime = 0; }
-    return { held: { avenge: true } };
+    if (i === 55) inStance(world, 1);
+    return {};
   });
   ok(ofType(evs, 'parry').length >= 1, 'parry event');
   eq(rook.state, 'stagger', 'rook staggers after the parry');

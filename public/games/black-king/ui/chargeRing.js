@@ -1,6 +1,6 @@
-// chargeRing.js: a ring under the crosshair while she charges an attack (p.attack.charging, p.attack.charge 0..1). It fills
-// as the charge builds, and a tick shows at full. The bow's aim ring is the crosshair's own, so this stays off for ranged
-// weapons. Reads the world, never changes it.
+// chargeRing.js: a ring under the crosshair while she charges an attack (p.attack.charging, p.attack.charge 0..1). It
+// fills as the charge builds, and a tick shows at full. The bow's aim ring is the crosshair's own, so this stays off
+// for ranged weapons. Reads the world, never changes it.
 import { WEAPONS } from '../data/weapons.js';
 
 const R = 16;

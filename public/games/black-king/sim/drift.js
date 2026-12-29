@@ -1,10 +1,12 @@
 // drift.js: zero gravity. A double tap of jump with the second press held switches gravity off for as long as it is
-// held. She keeps the speed and direction she already had, a jump's own included: straight up from a standing jump, forward
-// and up from a running one. Nothing is added and she cannot steer. Only something that pushes her
-// (the whip, a recoil, a hit) changes it. The same double tap while drifting, or just after, stops her dead.
+// held. She keeps the speed and direction she already had, a jump's own included: straight up from a standing jump,
+// forward and up from a running one. Nothing is added and she cannot steer. Only something that pushes her (the whip,
+// a recoil, a hit) changes it. The same double tap while drifting, or just after, stops her dead.
 import { TUNING } from '../data/tuning.js';
-import { v, dot, len, scale } from './vec.js';
+import { v, add, dot, len, scale } from './vec.js';
+import { emit } from './common.js';
 import { setUp, setUpSpeed } from './gravity.js';
+import { sprintSpeed } from './ninja.js';
 
 const STATES = new Set(['free', 'block', 'attack', 'hurt']);
 const canDrift = (p) => !p.grounded && !p.flying && !p.canFly && STATES.has(p.state);
@@ -13,7 +15,7 @@ export function endDrift(world, p) {
   if (!p.drifting) return;
   p.drifting = false;
   p.driftEnd = world.time;
-  world.events.push({ type: 'drift', time: world.time, on: false, stop: false });
+  emit(world, 'drift', { on: false, stop: false });
 }
 
 function startDrift(world, p) {
@@ -27,13 +29,13 @@ function startDrift(world, p) {
   }
   if (stop) p.vel = v();
   else {
-    // The first tap's speed counts, not what gravity and the stick made of it since. If that tap was the jump, the jump is
-    // her momentum. A fall that has only just begun drifts level.
+    // The first tap's speed counts, not what gravity and the stick made of it since. If that tap was the jump, the
+    // jump is her momentum. A fall that has only just begun drifts level.
     const t = p.tapVel;
     if (t) p.vel = v(t.x, t.jump ? TUNING.player.jumpSpeed : t.y > -T.level && t.y < 0 ? 0 : t.y, t.z);
   }
   p.drifting = true;
-  world.events.push({ type: 'drift', time: world.time, on: true, stop });
+  emit(world, 'drift', { on: true, stop });
 }
 
 export function updateDrift(world, input) {
@@ -51,6 +53,13 @@ export function updateDrift(world, input) {
   if (!p.drifting) return;
   const s = len(p.vel);
   if (s > T.maxSpeed) p.vel = scale(p.vel, T.maxSpeed / s);
+}
+
+// A rocket fired in zero gravity throws her along `back` at a sprinter's speed, whatever she was doing in that
+// direction. The next one adds to it, up to maxSpeed. It costs no Rage: this is no sprint.
+export function driftRecoil(p, back) {
+  const now = dot(p.vel, back), push = sprintSpeed() * TUNING.drift.rocket;
+  p.vel = add(p.vel, scale(back, Math.max(now, 0) + push - now));
 }
 
 // Is she moving into the surface with this inward normal? Drifting along a wall, or away from it, does not catch her.

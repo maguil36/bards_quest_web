@@ -1,5 +1,5 @@
 // Checks across modules that one module's own suite cannot see.
-import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, inStance } from './kit.mjs';
 import { TUNING } from '../data/tuning.js';
 import { createWorld } from '../sim/world.js';
 import { SCENARIOS } from '../sim/scenarios.js';
@@ -8,13 +8,13 @@ import { spawnProjectile } from '../sim/projectiles.js';
 import { hurtPlayer } from '../sim/combat.js';
 import { WEAPONS } from '../data/weapons.js';
 
-heldTest('a parried shot flies back and hurts the shooter', () => {
+test('a parried shot flies back and hurts the shooter', () => {
   const w = createWorld({ scenario: 'empty' });
   w.debug.freezeAI = true;
   const e = spawnEnemy(w, 'pawn', { x: 0, y: 0, z: -8 });
-  run(w, 0.05, { held: { avenge: true } });
+  inStance(w, 2);
   spawnProjectile(w, { owner: e.id, pos: { x: 0, y: 0.9, z: -2 }, vel: { x: 0, y: 0, z: -(-20) }, damage: 8 });
-  const ev = run(w, 1, { held: { avenge: true } });
+  const ev = run(w, 1);
   ok(ev.some((x) => x.type === 'parry'), 'no parry');
   eq(w.player.hp, w.player.maxHp);
   ok(e.hp < 100, 'the shooter took no damage');

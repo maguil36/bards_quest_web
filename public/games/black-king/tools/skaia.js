@@ -7,7 +7,7 @@ import { addLights } from '../render/toon.js';
 const params = new URLSearchParams(location.search);
 const view = createScene(document.getElementById('view'));
 addLights(view.scene);
-const skaia = createSkaia(view.scene);
+const skaia = await createSkaia(view.scene);
 const cam = view.camera;
 
 function size() { view.resize(innerWidth, innerHeight); }
@@ -46,6 +46,7 @@ function frame(now) {
     cam.lookAt(target[0], 6, target[2]);
   }
   skaia.update(dt, cam.position);
+  skaia.prepare(view.renderer, cam);
   view.render();
   requestAnimationFrame(frame);
 }

@@ -1,9 +1,10 @@
-// switchPages.js: the Switch game's own pages (the sylladex, the grist, the fraymotif look) inside our window. Their modules
-// load once, on demand; until they are in, a page shows an empty box and asks for a redraw when they are.
+// switchPages.js: the Switch game's own pages (the sylladex, the grist, the fraymotif look) inside our window. Their
+// modules load once, on demand; until they are in, a page shows an empty box and asks for a redraw when they are.
 //
-// The Switch game's state (GameState) is made here as a stand-in that can never touch the player's save: its save, load,
-// reset and wipe methods do nothing, and it posts nothing to the comic page. Nothing can be done with it: every action
-// answers "Not in this fight". Its only effects are what the pages show when clicked (a card's text, a modus guide).
+// The Switch game's state (GameState) is made here as a stand-in that can never touch the player's save: its save,
+// load, reset and wipe methods do nothing, and it posts nothing to the comic page. Nothing can be done with it: every
+// action answers "Not in this fight". Its only effects are what the pages show when clicked (a card's text, a modus
+// guide).
 import { el } from './strifeCard.js';
 
 const SW = (path) => new URL(`../../switch/${path}`, import.meta.url).href;
@@ -31,11 +32,6 @@ export function loadSwitch() {
   return loading;
 }
 
-// The loaded modules, or null while they load (or when they failed).
-export function switchReady() {
-  return lib;
-}
-
 // draw(lib) when the modules are in. Otherwise an empty 597 x 357 box, and ctx.redraw() once they have loaded or failed.
 export function withSwitch(ctx, draw) {
   if (lib) return draw(lib);
@@ -45,8 +41,8 @@ export function withSwitch(ctx, draw) {
   return box;
 }
 
-// A fraymotif button's name as pixel text, drawn with the Switch game's font (BitmapFontRenderer is a classic script global,
-// loaded with the page). Null without it: the button then shows the plain name.
+// A fraymotif button's name as pixel text, drawn with the Switch game's font (BitmapFontRenderer is a classic script
+// global, loaded with the page). Null without it: the button then shows the plain name.
 let nameFont = null;
 export function nameCanvas(text, color) {
   if (typeof BitmapFontRenderer === 'undefined') return null;

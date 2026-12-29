@@ -1,8 +1,8 @@
-// leadPawn.js: the lead pawn. Its death scares the squad near it (squad.js noteDeath). It waits behind its line, 8.5 m from
-// her on the far side of its pawns, and fights only when she comes within 4 m or no other pawn is left. Every 5 to 7 s, while
-// two or more squad members are free and none is frightened, it gives an order: an order act, then the order itself
-// (issueOrder). squad.js keeps the order going and ends it. Orders: surround, rush, cover (shields in front of the shooters),
-// hold. After a hold, the next order is always a rush.
+// leadPawn.js: the lead pawn. Its death scares the squad near it (squad.js noteDeath). It waits behind its line, 8.5
+// m from her on the far side of its pawns, and fights only when she comes within 4 m or no other pawn is left. Every
+// 5 to 7 s, while two or more squad members are free and none is frightened, it gives an order: an order act, then
+// the order itself (issueOrder). squad.js keeps the order going and ends it. Orders: surround, rush, cover (shields
+// in front of the shooters), hold. After a hold, the next order is always a rush.
 import { PAWN_MOVE_SETS, LEAD_AI, NERVE } from '../../data/enemyAI.js';
 import { ACTS } from '../../data/quirks.js';
 import { makePawnBrain, enter, faceTarget, planar, speedFor, ringCircle } from './pawn.js';
@@ -10,11 +10,13 @@ import { startAct } from './acts.js';
 import { approach } from './pawnMoves.js';
 import { TIMID_TYPES } from './nerve.js';
 import { isSquadMember, livingAllies, frightened } from '../squad.js';
+import { emit } from '../common.js';
 
 const kit = {
   moves: PAWN_MOVE_SETS.pawn,
   init(world, e) { e.ai.orderT = LEAD_AI.orderFirst; e.ai.lastOrder = null; e.ai.nextRush = false; },
-  // Runs before the state. The order is chosen as its act starts, so the gesture is the order's own, and given LEAD_AI.orderAt into it.
+  // Runs before the state. The order is chosen as its act starts, so the gesture is the order's own, and given
+  // LEAD_AI.orderAt into it.
   pre(world, e, dt) {
     const A = e.ai.act;
     if (e.state === 'act' && A && A.name === 'order' && !A.fired) {
@@ -50,7 +52,8 @@ function leadCircle(world, e, dt) {
   faceTarget(world, e);
 }
 
-// The spot behind its pawns: LEAD_AI.lineR from her, along the way its pawns stand (its own bearing when they are all on her).
+// The spot behind its pawns: LEAD_AI.lineR from her, along the way its pawns stand (its own bearing when they are all
+// on her).
 function linePoint(world, e) {
   const p = world.player.pos;
   let wx = e.pos.x - p.x, wz = e.pos.z - p.z;
@@ -74,8 +77,8 @@ function canOrder(world, e) {
   return others.length >= 2 && !others.some(frightened);
 }
 
-// The next order. A hold is a 25% roll; cover needs a ranged and a shield pawn and is never twice in a row; a rush when she
-// attacks or is in an Abuse; otherwise surround and rush take turns.
+// The next order. A hold is a 25% roll; cover needs a ranged and a shield pawn and is never twice in a row; a rush
+// when she attacks or is in an Abuse; otherwise surround and rush take turns.
 function pickOrder(world, e) {
   const L = e.ai;
   if (L.nextRush) { L.nextRush = false; return 'rush'; }
@@ -94,7 +97,12 @@ export function issueOrder(world, leader, name) {
   L.lastOrder = name;
   if (name === 'hold') L.nextRush = true;
   const bearing = (o) => Math.atan2(o.pos.z - p.z, o.pos.x - p.x);
-  const free = world.enemies.filter((o) => TIMID_TYPES.has(o.type) && isSquadMember(o) && o.state === 'circle' && !o.antagonized && !o.hasToken && !frightened(o));
+  const free = world.enemies.filter((o) => TIMID_TYPES.has(o.type)
+    && isSquadMember(o)
+    && o.state === 'circle'
+    && !o.antagonized
+    && !o.hasToken
+    && !frightened(o));
   const o = {
     name, by: leader.id, until: world.time + LEAD_AI.orderTime[name], turn: 0, turnAt: world.time + NERVE.turn,
     n: 0, angles: null, index: null, rushIds: []
@@ -117,5 +125,5 @@ export function issueOrder(world, leader, name) {
     o.rushIds = pick.map((x) => x.id);
   }
   sq.order = o;
-  world.events.push({ type: 'order', time: world.time, enemyId: leader.id, order: name });
+  emit(world, 'order', { enemyId: leader.id, order: name });
 }

@@ -1,11 +1,11 @@
-// slots.js: where attackers stand around her, who flanks, staggered strikes, backing off from a charge, and the
-// rush after her finisher whiffs. Called from pawn.js (per pawn) and squad.js (once per step).
+// slots.js: where attackers stand around her, who flanks, staggered strikes, backing off from a charge, and the rush
+// after her finisher whiffs. Called from pawn.js (per pawn) and squad.js (once per step).
 import { ENEMIES } from '../../data/enemies.js';
 import { PAWN_PICK, PAWN_AI } from '../../data/enemyAI.js';
 import { TUNING } from '../../data/tuning.js';
+import { clampTo } from '../common.js';
 
 const TAU = Math.PI * 2;
-const clamp = (x, lim) => Math.max(-lim, Math.min(lim, x));
 
 // Strikes from different pawns are at least strikeGap apart. Returns true (and books the gap) when this one may strike now.
 export function takeStrikeSlot(world) {
@@ -30,7 +30,7 @@ function behindBearing(world) {
 
 // Gives a token holder its slot: the bearing from her it will attack from. Slots spread out, so they come from
 // different sides. One holder may be the flanker, which aims for her back.
-export function assignSlot(world, e) {
+function assignSlot(world, e) {
   const ai = e.ai, p = world.player.pos, r = world.rng;
   const taken = [];
   for (const o of world.enemies) if (o !== e && o.hasToken && o.ai && o.ai.slot != null) taken.push(o.ai.slot);
@@ -71,17 +71,17 @@ export function backoffStep(world, e, dt) {
   const d = Math.hypot(dx, dz) || 1;
   dx /= d; dz /= d;
   const lim = TUNING.arena.half - 2;
-  const tx = clamp(e.pos.x + dx * 6, lim), tz = clamp(e.pos.z + dz * 6, lim);
+  const tx = clampTo(e.pos.x + dx * 6, lim), tz = clampTo(e.pos.z + dz * 6, lim);
   const sx = tx - e.pos.x, sz = tz - e.pos.z, sd = Math.hypot(sx, sz) || 1;
   const want = PAWN_PICK.backoffSpeed * ai.trait;
   const max = PAWN_AI.accel * dt;
-  e.vel.x += clamp((sx / sd) * want - e.vel.x, max);
-  e.vel.z += clamp((sz / sd) * want - e.vel.z, max);
+  e.vel.x += clampTo((sx / sd) * want - e.vel.x, max);
+  e.vel.z += clampTo((sz / sd) * want - e.vel.z, max);
   return true;
 }
 
-// Once per step, before the pawns think. Two things: her finisher whiffed, so the nearest pawn rushes in; and a charged
-// ball or RPG makes nearby pawns back off (70% each, once per charge).
+// Once per step, before the pawns think. Two things: her finisher whiffed, so the nearest pawn rushes in; and a
+// charged ball or RPG makes nearby pawns back off (70% each, once per charge).
 export function tactics(world, list) {
   const sq = world.squad;
   const p = world.player, a = p.attack;

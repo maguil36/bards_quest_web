@@ -81,14 +81,13 @@ function emblemTexture() {
   });
 }
 
-// The floor grid: 2 m cells, flat. The shader colours everything.
+// The floor: a flat quad, two triangles. The shader works out every pixel from its world position.
 function floorGeometry() {
-  const n = Math.round((HALF * 2) / 2);
-  const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, n, n);
+  const g = new THREE.PlaneGeometry(HALF * 2, HALF * 2, 1, 1);
   g.rotateX(-Math.PI / 2);
   g.deleteAttribute('uv');
   g.deleteAttribute('normal');
-  return g.toNonIndexed();
+  return g;
 }
 
 export function createArena(parent) {
@@ -105,6 +104,7 @@ export function createArena(parent) {
     uniforms, vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG
   }));
   floor.frustumCulled = false;
+  floor.matrixAutoUpdate = false;
   parent.add(floor);
 
   // The kerb: four marble boxes just outside the walls, top at kerbHeight.
@@ -115,6 +115,7 @@ export function createArena(parent) {
   ];
   const kerbGeo = mergeBoxes(kerbParts);
   const kerb = new THREE.Mesh(kerbGeo, toonMaterial(COLORS.kerb));
+  kerb.matrixAutoUpdate = false;
   parent.add(kerb);
   return { floor, kerb, uniforms };
 }

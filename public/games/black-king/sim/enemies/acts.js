@@ -1,8 +1,10 @@
-// acts.js: short shows that do not change the fight. Quirk acts, lead pawn orders, watching an Abuse, a rook's scratch
-// and a bishop's hat. An act halts the enemy, faces `face` ('player', or 'none' to keep its facing), and ends after
-// `time` seconds in its free state (circle, walk or float). It never holds a token. A hit ends it (enemies/index.js).
+// acts.js: short shows that do not change the fight. Quirk acts, lead pawn orders, watching an Abuse, a rook's
+// scratch and a bishop's hat. An act halts the enemy, faces `face` ('player', or 'none' to keep its facing), and ends
+// after `time` seconds in its free state (circle, walk or float). It never holds a token. A hit ends it
+// (enemies/index.js).
 import { ENEMIES } from '../../data/enemies.js';
 import { QUIRKS, ROYAL, ACTS } from '../../data/quirks.js';
+import { emit } from '../common.js';
 
 const FREE_STATE = { rook: 'walk', bishop: 'float' };
 const NONE = { act: null, watch: null, gloat: 0, cooldown: 1, speed: 1, trip: 0, bowFirst: false };
@@ -34,7 +36,7 @@ export function startAct(world, e, name, clip, time, face = 'player') {
   e.stateTime = 0;
   e.hasToken = false;
   e.wantsToken = false;
-  world.events.push({ type: 'act', time: world.time, enemyId: e.id, name });
+  emit(world, 'act', { enemyId: e.id, name });
   return true;
 }
 
@@ -60,8 +62,8 @@ export function updateAct(world, e, dt) {
   endAct(e, FREE_STATE[e.type] || 'circle');
 }
 
-// Pawns circling her: a timer, then their quirk's idle act when she is in range and fewer than ACTS.max are showing one.
-// Returns true when it started one.
+// Pawns circling her: a timer, then their quirk's idle act when she is in range and fewer than ACTS.max are showing
+// one. Returns true when it started one.
 export function idleActStep(world, e, dt) {
   const q = quirkOf(e), ai = e.ai;
   if (!q.act || e.antagonized) return false;
@@ -74,8 +76,8 @@ export function idleActStep(world, e, dt) {
   return startAct(world, e, 'idle', q.act[0], q.act[1]);
 }
 
-// A polite pawn's first attack: with its token, within bowRange, it bows first and lets the token go (cooldown 0,
-// so it takes the next one at once). Returns true when it bowed.
+// A polite pawn's first attack: with its token, within bowRange, it bows first and lets the token go (cooldown 0, so
+// it takes the next one at once). Returns true when it bowed.
 export function bowFirst(world, e) {
   const q = quirkOf(e), ai = e.ai;
   if (!q.bowFirst || ai.bowed || planarTo(e, world.player.pos) > ACTS.bowRange) return false;
@@ -96,8 +98,8 @@ export function farAct(world, e, dt, def, name) {
   return startAct(world, e, name, def.act[0], def.act[1]);
 }
 
-// While she Abuses someone nobody attacks: everyone on their feet drops what they were doing, also in mid wind-up, and
-// looks on. Those who are stunned, frightened or in the air carry on with that. Called every step (sim/squad.js).
+// While she Abuses someone nobody attacks: everyone on their feet drops what they were doing, also in mid wind-up,
+// and looks on. Those who are stunned, frightened or in the air carry on with that. Called every step (sim/squad.js).
 const NOT_WATCHING = new Set(['dead', 'abused', 'flinch', 'launched', 'dazed', 'enraged', 'towed', 'disarmed', 'confused',
   'scared', 'flee', 'regroup', 'stagger']);
 export function startWatchers(world) {
@@ -108,7 +110,8 @@ export function startWatchers(world) {
     e.cooldown = Math.max(e.cooldown || 0, ACTS.afterWatch);
     if (ai.castCd !== undefined) ai.castCd = Math.max(ai.castCd, ACTS.afterWatch);
     if (ai.act && ai.act.name === 'watch') continue;
-    if (ai.flying) { if (e.state === 'windup') { ai.spell = null; e.state = 'fly'; } continue; }   // a bishop in the air just circles
+    // a bishop in the air just circles
+    if (ai.flying) { if (e.state === 'windup') { ai.spell = null; e.state = 'fly'; } continue; }
     if (!e.grounded) continue;
     startAct(world, e, 'watch', (e.quirk && quirkOf(e).watch) || ACTS.watch[e.type] || ACTS.watch.pawn, Infinity, 'player');
   }

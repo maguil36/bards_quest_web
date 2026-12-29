@@ -1,11 +1,12 @@
-// vengeful-vibrato.js: she takes no damage while it runs. A melee hit on the guard Abuses a pawn (or staggers a
-// rook or bishop, as a parry does), and a blocked shot goes back as a parry does. The full blocked damage counts toward
+// vengeful-vibrato.js: she takes no damage while it runs. A melee hit on the guard Abuses a pawn (or staggers a rook
+// or bishop, as a parry does), and a blocked shot goes back as a parry does. The full blocked damage counts toward
 // the goal. At the goal the next Abuse becomes the special: the victim is swung through a circle and hits the others.
 // Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md section 7.
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
-import { v, sub, scale, dot, len, flat, cross, dist } from '../vec.js';
+import { v, sub, dot, cross, dist, clone } from '../vec.js';
+import { emit, alive, findEnemy, planeDir } from '../common.js';
 import { setState } from '../player.js';
 import { addRage } from '../rage.js';
 import { damageEnemy, killEnemy } from '../combat.js';
@@ -15,16 +16,6 @@ import { arm, disarm, beginEnding } from './flow.js';
 const F = FRAYMOTIFS['vengeful-vibrato'];
 const SETTLE = 0.3;   // s for the victim to be drawn from where it stood onto the swing circle
 const TAU = Math.PI * 2;
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const alive = (e) => e.state !== 'dead' && e.hp > 0;
-const find = (world, id) => world.enemies.find((e) => e.id === id) || null;
-const copyV = (a) => v(a.x, a.y, a.z);
-
-function planeDir(vec, up) {
-  const f = flat(vec, up);
-  const l = len(f);
-  return l > 1e-6 ? scale(f, 1 / l) : null;
-}
 
 // Staggers an enemy as a parry does: a flinch and a counter window for her.
 function stagger(world, e) {
@@ -55,7 +46,6 @@ function startSpecial(world, m, victim) {
   victim.vel = v();
   victim.hasToken = false;
   p.attack = null;
-  p.blocking = false;
   p.idleTime = 0;
   p.motifHold = m.id;
   p.tetherId = victim.id;
@@ -69,7 +59,7 @@ function startSpecial(world, m, victim) {
 // A blocked hit. Counts the full amount, then answers 'parried' so no damage lands.
 function block(world, m, hit) {
   const p = world.player;
-  const pos = copyV(hit.from || p.pos);
+  const pos = clone(hit.from || p.pos);
   // Armed before this hit: this hit is the special. A hit that reaches the goal only arms; the next Abuse is the special.
   const armedBefore = m.armed;
   if (hit.amount > 0) m.progress += hit.amount;
@@ -80,10 +70,10 @@ function block(world, m, hit) {
     emit(world, 'parry', { enemyId: hit.sourceId ?? null, pos });
     return 'parried';
   }
-  const e = find(world, hit.sourceId);
+  const e = findEnemy(world, hit.sourceId);
   if (!e || !alive(e) || e.state === 'abused') return 'parried';
   const rule = (ENEMIES[e.type] || {}).parry ?? 'counter';
-  emit(world, 'parry', { enemyId: e.id, pos: copyV(e.pos) });
+  emit(world, 'parry', { enemyId: e.id, pos: clone(e.pos) });
   if (rule === 'abuse') {
     if (armedBefore && startSpecial(world, m, e)) return 'parried';
     if (startAbuse(world, e, { forced: true })) return 'parried';
@@ -110,7 +100,7 @@ function touch(world, d, victim) {
 
 // The end of the swing: the victim takes its damage. A kill counts as an Abuse kill for Rage.
 function resolve(world, m) {
-  const victim = find(world, m.data.victimId);
+  const victim = findEnemy(world, m.data.victimId);
   if (victim && alive(victim)) {
     const lethal = victim.hp <= F.victimDamage;
     damageEnemy(world, victim, { amount: F.victimDamage, kind: 'abuse', canKill: false, hitstop: 0 });
@@ -124,7 +114,7 @@ function resolve(world, m) {
 
 // Lets go of the victim. Safe to call more than once.
 function release(world, m) {
-  const victim = find(world, m.data.victimId);
+  const victim = findEnemy(world, m.data.victimId);
   if (victim) {
     // Stood up again, whatever happened (a dead body must not stay lying on its side).
     if (m.data.victimUp) victim.up = m.data.victimUp;
@@ -149,7 +139,7 @@ export default {
     const d = m.data;
     p.idleTime = 0;
     const elapsed = Math.min(F.swingTime, m.endingDuration - m.endingTime);
-    const victim = find(world, d.victimId);
+    const victim = findEnemy(world, d.victimId);
     if (victim && alive(victim) && d.f) {
       const k = Math.min(1, elapsed / SETTLE);
       const r = d.d0 + (F.radius - d.d0) * k;
@@ -178,7 +168,7 @@ export default {
       // A dodge stays a dodge (judgeHit scores it and no damage lands).
       if (p.state === 'dodge') return undefined;
       // Only a hit on the guard is blocked. Every other hit is harmless and does not stagger her.
-      if (p.state !== 'block' || !data.front) return 'immune';
+      if (p.state !== 'block') return 'immune';
       return block(world, m, data.hit);
     }
     if (name === 'abusePress') {

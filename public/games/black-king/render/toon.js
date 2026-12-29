@@ -73,11 +73,10 @@ export function blobShadowTexture() {
   return blobTex;
 }
 
-// One directional light, one hemisphere light. Returns them so the scene can aim the sun.
+// One directional light, one hemisphere light.
 export function addLights(scene) {
   const hemi = new THREE.HemisphereLight(0xdcecff, 0xc9b38a, 1.35);
   const sun = new THREE.DirectionalLight(COLORS.sun, 2.1);
   sun.position.set(...SKY.sunDir).multiplyScalar(60);
   scene.add(hemi, sun);
-  return { hemi, sun };
 }

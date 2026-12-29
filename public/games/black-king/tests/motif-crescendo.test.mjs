@@ -14,6 +14,7 @@ import { WAVES } from '../data/waves.js';
 import { CLIPS } from '../anims/index.js';
 import { FLIGHT_CLIPS } from '../anims/flight.js';
 import { createStickFigure, setForm } from '../render/rig.js';
+import { bodyGeometry, rageBody } from '../render/rigBody.js';
 
 const T = FRAYMOTIFS['discordant-crescendo'];
 const count = (events, type) => events.filter((e) => e.type === type).length;
@@ -287,10 +288,9 @@ test('a swap while free plays the swap move too', () => {
 test('a swap while guarding or dodging is instant too', () => {
   const w = crescendo();
   w.player.state = 'block';
-  w.player.blocking = true;
   run(w, DT, SWAP('bow'));
   eq(w.player.weapon, 'bow', 'from block');
-  eq(w.player.blocking, false, 'block released');
+  ok(w.player.state !== 'block', 'block released');
   const w2 = crescendo();
   w2.player.state = 'dodge';
   run(w2, DT, SWAP('axe'));
@@ -680,7 +680,7 @@ test('the rage form keeps the pose, the bones and the held weapon', () => {
   const boneCount = Object.keys(rig.bones).length;
   rig.setForm('rage');
   eq(rig.form, 'rage', 'form');
-  eq(rig.body.geometry === rig.forms.rage, true, 'rage body');
+  eq(rig.body.geometry === rageBody(1, 'normal'), true, 'rage body');
   ok(bone.quaternion.equals(q), 'pose kept');
   eq(rig.weaponMeshes.R === weapon, true, 'held weapon kept');
   eq(Object.keys(rig.bones).length, boneCount, 'same bones');
@@ -689,21 +689,21 @@ test('the rage form keeps the pose, the bones and the held weapon', () => {
 test('the rage form has no more than 1500 extra triangles, and the same bones as the normal form', () => {
   const rig = createStickFigure({ color: 0xe9d8c0 });
   const tris = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
-  const normal = tris(rig.forms.normal);
+  const normal = tris(bodyGeometry(1, 'normal', 0));
   rig.setForm('rage');
-  const extra = tris(rig.forms.rage) - normal;
+  const extra = tris(rageBody(1, 'normal')) - normal;
   ok(extra > 0 && extra <= 1500, `extra triangles ${extra}`);
 });
 
 test('switching forms back and forth creates no new geometry', () => {
   const rig = createStickFigure({ color: 0xe9d8c0 });
   rig.setForm('rage');
-  const rage = rig.forms.rage;
+  const rage = rageBody(1, 'normal');
   for (let i = 0; i < 20; i++) { rig.setForm('normal'); rig.setForm('rage'); }
-  eq(rig.forms.rage === rage, true, 'the same rage geometry');
+  eq(rageBody(1, 'normal') === rage, true, 'the same rage geometry');
   eq(rig.body.geometry === rage, true, 'shown');
   rig.setForm('normal');
-  eq(rig.body.geometry === rig.forms.normal, true, 'normal shown again');
+  eq(rig.body.geometry === bodyGeometry(1, 'normal', 0), true, 'normal shown again');
   eq(rig.body.material.vertexColors, false, 'no vertex colours in normal form');
 });
 

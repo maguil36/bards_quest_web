@@ -1,20 +1,17 @@
-// rook.js: the rook brain. Large and slow: slams, sweeps and a charge when she stays far away.
-// Heavy hits build stagger (100 = kneels for 2 s). A parry staggers it at once. It never flinches from a hit:
-// absorbFlinch undoes the flinch that combat.damageEnemy sets, and keeps the action going.
-// Enraged (antagonized): runs, turns quickly, and chains slam and sweep. Shows: a scratch while it walks far from her,
-// and a stuck act after a slam that hit nothing (enemies/acts.js).
+// rook.js: the rook brain. Large and slow: slams, sweeps and a charge when she stays far away. Heavy hits build
+// stagger (100 = kneels for 2 s). A parry staggers it at once. It never flinches from a hit: absorbFlinch undoes the
+// flinch that combat.damageEnemy sets, and keeps the action going. Enraged (antagonized): runs, turns quickly, and
+// chains slam and sweep. Shows: a scratch while it walks far from her, and a stuck act after a slam that hit nothing
+// (enemies/acts.js).
 import { ROOK_AI } from '../../data/enemies-heavy.js';
 import { ACTS } from '../../data/quirks.js';
 import { TUNING } from '../../data/tuning.js';
-import { callHurt } from '../projectiles.js';
+import { hurtPlayer } from '../combat.js';
 import { statusFactor } from '../statusEffects.js';
 import { tellWhenDue } from './pawnMoves.js';
 import { startAct, endAct, updateAct, farAct } from './acts.js';
-
-const clampTo = (x, lim) => Math.max(-lim, Math.min(lim, x));
-const planar = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const copy = (a) => ({ x: a.x, y: a.y, z: a.z });
+import { clone } from '../vec.js';
+import { emit, clampTo, planar } from '../common.js';
 
 export const rookBrain = { init, update, absorbFlinch, interrupt };
 
@@ -22,7 +19,11 @@ const isSlam = (attack) => attack === 'slam' || attack === 'stomp';
 
 function init(world, e) {
   const ai = e.ai;
-  ai.attack = null; ai.windupLen = 0; ai.hitDone = false; ai.shock = null; ai.shockDef = null; ai.chargeDir = null;
+  ai.attack = null;
+  ai.windupLen = 0;
+  ai.hitDone = false;
+  ai.shock = null;
+  ai.chargeDir = null;
   ai.onlyMove = null;
   ai.saved = { state: 'idle', time: 0 };
   ai.stagger = 0; ai.quiet = ROOK_AI.staggerQuiet;
@@ -52,8 +53,8 @@ function update(world, e, dt) {
   }
 }
 
-// A flinch set by combat.damageEnemy (or by an avenge parry) is undone: the rook never flinches. Heavy hits
-// add stagger, and at full stagger it kneels. Called before the stun rules, so the brain still runs this step.
+// A flinch set by combat.damageEnemy (or by an avenge parry) is undone: the rook never flinches. Heavy hits add
+// stagger, and at full stagger it kneels. Called before the stun rules, so the brain still runs this step.
 function absorbFlinch(world, e) {
   const ai = e.ai;
   // A hit ends a show at once, as it ends a walk.
@@ -145,7 +146,10 @@ function slamHit(world, e) {
 
 function sweepHit(world, e) {
   const def = ROOK_AI.sweep;
-  if (inHeight(e, world.player.pos) && inArc(e, world.player.pos, def.reach + e.radius + TUNING.player.radius, def.arc)) hurt(world, e, def.damage, e.pos);
+  if (inHeight(e, world.player.pos)
+    && inArc(e, world.player.pos, def.reach + e.radius + TUNING.player.radius, def.arc)) {
+    hurt(world, e, def.damage, e.pos);
+  }
 }
 
 // The backhand reaches what is behind the rook: the arc is measured from its back.
@@ -218,7 +222,7 @@ function charge(world, e) {
 // The shockwave of a slam: a ground ring that grows to its full radius. She is hit when she is on the ground.
 function startShock(world, e, def = ROOK_AI.slam.shock) {
   e.ai.shock = { t: 0, hit: false, x: e.pos.x, z: e.pos.z, def };
-  emit(world, 'shock', { enemyId: e.id, pos: copy(e.pos), radius: def.radius });
+  emit(world, 'shock', { enemyId: e.id, pos: clone(e.pos), radius: def.radius });
 }
 
 function updateShock(world, e, dt) {
@@ -238,7 +242,7 @@ function updateShock(world, e, dt) {
 // Damage she takes from the rook: the rook's own damage factor (bless, antagonize). A parry staggers the rook.
 function hurt(world, e, base, from) {
   const mul = statusFactor(e, 'damage') * (e.antagonized ? TUNING.antagonize.damage : 1);
-  const verdict = callHurt(world, { amount: base * mul, from: copy(from), sourceId: e.id });
+  const verdict = hurtPlayer(world, { amount: base * mul, from: clone(from), sourceId: e.id });
   e.ai.landed = true;
   if (verdict === 'parried') {
     e.ai.stagger = ROOK_AI.staggerMax;
@@ -247,11 +251,14 @@ function hurt(world, e, base, from) {
   return verdict;
 }
 
-// Called when she dazes the rook, it is antagonized, confused by its break or Abused (enemies/index.js). A daze lasts half as
-// long for a rook and stops its attack at once. Enraged, confused or Abused, the attack stops too.
+// Called when she dazes the rook, it is antagonized, confused by its break or Abused (enemies/index.js). A daze lasts
+// half as long for a rook and stops its attack at once. Enraged, confused or Abused, the attack stops too.
 function interrupt(world, e, why) {
   const ai = e.ai;
-  ai.attack = null; ai.hitDone = false; ai.chargeDir = null; ai.shock = null;
+  ai.attack = null;
+  ai.hitDone = false;
+  ai.chargeDir = null;
+  ai.shock = null;
   if (why === 'daze' && e.dazeTime != null) e.dazeTime *= 0.5;
   // An Abuse ends the blow for good: a flinch after it must not put the saved wind-up back.
   if (why === 'abuse') ai.saved = { state: 'walk', time: 0 };

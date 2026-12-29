@@ -2,7 +2,7 @@
 import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
-import { startMove } from '../sim/combat.js';
+import { startMove, damageEnemy } from '../sim/combat.js';
 import { v } from '../sim/vec.js';
 
 const TYPES = ['pawn', 'shieldPawn', 'rangedPawn', 'leadPawn', 'bishop'];
@@ -33,6 +33,19 @@ test('Sticky Fingers takes the weapon of every type but the rook; it fetches the
     ok(find(more, 'rearm') && !e.dropped, `${type} armed again`);
     ok(e.state !== 'disarmed', `${type} back in its own brain`);
   }
+});
+
+test('the whip knocks out like any other weapon, and still breaks them earlier than the others do', () => {
+  const { w, e } = world('pawn', -2);
+  e.hp = e.maxHp = 100;
+  damageEnemy(w, e, { amount: 60, weapon: 'whip' });
+  ok(e.broken && e.hp === 40, 'broken at 40 percent');
+  damageEnemy(w, e, { amount: 60, weapon: 'whip' });
+  eq(e.state, 'dead');
+  const other = spawnEnemy(w, 'pawn', v(0, 0, -2));
+  other.hp = other.maxHp = 100;
+  damageEnemy(w, other, { amount: 60, weapon: 'axe' });
+  ok(!other.broken, 'the axe has to go lower');
 });
 
 test('a disarmed enemy does not attack', () => {

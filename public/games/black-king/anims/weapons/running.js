@@ -125,11 +125,9 @@ function clipOf(id, name) {
   let made = null;
   const clip = { duration: s.dur, loop: true, speed: s.speed, stride: true, get keys() { if (!made) { made = Array.from({ length: N }, (_, i) => key(i / N)); made.push({ ...made[0], t: 1 }); } return made; } };
   if (c.slide) clip.slide = c.slide;
-  if (c.ball) clip.balls = Array.from({ length: 17 }, (_, i) => ({ t: i / 16, ball: c.ball(i / 16) }));
+  clip.balls = c.ball ? Array.from({ length: 17 }, (_, i) => ({ t: i / 16, ball: c.ball(i / 16) })) : null;
   return clip;
 }
 
 export const RUN_CLIPS = {};
 for (const id of Object.keys(CARRY)) for (const name of Object.keys(STYLE)) RUN_CLIPS[`${id}_${name}`] = clipOf(id, name);
-// For checks: metres the foot travels on the floor, against the metres she covers in that time.
-export const footTravel = (name) => ({ foot: stride(STYLE[name]).travel, ground: STYLE[name].speed * STYLE[name].duty * STYLE[name].dur });

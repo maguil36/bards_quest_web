@@ -24,17 +24,26 @@ function drawCloud(g, ox, oy, rand) {
       const u = row / 2, y = top + (FLOOR_Y - 46 - top) * u + 18, wide = half * (0.3 + 0.8 * u), n = 1 + row;
       for (let i = 0; i < n; i++) {
         const q = n > 1 ? i / (n - 1) - 0.5 : 0;
-        puffs.push({ x: cx + q * 2 * wide + (rand() - 0.5) * 18, y: y + Math.abs(q) * 24 + (rand() - 0.5) * 10, r: 38 + 12 * u + rand() * 14 });
+        puffs.push({
+          x: cx + q * 2 * wide + (rand() - 0.5) * 18, y: y + Math.abs(q) * 24 + (rand() - 0.5) * 10,
+          r: 38 + 12 * u + rand() * 14,
+        });
       }
     }
   }
   for (let i = 0; i < 7; i++) {   // the skirt: low puffs that taper off to both sides, all in shade
     const q = i / 6 - 0.5;
-    puffs.push({ x: CW / 2 + q * CW * 0.8, y: FLOOR_Y - 12 - 16 * (1 - Math.abs(q) * 2) + rand() * 5, r: 18 + 26 * (1 - Math.abs(q) * 1.7) + rand() * 6 });
+    puffs.push({
+      x: CW / 2 + q * CW * 0.8, y: FLOOR_Y - 12 - 16 * (1 - Math.abs(q) * 2) + rand() * 5,
+      r: 18 + 26 * (1 - Math.abs(q) * 1.7) + rand() * 6,
+    });
   }
   puffs.sort((a, b) => a.y - b.y);
   g.beginPath(); g.rect(ox, oy, CW, FLOOR_Y); g.clip();
-  const disc = (x, y, r, v) => { g.fillStyle = `rgb(255,${v},0)`; g.beginPath(); g.arc(ox + x, oy + y, r, 0, Math.PI * 2); g.fill(); };
+  const disc = (x, y, r, v) => {
+    g.fillStyle = `rgb(255,${v},0)`; g.beginPath();
+    g.arc(ox + x, oy + y, r, 0, Math.PI * 2); g.fill();
+  };
   for (const p of puffs) {
     const low = Math.min(1, Math.max(0, (p.y - 130) / 60));   // the bottom of the cloud lies in its own shade
     disc(p.x, p.y, p.r, low > 0.6 ? 70 : 150);
@@ -50,7 +59,9 @@ function drawCloud(g, ox, oy, rand) {
 
 function cloudAtlas() {
   const rand = seeded(41);
-  const tex = canvasTexture(CW * COLS, (g) => { for (let i = 0; i < COLS * ROWS; i++) drawCloud(g, (i % COLS) * CW, Math.floor(i / COLS) * CH, rand); });
+  const tex = canvasTexture(CW * COLS, (g) => {
+    for (let i = 0; i < COLS * ROWS; i++) drawCloud(g, (i % COLS) * CW, Math.floor(i / COLS) * CH, rand);
+  });
   tex.colorSpace = THREE.NoColorSpace;
   tex.anisotropy = 4;
   return tex;
@@ -92,8 +103,10 @@ void main() {
 function cloudMesh(list, uniforms, rand, order) {
   const pos = [], uv = [], tone = [], idx = [];
   for (const c of list.slice().sort((p, q) => Math.hypot(q.x, q.z) - Math.hypot(p.x, p.z))) {
-    const l = Math.hypot(c.x, c.z) || 1, rx = c.z / l, rz = -c.x / l, h = c.w / 2, cell = Math.floor(rand() * COLS * ROWS), flip = rand() < 0.5;
-    const u0 = (cell % COLS) / COLS, v1 = 1 - Math.floor(cell / COLS) / ROWS, base = pos.length / 3, drop = h * (1 - FLOOR_Y / CH);
+    const l = Math.hypot(c.x, c.z) || 1, rx = c.z / l, rz = -c.x / l, h = c.w / 2,
+      cell = Math.floor(rand() * COLS * ROWS), flip = rand() < 0.5;
+    const u0 = (cell % COLS) / COLS, v1 = 1 - Math.floor(cell / COLS) / ROWS, base = pos.length / 3,
+      drop = h * (1 - FLOOR_Y / CH);
     const warm = Math.pow(Math.max(0, (c.x * SUN_DIR.x + c.z * SUN_DIR.z) / (l * Math.hypot(SUN_DIR.x, SUN_DIR.z))), 3) * 0.8;
     for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const k = (i - 0.5) * c.w;
@@ -108,7 +121,10 @@ function cloudMesh(list, uniforms, rand, order) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   g.setAttribute('aTone', new THREE.Float32BufferAttribute(tone, 2));
   g.setIndex(idx);
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms, vertexShader: VERT, fragmentShader: FRAG,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  }));
   mesh.renderOrder = order;
   mesh.frustumCulled = false;
   return mesh;
@@ -119,7 +135,10 @@ export function skyBanks(rand, uniforms) {
   return [[SKY.banksFar, -3], [SKY.banksNear, -2]].map(([L, order]) => {
     const list = Array.from({ length: L.count }, (_, i) => {
       const a = (i / L.count) * Math.PI * 2 + rand() * 0.3, r = L.radius * (0.94 + rand() * 0.12);
-      return { x: Math.cos(a) * r, z: Math.sin(a) * r, y: L.low + rand() * (L.high - L.low), w: L.size * (0.7 + rand() * 0.6), haze: L.haze };
+      return {
+        x: Math.cos(a) * r, z: Math.sin(a) * r, y: L.low + rand() * (L.high - L.low),
+        w: L.size * (0.7 + rand() * 0.6), haze: L.haze,
+      };
     });
     const mesh = cloudMesh(list, uniforms, rand, order);
     mesh.userData.speed = L.speed;
@@ -149,36 +168,47 @@ function drawVision(g, i) {
   g.beginPath();
   if (i === 0) { // a girl with a whip
     g.arc(118, 62, 24, 0, Math.PI * 2);
-    g.moveTo(92, 92); g.quadraticCurveTo(70, 150, 84, 230); g.lineTo(158, 230); g.quadraticCurveTo(176, 150, 146, 92); g.closePath();
+    g.moveTo(92, 92); g.quadraticCurveTo(70, 150, 84, 230);
+    g.lineTo(158, 230); g.quadraticCurveTo(176, 150, 146, 92);
+    g.closePath();
     g.fill();
     g.beginPath(); g.lineWidth = 7;
     g.moveTo(150, 120); g.bezierCurveTo(220, 90, 170, 40, 228, 26); g.stroke();
   } else if (i === 1) { // a tower with a planet
-    g.moveTo(96, 230); g.lineTo(96, 96); g.lineTo(88, 96); g.lineTo(128, 42); g.lineTo(168, 96); g.lineTo(160, 96); g.lineTo(160, 230); g.closePath();
+    g.moveTo(96, 230); g.lineTo(96, 96); g.lineTo(88, 96);
+    g.lineTo(128, 42); g.lineTo(168, 96); g.lineTo(160, 96);
+    g.lineTo(160, 230); g.closePath();
     g.fill();
     g.beginPath(); g.arc(196, 62, 30, 0, Math.PI * 2); g.fill();
-    g.beginPath(); g.lineWidth = 6; g.ellipse(196, 62, 52, 12, -0.3, 0, Math.PI * 2); g.stroke();
+    g.beginPath(); g.lineWidth = 6;
+    g.ellipse(196, 62, 52, 12, -0.3, 0, Math.PI * 2); g.stroke();
   } else if (i === 2) { // a chess king
     g.fillRect(64, 214, 128, 22);
-    g.moveTo(84, 214); g.lineTo(96, 120); g.lineTo(160, 120); g.lineTo(172, 214); g.closePath(); g.fill();
+    g.moveTo(84, 214); g.lineTo(96, 120); g.lineTo(160, 120);
+    g.lineTo(172, 214); g.closePath(); g.fill();
     g.fillRect(84, 104, 88, 22);
     g.fillRect(124, 30, 8, 46); g.fillRect(106, 46, 44, 9);
   } else if (i === 3) { // a ship
-    g.moveTo(44, 152); g.lineTo(212, 152); g.lineTo(184, 194); g.lineTo(76, 194); g.closePath(); g.fill();
+    g.moveTo(44, 152); g.lineTo(212, 152); g.lineTo(184, 194);
+    g.lineTo(76, 194); g.closePath(); g.fill();
     g.fillRect(124, 40, 7, 112);
-    g.beginPath(); g.moveTo(134, 50); g.lineTo(134, 142); g.lineTo(192, 142); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(122, 62); g.lineTo(122, 142); g.lineTo(66, 142); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(134, 50); g.lineTo(134, 142);
+    g.lineTo(192, 142); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(122, 62); g.lineTo(122, 142);
+    g.lineTo(66, 142); g.closePath(); g.fill();
   } else if (i === 4) { // a house on a pillar
     g.fillRect(118, 130, 22, 110);
     g.fillRect(78, 74, 100, 58);
-    g.beginPath(); g.moveTo(66, 76); g.lineTo(190, 76); g.lineTo(128, 20); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(66, 76); g.lineTo(190, 76);
+    g.lineTo(128, 20); g.closePath(); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.9)';
     g.beginPath(); g.arc(128, 104, 9, 0, Math.PI * 2); g.fill();
   } else { // a meteor with a tail
     const grad = g.createLinearGradient(170, 70, 36, 220);
     grad.addColorStop(0, 'rgba(63,116,201,0.85)'); grad.addColorStop(1, 'rgba(63,116,201,0)');
     g.strokeStyle = grad; g.lineWidth = 22;
-    g.beginPath(); g.moveTo(166, 74); g.lineTo(40, 218); g.stroke();
+    g.beginPath(); g.moveTo(166, 74);
+    g.lineTo(40, 218); g.stroke();
     g.fillStyle = 'rgba(63,116,201,0.85)';
     g.beginPath(); g.arc(170, 76, 28, 0, Math.PI * 2); g.fill();
   }

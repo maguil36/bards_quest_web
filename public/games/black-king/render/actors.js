@@ -1,15 +1,17 @@
 // actors.js: visuals for Alexis and every enemy id. Positions interpolate between sim steps, orientation follows
 // up and facing with quaternions, clips come from state and events, and finished visuals go back into a pool.
-// Characters use the rig (models/<name>.glb or the stick figure) when render/rig.js exists, else a capsule.
+// Alexis and the pawns use models/<name>.glb when there is one, else the stick figure; a capsule stands in while it loads.
 import { keepOffFloor } from './floorGuard.js';
 import * as THREE from '../vendor/three.module.js';
 import { toonMaterial, outlineMaterial, blobShadowTexture } from './toon.js';
 import { orientQuat } from './trails.js';
-import { PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS } from '../data/visuals.js';
+import { PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS, FIGURES } from '../data/visuals.js';
 import { ENEMIES } from '../data/enemies.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
 import { dress } from './foeDress.js';
 import { createPoser } from './poser.js';
+import { createWeaponSwap } from './weaponSwap.js';
+import { detailFor, figureDistance, setView, touches } from './figureView.js';
 
 const tetherAt = new THREE.Vector3();
 const DOWN_TIME = 0.7;   // s on the floor and getting up after a launch
@@ -29,25 +31,44 @@ const tmpC = new THREE.Color();
 const shadowGeo = new THREE.PlaneGeometry(1, 1);
 let shadowMat = null;
 const OUTLINE = 0.022;
+const SHADOW_CAP = 64;   // blob shadows drawn per frame (one instanced mesh)
+const tmpM = new THREE.Vector3();
 
 function getShadowMat() {
-  if (!shadowMat) shadowMat = new THREE.MeshBasicMaterial({ map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55 });
+  if (!shadowMat) {
+    shadowMat = new THREE.MeshBasicMaterial({
+      map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55,
+    });
+  }
   return shadowMat;
 }
 
-export function createActors({ scene, rig: rigApi = null, animator: makeAnimator = null, clips = {} }) {
+// rig: the module render/rig.js. animator: createAnimator. clips: anims/index.js CLIPS.
+export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips }) {
   const live = new Map(); // 'player' or enemy id -> visual
   const pool = new Map(); // pool key -> [visual]
   let stamp = 0;
   let worldTime = 0;
   let enemyTimeScale = 1;
+  let frames = 0;   // render frames so far
+  let phaseCount = 0;   // 0 or 1 for each new visual: far figures are posed on alternate frames, odd and even mixed
+  const frustum = new THREE.Frustum();
+  const counts = { inView: 0, posed: 0, levels: [0, 0, 0] };   // stats(): counted in the last render
+  const shadows = new THREE.InstancedMesh(shadowGeo, getShadowMat(), SHADOW_CAP);
+  shadows.frustumCulled = false;
+  shadows.renderOrder = 1;
+  shadows.count = 0;
+  shadows.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  scene.add(shadows);
   const poser = createPoser(clips);
+  const swap = createWeaponSwap({ clips });
 
   function addOutline(vis, mesh) {
     const om = outlineMaterial(COLORS.inkOutline, OUTLINE);
     let o;
     if (mesh.isSkinnedMesh) {
       o = new THREE.SkinnedMesh(mesh.geometry, om);
+      o.boundingSphere = mesh.boundingSphere;
       o.bind(mesh.skeleton, mesh.bindMatrix);
     } else {
       o = new THREE.Mesh(mesh.geometry, om);
@@ -79,17 +100,21 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       key: isPlayer ? 'player' : `enemy:${type}`, kind, type, root, body: null, rig: null, animator: null,
       outlineMats: [], mats: [], color: isPlayer ? PLAYER_COLOR : (ENEMY_LOOK[type]?.color ?? 0xffffff),
       height: isPlayer ? 1.7 : (def ? def.height : 1.6), radius: isPlayer ? 0.4 : (def ? def.radius : 0.4),
-      quat: new THREE.Quaternion(), snap: true, dying: 0, state: '', stateT: 0, roll: 0, downUntil: 0, fallDead: null, overrideName: null, overrideUntil: 0,
+      quat: new THREE.Quaternion(), snap: true, dying: 0, state: '', stateT: 0,
+      roll: 0, downUntil: 0, fallDead: null, overrideName: null, overrideUntil: 0,
       clip: null, token: 0, prevPos: new THREE.Vector3(), curPos: new THREE.Vector3(),
-      curUp: new THREE.Vector3(0, 1, 0), curFacing: new THREE.Vector3(0, 0, 1), ent: null, stamp: 0, lastRed: -1, lastGold: 0, wasBroken: false,
+      curUp: new THREE.Vector3(0, 1, 0), curFacing: new THREE.Vector3(0, 0, 1), ent: null,
+      stamp: 0, lastRed: -1, lastGold: 0, wasBroken: false,
       cutHold: false, cutPending: false,
-      overUntil: 0, chargeAt: 0, swat: 0   // upper-body layer: when its reaction ends, seconds into the charge, which hand swats next
+      overUntil: 0, chargeAt: 0, swat: 0,  // upper-body layer: when its reaction ends, seconds into the charge, which hand swats next
+      swap: null, putAway: [],            // weapon swap (render/weaponSwap.js)
+      lod: 0, phase: phaseCount++ & 1, seen: true, exact: false, far: false   // detail, posing (see render)
     };
-    const shadow = new THREE.Mesh(shadowGeo, getShadowMat());
+    // The blob shadow is drawn with the others (render, end): this object only holds its place, turn and size.
+    const shadow = new THREE.Object3D();
     shadow.quaternion.copy(FLAT_Q);
     shadow.position.y = 0.02;
     shadow.scale.setScalar(vis.radius * 4.5);
-    shadow.renderOrder = 1;
     shadow.userData.shadow = true;
     root.add(shadow);
     vis.shadow = shadow;
@@ -98,30 +123,19 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     return vis;
   }
 
-  // Swap the capsule for the rig when it loads. Stale loads (the visual was pooled) are ignored.
+  // Swaps the capsule for the rig when it is there. A load that comes too late (the visual was pooled) is ignored.
   function loadRig(vis) {
-    if (!rigApi) return;
     const token = ++vis.token;
-    let p = null;
-    try {
-      if (vis.kind === 'player') p = rigApi.loadCharacter && rigApi.loadCharacter('alexis');
-      else if (vis.type === 'pawn' && rigApi.loadCharacter) p = rigApi.loadCharacter('pawn');
-      else if (rigApi.createStickFigure) p = rigApi.createStickFigure({ color: vis.color, scale: 1, height: vis.height, build: ENEMY_LOOK[vis.type]?.build });
-    } catch (err) {
-      console.warn('[black-king] rig failed for', vis.key, err);
-      return;
-    }
-    if (!p) return;
-    Promise.resolve(p).then((rig) => {
-      if (vis.token !== token || !rig) return;
-      attachRig(vis, rig);
-    }).catch((err) => console.warn('[black-king] rig load failed for', vis.key, err));
+    const model = vis.kind === 'player' ? 'alexis' : vis.type === 'pawn' ? 'pawn' : null;
+    const look = { color: vis.color, height: vis.height, build: ENEMY_LOOK[vis.type]?.build };
+    Promise.resolve(model ? rigApi.loadCharacter(model) : rigApi.createStickFigure(look))
+      .then((rig) => { if (vis.token === token) attachRig(vis, rig); })
+      .catch((err) => console.warn('[black-king] rig load failed for', vis.key, err));
   }
 
   function attachRig(vis, rig) {
-    const obj = rig.root || rig;
-    if (!obj || !obj.isObject3D) return;
-    if (rig.setColor) rig.setColor(vis.color);
+    const obj = rig.root;
+    rig.setColor(vis.color);
     if (vis.body) {
       vis.root.remove(vis.body);
       vis.body.traverse((o) => { if (o.material && o.material.dispose) o.material.dispose(); });
@@ -139,11 +153,12 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       addOutline(vis, m);
     }
     // The animator reads the rest pose in world space, so make it before the rig joins the turned actor root.
-    vis.animator = makeAnimator ? makeAnimator(rig) : null;
+    vis.animator = makeAnimator(rig);
     vis.root.add(obj);
     vis.body = obj;
     vis.rig = rig;
     vis.clip = null;
+    rig.setDetail(vis.lod);
   }
 
   function spawnVisual(kind, type, ent) {
@@ -151,6 +166,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     const list = pool.get(key);
     let vis = list && list.length ? list.pop() : null;
     if (vis) {
+      scene.add(vis.root);
       vis.root.visible = true;
       vis.dying = 0;
       vis.overrideName = null;
@@ -169,6 +185,7 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.fallDead = null;
       vis.root.scale.setScalar(1);
       vis.squash = 0;
+      applyDetail(vis, 0);
       if (vis.animator) vis.animator.reset();
     } else {
       vis = buildVisual(kind, type);
@@ -182,7 +199,24 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     return vis;
   }
 
+  // The body's level of detail (render/figureView.js). A figure without a rig yet keeps it for later.
+  function applyDetail(vis, level) {
+    if (vis.rig && level !== vis.lod) vis.rig.setDetail(level);
+    vis.lod = level;
+  }
+
+  // A figure that is posed whether or not the camera sees it: the player, and an enemy in a state with its own picture
+  // (an Abuse, a tow, a tether, a cut or dying body, a fuse or a dropped weapon).
+  function mustPose(vis, ent) {
+    if (vis.kind === 'player') return true;
+    const p = live.get('player')?.ent;
+    return ent.state === 'abused' || ent.state === 'towed' || vis.cutHold || vis.cutPending || vis.dying > 0 || !!ent.fuse || !!ent.dropped
+      || (!!p && (p.tetherId === ent.id || (!!p.tow && p.tow.id === ent.id)));
+  }
+
   function release(vis) {
+    swap.drop(vis);
+    scene.remove(vis.root);
     vis.root.visible = false;
     vis.cutHold = false;
     vis.cutPending = false;
@@ -234,14 +268,23 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     const player = live.get('player');
     switch (e.type) {
       // Pressed flat by a blow from above (data/weapons: squash). Hit-stop holds it there.
-      case 'hit': { const at = world.player.attack, vis = live.get(e.enemyId); if (vis && e.amount > 0 && at?.def.squash && at.weapon === e.weapon) { vis.squash = at.def.squash; vis.squashT = 0; } break; }
+      case 'hit': {
+        const at = world.player.attack, vis = live.get(e.enemyId);
+        if (vis && e.amount > 0 && at?.def.squash && at.weapon === e.weapon) {
+          vis.squash = at.def.squash;
+          vis.squashT = 0;
+        }
+        break;
+      }
       case 'swing': {
         // Damage and hit-stop land on the first active step, so the blade must be through its arc by then:
         // the clip's contact part plays over the last quarter of the start-up.
         const at = world.player.attack;
         // A `paced` move acts out its whole active part (three turns, three blows), so that part keeps its own length.
         const lead = at && !at.def.paced ? at.startup * 0.28 : 0;
-        if (player) setOverride(player, e.clip, e.duration, !at ? undefined : at.def.paced ? [at.startup, at.active, at.recovery] : [at.startup - lead, lead + 0.02, at.active + at.recovery - 0.02]);
+        if (player) setOverride(player, e.clip, e.duration, !at ? undefined
+          : at.def.paced ? [at.startup, at.active, at.recovery]
+          : [at.startup - lead, lead + 0.02, at.active + at.recovery - 0.02]);
         break;
       }
       case 'abuseStart': {
@@ -252,15 +295,26 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         break;
       }
       // Mashed: the middle of the clip again. Its first and last pose are the same, so this is a jump nobody sees.
-      case 'abuseLoop': for (const vis of [player, live.get(e.enemyId)]) if (vis && vis.overrideName === '__pair') { vis.animator.jump(e.time); vis.overrideUntil += e.back; } break;
+      case 'abuseLoop':
+        for (const vis of [player, live.get(e.enemyId)]) {
+          if (vis && vis.overrideName === '__pair') { vis.animator.jump(e.time); vis.overrideUntil += e.back; }
+        }
+        break;
       case 'abuseEnd': { const vic = live.get(e.enemyId); if (vic) clearOverride(vic); break; }
       case 'windup': {
         const vis = live.get(e.enemyId);
         if (vis) playAttack(vis, ENEMY_LOOK[vis.type], e);
         break;
       }
-      case 'playerHurt': if (player && !player.ent.ninja && !e.stands) setOverride(player, poser.pick(player.ent.weapon, 'hurt'), 0.35); break;
-      case 'parry': if (player && world.player.state !== 'abuse') { const name = poser.own(player.ent.weapon, 'parry'); setOverride(player, name, clips[name].duration); } break;
+      case 'playerHurt':
+        if (player && !player.ent.ninja && !e.stands) setOverride(player, poser.pick(player.ent.weapon, 'hurt'), 0.35);
+        break;
+      case 'parry':
+        if (player && world.player.state !== 'abuse') {
+          const name = poser.own(player.ent.weapon, 'parry');
+          setOverride(player, name, clips[name].duration);
+        }
+        break;
       case 'deflect': if (player) (e.mode === 'run' ? react(player, 'runDeflect', 0.34) : swat(player)); break;
       case 'blocked': {
         if (player) block(player);
@@ -271,8 +325,18 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       case 'taunt': if (player) setOverride(player, e.clip, e.duration); break;
       case 'tauntEnd': if (player && !e.done && /_taunt_/.test(player.overrideName || '')) clearOverride(player); break;
       case 'dodge': if (player) setOverride(player, CLIP_NAMES.dodge, 0.35); break;
-      case 'land': if (player && e.speed > 6 && world.player.state === 'free' && !world.player.ninja && horizSpeed(player.ent) < 3) setOverride(player, poser.pick(player.ent.weapon, 'land'), 0.25); break;
+      case 'land':
+        if (player && e.speed > 6 && world.player.state === 'free' && !world.player.ninja && !player.swap
+          && horizSpeed(player.ent) < 3) {
+          setOverride(player, poser.pick(player.ent.weapon, 'land'), 0.25);
+        }
+        break;
       case 'enemyDied': { const vis = live.get(e.enemyId); if (vis && !vis.dying && !vis.cutHold) startDying(vis); break; }
+      case 'weaponSwap':
+        // Free to do it: the end of a swing or a landing gives way, so the whole swap is seen.
+        if (player && world.player.state === 'free' && !world.player.taunt) clearOverride(player);
+        if (player) swap.start(player, e.from, e.to);
+        break;
       case 'cut': {
         if (!player) break;
         if (e.final) setOverride(player, 'annihilate_slash', 0.9);
@@ -296,7 +360,11 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     vis.block ^= 1;
     const name = poser.own(vis.ent.weapon, vis.block ? 'block' : 'block2');
     if (!name || !vis.animator || (vis.overrideName && vis.ent.state === 'attack')) return;
-    if (clips[vis.clip]?.speed) react(vis, vis.block ? 'block' : 'block2', clips[name].duration); else setOverride(vis, name, clips[name].duration);
+    if (clips[vis.clip]?.speed) {
+      react(vis, vis.block ? 'block' : 'block2', clips[name].duration);
+    } else {
+      setOverride(vis, name, clips[name].duration);
+    }
   }
 
   // Knocks a shot aside. With two blades the hands take turns.
@@ -328,7 +396,13 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     vis.animator.legYaw = 0;
     vis.fallDead = null;
     // Killed in the air: it goes on tumbling, and the death clip picks up where the body is on the floor.
-    if (!player && !vis.ent.grounded && Array.isArray(names)) { vis.fallDead = death; vis.dying = 9; vis.animator.play(clips[oneOf(ENEMY_CLIPS.launched.clip, Math.random())], { fade: 0.08 }); } else vis.animator.play(death, { fade: 0.05 });
+    if (!player && !vis.ent.grounded && Array.isArray(names)) {
+      vis.fallDead = death;
+      vis.dying = 9;
+      vis.animator.play(clips[oneOf(ENEMY_CLIPS.launched.clip, Math.random())], { fade: 0.08 });
+    } else {
+      vis.animator.play(death, { fade: 0.05 });
+    }
   }
 
   // Called once after every sim step, with that step's events.
@@ -409,7 +483,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
   }
 
   // Grabbed, disarmed, on the whip, or watching her with both hands busy: no weapon in its hand.
-  const unarmed = (ent) => ent.state === 'abused' || !!ent.fuse || !!ent.dropped || ent.state === 'towed' || (ent.state === 'act' && ent.ai?.act?.name === 'watch');
+  const unarmed = (ent) => ent.state === 'abused' || !!ent.fuse || !!ent.dropped || ent.state === 'towed'
+    || (ent.state === 'act' && ent.ai?.act?.name === 'watch');
 
   // Enemy legs follow the ground: step rate from speed, hips turned toward where it is really going.
   function walkLegs(vis, ent, clip, dt) {
@@ -448,7 +523,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.lastGold = gold;
     }
     if (broken || vis.wasBroken) {
-      // It fights on, so the outline never goes back to ink: it pulses between purple and a pale one. A bishop is purple itself: pale only.
+      // It fights on, so the outline never goes back to ink: it pulses between purple and a pale
+      // one. A bishop is purple itself: pale only.
       if (broken) tmpC.copy(PURPLE).lerp(PALE, (ent.type === 'bishop' ? 0.75 : 0.25) + 0.25 * Math.sin(now * 8));
       else tmpC.copy(INK);
       for (const om of vis.outlineMats) om.color.copy(tmpC);
@@ -457,15 +533,27 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
   }
 
   // Once per render frame. alpha is the fraction of the way to the next sim step.
-  // animDt is 0 during hit-stop and pause, so poses freeze with the sim.
-  function render(alpha, dt, now = performance.now() / 1000, animDt = dt, eye = null) {
+  // animDt is 0 during hit-stop and pause, so poses freeze with the sim. camera: what is in view (null: all of it).
+  // A figure out of view is not posed. A far one is posed on alternate frames only, and its clocks still run every frame.
+  function render(alpha, dt, now = performance.now() / 1000, animDt = dt, camera = null) {
+    frames++;
+    const view = camera ? setView(frustum, camera) : null;
+    const eye = camera ? camera.position : null;
+    counts.inView = 0; counts.posed = 0; counts.levels.fill(0);
     for (const vis of live.values()) {
-      draw(vis, alpha, dt, now, animDt);
-      // An enemy with the camera inside it would fill the view, so it is not drawn.
-      if (eye && vis.kind === 'enemy' && !vis.cutHold) {
-        tmpV.copy(vis.root.position).addScaledVector(vis.curUp, vis.height * 0.55);
-        vis.root.visible = tmpV.distanceTo(eye) > EYE_CLEAR + vis.radius;
+      const mid = tmpM.lerpVectors(vis.prevPos, vis.curPos, alpha).addScaledVector(vis.curUp, vis.height * 0.55);
+      const dist = eye ? figureDistance(mid.distanceTo(eye), vis.height) : 0;
+      vis.exact = mustPose(vis, vis.ent);   // an Abuse can throw the body far from its place in the sim, so these always count as seen
+      vis.seen = !view || vis.exact || touches(frustum, mid, vis.height);
+      vis.far = dist > FIGURES.half;
+      if (vis.kind === 'enemy') {
+        applyDetail(vis, detailFor(dist, vis.lod));
+        if (vis.seen) counts.levels[vis.lod]++;
       }
+      if (vis.seen) counts.inView++;
+      draw(vis, alpha, dt, now, animDt);
+      // An enemy with the camera inside it would fill the view, so it is not drawn. Out of view, it is not drawn either.
+      if (view && vis.kind === 'enemy' && !vis.cutHold) vis.root.visible = vis.seen && mid.distanceTo(eye) > EYE_CLEAR + vis.radius;
     }
     // Dying visuals stay in `live` until they finish.
     for (const vis of [...live.values()]) {
@@ -481,11 +569,21 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
         if (vis.dying <= 0) release(vis);
       }
     }
+    // The blob shadows: one instanced draw, for the figures whose roots are visible.
+    let n = 0;
+    for (const vis of live.values()) {
+      if (!vis.root.visible || n === SHADOW_CAP) continue;
+      vis.shadow.updateWorldMatrix(true, false);
+      shadows.setMatrixAt(n++, vis.shadow.matrixWorld);
+    }
+    shadows.count = n;
+    shadows.instanceMatrix.needsUpdate = true;
   }
 
-  // Zero gravity: her whole body turns slowly about its middle. It straightens for an attack, and when gravity is back.
+  // Zero gravity: her whole body turns slowly about its middle. It straightens for an attack or
+  // a taunt, and when gravity is back.
   function tumble(vis, ent, dt) {
-    const want = ent.drifting ? (ent.state === 'attack' ? 0.15 : 1) : 0;
+    const want = ent.drifting ? (ent.state === 'attack' || ent.taunt ? 0.15 : 1) : 0;
     const w = vis.tumble = (vis.tumble || 0) + (want - (vis.tumble || 0)) * (1 - Math.exp(-dt * (want < 0.5 ? 14 : 4)));
     if (vis.rig) vis.rig.floating = !!ent.drifting;
     vis.shadow.quaternion.copy(FLAT_Q);
@@ -535,9 +633,10 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     // An attack that was interrupted stops animating at once.
     if (vis.kind === 'enemy' && vis.overrideName !== '__pair' && INTERRUPTED.has(ent.state)) vis.overrideName = null;
     if (vis.overUntil && worldTime >= vis.overUntil) vis.overUntil = 0;
-    // A taunt or a landing gives way as soon as she moves or acts.
-    if (vis.kind === 'player' && vis.overrideName && ent.state === 'free' && horizSpeed(ent) > 1.5) vis.overrideName = null;
+    // A landing gives way as soon as she moves. A taunt does not: she may still be sliding to a halt, or drifting.
+    if (vis.kind === 'player' && vis.overrideName && ent.state === 'free' && !ent.taunt && horizSpeed(ent) > 1.5) vis.overrideName = null;
     if (vis.kind === 'player' && vis.overrideName && ent.state === 'attack' && ent.attack?.charging) vis.overrideName = null;
+    const held = vis.kind === 'player' ? swap.update(vis, ent, animDt) : null;
     if (vis.kind === 'player' && !vis.overrideName && vis.dying <= 0 && vis.animator && ent.weapon) poser.pose(vis, ent, animDt);
     else if (vis.dying <= 0 && !vis.overrideName) {
       const name = clipFor(vis);
@@ -552,17 +651,30 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       if (vis.animator) walkLegs(vis, ent, clips[name], animDt);
     }
     // Her hand is empty while the axe is out (attack.toss): the axe flies in render/axeFx.js.
-    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? (ent.attack?.toss ? null : ent.weapon) : unarmed(ent) ? null : ENEMY_LOOK[vis.type]?.weapon || null);
+    if (vis.rig && vis.rig.setWeapon) {
+      vis.rig.setWeapon(vis.kind === 'player' ? (ent.attack?.toss ? null : held)
+        : unarmed(ent) ? null : ENEMY_LOOK[vis.type]?.weapon || null);
+    }
     if (vis.kind === 'enemy') dress(vis, ent.quirk, ent.state === 'act' ? ent.ai?.act?.clip : null);
-    if (vis.rig && vis.rig.setOffhand) vis.rig.setOffhand(vis.kind === 'enemy' && !ent.ai?.shieldBroken ? ENEMY_LOOK[vis.type]?.offhand || null : null);
+    if (vis.rig && vis.rig.setOffhand) {
+      vis.rig.setOffhand(vis.kind === 'enemy' && !ent.ai?.shieldBroken ? ENEMY_LOOK[vis.type]?.offhand || null : null);
+    }
     if (vis.animator && vis.animator.update) {
       const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
-      vis.animator.update(poseDt);
-      keepOffFloor(vis.rig, vis.curUp, vis.overrideName === '__pair' ? null : ent.grounded ? vis.root.position.dot(vis.curUp) : vis.curUp.y > 0.9 ? 0 : null);
-      if (vis.rig.setLoaded) vis.rig.setLoaded(!(vis.kind === 'player' && ent.attack && ent.attack.shot));   // no rocket on the tube once it has been fired
-      // Her whip is tied to the enemy she swings (Vengeful Vibrato).
-      if (vis.kind === 'player') vis.rig.tether = tetherOf(ent);
-      if (vis.rig.update) vis.rig.update(poseDt, vis.animator); // the whip's rope, the ball's chain
+      // Not posed: the clocks still run (update with pose false), and the rig waits for the next posed frame.
+      const pose = vis.exact || (vis.seen && (!vis.far || ((frames + vis.phase) & 1) === 0));
+      if (pose) counts.posed++;
+      vis.animator.update(poseDt, pose);
+      // No rocket on the tube once it has been fired.
+      if (vis.rig.setLoaded) vis.rig.setLoaded(!(vis.kind === 'player' && ent.attack && ent.attack.shot));
+      if (pose) {
+        keepOffFloor(vis.rig, vis.curUp, vis.overrideName === '__pair' ? null
+          : ent.grounded ? vis.root.position.dot(vis.curUp)
+          : vis.curUp.y > 0.9 ? 0 : null);
+        // Her whip is tied to the enemy she swings (Vengeful Vibrato).
+        if (vis.kind === 'player') vis.rig.tether = tetherOf(ent);
+        if (vis.rig.update) vis.rig.update(poseDt, vis.animator); // the whip's rope, the ball's chain
+      }
     }
     updateTints(vis, ent, now);
   }
@@ -593,7 +705,12 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
     step,
     render,
     markCut,
-    stats() { return { visuals: live.size, pooled: [...pool.values()].reduce((n, l) => n + l.length, 0) }; },
+    stats() {
+      return {
+        visuals: live.size, pooled: [...pool.values()].reduce((n, l) => n + l.length, 0),
+        inView: counts.inView, posed: counts.posed, levels: [...counts.levels],
+      };
+    },
     reset() {
       for (const vis of [...live.values()]) release(vis);
     },

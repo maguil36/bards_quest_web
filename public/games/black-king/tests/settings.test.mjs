@@ -57,7 +57,7 @@ test('a storage that throws gives the defaults on load, and a refused save retur
 test('save then load gives the same two volumes, and the bindings load back into the game', () => {
   resetBindings();
   try {
-    rebind('jump', 0, 'KeyQ');
+    rebind('jump', 0, 'KeyZ');
     rebindPad('abuse', 3);
     const storage = memStorage();
     ok(saveSettings(storage, { music: 0.4, sfx: 0.7, bindings: savedBindings() }), 'saved');
@@ -65,7 +65,7 @@ test('save then load gives the same two volumes, and the bindings load back into
     const back = loadSettings(storage);
     eq(back.music, 0.4); eq(back.sfx, 0.7);
     loadBindings(back.bindings);
-    eq(keysOf('jump').join(), 'KeyQ');
+    eq(keysOf('jump').join(), 'KeyZ');
     eq(padOf('abuse'), 3);
   } finally {
     resetBindings();

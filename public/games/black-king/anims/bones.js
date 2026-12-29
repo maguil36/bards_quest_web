@@ -9,7 +9,7 @@ export const POSED_BONES = [
 ];
 
 // Attachment points. They take no keys: they follow the hand.
-export const ATTACH_BONES = ['weapon.R', 'weapon.L'];
+const ATTACH_BONES = ['weapon.R', 'weapon.L'];
 
 export const BONE_NAMES = [...POSED_BONES, ...ATTACH_BONES];
 
@@ -27,7 +27,6 @@ export const BONE_PARENT = {
 };
 
 // Torso bones take Euler angles (absolute, character space). Limbs take a direction (absolute) and an optional twist.
-export const TORSO_BONES = ['hips', 'spine', 'chest', 'neck', 'head'];
 
 // Rest direction of each limb bone in the T-pose.
 export const REST_DIR = {

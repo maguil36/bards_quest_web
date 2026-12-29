@@ -1,17 +1,24 @@
-// gravity.js: gravity, collision with the arena box, and wall and ceiling attach (spec section 2).
-// The arena is a box. Floor, ceiling and walls are planes at its faces. An actor stands on the face that
-// matches its `up`. Upright actors are also held inside the walls. On a wall or the ceiling she walks round every inside
-// corner onto the next face (turnCorner); an attached actor that slides past an edge without walking there falls off.
+// gravity.js: gravity, collision with the arena box, and wall and ceiling attach (spec section 2). The arena is a
+// box. Floor, ceiling and walls are planes at its faces. An actor stands on the face that matches its `up`. Upright
+// actors are also held inside the walls. On a wall or the ceiling she walks round every inside corner onto the next
+// face (turnCorner); an attached actor that slides past an edge without walking there falls off.
 import { TUNING } from '../data/tuning.js';
 import { dot, flat, v } from './vec.js';
+import { emit } from './common.js';
 
 const AXES = ['x', 'y', 'z'];
 
 // Writes the unit vector for axis k with sign s into out.
-function setAxis(out, k, s) { out.x = 0; out.y = 0; out.z = 0; out[AXES[k]] = s; return out; }
+function setAxis(out, k, s) {
+  out.x = 0;
+  out.y = 0;
+  out.z = 0;
+  out[AXES[k]] = s;
+  return out;
+}
 
 // The axis and sign of the face `up` points out of (the largest component of up).
-export function faceOf(up) {
+function faceOf(up) {
   const ax = Math.abs(up.x), ay = Math.abs(up.y), az = Math.abs(up.z);
   const k = ax >= ay && ax >= az ? 0 : ay >= az ? 1 : 2;
   return { k, s: up[AXES[k]] >= 0 ? 1 : -1 };
@@ -47,9 +54,9 @@ function normInPlace(a) {
   return a;
 }
 
-// The vector `a` after the smallest turn that takes the up vector `from` to `to`: what pointed at a wall points up it once
-// she stands on it. From the floor to the ceiling (straight over) headings stay as they are.
-export function turnOver(a, from, to) {
+// The vector `a` after the smallest turn that takes the up vector `from` to `to`: what pointed at a wall points up it
+// once she stands on it. From the floor to the ceiling (straight over) headings stay as they are.
+function turnOver(a, from, to) {
   const c = dot(from, to);
   if (c < -0.999) return v(a.x, a.y, a.z);
   const w = v(from.y * to.z - from.z * to.y, from.z * to.x - from.x * to.z, from.x * to.y - from.y * to.x);
@@ -137,8 +144,8 @@ export function integrate(world, actor, dt) {
 const CANDIDATES = [[0, 1], [0, -1], [2, 1], [2, -1], [1, -1]];
 const CORNERS = [...CANDIDATES, [1, 1]];
 
-// The nearest wall or ceiling she touches (within surfaceTouch), or null. `dir` is her move direction in the plane
-// of up. A wall needs movement toward it; the ceiling needs only the touch. `into(normal)`, when given, decides instead.
+// The nearest wall or ceiling she touches (within surfaceTouch), or null. `dir` is her move direction in the plane of
+// up. A wall needs movement toward it; the ceiling needs only the touch. `into(normal)`, when given, decides instead.
 export function touchingSurface(p, dir, into = null) {
   const T = TUNING.player;
   const h = TUNING.arena.half, top = TUNING.arena.wallHeight;
@@ -174,8 +181,6 @@ function turnSpeed(actor, n, old) {
   actor.vel.x += old.x * k - n.x * c; actor.vel.y += old.y * k - n.y * c; actor.vel.z += old.z * k - n.z * c;
 }
 
-function emit(world, type, data) { world.events.push({ type, time: world.time, ...data }); }
-
 // Makes the touched surface her down. Gravity then pulls her onto it, so nothing snaps.
 export function attachSurface(world, hit) {
   const p = world.player;
@@ -210,8 +215,9 @@ export function turnCorner(world, hit) {
   emit(world, 'surface', { up: { ...p.up }, corner: true });
 }
 
-// Normal gravity comes back by itself: low on a wall or the ceiling, slow, not pushing up the surface, and `homeWait` s after
-// the last turn, her down turns to the floor. Gravity then sets her down. Without this she would hang on a wall for good.
+// Normal gravity comes back by itself: low on a wall or the ceiling, slow, not pushing up the surface, and `homeWait`
+// s after the last turn, her down turns to the floor. Gravity then sets her down. Without this she would hang on a
+// wall for good.
 export function homeGravity(world, p, dir) {
   const T = TUNING.player;
   const low = p.up.y < 0.5 && p.pos.y <= T.homeReach && p.vel.y <= T.homeRise;

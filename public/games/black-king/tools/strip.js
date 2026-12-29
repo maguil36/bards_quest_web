@@ -11,7 +11,7 @@ const press = (code, down) => {
 export async function strip({ scene, keys = [], from = 0, to = 2, n = 20, zoom = 2, cols = 5, setup, speed = 1, cx = 0.5, cy = 0.5, shots = 0, height = innerHeight }) {
   const game = window.BlackKing, src = document.getElementById('view');
   document.getElementById('strip')?.remove();
-  if (scene) game.setScene(scene);
+  if (scene) game.restart(scene);
   if (setup) setup(game.world);
   game.setSpeed(speed);
   if (game.paused) game.resume();

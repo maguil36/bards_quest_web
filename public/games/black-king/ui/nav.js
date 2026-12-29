@@ -1,9 +1,11 @@
-// nav.js: moving with the arrows and the controller through a menu's buttons and inputs. `nearest` is pure (Node tests);
-// createNav walks the visible targets under a root. Scores as moveKbd in the Switch game (map/mapStatsAreas.js).
+// nav.js: moving with the arrows and the controller through a menu's buttons and inputs. `nearest` is pure (Node
+// tests); createNav walks the visible targets under a root. Scores as moveKbd in the Switch game
+// (map/mapStatsAreas.js).
 
-// The index of the rect that lies in direction `dir` ({x, y}, +1 is right or down) from `from`, or -1. Rects: {x, y, w, h}.
-// One that lies straight that way (their sides overlap) always wins, the closest first and then the better centred, so a wide
-// button leads to the row under it. With none of those, up and down take a diagonal one; left and right stay in their row.
+// The index of the rect that lies in direction `dir` ({x, y}, +1 is right or down) from `from`, or -1. Rects: {x, y,
+// w, h}. One that lies straight that way (their sides overlap) always wins, the closest first and then the better
+// centred, so a wide button leads to the row under it. With none of those, up and down take a diagonal one; left and
+// right stay in their row.
 export function nearest(from, rects, dir) {
   const c = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
   const f = c(from);
@@ -32,10 +34,11 @@ const MARGIN = 6;         // px kept free around a target in a list, for its out
 let autoId = 0;
 
 // The navigation of one root. Targets: visible, enabled buttons and inputs, anything with tabindex 0, and every list
-// ([data-scroll]) that shows none of those and is longer than its box. A list is walked to its end before up or down leave it.
-// data-nav: a target's name, set here if missing (then its place stands in for it after a redraw). data-pick: clicked when nav
-// gives it the focus. data-on: the picked one; whoever comes from outside its group lands on it, so nothing is picked by accident.
-// data-row: up and down go by the row's box, not the target's. data-cover: lies over the rest of its parent, which is out of reach then.
+// ([data-scroll]) that shows none of those and is longer than its box. A list is walked to its end before up or down
+// leave it. data-nav: a target's name, set here if missing (then its place stands in for it after a redraw).
+// data-pick: clicked when nav gives it the focus. data-on: the picked one; whoever comes from outside its group lands
+// on it, so nothing is picked by accident. data-row: up and down go by the row's box, not the target's. data-cover:
+// lies over the rest of its parent, which is out of reach then.
 const TARGET = 'button, input, [tabindex="0"]';
 export function createNav(getRoot) {
   let current = null;   // the data-nav of the focused target
@@ -90,7 +93,8 @@ export function createNav(getRoot) {
   const clearMark = () => { for (const o of root.querySelectorAll('.is-nav')) o.classList.remove('is-nav'); };
   const remember = (n) => { place = targets().indexOf(n); current = n.dataset.nav; };
 
-  // Keeps the target (its row) inside its scroll box. The menu is drawn scaled (--fit): rects are screen px, scrollTop is not.
+  // Keeps the target (its row) inside its scroll box. The menu is drawn scaled (--fit): rects are screen px,
+  // scrollTop is not.
   function scrollInto(n) {
     const box = boxOf(n);
     if (!box || box === n) return;
@@ -102,8 +106,7 @@ export function createNav(getRoot) {
   }
   // Gives a target the focus.
   function focusEl(n) {
-    const cover = coverOf();
-    if (!cover || !cover.contains(n)) under = null;
+    if (!coverOf()) under = null;
     remember(n);
     n.focus({ preventScroll: true });
     scrollInto(n);
@@ -165,12 +168,16 @@ export function createNav(getRoot) {
       focusEl(n);
       return true;
     },
-    // After a redraw: the focus goes back to the same target. No click. When a cover has opened, into it, and when it has
-    // closed, back to the target that opened it.
+    // After a redraw: the focus goes back to the same target. No click. When a cover has opened, into it, and when it
+    // has closed, back to the target that opened it, unless she has gone to another one that still exists.
     restore() {
       const cover = coverOf();
       if (cover && under === null) under = current;
-      if (!cover && under !== null) { current = under; under = null; }
+      const named = (id) => id !== null && targets().some((t) => t.dataset.nav === id);
+      if (!cover && under !== null) {
+        if (!named(current) && named(under)) current = under;
+        under = null;
+      }
       let n = find();
       if (cover && (!n || !cover.contains(n))) n = cover.querySelector('[data-on]') || targets().find((t) => cover.contains(t));
       if (!n) return false;
@@ -179,6 +186,11 @@ export function createNav(getRoot) {
       mark(n);
       return true;
     },
-    clear() { current = null; place = -1; under = null; clearMark(); }
+    clear() {
+      current = null;
+      place = -1;
+      under = null;
+      clearMark();
+    }
   };
 }

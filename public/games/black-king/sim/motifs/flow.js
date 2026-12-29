@@ -1,7 +1,7 @@
-// flow.js: the steps every fraymotif module calls: arm, disarm, begin the ending, and end the motif.
-// Kept apart from index.js so a module can import it without an import cycle. index.js hands over the registry at load.
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
+// flow.js: the steps every fraymotif module calls: arm, disarm, begin the ending, and end the motif. Kept apart from
+// index.js so a module can import it without an import cycle. index.js hands over the registry at load.
 
+import { emit } from '../common.js';
 let registry = {};
 export function setRegistry(map) { registry = map; }
 

@@ -1,11 +1,11 @@
-// input.js: turns keyboard, mouse and controller into one input object per sim step.
-// Contract: docs/game-black-king-contracts.md ("Input"). Call sample() once per sim step, not once per frame.
+// input.js: turns keyboard, mouse and controller into one input object per sim step. Contract:
+// docs/game-black-king-contracts.md ("Input"). Call sample() once per sim step, not once per frame.
 import { attachKeyboard } from './keyboard.js';
 import { readPad, readPadMenu, createPadMemory, createPadMenuMemory, readFirstPad, padDown, markPadDown } from './gamepad.js';
 import { onBindings, isBindablePad } from './bindings.js';
 
-export const MOUSE_SENSITIVITY = 0.0025; // radians per pixel of mouse movement
-export const PAD_LOOK_SPEED = 2.8; // radians per second at full right stick
+const MOUSE_SENSITIVITY = 0.0025; // radians per pixel of mouse movement
+const PAD_LOOK_SPEED = 2.8; // radians per second at full right stick
 
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
 
@@ -60,7 +60,14 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
   let menuMem = createPadMenuMemory();
   let current = null;   // the capture waiting now: { finish }
   let padCap = null;    // while a capture waits for a controller button: { check(snap) }
-  const onDevice = (kind) => { usingGamepad = kind === 'pad'; };
+  // The device in use, told to the listener at once: a list for the new device is up before the press that brought it
+  // moves in it.
+  let deviceChanged = () => {};
+  const onDevice = (kind) => {
+    if (usingGamepad === (kind === 'pad')) return;
+    usingGamepad = !usingGamepad;
+    deviceChanged(usingGamepad);
+  };
 
   const kb = attachKeyboard(win, doc, canvas, actions, onDevice);
 
@@ -99,7 +106,7 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
       if (padCap && padCaptureCheck(snap, padCap.seen)) return;
       for (const n of r.pressed) actions.press(n);
       padLook = { x: 0, y: 0 }; padMove = { x: 0, y: 0 };
-      if (r.active) usingGamepad = true;
+      if (r.active) onDevice('pad');
       return;
     }
     if (menuJustEnded) { menuJustEnded = false; markPadDown(snap, pad); }
@@ -111,7 +118,7 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
     for (const n of nowHeld) if (!padHeldNames.has(n)) { actions.setHeld(n, 'pad', true); padHeldNames.add(n); }
     padLook = r.look;
     padMove = r.move;
-    if (r.active) usingGamepad = true;
+    if (r.active) onDevice('pad');
   }
 
   return {
@@ -132,6 +139,8 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
       return { x: mx + padLook.x * PAD_LOOK_SPEED * dt, y: my + padLook.y * PAD_LOOK_SPEED * dt };
     },
     get usingGamepad() { return usingGamepad; },
+    onDeviceChange(fn) { deviceChanged = fn; },
+    useKeyboard() { onDevice('keyboard'); },
     // Asks the browser to lock the pointer to the canvas. Needs a user gesture.
     // The browser may refuse (the page is not in front): then the next click asks again.
     requestLock() { canvas.requestPointerLock?.()?.catch?.(() => {}); },
@@ -151,8 +160,8 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
       }
     },
     // The next key, mouse button or controller button goes to fn({ code }) or fn({ pad }) and does nothing else.
-    // Escape gives fn(null), and so does a mouse button pressed outside `box` (an element; none: anywhere counts).
-    // A second capture cancels the first with fn(null). Returns a silent cancel.
+    // Escape gives fn(null), and so does a mouse button pressed outside `box` (an element; none: anywhere counts). A
+    // second capture cancels the first with fn(null). Returns a silent cancel.
     capture(fn, box = null) {
       if (current) current.finish(null);
       let done = false;

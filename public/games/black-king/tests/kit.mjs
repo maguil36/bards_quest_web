@@ -1,14 +1,8 @@
 // kit.mjs: the tiny test kit. A test file registers tests; run.mjs runs them.
 import { step, emptyInput, DT } from '../sim/world.js';
-import { TUNING } from '../data/tuning.js';
+import { v } from '../sim/vec.js';
 export const tests = [];
 export const test = (name, fn) => tests.push({ name, fn });
-// A test of the old held guard (TUNING.avenge.hold), which the game has switched off for now.
-export const heldTest = (name, fn) => test(`${name} (held guard)`, () => {
-  const was = TUNING.avenge.hold;
-  TUNING.avenge.hold = true;
-  try { return fn(); } finally { TUNING.avenge.hold = was; }
-});
 export const ok = (cond, msg = 'expected true') => { if (!cond) throw new Error(msg); };
 export const eq = (a, b, msg = '') => { if (a !== b) throw new Error(`${msg} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
 export const near = (a, b, tol = 0.01, msg = '') => { if (!(Math.abs(a - b) <= tol)) throw new Error(`${msg} expected ${b} ±${tol}, got ${a}`); };
@@ -22,4 +16,45 @@ export function run(world, seconds, input = {}) {
     for (const e of world.events) events.push({ ...e });
   }
   return events;
+}
+
+const input = (o) => ({ ...emptyInput(), ...o });
+
+// The stick pushed toward a point (or away from it): look runs from her to the point, and move y 1 is forward.
+export function stickAt(p, at, away = false) {
+  return { look: v(at.x - p.pos.x, 0, at.z - p.pos.z), move: { x: 0, y: away ? -1 : 1 } };
+}
+
+// Puts her in the guard by hand, as a click on the glint does: she stands ready for `t` s, the parry window is open.
+export function inStance(world, t = 1) {
+  const p = world.player;
+  p.state = 'block';
+  p.blockTime = 0;
+  p.stance = { until: world.time + t, spent: false };
+  return p;
+}
+
+const PARRY_EVENTS = ['parry', 'blocked', 'playerHurt', 'deflect'];
+
+// Plays until the red glint of the first blow ('tell'). `react` s later, one light click, with the stick pushed at that
+// enemy the whole time. mode: 'toward' | 'away' | 'none'. Stops at the outcome, or `after` s past the click (default 0.6).
+// Returns the events, and the state right after the click step.
+export function clickOnGlint(w, react, { mode = 'toward', after = 0.6 } = {}) {
+  const log = [];
+  let tellId = null, at = -1, clickStep = -1, atClick = null;
+  for (let i = 0; i < 20 * 60; i++) {
+    if (tellId === null) {
+      const t = w.events.find((e) => e.type === 'tell');
+      if (t) { tellId = t.enemyId; at = i + Math.round(react * 60); }
+    }
+    const foe = tellId !== null ? w.enemies.find((e) => e.id === tellId) : null;
+    let move = { x: 0, y: 0 }, look = v(0, 0, -1);
+    if (foe && mode !== 'none') ({ move, look } = stickAt(w.player, foe.pos, mode === 'away'));
+    const click = i === at;
+    step(w, input({ move, look, pressed: click ? { light: true } : {}, held: click ? { light: true } : {} }));
+    log.push(...w.events);
+    if (click) { clickStep = i; atClick = { state: w.player.state, stance: w.player.stance, attack: w.player.attack }; }
+    if (clickStep >= 0 && (log.some((e) => PARRY_EVENTS.includes(e.type)) || i >= clickStep + Math.round(after * 60))) break;
+  }
+  return { log, atClick, w };
 }

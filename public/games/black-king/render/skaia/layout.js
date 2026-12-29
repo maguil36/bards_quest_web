@@ -1,7 +1,6 @@
 // layout.js: the shared geography of the Skaia set (hill heights, the river, castle sites) and the mesh helpers
 // every landscape piece uses. Pieces come out non-indexed with position, normal and colour only, so they merge.
 import * as THREE from '../../vendor/three.module.js';
-import { mergeVertices } from '../../vendor/addons/BufferGeometryUtils.js';
 import { TUNING } from '../../data/tuning.js';
 
 export const HALF = TUNING.arena.half;            // 40: the arena is 80 x 80, centred on the origin
@@ -17,7 +16,7 @@ export const CASTLE_SITES = {
   derse: { x: -178, z: 128, scale: 1 }
 };
 
-export function smooth(a, b, x) {
+function smooth(a, b, x) {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 }
@@ -56,6 +55,47 @@ export function seeded(seed) {
   };
 }
 
+// Vertices that agree in every attribute to a ten-thousandth become one, and the geometry gets an index. The result is that
+// of three's mergeVertices, which builds a string for each vertex and takes ten times as long.
+export function weldVertices(geo) {
+  const attrs = Object.entries(geo.attributes), index = geo.index;
+  const n = index ? index.count : geo.attributes.position.count, from = index ? index.array : null;
+  const stride = attrs.reduce((a, [, at]) => a + at.itemSize, 0);
+  let size = 16; while (size < n * 2) size *= 2;
+  const table = new Int32Array(size).fill(-1), keys = new Int32Array(n * stride), first = [], out = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = from ? from[i] : i, at = first.length * stride;
+    let k = at, h = 0;
+    for (const [, { array, itemSize }] of attrs) {
+      for (let c = 0; c < itemSize; c++) {
+        const q = (array[v * itemSize + c] * 1e4 + 0.5) | 0;
+        keys[k++] = q;
+        h = Math.imul(h ^ q, 0x9e3779b1); h ^= h >>> 15;
+      }
+    }
+    let slot = h & (size - 1);
+    for (;; slot = (slot + 1) & (size - 1)) {
+      const u = table[slot];
+      if (u < 0) {
+        table[slot] = first.length; out[i] = first.length;
+        first.push(v);
+        break;
+      }
+      let same = true;
+      for (let c = 0; c < stride && same; c++) same = keys[u * stride + c] === keys[at + c];
+      if (same) { out[i] = u; break; }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, { array, itemSize }] of attrs) {
+    const a = new Float32Array(first.length * itemSize);
+    first.forEach((v, u) => { for (let c = 0; c < itemSize; c++) a[u * itemSize + c] = array[v * itemSize + c]; });
+    g.setAttribute(name, new THREE.BufferAttribute(a, itemSize));
+  }
+  g.setIndex(new THREE.BufferAttribute(first.length < 65536 ? Uint16Array.from(out) : out, 1));
+  return g;
+}
+
 // Turns a fresh geometry into a placed, painted piece. `flat` gives faceted normals (boxes, low-poly trees).
 // The result is non-indexed, so pieces of any shape can be merged with mergeGeometries.
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -63,7 +103,7 @@ const _p = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color()
 export function makePiece(geo, hex, { x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0, shade = 1, flat = false } = {}) {
   geo.deleteAttribute('uv');
   geo.deleteAttribute('normal');
-  let g = flat ? (geo.index ? geo.toNonIndexed() : geo) : mergeVertices(geo);
+  let g = flat ? (geo.index ? geo.toNonIndexed() : geo) : weldVertices(geo);
   g.computeVertexNormals();
   _e.set(rx, ry, rz);
   _q.setFromEuler(_e);

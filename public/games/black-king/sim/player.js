@@ -1,10 +1,14 @@
-// player.js: Alexis's movement, jumps, wall attach, glide, flight, fall damage and respawn. Gravity and collision are in
-// gravity.js, zero gravity in drift.js, the ninja run in ninja.js (spec section 2).
-import * as combat from './combat.js';
+// player.js: Alexis's movement, jumps, wall attach, glide, flight, fall damage and respawn. Gravity and collision are
+// in gravity.js, zero gravity in drift.js, the ninja run in ninja.js (spec section 2).
+import { cancelAttack, hurtPlayer } from './combat.js';
 import { TUNING } from '../data/tuning.js';
 import { v, dot, flat, norm } from './vec.js';
+import { emit } from './common.js';
 import { statusFactor } from './statusEffects.js';
-import { integrate, touchingSurface, attachSurface, pushOffSurface, cornerAhead, turnCorner, setUp, reprojectFacing, setPerpendicular, setUpSpeed, homeGravity } from './gravity.js';
+import {
+  integrate, touchingSurface, attachSurface, pushOffSurface, cornerAhead, turnCorner,
+  setUp, reprojectFacing, setPerpendicular, setUpSpeed, homeGravity,
+} from './gravity.js';
 import { updateDrift, endDrift, driftsInto } from './drift.js';
 import { updateNinja, ninjaSpeed, ninjaAccel, ninjaTurnRate } from './ninja.js';
 
@@ -12,8 +16,6 @@ const AXES = ['x', 'y', 'z'];
 // How far outside the arena box an attached actor may drift before it counts as fallen off.
 const OFF_MARGIN = 2;
 const RESPAWN_DAMAGE = 10;
-
-function emit(world, type, data) { world.events.push({ type, time: world.time, ...data }); }
 
 export function setState(p, state) { p.state = state; p.stateTime = 0; }
 
@@ -28,7 +30,11 @@ function planeUnit(a, up) {
 export function moveBasis(p, look) {
   let forward = planeUnit(look || v(0, 0, -1), p.up);
   if (!forward) forward = planeUnit(p.facing, p.up) || setPerpendicular(v(), p.up);
-  const right = norm(v(forward.y * p.up.z - forward.z * p.up.y, forward.z * p.up.x - forward.x * p.up.z, forward.x * p.up.y - forward.y * p.up.x));
+  const right = norm(v(
+    forward.y * p.up.z - forward.z * p.up.y,
+    forward.z * p.up.x - forward.x * p.up.z,
+    forward.x * p.up.y - forward.y * p.up.x,
+  ));
   return { forward, right };
 }
 
@@ -41,15 +47,9 @@ function approach(vel, target, rate, dt, up, flying) {
   vel.x += dx * k; vel.y += dy * k; vel.z += dz * k;
 }
 
-// Damage to Alexis. Uses combat.hurtPlayer when it exists; otherwise subtracts hp here.
-function damagePlayer(world, amount, from) {
-  const p = world.player;
-  if (p.state === 'dead') return;
-  if (typeof combat.hurtPlayer === 'function') { combat.hurtPlayer(world, { amount, from, sourceId: null, projectile: null }); return; }
-  if (p.invincible || world.debug.god) return;
-  p.hp = Math.max(0, p.hp - amount);
-  emit(world, 'playerHurt', { amount });
-  if (p.hp <= 0) { setState(p, 'dead'); emit(world, 'playerDied', {}); }
+// Damage no enemy did: a fall, or a fall out of the arena.
+function damagePlayer(world, amount) {
+  if (world.player.state !== 'dead') hurtPlayer(world, { amount, from: null, sourceId: null, projectile: null });
 }
 
 // A jump starts on the ground: the floor, or a wall or ceiling she stands on.
@@ -65,9 +65,7 @@ const canAttach = (p) => p.state === 'free' || p.state === 'block' || p.state ==
 function doJump(world) {
   const p = world.player;
   if (p.state === 'attack') {
-    if (typeof combat.cancelAttack === 'function') combat.cancelAttack(p);
-    if (p.state === 'attack') setState(p, 'free');
-    p.attack = null;
+    cancelAttack(p);
   }
   setUpSpeed(p, TUNING.player.jumpSpeed);
   p.grounded = false;
@@ -95,7 +93,7 @@ function fallOff(world) {
   resetAir(world, p);
   if (p.state === 'attack' || p.state === 'dodge' || p.state === 'hurt') setState(p, 'free');
   reprojectFacing(p);
-  damagePlayer(world, RESPAWN_DAMAGE, null);
+  damagePlayer(world, RESPAWN_DAMAGE);
 }
 
 function outOfArena(p) {
@@ -136,18 +134,26 @@ function turnFacing(p, dir, dt, rate) {
   }
   const nx = f.x + (t.x - f.x) * k, ny = f.y + (t.y - f.y) * k, nz = f.z + (t.z - f.z) * k;
   const l = Math.hypot(nx, ny, nz);
-  if (l > 1e-6) { f.x = nx / l; f.y = ny / l; f.z = nz / l; } else { f.x = t.x; f.y = t.y; f.z = t.z; }
+  if (l > 1e-6) {
+    f.x = nx / l;
+    f.y = ny / l;
+    f.z = nz / l;
+  } else {
+    f.x = t.x;
+    f.y = t.y;
+    f.z = t.z;
+  }
   reprojectFacing(p);
 }
 
 // Flight is only for Discordant Crescendo (p.canFly, set by its module). Jump held rises, Avenge held descends,
 // nothing held hovers. Movement follows the camera. Upright only: she cannot fly on a wall or ceiling.
-export function canStartFlight(p) {
+function canStartFlight(p) {
   if (!p.canFly || p.flying || p.grounded || p.up.y < 0.99) return false;
   return p.state === 'free' || p.state === 'attack' || p.state === 'block';
 }
 
-export function startFlight(p) {
+function startFlight(p) {
   p.flying = true;
   p.softLand = 0;
   p.safeFall = false;
@@ -155,7 +161,7 @@ export function startFlight(p) {
 }
 
 // Ends flight without a landing. The fall after it is safe until the next landing (p.safeFall).
-export function endFlight(p, { safeFall = false } = {}) {
+function endFlight(p, { safeFall = false } = {}) {
   if (!p.flying) return;
   p.flying = false;
   if (safeFall && !p.grounded) p.safeFall = true;
@@ -223,7 +229,7 @@ function updateJump(world, input, dir, dt) {
   }
 }
 
-// Shift in the air glides: the fall eases to glideSpeed, the landing is soft and the guard is up (set by avenge.js).
+// Shift in the air glides: the fall eases to glideSpeed and the landing is soft.
 function updateGlide(world, input) {
   const p = world.player;
   const air = !p.grounded && !p.flying && p.state !== 'dodge' && p.state !== 'dead' && p.state !== 'abuse';
@@ -278,7 +284,7 @@ export function updatePlayer(world, input, dt) {
     const soft = p.softLand > 0 || !!p.safeFall || !!p.gliding;
     emit(world, 'land', { speed: landSpeed, soft });
     const over = landSpeed - TUNING.player.fallDamageSpeed;
-    if (!soft && over > 0) damagePlayer(world, over * TUNING.player.fallDamagePerSpeed, null);
+    if (!soft && over > 0) damagePlayer(world, over * TUNING.player.fallDamagePerSpeed);
     p.softLand = 0;
   }
   // The next landing of any kind ends the no-damage fall.

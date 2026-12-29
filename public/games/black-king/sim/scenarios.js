@@ -1,5 +1,5 @@
-// scenarios.js: named starting situations for tests, the debug panel and ?scene=<name>.
-// applyScenario(world, name) sets up the world in place. Unknown names throw an Error that lists them all.
+// scenarios.js: named starting situations for tests, the debug panel and ?scene=<name>. applyScenario(world, name)
+// sets up the world in place. Unknown names throw an Error that lists them all.
 import { TUNING } from '../data/tuning.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP, WAVES } from '../data/waves.js';
@@ -70,7 +70,9 @@ export const SCENARIOS = {
     ring(w, 6, 4);
     startMotif(w, 'raucous-ritardando');
   }),
-  'motif-ritardando-armed': plain('Raucous Ritardando at 600 damage, so it is armed. Ten enemies, one rook and one bishop among them.', (w) => {
+  'motif-ritardando-armed': plain(
+    'Raucous Ritardando at 600 damage, so it is armed. Ten enemies, one rook and one bishop among them.',
+    (w) => {
     w.player.anthem = 100;
     ring(w, 8, 8);
     spawnEnemy(w, 'rook', v(0, 0, -12));
@@ -84,7 +86,9 @@ export const SCENARIOS = {
     ring(w, 6, SCENARIO_GROUP.distance);
     startMotif(w, 'discordant-crescendo');
   }),
-  'motif-crescendo-armed': plain('Discordant Crescendo with all seven weapons done, 3 s left, so it is armed. Three pawns to fight.', (w) => {
+  'motif-crescendo-armed': plain(
+    'Discordant Crescendo with all seven weapons done, 3 s left, so it is armed. Three pawns to fight.',
+    (w) => {
     w.player.anthem = 100;
     ring(w, SCENARIO_GROUP.rage, 8);
     startMotif(w, 'discordant-crescendo');
@@ -131,7 +135,10 @@ export const SCENARIOS = {
 };
 
 for (let n = 1; n <= WAVES.length; n++) {
-  SCENARIOS[`wave-${n}`] = plain(`Wave ${n} only. Clearing it does not start the next wave.`, (w) => { startWave(w, n); w.wave.single = true; });
+  SCENARIOS[`wave-${n}`] = plain(`Wave ${n} only. Clearing it does not start the next wave.`, (w) => {
+    startWave(w, n);
+    w.wave.single = true;
+  });
 }
 
 // One enemy of each new type, alone, six metres in front of her (ranged: 13 m, outside its spacing ring).

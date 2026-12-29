@@ -1,5 +1,5 @@
-// world.js: the whole game state and its fixed step. No rendering, audio, DOM or Math.random in sim/.
-// The full contract (state, events, who owns what) is docs/game-black-king-contracts.md.
+// world.js: the whole game state and its fixed step. No rendering, audio, DOM or Math.random in sim/. The full
+// contract (state, events, who owns what) is docs/game-black-king-contracts.md.
 import { v } from './vec.js';
 import { createRng } from './rng.js';
 import { TUNING } from '../data/tuning.js';
@@ -25,13 +25,18 @@ export function emptyInput() {
   return { move: { x: 0, y: 0 }, look: v(0, 0, -1), pressed: {}, held: {} };
 }
 
-export function createPlayer() {
+function createPlayer() {
   return {
-    kind: 'player', id: 0, pos: v(), vel: v(), up: v(0, 1, 0), facing: v(0, 0, -1), hp: TUNING.player.hp, maxHp: TUNING.player.hp,
-    grounded: true, safePos: v(), state: 'free', stateTime: 0, weapon: 'whip', attack: null, buffer: null, lockId: null,
-    invuln: 0, blocking: false, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0, rageFading: false, anthem: 0, flying: false,
+    kind: 'player', id: 0, pos: v(), vel: v(), up: v(0, 1, 0), facing: v(0, 0, -1),
+    hp: TUNING.player.hp, maxHp: TUNING.player.hp,
+    grounded: true, safePos: v(), state: 'free', stateTime: 0, weapon: 'whip', attack: null,
+    buffer: null, lockId: null,
+    invuln: 0, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0,
+    rageFading: false, anthem: 0, flying: false,
     abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0,
-    canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, safeFall: false, tetherId: null, guardHeld: false, guard: 1, stance: null, guardDown: false, flow: 0, stick: null, targetId: null, lasso: null, healed: 0, taunt: null, tauntAt: -1, lastTaunts: []
+    canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, safeFall: false,
+    tetherId: null, guard: 1, stance: null, guardDown: false, flow: 0, stick: null,
+    targetId: null, lasso: null, healed: 0, taunt: null, tauntAt: -1, lastTaunts: [],
   };
 }
 
@@ -39,18 +44,16 @@ export function createPlayer() {
 // weapon: the one she holds from the start (an unknown id gives the whip).
 export function createWorld({ seed = 1, scenario = 'sandbox', motifDurations = {}, weapon = 'whip' } = {}) {
   const world = {
-    time: 0, tick: 0, seed, rng: createRng(seed), nextId: 1, player: createPlayer(), enemies: [], projectiles: [], startEvents: [],
-    motif: null, motifDurations: { ...motifDurations }, wave: null, hitstop: 0, timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
-    debug: { god: false, freezeAI: false }, scenario
+    time: 0, tick: 0, seed, rng: createRng(seed), nextId: 1, player: createPlayer(),
+    enemies: [], projectiles: [], startEvents: [],
+    motif: null, motifDurations: { ...motifDurations }, wave: null, hitstop: 0,
+    timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
+    debug: { god: false, freezeAI: false }, scenario,
   };
   world.player.weapon = WEAPONS[weapon] ? weapon : 'whip';
   applyScenario(world, scenario);
   world.startEvents = world.events.splice(0);
   return world;
-}
-
-export function emit(world, type, data = {}) {
-  world.events.push({ type, time: world.time, ...data });
 }
 
 // One fixed step. The caller reads world.events afterwards; the next step clears them.

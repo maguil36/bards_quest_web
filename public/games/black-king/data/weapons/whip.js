@@ -1,11 +1,11 @@
 // Whip: control of ONE enemy: pull it, take its weapon, drag it about, and in zero gravity use it to throw herself around.
-// It finishes nobody: it stops at the point where they are broken, and her Abuse reaches further with it (`tames`).
+// It breaks them early, while they still have a good share of their health (`breaksAt`), and her Abuse reaches further with it.
 // A rhythm weapon too: lashes pressed late, on the beat, hit harder and harder. Fields: build.js.
 import { makeMoves } from './build.js';
 export const whip = {
   id: 'whip', name: 'Whip', power: 1, cancel: 0.05, beat: 0.16, shield: 0,
-  // tames: share of health at which a small or a big enemy is broken by it, and below which it never goes. abuseRange: m.
-  tames: { small: 0.45, big: 0.3, floor: 0.08 }, abuseRange: 7,
+  // breaksAt: share of health at which a small or a big enemy is broken by it. abuseRange: m.
+  breaksAt: { small: 0.45, big: 0.3 }, abuseRange: 7,
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', driftHeavy: 'Z1', tow: 'G2', driftTow: 'Z2', sprint: 'FL', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('whip', {
     L1: [0.16, 0.1, 0.38, 8, 5, 70, 1, 0, 0.4, 0.03, { next: { light: 'L2', heavy: 'P1', lightLate: 'B1' } }],

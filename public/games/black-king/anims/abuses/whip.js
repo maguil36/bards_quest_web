@@ -57,6 +57,5 @@ const a1 = choreo(K, 2.4, [[0.06, { az: -100, el: 20, ext: 0.44, yaw: -10, lean:
   [0.79, { el: 96, lean: -20, hy: 0.94 }], [0.86, { az: 0, el: -34, ext: 0.54, lean: 46, hy: 0.58, feet: 'deepR' }], [0.94, { hy: 0.62 }]],
 { samples: 60, taut: true, balls: () => [...pts([[0.05, -2, 1.6, -1.4], [0.12, 0.05, 0.2, 1.1]]), ...tie(on(() => v1, 'foot.L'), 0.14, 0.88, 60)] });
 
-
 export const MOTIF_CLIPS = { motif_carousel: pair(2.4, [0.2, 0.42, 0.62, 0.86], a1, v1) };
 export const ABUSES_WHIP = { abuse_whip_1: giddyUp, abuse_whip_2: badDog, abuse_whip_3: top };

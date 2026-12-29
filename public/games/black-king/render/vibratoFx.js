@@ -54,7 +54,9 @@ export function createVibratoFx(scene) {
   scene.add(shell);
 
   // Ripple: one ring, moved to the block point and grown for RIPPLE_LIFE.
-  const rippleMat = new THREE.MeshBasicMaterial({ color: RIPPLE_COLOUR, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const rippleMat = new THREE.MeshBasicMaterial({
+    color: RIPPLE_COLOUR, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false
+  });
   const ripple = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.36, 40), rippleMat);
   ripple.renderOrder = 7;
   ripple.visible = false;
@@ -76,7 +78,9 @@ export function createVibratoFx(scene) {
   trailGeo.setAttribute('position', posAttr);
   trailGeo.setAttribute('color', colAttr);
   trailGeo.setIndex(trailIdx);
-  const trailMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const trailMat = new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false
+  });
   const trail = new THREE.Mesh(trailGeo, trailMat);
   trail.frustumCulled = false;
   trail.renderOrder = 6;

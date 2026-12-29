@@ -64,7 +64,9 @@ export function createCrescendoFx(scene) {
   auraColAttr.setUsage(THREE.DynamicDrawUsage);
   auraGeo.setAttribute('position', auraPosAttr);
   auraGeo.setAttribute('color', auraColAttr);
-  const aura = new THREE.Mesh(auraGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }));
+  const aura = new THREE.Mesh(auraGeo, new THREE.MeshBasicMaterial({
+    vertexColors: true, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide
+  }));
   aura.frustumCulled = false;
   aura.visible = false;
   group.add(aura);
@@ -72,7 +74,9 @@ export function createCrescendoFx(scene) {
   // Burst: a flat ring at her feet that grows and fades, once at the start of Rage Mode.
   const burstGeo = new THREE.RingGeometry(0.8, 1, 36);
   burstGeo.rotateX(-Math.PI / 2);
-  const burstMat = new THREE.MeshBasicMaterial({ color: 0xff2fb0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+  const burstMat = new THREE.MeshBasicMaterial({
+    color: 0xff2fb0, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide
+  });
   const burst = new THREE.Mesh(burstGeo, burstMat);
   burst.visible = false;
   burst.frustumCulled = false;

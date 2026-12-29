@@ -29,6 +29,7 @@ import { COUNTER_CLIPS } from './weapons/counters.js';
 import { WHIP_CLIPS } from './weapons/whip.js';
 import { AXE_CLIPS } from './weapons/axe.js';
 import { CARRY_CLIPS } from './weapons/carry.js';
+import { SWAP_CLIPS } from './weapons/swaps.js';
 import { ABUSES_WHIP, MOTIF_CLIPS } from './abuses/whip.js';
 import WHIP_2 from './abuses/whip2.js';
 import { ABUSES_AXE } from './abuses/axe.js';
@@ -41,7 +42,7 @@ import { SKY_B_CLIPS } from './weapons/skyB.js';
 export const ABUSES = { ...ABUSES_WHIP, ...ABUSES_AXE, ...ABUSES_POLEARM, ...ABUSES_DUAL_KNIFE, ...ABUSES_RPG, ...ABUSES_BOW, ...ABUSES_BALL_AND_CHAIN,
   ...WHIP_2, ...AXE_2, ...RPG_2, ...BOW_2, ...BALL_AND_CHAIN_2, ...POLEARM_2, ...DUAL_KNIFE_2 };
 
-export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...FOE_BODY, ...FOE_CLIPS, ...FOE_ACTS, ...FOE_SQUAD, ...COUNTER_CLIPS, ...CARRY_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ANNIHILATE_CLIPS, ...SKY_A_CLIPS, ...SKY_B_CLIPS, ...MOTIF_CLIPS, ...ABUSES };
+export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...FOE_BODY, ...FOE_CLIPS, ...FOE_ACTS, ...FOE_SQUAD, ...COUNTER_CLIPS, ...CARRY_CLIPS, ...SWAP_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...ANNIHILATE_CLIPS, ...SKY_A_CLIPS, ...SKY_B_CLIPS, ...MOTIF_CLIPS, ...ABUSES };
 
 // Clip groups for the preview tool and tests.
 export const GROUPS = {

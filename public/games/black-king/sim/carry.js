@@ -1,10 +1,11 @@
-// carry.js: moves that take the one they hit along on the weapon (the axe's Grindstone, the polearm's Flag Day, the whip's
-// Carousel), and the rocket that is left in someone's hands (Hold This).
-// Move field `carry`: { path: [[u, az, r, h], ...], knock, lift, damage, clip }. u is 0..1 of the active phase, az degrees to her
+// carry.js: moves that take the one they hit along on the weapon (the axe's Grindstone, the polearm's Flag Day, the
+// whip's Carousel), and the rocket that is left in someone's hands (Hold This).
+// `carry`: { path: [[u, az, r, h], ...], knock, lift, damage, clip }. u is 0..1 of the active phase, az degrees to her
 // left of where she faces, r metres from her, h metres above her feet. At the end it is thrown with knock and lift.
 // clip: how it hangs there (default: dragged by a foot, as on the whip). The paths follow the clips' weapon tips.
-// Move field `fuse`: { time, radius, damage }. Too big to lift (a rook, a bishop): it takes the hits where it stands.
-import { v, add, sub, scale, dot, len, flat } from './vec.js';
+// `fuse`: { time, radius, damage }. Too big to lift (a rook, a bishop): it takes the hits where it stands.
+import { v, add, sub, scale, len, flat } from './vec.js';
+import { emit, alive, findEnemy } from './common.js';
 import { TUNING } from '../data/tuning.js';
 import { isAnchor } from './tow.js';
 import { openEnemy } from './links.js';
@@ -12,8 +13,6 @@ import { explodeAt } from './projectiles.js';
 
 const CATCH = 0.08;   // s from where it was hit to the path
 const DROP = 9;       // m/s at most when the move is broken off (the swing itself is far faster)
-const alive = (e) => !!e && e.state !== 'dead' && e.hp > 0;
-const find = (world, id) => world.enemies.find((e) => e.id === id) || null;
 const D = Math.PI / 180;
 
 export const canCarry = (e) => !isAnchor(e) && e.state !== 'abused';
@@ -34,7 +33,14 @@ export function startCarry(world, a, e) {
   const p = world.player;
   if (!p.carry) {
     const f = flat(p.facing, p.up), l = len(f) || 1;
-    p.carry = { id: e.id, attack: a, t: Math.max(0, a.time - a.startup), from: v(e.pos.x, e.pos.y, e.pos.z), dir: scale(f, 1 / l), caught: 0 };
+    p.carry = {
+      id: e.id,
+      attack: a,
+      t: Math.max(0, a.time - a.startup),
+      from: v(e.pos.x, e.pos.y, e.pos.z),
+      dir: scale(f, 1 / l),
+      caught: 0,
+    };
     e.thrownHits = [];
     e.thrownUntil = world.time + 4;
     e.throwKnock = TUNING.tow.bowl;
@@ -60,7 +66,14 @@ function release(world, c, e, damageEnemy) {
     return;
   }
   e.vel = v();
-  damageEnemy(world, e, { amount: C.damage * c.power, kind: 'heavy', heavy: true, hitstop: def.hitstop * 2, canKill: true, weapon: c.attack.weapon });
+  damageEnemy(world, e, {
+    amount: C.damage * c.power,
+    kind: 'heavy',
+    heavy: true,
+    hitstop: def.hitstop * 2,
+    canKill: true,
+    weapon: c.attack.weapon,
+  });
   const throwIt = add(scale(c.dir, C.knock), scale(p.up, C.lift));
   e.vel = throwIt;
   if (!alive(e)) return;
@@ -71,7 +84,7 @@ function release(world, c, e, damageEnemy) {
 export function updateCarry(world, dt, damageEnemy, power) {
   const p = world.player, c = p.carry;
   if (!c) return;
-  const e = find(world, c.id), a = c.attack;
+  const e = findEnemy(world, c.id), a = c.attack;
   c.power = power * a.chargeMult;
   if (!alive(e) || e.state === 'abused') { p.carry = null; if (e) e.carried = null; return; }
   c.t += dt;
@@ -89,7 +102,7 @@ export function updateCarry(world, dt, damageEnemy, power) {
 
 export function lightFuse(world, e, F, amount) {
   e.fuse = { left: F.time, radius: F.radius, damage: amount };
-  world.events.push({ type: 'fuse', time: world.time, enemyId: e.id, seconds: F.time });
+  emit(world, 'fuse', { enemyId: e.id, seconds: F.time });
 }
 
 export function updateFuses(world, dt) {

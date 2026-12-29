@@ -48,7 +48,11 @@ export function createRibbon(scene) {
 
   const tmpC = new THREE.Color();
 
-  function clear() { n = 0; lastT = -1; mesh.visible = false; geo.setDrawRange(0, 0); }
+  function clear() {
+    n = 0; lastT = -1;
+    mesh.visible = false;
+    geo.setDrawRange(0, 0);
+  }
 
   // Adds one sample at world time `t`. Samples closer in time than the last one are skipped.
   function push(t, b, p) {
@@ -69,7 +73,10 @@ export function createRibbon(scene) {
   // Drops samples older than `life`, then rebuilds the mesh for world time `now`.
   function draw(now, { life, hex, steps, hot, taper, crack = false }) {
     color.setHex(hex);
-    while (n > 0 && sT[0] < now - life) { sT.copyWithin(0, 1); sB.copyWithin(0, 3); sP.copyWithin(0, 3); n--; }
+    while (n > 0 && sT[0] < now - life) {
+      sT.copyWithin(0, 1); sB.copyWithin(0, 3); sP.copyWithin(0, 3);
+      n--;
+    }
     if (n < 2) { mesh.visible = false; geo.setDrawRange(0, 0); return; }
     // Catmull-Rom sections between samples, plus the newest sample itself.
     let m = 0;
@@ -105,8 +112,15 @@ export function createRibbon(scene) {
       const lead = crackOn ? 1 : hot * Math.pow(1 - a, 3);
       tmpC.copy(color).lerp(WHITE, lead);
       for (let c = 0; c < 3; c++) pos[(v + 1) * 3 + c] = secP[j * 3 + c];
-      col[v * 4] = color.r * 0.9; col[v * 4 + 1] = color.g * 0.9; col[v * 4 + 2] = color.b * 0.9; col[v * 4 + 3] = alpha * 0.08;   // the inner edge thins out to nothing, so the swing never walls off what it hits
-      col[(v + 1) * 4] = tmpC.r; col[(v + 1) * 4 + 1] = tmpC.g; col[(v + 1) * 4 + 2] = tmpC.b; col[(v + 1) * 4 + 3] = alpha;
+      // The inner edge thins out to nothing, so the swing never walls off what it hits.
+      col[v * 4] = color.r * 0.9;
+      col[v * 4 + 1] = color.g * 0.9;
+      col[v * 4 + 2] = color.b * 0.9;
+      col[v * 4 + 3] = alpha * 0.08;
+      col[(v + 1) * 4] = tmpC.r;
+      col[(v + 1) * 4 + 1] = tmpC.g;
+      col[(v + 1) * 4 + 2] = tmpC.b;
+      col[(v + 1) * 4 + 3] = alpha;
       if (j < m - 1) {
         const a0 = v, b0 = v + 1, c0 = v + 2, d0 = v + 3;
         idx[q++] = a0; idx[q++] = c0; idx[q++] = b0;

@@ -1,25 +1,24 @@
 // raucous-ritardando.js: Abuse becomes Annihilate. While Abuse is held she is in blade mode: time slows, she stands
 // still and is immune, and each light or heavy press cuts along a plane that contains her look direction. Left and
-// right tilt that plane. Once 600 damage is dealt the next Annihilate press is one final slash on everything near her.
-// Numbers: data/fraymotifs.js (RITARDANDO). Spec: docs/game-black-king.md section 7.
+// right tilt that plane. Once 600 damage is dealt the next Annihilate press is one final slash on everything near
+// her. Numbers: data/fraymotifs.js (RITARDANDO). Spec: docs/game-black-king.md section 7.
 import { FRAYMOTIFS, RITARDANDO as R } from '../../data/fraymotifs.js';
 import { TUNING } from '../../data/tuning.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { v, sub, add, scale, dot, len, norm, cross } from '../vec.js';
+import { emit, alive } from '../common.js';
 import { rageFactor } from '../rage.js';
 import { reprojectFacing } from '../gravity.js';
 import { damageEnemy } from '../combat.js';
 import { arm, beginEnding } from './flow.js';
 
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const alive = (e) => e.state !== 'dead' && e.hp > 0;
 const DEG = Math.PI / 180;
 const CONE_COS = Math.cos(R.cutCone * DEG);
 const GOAL = FRAYMOTIFS['raucous-ritardando'].goal;
 const BOSSES = new Set(['rook', 'bishop']);
 
-// The cut plane through her chest. It contains the look direction L and a second direction Q that is tilted by
-// `deg` from straight up toward her side. Returns { origin, normal, look }; the normal is unit length.
+// The cut plane through her chest. It contains the look direction L and a second direction Q that is tilted by `deg`
+// from straight up toward her side. Returns { origin, normal, look }; the normal is unit length.
 export function planeFor(p, look, deg) {
   const up = p.up;
   let L = norm(look || v(0, 0, -1));
@@ -78,8 +77,8 @@ function cutWith(world, m, plane, heavy) {
   return enemyIds.length;
 }
 
-// The final slash: a flat plane at her chest, on every living enemy within range. Pawns die; rook and bishop take 250.
-// Shields do not stop it. Starts the ending.
+// The final slash: a flat plane at her chest, on every living enemy within range. Pawns die; rook and bishop take
+// 250. Shields do not stop it. Starts the ending.
 function slash(world, m) {
   const p = world.player;
   const origin = add(p.pos, scale(p.up, R.cutHeight));
@@ -110,7 +109,6 @@ function startBlade(world, m, input) {
   const p = world.player;
   const d = m.data;
   p.attack = null;
-  p.blocking = false;
   p.buffer = null;
   d.blade = {
     time: 0, angle: R.defaultAngle, cuts: 0, cutReady: 0,

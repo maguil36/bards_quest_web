@@ -1,7 +1,8 @@
-// settings.js: the player's settings (music and sound effects volume, key bindings), kept in storage (localStorage in the browser).
-// Bad or missing data gives the defaults. Storage may throw (private mode, full disk): then nothing is kept.
-// The bindings are the plain object from savedBindings() (input/bindings.js); the caller passes it to loadBindings().
-// Saves from before the two sliders have one `volume`: it stands in for whichever of the two is missing.
+// settings.js: the player's settings (music and sound effects volume, key bindings), kept in storage (localStorage in
+// the browser). Bad or missing data gives the defaults. Storage may throw (private mode, full disk): then nothing is
+// kept. The bindings are the plain object from savedBindings() (input/bindings.js); the caller passes it to
+// loadBindings(). Saves from before the two sliders have one `volume`: it stands in for whichever of the two is
+// missing.
 export const SETTINGS_KEY = 'mspa:black-king:settings';
 export const DEFAULT_VOLUME = 1;
 

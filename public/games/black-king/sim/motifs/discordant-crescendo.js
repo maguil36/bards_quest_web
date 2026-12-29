@@ -1,14 +1,14 @@
 // discordant-crescendo.js: Discordant Crescendo. During the countdown she swaps weapons instantly (combat.js reads
-// p.instantSwap) and flies (player.js reads p.canFly). A weapon is done once it has dealt `perWeapon` damage with
-// it. With all seven done the motif arms: when time runs out, Rage Mode begins instead of a failure. Rage Mode
-// changes p.motifDamage and p.motifTaken; flight and swaps stay. finish undoes everything on every way of ending.
-// Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md sections 3, 4 and 7.
+// p.instantSwap) and flies (player.js reads p.canFly). A weapon is done once it has dealt `perWeapon` damage with it.
+// With all seven done the motif arms: when time runs out, Rage Mode begins instead of a failure. Rage Mode changes
+// p.motifDamage and p.motifTaken; flight and swaps stay. finish undoes everything on every way of ending. Numbers:
+// data/fraymotifs.js. Spec: docs/game-black-king.md sections 3, 4 and 7.
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
 import { WEAPON_ORDER } from '../../data/weapons.js';
 import { arm, beginEnding } from './flow.js';
+import { emit } from '../common.js';
 
 const T = FRAYMOTIFS['discordant-crescendo'];
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
 
 export default {
   start(world, m) {

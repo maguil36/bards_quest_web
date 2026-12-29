@@ -10,7 +10,8 @@ export const TAUNTS = {
     bow: { fiddle: 1.6, pew: 1.4 }, ballAndChain: { rest: 1.5, keepy: 1.8 }, axe: { cane: 1.6, golf: 1.8 }
   }
 };
-export const TAUNT = { fierceAt: 50, noRepeat: 4, wait: 0.5, turn: 12 };   // Rage; picks before one may return; s a press waits until she is free; rad/s she turns to it
+// fierceAt: Rage. noRepeat: picks before one may return. wait: s a press waits until she is free. turn: rad/s she turns to its target.
+export const TAUNT = { fierceAt: 50, noRepeat: 4, wait: 1.2, turn: 12 };
 
 // Every taunt of a weapon as [key, seconds].
 export const tauntsOf = (weapon) => ['any', 'proud', 'fierce', 'air'].flatMap((k) => Object.entries(TAUNTS[k])).concat(Object.entries(TAUNTS.own[weapon]));

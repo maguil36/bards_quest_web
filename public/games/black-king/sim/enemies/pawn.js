@@ -1,8 +1,8 @@
 // pawn.js: the shared pawn brain. Pawn-core types (pawn, shieldPawn, rangedPawn, leadPawn) take their numbers from
-// ENEMIES[e.type] and share the fear, scatter and attack states here. A type may add a kit
-// (see makePawnBrain) to override one state, add a hook, change how it strikes, or give it a move set (`moves`).
-// Fear and tokens: squad.js. Melee moves: pawnMoves.js. Slots, flanks, backoff: slots.js. Quirks and acts: acts.js.
-// Shared enemy rules (physics, stun, death): enemies/index.js.
+// ENEMIES[e.type] and share the fear, scatter and attack states here. A type may add a kit (see makePawnBrain) to
+// override one state, add a hook, change how it strikes, or give it a move set (`moves`). Fear and tokens: squad.js.
+// Melee moves: pawnMoves.js. Slots, flanks, backoff: slots.js. Quirks and acts: acts.js. Shared enemy rules (physics,
+// stun, death): enemies/index.js.
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
 import { PAWN_AI, PAWN_MOVE_SETS, NERVE } from '../../data/enemyAI.js';
@@ -12,6 +12,7 @@ import { beginWindup, moveWindup, moveStrike, recoverTime, approach } from './pa
 import { slotPoint, backoffStep } from './slots.js';
 import { quirkOf, startAct, updateAct, idleActStep, bowFirst } from './acts.js';
 import { timidCircle, TIMID_TYPES } from './nerve.js';
+import { emit, clampTo } from '../common.js';
 
 // Types that run on this brain. squad rally only joins these.
 export const PAWN_CORE_TYPES = new Set(['pawn', 'shieldPawn', 'rangedPawn', 'leadPawn']);
@@ -47,14 +48,24 @@ function initPawn(world, e) {
   ai.orbit = r.next() < 0.5 ? -1 : 1;
   ai.angle = r.range(0, Math.PI * 2);
   ai.fleeTime = 0; ai.landTimer = 0; ai.airborne = false;
-  ai.scatterTo = null; ai.scatterWait = 0; ai.regroupT = 0; ai.regroupTime = 0;
-  ai.frightAt = null; ai.abuseNoted = false;
+  ai.scatterTo = null;
+  ai.scatterWait = 0;
+  ai.regroupT = 0;
+  ai.regroupTime = 0;
+  ai.frightAt = null;
   ai.fearState = null; ai.cowerT = 0; ai.cowerTime = 0;
   ai.keep = r.range(NERVE.keep[0], NERVE.keep[1]);            // how far a timid pawn keeps from her
   ai.patience = r.range(NERVE.patience[0], NERVE.patience[1]); // how long it waits before it attacks anyway
   ai.waitT = 0; ai.pauseT = 0; ai.nextStop = r.range(NERVE.stopEvery[0], NERVE.stopEvery[1]);
-  ai.slot = null; ai.flank = false; ai.backoff = 0; ai.rush = false;
-  ai.move = null; ai.step = 0; ai.hitDone = false; ai.hitLanded = false; ai.moveHist = [];
+  ai.slot = null;
+  ai.flank = false;
+  ai.backoff = 0;
+  ai.rush = false;
+  ai.move = null;
+  ai.step = 0;
+  ai.hitDone = false;
+  ai.hitLanded = false;
+  ai.moveHist = [];
   ai.bowed = false; ai.actT = r.range(ACTS.first[0], ACTS.first[1]);
   e.cooldown = r.range(D.cooldown[0], D.cooldown[1]) * q.cooldown;
 }
@@ -79,8 +90,8 @@ function pawnUpdate(world, e, dt, kit) {
   if (kit.post) kit.post(world, e, dt);
 }
 
-// A leader died near this pawn (squad.js noteDeath). It is scared once it is free to be: in a state it can leave.
-// The fright is dropped when it is too old, or when the pawn is antagonized.
+// A leader died near this pawn (squad.js noteDeath). It is scared once it is free to be: in a state it can leave. The
+// fright is dropped when it is too old, or when the pawn is antagonized.
 function fright(world, e) {
   const ai = e.ai;
   if (ai.frightAt == null) return false;
@@ -151,16 +162,16 @@ export function enter(world, e, state, resume = false) {
     e.ai.hitLanded = false;
     if (kit.moves) {
       const m = beginWindup(world, e, kit.moves);
-      world.events.push({ type: 'windup', time: world.time, enemyId: e.id, duration: m.windup, attack: e.ai.move });
+      emit(world, 'windup', { enemyId: e.id, duration: m.windup, attack: e.ai.move });
     } else {
       faceTarget(world, e);
-      world.events.push({ type: 'windup', time: world.time, enemyId: e.id, duration: ENEMIES[e.type].windup, attack: 'burst' });
+      emit(world, 'windup', { enemyId: e.id, duration: ENEMIES[e.type].windup, attack: 'burst' });
     }
   } else if (state === 'strike') {
-    world.events.push({ type: 'enemySwing', time: world.time, enemyId: e.id, attack: e.ai.move || 'burst' });
+    emit(world, 'enemySwing', { enemyId: e.id, attack: e.ai.move || 'burst' });
     if (kit.strikeEnter) kit.strikeEnter(world, e);
   } else if (state === 'scared') {
-    world.events.push({ type: 'scared', time: world.time, enemyId: e.id });
+    emit(world, 'scared', { enemyId: e.id });
     if (e.grounded) e.vel.y = PAWN_AI.hopSpeed;
   } else if (state === 'flee') {
     if (!resume) e.ai.fleeTime = 0;
@@ -253,8 +264,8 @@ function flee(world, e, dt, allies) {
   if (ai.fleeTime >= PAWN_AI.fleeTime && (far || wall || ai.fleeTime >= PAWN_AI.fleeMax)) enter(world, e, 'cower');
 }
 
-// Scatters when she is out of reach. Then gathers with the squad, and rallies when the timer runs out or
-// enough pawns regroup within reach of each other.
+// Scatters when she is out of reach. Then gathers with the squad, and rallies when the timer runs out or enough pawns
+// regroup within reach of each other.
 function regroup(world, e, dt, allies) {
   const ai = e.ai, D = ENEMIES[e.type];
   if (ai.scatterTo) {
@@ -293,7 +304,7 @@ function regroupingNear(e, allies) {
 
 // The leader shouts once. Every regrouping pawn-core enemy joins in and attacks, within the token limits.
 function rallyGroup(world, leader) {
-  world.events.push({ type: 'rally', time: world.time, enemyId: leader.id });
+  emit(world, 'rally', { enemyId: leader.id });
   for (const o of world.enemies) {
     if (!PAWN_CORE_TYPES.has(o.type) || o.state !== 'regroup') continue;
     o.ai.scatterTo = null;
@@ -346,10 +357,9 @@ export function faceTarget(world, e) {
 export function planar(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
 // Calls set(x, z) with the unit vector of (x, z), or with (1, 0) when it has no length.
-export function unit(x, z, set) {
+function unit(x, z, set) {
   const l = Math.hypot(x, z);
   if (l > 1e-9) set(x / l, z / l); else set(1, 0);
 }
 
 // Clamps x to [-lim, lim].
-export function clampTo(x, lim) { return Math.max(-lim, Math.min(lim, x)); }

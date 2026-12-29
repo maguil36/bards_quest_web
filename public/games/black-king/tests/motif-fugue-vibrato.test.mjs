@@ -1,12 +1,11 @@
 // Fury Fugue and Vengeful Vibrato: the rules in docs/game-black-king.md section 7 and the module files.
-import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
-import { hurtPlayer, damageEnemy } from '../sim/combat.js';
+import { hurtPlayer } from '../sim/combat.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startAbuse } from '../sim/abuse.js';
 import { startMotif, abortMotif, arm } from '../sim/motifs/index.js';
-import { ENEMIES } from '../data/enemies.js';
 import { TUNING } from '../data/tuning.js';
 
 const count = (events, type) => events.filter((e) => e.type === type).length;
@@ -48,7 +47,6 @@ function vibrato({ seed = 1, armed = false } = {}) {
 // Holds block facing her front (-z is her facing by default).
 function blocking(w) {
   w.player.state = 'block';
-  w.player.blocking = true;
 }
 
 // A hit on her from a point, for hurtPlayer.
@@ -513,20 +511,6 @@ test('vibrato: a death mid-special ends the motif and releases the victim', () =
   run(w, DT);
   eq(w.motif, null);
   ok(victim.state !== 'abused', 'released');
-});
-
-heldTest('vibrato: a parry-window pawn attack on a blocking Alexis does no damage and gets Abused', () => {
-  const w = createWorld({ seed: 4, scenario: 'empty' });
-  w.player.anthem = 100;
-  startMotif(w, 'vengeful-vibrato');
-  const e = spawnEnemy(w, 'pawn', v(0, 0, -1.6));
-  e.state = 'advance';
-  e.hasToken = true;
-  const hp = w.player.hp;
-  const events = run(w, 5, { held: { avenge: true } });
-  eq(w.player.hp, hp, 'no damage over five seconds of attacks');
-  ok(events.some((x) => x.type === 'enemyDied' && x.enemyId === e.id && x.abused), 'the attacker was Abused');
-  ok(w.motif.progress > 0, 'blocked damage counted');
 });
 
 test('vibrato: same seed and input give the same events for the special', () => {

@@ -4,12 +4,10 @@
 import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
 import { v, add, sub, scale, dot, len, norm, flat } from './vec.js';
+import { emit, alive, findEnemy } from './common.js';
 import { reprojectFacing } from './gravity.js';
 import { stateExempt } from './links.js';
 
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const find = (world, id) => world.enemies.find((e) => e.id === id) || null;
-const alive = (e) => !!e && e.state !== 'dead' && e.hp > 0;
 const mid = (a, h) => add(a.pos, scale(a.up, h * 0.5));
 const chest = (p) => mid(p, TUNING.player.height);
 const body = (e) => mid(e, e.height);
@@ -21,7 +19,7 @@ export const isAnchor = (e) => ENEMIES[e.type].weight === undefined;
 // Whom the whip hooks from the air: the lock, else the one nearest the middle of the view, else anyone close.
 export function hookTarget(world, p, look, range) {
   const from = chest(p), T = TUNING.tow;
-  const lock = find(world, p.lockId);
+  const lock = findEnemy(world, p.lockId);
   if (alive(lock) && lock.state !== 'abused' && len(sub(body(lock), from)) <= range) return lock;
   let best = null, bestScore = Infinity;
   for (const e of world.enemies) {
@@ -72,11 +70,11 @@ export function reelIn(world, e) {
   emit(world, 'tow', { enemyId: e.id, on: true, anchor: true });
 }
 
-export function letGo(world) {
+function letGo(world) {
   const p = world.player, t = p.tow;
   if (!t) return;
   p.tow = null;
-  const e = find(world, t.id);
+  const e = findEnemy(world, t.id);
   if (e) {
     e.drifting = false;
     if (e.state === 'towed') { e.state = stateExempt(e) ? 'idle' : 'launched'; e.stateTime = 0; }
@@ -117,10 +115,14 @@ export function updateTow(world, input, dt, damageEnemy) {
   p.hookId = p.drifting && p.weapon === 'whip' && !p.tow ? hookTarget(world, p, norm(input.look), T.hookRange)?.id ?? null : null;
   const t = p.tow;
   if (!t) return;
-  const e = find(world, t.id);
+  const e = findEnemy(world, t.id);
   const lost = !alive(e) || (t.anchor ? e.state === 'abused' : e.state !== 'towed');
   // A small one comes along by itself. A big one she must hang on to: the attack button is held.
-  if (lost || LET_GO.has(p.state) || p.weapon !== 'whip' || world.time > t.until || (t.anchor && (!p.drifting || !(input.held.heavy || input.held.light)))) { letGo(world); return; }
+  if (lost || LET_GO.has(p.state) || p.weapon !== 'whip' || world.time > t.until
+    || (t.anchor && (!p.drifting || !(input.held.heavy || input.held.light)))) {
+    letGo(world);
+    return;
+  }
   if (!t.anchor) t.len = Math.max(T.trail, t.len - T.reelSpeed * dt);
   pullRope(p, e, t);
   // Hanging on to someone who stands on the floor, she skims it instead of landing.
@@ -139,7 +141,7 @@ export function updateTow(world, input, dt, damageEnemy) {
 
 // While a sling winds up, the one on the rope is swung round her to the side she is about to throw it to.
 export function windSling(world, a, dt) {
-  const p = world.player, e = find(world, p.tow?.id);
+  const p = world.player, e = findEnemy(world, p.tow?.id);
   if (!e || p.tow.anchor) return;
   const dir = slingDir(p), left = Math.max(a.startup - a.time, dt), k = Math.min(1, dt / left);
   const rel = flat(sub(e.pos, p.pos), p.up), r = len(rel) || 1, f = flat(dir, p.up);
@@ -158,7 +160,7 @@ function slingDir(p) {
 
 // Lets the one on the rope fly. In zero gravity the throw pushes her the other way.
 export function sling(world, def) {
-  const p = world.player, e = find(world, p.tow?.id);
+  const p = world.player, e = findEnemy(world, p.tow?.id);
   if (!e || p.tow.anchor) return null;
   const dir = slingDir(p), m = ENEMIES[e.type].weight, drifting = p.drifting;
   letGo(world);

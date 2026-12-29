@@ -1,17 +1,16 @@
-// audio.js: sound effects through WebAudio, music through an <audio> element (streamed, not decoded).
-// Files: sfx/<name>.mp3 or .wav, music/<name>.mp3 or .wav. mp3 is tried first, then wav. A missing file never throws.
-// The event-to-sound table is EVENT_SFX below: change sounds there, nowhere else.
+// audio.js: sound effects through WebAudio, music through an <audio> element (streamed, not decoded). Files:
+// sfx/<name>.mp3 or .wav, music/<name>.mp3 or .wav. mp3 is tried first, then wav. A missing file never throws. The
+// event-to-sound table is EVENT_SFX below: change sounds there, nowhere else.
 
-export const MAX_VOICES = 16;
-export const PITCH_SPREAD = 0.04; // each sound plays up to 4% higher or lower
+const MAX_VOICES = 16;
+const PITCH_SPREAD = 0.04; // each sound plays up to 4% higher or lower
 export const DEFAULT_MOTIF_SECONDS = 30; // used until a track's real length is known
 
 // Every sound effect name the table can produce. make-dummies.mjs writes one file for each.
-export const SFX_NAMES = [
+const SFX_NAMES = [
   'swing-light', 'swing-heavy', 'hit-light', 'hit-heavy', 'parry', 'block', 'abuse', 'jump', 'land', 'swap',
   'hurt', 'scared', 'rally', 'windup', 'explosion', 'shot', 'heal', 'wave-start', 'wave-clear'
 ];
-
 
 // Heavy moves are named H*, E* (enders), AS (air slam) and LA (launcher).
 const HEAVY_MOVE = /^(H|E|AS|LA)/;
@@ -29,7 +28,6 @@ const SYNTH = {
   ninja: [[420, 900, 0.16, 'sine', 0.08]],
   soft: [[520, 300, 0.22, 'sine', 0.1]],
   guardBreak: [[900, 120, 0.3, 'square', 0.1], [320, 70, 0.4, 'sawtooth', 0.12, 0.04]],
-  tooEarly: [[240, 190, 0.1, 'square', 0.06]],
   flow: [[1040, 1040, 0.05, 'triangle', 0.07], [1560, 1560, 0.08, 'triangle', 0.06, 0.04]],
   dry: [[1400, 900, 0.03, 'square', 0.08], [700, 500, 0.04, 'square', 0.06, 0.05]],
   pickup: [[880, 1320, 0.09, 'triangle', 0.1]],
@@ -40,7 +38,7 @@ const SYNTH = {
 };
 
 // Event type -> sound name (or a function of the event). The one place sounds are chosen.
-export const EVENT_SFX = {
+const EVENT_SFX = {
   swing: (e) => (e.heavy != null ? e.heavy : HEAVY_MOVE.test(e.move || '')) ? 'swing-heavy' : 'swing-light',
   // A shielded blow that the shield takes sounds like a blocked blow (the same sound for dull and wear).
   hit: (e) => (e.shielded && (e.shield === 'dull' || e.shield === 'wear') ? 'block' : e.heavy ? 'hit-heavy' : 'hit-light'),
@@ -73,7 +71,6 @@ export const EVENT_SFX = {
   rise: () => 'jump',
   fallCancel: () => 'soft',
   guardBreak: () => 'guardBreak',
-  tooEarly: () => 'tooEarly',
   flow: (e) => (e.clean ? 'flow' : null),
   dry: () => 'dry',
   arrowPickup: () => 'pickup',
@@ -115,7 +112,8 @@ const MOTIF_MUSIC = {
   'raucous-ritardando': 'raucous-ritardando', 'discordant-crescendo': 'discordant-crescendo'
 };
 
-// Level of each music track, 0 to 1. Tracks not listed play at 1. Mastered songs are far louder than the sfx, so they sit lower.
+// Level of each music track, 0 to 1. Tracks not listed play at 1. Mastered songs are far louder than the sfx, so they
+// sit lower.
 const MUSIC_GAIN = { battle: 0.5 };
 const musicGain = (name) => MUSIC_GAIN[name] ?? 1;
 
@@ -184,7 +182,7 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
   }
 
   function playSfx(name) {
-    if (!unlocked && !ensureContext()) return;
+    if (!unlocked) return;   // nothing opens the device before open() and a gesture
     const c = ensureContext();
     if (!c || paused || c.state === 'suspended') return;   // a suspended context would play them all at once later
     if (SYNTH[name]) { playSynth(c, sfxGain, name); return; }
@@ -212,7 +210,7 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
   function handle(events = [], world) {
     for (const e of events) {
       if (e.type === 'motifStart') { playMotif(e.id); continue; }
-      if (e.type === 'motifEnd') { stopMotif(); continue; }
+      if (e.type === 'motifEnd') { stopMusic(); continue; }
       const pick = EVENT_SFX[e.type];
       if (!pick) continue;
       const name = typeof pick === 'function' ? pick(e) : pick;
@@ -263,10 +261,9 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     return playMusic(name, { loop: false });
   }
 
-  function stopMotif() { stopMusic(); }
-
-  // A preview lets the paused music play for a moment, so a moving volume slider can be heard. 0.9 s after the last call
-  // it pauses again and goes back to where it was at the first call (a fraymotif's track must not run ahead of its countdown).
+  // A preview lets the paused music play for a moment, so a moving volume slider can be heard. 0.9 s after the last
+  // call it pauses again and goes back to where it was at the first call (a fraymotif's track must not run ahead of
+  // its countdown).
   const timers = () => (win && win.setTimeout ? win : globalThis);
   function endPreview() {
     if (!preview) return;
@@ -278,8 +275,9 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
       try { music.pause(); } catch (e) { /* not loaded */ }
     }
   }
-  // A sound effect heard while paused (the context is suspended then). Calls come at most every 140 ms; each one stops the
-  // sounds still held from the pause, and runs the context for 600 ms after the last call, if the game is still paused.
+  // A sound effect heard while paused (the context is suspended then). Calls come at most every 140 ms; each one
+  // stops the sounds still held from the pause, and runs the context for 600 ms after the last call, if the game is
+  // still paused.
   function previewSfx() {
     const c = ensureContext();
     if (!c || c.state === 'closed') return;
@@ -321,14 +319,17 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     preview.timer = timers().setTimeout(endPreview, 900);
   }
 
-  // Length of a fraymotif track in seconds. Starts a metadata-only load the first time.
+  // Length of a fraymotif track in seconds, once open() has read it. Until then DEFAULT_MOTIF_SECONDS. Makes no element.
   function motifDuration(id) {
     const name = MOTIF_MUSIC[id] || id;
-    if (durations.has(name)) return durations.get(name);
-    if (!durations.has(`probe:${name}`)) {
-      durations.set(`probe:${name}`, true);
+    return durations.has(name) ? durations.get(name) : DEFAULT_MOTIF_SECONDS;
+  }
+
+  // Reads the length of each fraymotif track: a metadata-only load of each file, mp3 or else wav.
+  function probeMotifs() {
+    for (const name of new Set(Object.values(MOTIF_MUSIC))) {
       const probe = makeAudio(`${musicUrl()}${name}.mp3`);
-      if (!probe || typeof probe.addEventListener !== 'function') return DEFAULT_MOTIF_SECONDS;
+      if (!probe || typeof probe.addEventListener !== 'function') return;
       probe.preload = 'metadata';
       probe.addEventListener('loadedmetadata', () => { if (isFinite(probe.duration)) durations.set(name, probe.duration); });
       probe.addEventListener('error', () => {
@@ -336,18 +337,13 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
         probe.addEventListener('loadedmetadata', () => { if (isFinite(probe.duration)) durations.set(name, probe.duration); });
       });
     }
-    return DEFAULT_MOTIF_SECONDS;
   }
 
   return {
     handle,
-    playMotif,
-    stopMotif,
     motifDuration,
     playMusic,
-    stopMusic,
     playSfx,
-    // Starts loading every sound now, so the first hit is not late.
     // Holds all sound while the game is paused.
     setPaused(on) {
       paused = !!on;
@@ -363,7 +359,12 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     setSfxVolume,
     get musicVolume() { return musicVolume; },
     get sfxVolume() { return sfxVolume; },
-    preload() { for (const n of SFX_NAMES) loadBuffer(n); },
+    // Opens the sound: the context (suspended until a gesture, as browsers want), then every sound and the track lengths.
+    open() {
+      ensureContext();
+      for (const n of SFX_NAMES) loadBuffer(n);
+      probeMotifs();
+    },
     get unlocked() { return unlocked; },
     get voices() { return voices.length; },
     dispose() {

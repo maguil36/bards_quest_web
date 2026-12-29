@@ -1,9 +1,9 @@
-// enemies/index.js: shared enemy rules. Physics, stun states, death, separation and the arena box.
-// Type brains (pawn.js, later others) only decide movement and attacks. They never touch the shared rules here.
+// enemies/index.js: shared enemy rules. Physics, stun states, death, separation and the arena box. Type brains
+// (pawn.js, later others) only decide movement and attacks. They never touch the shared rules here.
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
 import { ENEMY_STUN } from '../../data/enemyAI.js';
-import * as gravity from '../gravity.js';
+import { integrate } from '../gravity.js';
 import { noteDeath } from '../squad.js';
 import { pawnBrain, PAWN_CORE_TYPES } from './pawn.js';
 import { shieldBrain } from './shieldPawn.js';
@@ -17,6 +17,7 @@ import { flyDropped, updateDisarmed, updateTowed } from './disarmed.js';
 import { breakEnemy } from '../combat.js';
 import { isAnchor } from '../tow.js';
 import { v, norm } from '../vec.js';
+import { emit, clampTo } from '../common.js';
 
 // type -> { init?(world, enemy), update(world, enemy, dt) }. Add a type here and in data/enemies.js.
 export const BRAINS = {
@@ -76,8 +77,8 @@ function tick(world, e, dt) {
   }
   flyDropped(e, dt);
   if (e.state === 'abused') {
-    // The Abuse owns this enemy until it ends. Its brain stops at once (a rook's blow, a bishop's flight), so nothing it was
-    // doing comes back when the Abuse ends early.
+    // The Abuse owns this enemy until it ends. Its brain stops at once (a rook's blow, a bishop's flight), so nothing
+    // it was doing comes back when the Abuse ends early.
     if (e.prevState !== 'abused') BRAINS[e.type]?.interrupt?.(world, e, 'abuse');
     return;
   }
@@ -184,7 +185,7 @@ function settleStun(world, e, dt) {
 function killed(world, e) {
   const abused = e.state === 'abused';
   world.stats.kills++;
-  world.events.push({ type: 'enemyDied', time: world.time, enemyId: e.id, abused, pos: v(e.pos.x, e.pos.y, e.pos.z) });
+  emit(world, 'enemyDied', { enemyId: e.id, abused, pos: v(e.pos.x, e.pos.y, e.pos.z) });
   noteDeath(world, e);
 }
 
@@ -198,15 +199,10 @@ function clockState(e, dt) {
   }
 }
 
-function integrate(world, e, dt) {
-  if (typeof gravity.integrate === 'function') return gravity.integrate(world, e, dt);
-  return 0;
-}
-
 function clampArena(e) {
   const lim = TUNING.arena.half - 0.5;
-  e.pos.x = Math.max(-lim, Math.min(lim, e.pos.x));
-  e.pos.z = Math.max(-lim, Math.min(lim, e.pos.z));
+  e.pos.x = clampTo(e.pos.x, lim);
+  e.pos.z = clampTo(e.pos.z, lim);
   if (e.pos.y < TUNING.arena.killY) { e.pos.y = 0; e.vel.y = 0; }
 }
 
@@ -220,7 +216,8 @@ function separate(world) {
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
       if (b.state === 'dead' || b.state === 'abused') continue;
-      if ((a.thrownHits && isAnchor(b)) || (b.thrownHits && isAnchor(a))) continue;   // a thrown body does not carry a rook along
+      // a thrown body does not carry a rook along
+      if ((a.thrownHits && isAnchor(b)) || (b.thrownHits && isAnchor(a))) continue;
       push(a, b.pos.x, b.pos.y, b.pos.z, a.radius + b.radius, Math.max(a.height, b.height), b);
     }
   }

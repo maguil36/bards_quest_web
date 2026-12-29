@@ -7,6 +7,7 @@ import { PAWN_AI, NERVE } from '../data/enemyAI.js';
 import { tactics } from './enemies/slots.js';
 import { startWatchers } from './enemies/acts.js';
 import { v } from './vec.js';
+import { emit, findEnemy } from './common.js';
 
 // A token is held through the whole attack. Leaving these states (flinch, flee, death...) releases it.
 const TOKEN_STATES = new Set(['advance', 'windup', 'strike', 'recover']);
@@ -53,12 +54,12 @@ function updateReach(world, sq, dt) {
 }
 
 // A leader died (a rook, a bishop or a lead pawn): every squad member near it may be scared. Each one a little apart,
-// so they do not all hop on the same frame. Antagonized, confused, abused and launched pawns keep their nerve.
-// A lead pawn's death also ends its order.
+// so they do not all hop on the same frame. Antagonized, confused, abused and launched pawns keep their nerve. A lead
+// pawn's death also ends its order.
 export function noteDeath(world, dead) {
   if (!ENEMIES[dead.type]?.leader) return;
   if (world.squad && world.squad.order && world.squad.order.by === dead.id) world.squad.order = null;
-  world.events.push({ type: 'leaderDied', time: world.time, enemyId: dead.id, pos: v(dead.pos.x, dead.pos.y, dead.pos.z), enemyType: dead.type });
+  emit(world, 'leaderDied', { enemyId: dead.id, pos: v(dead.pos.x, dead.pos.y, dead.pos.z) });
   const r2 = PAWN_AI.frightRadius ** 2;
   for (const o of world.enemies) {
     if (o === dead || !isSquadMember(o) || ENEMIES[o.type].leader) continue;
@@ -69,7 +70,7 @@ export function noteDeath(world, dead) {
 }
 
 // Melee and ranged attackers hold separate token pools: a shooter never takes a melee slot.
-export function tokenClass(e) {
+function tokenClass(e) {
   return ENEMIES[e.type]?.attack === 'ranged' ? 'ranged' : 'melee';
 }
 
@@ -82,9 +83,9 @@ function tokenLimit(e) {
 function updateOrder(world, sq) {
   const o = sq.order;
   if (!o) return;
-  const L = world.enemies.find((e) => e.id === o.by);
+  const L = findEnemy(world, o.by);
   if (!L || world.time >= o.until || ORDER_STOP.has(L.state)) {
-    if (o.name === 'rush') for (const id of o.rushIds) { const e = world.enemies.find((x) => x.id === id); if (e && e.state === 'circle') e.ai.slot = null; }
+    if (o.name === 'rush') for (const id of o.rushIds) { const e = findEnemy(world, id); if (e && e.state === 'circle') e.ai.slot = null; }
     sq.order = null;
     return;
   }
@@ -94,8 +95,8 @@ function updateOrder(world, sq) {
   }
 }
 
-// While she plays a taunt the calm ones only stare: whoever is still walking up stops, and nobody new comes. A blow that is
-// already on its way still lands, and those she has made angry before do not care.
+// While she plays a taunt the calm ones only stare: whoever is still walking up stops, and nobody new comes. A blow
+// that is already on its way still lands, and those she has made angry before do not care.
 const stares = (world, e) => !!world.player.taunt && !e.antagonized;
 
 // Gives a token to `e` now. A full pool gives up the farthest plain advancer (not one in `protect`). False when none can go.

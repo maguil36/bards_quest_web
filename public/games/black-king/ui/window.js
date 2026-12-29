@@ -1,6 +1,7 @@
-// window.js: the STATS window, the Switch game's character window (640 x 480 stage, the Sburb frame): a tab with the back arrow
-// and her head, the party toolbar, her name and the page's line, and the six pages as tabs. The pages are ui/pages/*.js; this
-// file knows nothing else about them. Scaled by the menu (--fit). Pointer events pass through its empty space.
+// window.js: the STATS window, the Switch game's character window (640 x 480 stage, the Sburb frame): a tab with the
+// back arrow and her head, the party toolbar, her name and the page's line, and the seven pages as tabs. The pages
+// are ui/pages/*.js; this file knows nothing else about them. Scaled by the menu (--fit). Pointer events pass through
+// its empty space.
 import { PAGES } from './pageData.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { createNav } from './nav.js';
@@ -11,15 +12,16 @@ import * as fraymotifs from './pages/fraymotifs.js';
 import * as sylladex from './pages/sylladex.js';
 import * as portfolio from './pages/portfolio.js';
 import * as grist from './pages/grist.js';
+import * as quests from './pages/quests.js';
 
-const MODS = { stats, strife, fraymotifs, sylladex, portfolio, grist };
+const MODS = { stats, strife, fraymotifs, sylladex, portfolio, grist, quests };
 const ARROW = new URL('../../switch/images/sburb/ui/tab-arrow.png', import.meta.url).href;
 const FACE = new URL('../../switch/images/characters/alexis/talk_1.png', import.meta.url).href;
 const TOOL = new URL('../../switch/images/sburb/ui/tool-btn.png', import.meta.url).href;
 const TOOL_ON = new URL('../../switch/images/sburb/ui/tool-active.png', import.meta.url).href;
 
 // parent: the element the window goes into. onBack(byClick): the back tab. onPage(id): a page was shown.
-export function createWindow(parent, { getWorld, onBack = () => {}, onPage = () => {} } = {}) {
+export function createWindow(parent, { getWorld, quests, onBack = () => {}, onPage = () => {} } = {}) {
   const root = el('div', 'bk-win');
   root.style.display = 'none';
   const box = el('div', 'bk-win-box');
@@ -74,6 +76,7 @@ export function createWindow(parent, { getWorld, onBack = () => {}, onPage = () 
   function ctxOf() {
     return {
       world: getWorld(),
+      quests,
       weapon: picked,
       held: getWorld().player.weapon,
       pad: gamepad,

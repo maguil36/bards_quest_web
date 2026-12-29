@@ -142,7 +142,6 @@ const nine = scene('dualKnife', 9, K, (S) => ({
     [4.0, { hy: 0.88, lean: -4, flip: 0, py: 0, pz: 0, head: 0, feet: 'square', az: -30, el: 60, ext: 0.4, we: -20, az2: 20, el2: -20, ext2: 0.4 }]],
 }));
 
-
 // 10. Behind You: what is that over there? Smack. And that one? Smack. It will not look a third time.
 const HER10 = { az: -44, el: -34, ext: 0.38, wz: 0, we: 30, az2: 44, el2: -34, ext2: 0.38, wz2: 0, we2: 30, lean: 2, side: 0, yaw: 0, head: 0, headYaw: 0, hy: 0.88, hz: 0, feet: 'square' };
 // s 1: her left arm points, her right one smacks. s -1: the other way round.

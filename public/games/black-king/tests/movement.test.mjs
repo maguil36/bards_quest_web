@@ -1,13 +1,18 @@
 // movement.test.mjs: player movement, jumps, zero gravity, wall and ceiling attach, glide, flight, fall damage and respawn.
 import { TUNING } from '../data/tuning.js';
-import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, inStance } from './kit.mjs';
 import { createWorld, step, emptyInput } from '../sim/world.js';
 import { setState, moveBasis } from '../sim/player.js';
-import { v } from '../sim/vec.js';
+import { startMove } from '../sim/combat.js';
+import { rushes, sprintSpeed } from '../sim/ninja.js';
+import { spawnEnemy } from '../sim/enemies/index.js';
+import { WEAPONS } from '../data/weapons.js';
+import { v, len } from '../sim/vec.js';
 
 const fresh = () => createWorld({ seed: 1 });
 const H = 24, HALF = 40;
 const speedXZ = (p) => Math.hypot(p.vel.x, p.vel.z);
+const speed = (p) => len(p.vel);
 const find = (events, type) => events.find((e) => e.type === type);
 const onWall = (w, pos, up) => {
   const p = w.player;
@@ -26,9 +31,10 @@ test('walking on the floor reaches runSpeed', () => {
   ok(w.player.pos.z < -5, 'moved forward');
 });
 
-heldTest('block walks at 35 percent speed', () => {
+test('block walks at 35 percent speed', () => {
   const w = fresh();
-  run(w, 1.5, { move: { x: 0, y: 1 }, held: { avenge: true } });
+  inStance(w, 2);
+  run(w, 1.5, { move: { x: 0, y: 1 } });
   near(speedXZ(w.player), 7.5 * 0.35, 0.05, 'block speed');
 });
 
@@ -156,9 +162,112 @@ test('attacks do not brake a drift, and a rocket pushes her the other way', () =
   tapTap(w, 0.3);
   run(w, 0.9, (i) => ({ pressed: { light: i === 0 }, held: { jump: true } }));
   near(w.player.vel.x, 5, 0.01, 'speed kept through a lash');
+});
+
+test('a rocket in zero gravity throws her back as fast as a sprint, for no Rage; the next one adds to it, up to the limit', () => {
+  const w = fresh(), p = w.player;
+  Object.assign(p, { weapon: 'rpg', rage: 40 });
+  airborne(w, 12, { x: 0, y: 0, z: -6 });
+  tapTap(w, 0.3);
+  const shoot = () => run(w, 1, (i) => ({ held: { jump: true, light: i < 45 }, pressed: { light: i === 0 } }));
+  shoot();
+  near(speed(p), sprintSpeed(), 0.05, 'a sprint, although she was drifting the other way');
+  ok(p.vel.z > 0.98 * sprintSpeed(), 'backwards');
+  ok(rushes(p) && !p.ninja, 'it looks like a sprint, and is none');
+  eq(p.rage, 40, 'no Rage spent');
+  run(w, 0.6, { held: { jump: true } });
+  p.pos.z = -20;
+  shoot();
+  ok(speed(p) > sprintSpeed() + 5 && speed(p) <= TUNING.drift.maxSpeed + 1e-6, `faster still (${speed(p).toFixed(1)})`);
+});
+
+test('on her feet or in a jump a rocket only nudges her', () => {
+  const w = fresh();
   w.player.weapon = 'rpg';
-  run(w, 1.2, (i) => ({ held: { jump: true, light: i < 45 }, pressed: { light: i === 0 } }));
-  ok(w.player.vel.z > 5, `recoil backwards (${w.player.vel.z.toFixed(1)})`);
+  let top = 0;
+  run(w, 1, (i) => { top = Math.max(top, speed(w.player)); return { held: { light: i < 50 }, pressed: { light: i === 0 } }; });
+  ok(top < sprintSpeed() * 0.8, `${top.toFixed(1)} m/s`);
+});
+
+test('in zero gravity no attack but the ball moves her: she turns to her target and keeps her drift', () => {
+  for (const [id, weapon] of Object.entries(WEAPONS)) {
+    if (weapon.haul) { eq(id, 'ballAndChain', 'the only weapon that takes her along'); continue; }
+    for (const [key, def] of Object.entries(weapon.moves)) {
+      if (!(def.reach > 0) || def.hop || def.shot || def.hook || def.sling || def.tow || def.lift < 0) continue;   // these move her on purpose
+      const w = fresh(), p = w.player;
+      Object.assign(p, { weapon: id, grounded: false, drifting: true, jumpWas: true, vel: v(1, 0, 0), pos: v(0, 6, 0) });
+      const e = spawnEnemy(w, 'pawn', v(0, 7, -4));
+      Object.assign(e, { hp: 1e5, maxHp: 1e5, grounded: false, drifting: true });
+      w.debug.freezeAI = true;
+      startMove(w, key, id, { target: e });
+      const total = p.attack.startup + p.attack.active;
+      let t = 0;
+      while (t < total) { t += w.hitstop > 0 ? 0 : 1 / 60; run(w, 1 / 60, { held: { jump: true } }); }
+      near(p.pos.z, 0, 0.01, `${id} ${key}: forward`);
+      near(p.pos.y, 6, 0.01, `${id} ${key}: up`);
+      ok(p.facing.z < -0.5, `${id} ${key}: turned to it`);
+    }
+  }
+});
+
+// Throws the ball from a drift, charged for `seconds`, and returns the world 0.3 s after the release.
+function throwBall(seconds, foe, vel = v()) {
+  const w = createWorld({ seed: 1, scenario: 'empty' }), p = w.player;
+  w.debug.freezeAI = true;
+  Object.assign(p, { weapon: 'ballAndChain', grounded: false, drifting: true, jumpWas: true, vel, pos: v(0, 8, 0), facing: v(0, 0, -1) });
+  if (foe) Object.assign(spawnEnemy(w, foe.type || 'pawn', foe.at), { hp: 1e5, maxHp: 1e5, grounded: false, drifting: true });
+  run(w, seconds, (i) => ({ pressed: { light: i === 0 }, held: { jump: true, light: true } }));
+  run(w, 0.3, { held: { jump: true } });
+  return w;
+}
+
+test('in zero gravity the ball takes her along: forward and down with nobody there, faster after a full charge', () => {
+  const { quick, full, down } = WEAPONS.ballAndChain.haul, D = down * Math.PI / 180;
+  const goes = (p, speed, msg) => {
+    near(len(p.vel), speed, 0.01, `${msg}: speed`);
+    near(p.vel.z, -speed * Math.cos(D), 0.01, `${msg}: forward`);
+    near(p.vel.y, -speed * Math.sin(D), 0.01, `${msg}: down`);
+  };
+  const a = throwBall(0.65).player;
+  ok(len(a.vel) > quick && len(a.vel) < quick + 1.5, `a quick throw (${len(a.vel).toFixed(1)} m/s)`);
+  ok(a.vel.y < -3 && a.vel.z < -6, 'forward and down');
+  goes(throwBall(2).player, full, 'a full charge');
+  goes(throwBall(2, null, v(0, 0, 5)).player, full, 'out of a drift the other way');
+  goes(throwBall(1.7, null, v(0, 3, 0)).player, full, 'out of a climb');
+  near(len(throwBall(0.2).player.vel), 0, 0.01, 'not after a charge too short to throw');
+});
+
+test('a throw of the ball never keeps her up: throw after throw she comes down to the floor', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' }), p = w.player;
+  Object.assign(p, { weapon: 'ballAndChain', grounded: false, drifting: true, jumpWas: true, pos: v(0, 12, 20), facing: v(0, 0, -1) });
+  let top = p.pos.y, t = 0;
+  for (; t < 8 && !p.grounded; t += 1 / 60) {
+    const i = Math.round(t * 60) % 48;   // hold 0.65 s, let go, again and again
+    run(w, 1 / 60, { pressed: { light: i === 0 }, held: { jump: true, light: i < 39 } });
+    ok(p.pos.y <= top + 1e-6, `never higher (${p.pos.y.toFixed(2)} after ${top.toFixed(2)})`);
+    top = p.pos.y;
+  }
+  ok(p.grounded && p.up.y > 0.99, `on the floor after ${t.toFixed(1)} s`);
+});
+
+test('the ball dives straight at an enemy below, passes under one above, and stops in front of one that stays put', () => {
+  const below = throwBall(2, { at: v(0, 0, -5) }).player;
+  ok(below.vel.y < -10 && below.vel.z < -4, `a dive (${below.vel.y.toFixed(1)}, ${below.vel.z.toFixed(1)})`);
+  const above = throwBall(2, { at: v(0, 10, -5) }).player;
+  ok(above.vel.y < -5 && above.vel.z < -8, `down all the same (${above.vel.y.toFixed(1)}, ${above.vel.z.toFixed(1)})`);
+  const w = throwBall(2, { type: 'rook', at: v(0, 3, -5) }), rook = w.enemies[0];
+  rook.vel = v();
+  run(w, 0.8, { held: { jump: true } });
+  ok(w.player.pos.z > rook.pos.z + rook.radius * 0.5, `short of the rook (${w.player.pos.z.toFixed(1)}, rook at ${rook.pos.z.toFixed(1)})`);
+});
+
+test('on the ground a throw of the ball does not take her along', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  w.player.weapon = 'ballAndChain';
+  run(w, 2, (i) => ({ pressed: { light: i === 0 }, held: { light: true } }));
+  const z = w.player.pos.z;
+  run(w, 0.6, {});
+  ok(Math.abs(w.player.pos.z - z) < 0.5, `${(z - w.player.pos.z).toFixed(2)} m`);
 });
 
 test('she lands on the wall she drifts into, and a jump off it drifts to the wall opposite', () => {
@@ -385,6 +494,7 @@ const ahead = (more) => (i, world) => ({ ...more, moveLook: { ...world.player.fa
 
 test('a sprint into a wall runs up it, over the ceiling, down the far wall and back onto the floor', () => {
   const w = fresh();
+  w.player.rage = 100;
   w.player.pos = v(0, 0, -30);
   const seen = [];
   run(w, 22, (i, world) => {
@@ -507,6 +617,7 @@ test('low on the wall at 0.5 m and standing still, she comes back to the floor w
 
 test('sprinting up from the floor still gets above 5 m on the wall', () => {
   const w = fresh();
+  w.player.rage = 100;
   w.player.pos = v(37, 0, 0); w.player.facing = v(1, 0, 0);
   let top = 0;
   run(w, 2, (i, world) => { top = Math.max(top, world.player.pos.y); return ahead(SPRINT)(i, world); });

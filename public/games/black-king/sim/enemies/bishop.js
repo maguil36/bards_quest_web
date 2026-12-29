@@ -1,20 +1,17 @@
 // bishop.js: the bishop brain. Walks on the ground in the backfield, behind its allies, 18 to 24 m from her. It buffs
 // allies (bless), slows her with a homing orb (hex) and fires bolts. Every 5 to 8 s it takes off and circles over her
-// for 3 to 4 s, casting, then lands. Blinks away when she comes within 5 m, on the ground or in the air.
-// Enraged (antagonized): no buffs, no flights, walks in to 8 m and fires bolts nonstop. Shows (enemies/acts.js): a hat
-// on the ground when she is far, and a tut after one of its spells hits her.
+// for 3 to 4 s, casting, then lands. Blinks away when she comes within 5 m, on the ground or in the air. Enraged
+// (antagonized): no buffs, no flights, walks in to 8 m and fires bolts nonstop. Shows (enemies/acts.js): a hat on the
+// ground when she is far, and a tut after one of its spells hits her.
 import { BISHOP_AI } from '../../data/enemies-heavy.js';
 import { ACTS } from '../../data/quirks.js';
 import { TUNING } from '../../data/tuning.js';
 import { spawnProjectile } from '../projectiles.js';
 import { applyStatus, statusFactor } from '../statusEffects.js';
 import { startAct, endAct, updateAct, farAct } from './acts.js';
+import { emit, clamp, clampTo, planar } from '../common.js';
 
 const B = BISHOP_AI;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const clampTo = (x, lim) => clamp(x, -lim, lim);
-const planar = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
 const lim = () => TUNING.arena.half - 2;
 
 export const bishopBrain = { init, update, absorbFlinch, interrupt };
@@ -25,10 +22,18 @@ function init(world, e) {
   ai.bob = r.range(0, Math.PI * 2);
   ai.blinkCd = 0;
   ai.castCd = r.range(B.castGap[0], B.castGap[1]);
-  ai.spell = null; ai.windupLen = 0; ai.spellIdx = 0; ai.orb = null;
+  ai.spell = null;
+  ai.windupLen = 0;
+  ai.spellIdx = 0;
+  ai.orb = null;
   ai.saved = { state: 'float', time: 0 };
   ai.flying = false; ai.flyCd = r.range(B.flyCd[0], B.flyCd[1]);
-  ai.flyT = 0; ai.flyH = 0; ai.flyR = 0; ai.flyAng = 0; ai.flyFor = 0; ai.flyDir = r.next() < 0.5 ? -1 : 1;
+  ai.flyT = 0;
+  ai.flyH = 0;
+  ai.flyR = 0;
+  ai.flyAng = 0;
+  ai.flyFor = 0;
+  ai.flyDir = r.next() < 0.5 ? -1 : 1;
   ai.landFrom = 0; ai.hoverTarget = null;
   ai.actT = r.range(ACTS.bishop.every[0], ACTS.bishop.every[1]); ai.tutUntil = null;
   e.state = 'float';
@@ -63,7 +68,8 @@ function absorbFlinch(world, e) {
   e.stateTime = s.time;
 }
 
-// Dazed, antagonized, confused by its break or Abused: the flight ends (it falls to the floor) and the spell stops. A daze lasts half as long.
+// Dazed, antagonized, confused by its break or Abused: the flight ends (it falls to the floor)
+// and the spell stops. A daze lasts half as long.
 function interrupt(world, e, why) {
   const ai = e.ai;
   ai.flying = false; ai.spell = null;
@@ -334,7 +340,10 @@ function bolt(world, e) {
   const s = B.spells.bolt;
   const from = { x: e.pos.x, y: e.pos.y + 1.2, z: e.pos.z };
   const dir = toward(from, world.player.pos, s.speed);
-  const pr = spawnProjectile(world, { owner: e.id, pos: from, vel: dir, radius: s.radius, damage: s.damage * dmgMul(e), life: s.life, type: 'spell' });
+  const pr = spawnProjectile(world, {
+    owner: e.id, pos: from, vel: dir, radius: s.radius,
+    damage: s.damage * dmgMul(e), life: s.life, type: 'spell',
+  });
   pr.onHit = (w) => { e.ai.tutUntil = w.time + ACTS.bishop.tutWindow; };
   emit(world, 'cast', { enemyId: e.id, spell: 'bolt', targetId: world.player.id });
 }

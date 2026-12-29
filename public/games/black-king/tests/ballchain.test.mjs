@@ -33,7 +33,7 @@ test('every start and next key exists in the table, every move breaks a shield, 
   }
 });
 test('the ball and chain abuses are paired clips with the same name, duration and hit times as data/abuses.js', () => {
-  for (const a of ABUSES.ballAndChain.filter((c) => !c.draft)) {
+  for (const a of ABUSES.ballAndChain) {
     const c = CLIPS[a.clip];
     ok(c && isPair(c), `${a.clip} is a pair`);
     eq(c.duration, a.duration, `${a.clip} duration`);

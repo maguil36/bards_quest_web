@@ -1,15 +1,21 @@
 // skaia.js: the Skaia set, assembled. The sky dome and spirograph gate (skaia/sky.js), the cloud banks, the arena cloud
-// sea and its visions (skaia/clouds.js), the battlefield and its river and trees (skaia/battlefield.js), the castles
-// and giant pieces (skaia/islands.js), the arena floor (skaia/arena.js), the optional models/skaia.glb (skaia/glbScenery.js),
-// and here the glassy wall and ceiling panels that wake up near her, and the drifting petals and motes.
+// sea and its visions (skaia/clouds.js), the battlefield (skaia/battlefield.js: terrain tiles and trees), the castles
+// and giant pieces (skaia/islands.js), the arena floor (skaia/arena.js),
+// the optional models/skaia.glb (skaia/glbScenery.js),
+// and here the glassy wall and ceiling panels that wake up near her, and the drifting petals and motes. The landscape
+// is items with levels of detail (scenerySet.js), hidden behind hills (horizon.js) or drawn as pictures (impostors.js).
+// prepare() does the horizon, the levels and the pictures once a frame, before the main render.
 import * as THREE from '../vendor/three.module.js';
-import { COLORS, WALLS, PETALS } from '../data/visuals.js';
-import { HALF, WALL_H, canvasTexture, seeded } from './skaia/layout.js';
+import { COLORS, WALLS, PETALS, SCENERY } from '../data/visuals.js';
+import { HALF, WALL_H, TERRAIN_HALF, canvasTexture, heightAt, seeded } from './skaia/layout.js';
 import { createSky } from './skaia/sky.js';
 import { cloudUniforms, skyBanks, arenaSea, visionAtlas, visionMesh } from './skaia/clouds.js';
 import { createBattlefield } from './skaia/battlefield.js';
-import { createLandmarks } from './skaia/islands.js';
+import { landmarkItems } from './skaia/islands.js';
 import { createArena } from './skaia/arena.js';
+import { createScenerySet } from './skaia/scenerySet.js';
+import { createHorizon } from './skaia/horizon.js';
+import { createImpostors } from './skaia/impostors.js';
 import { loadSkaiaGlb, adoptScenery } from './skaia/glbScenery.js';
 
 // Where the wall panels wake up. effects.update keeps it on her position each frame.
@@ -98,7 +104,11 @@ function softDot() {
   return dotTex;
 }
 
-export function createSkaia(scene) {
+// Building it takes a while, and the page around the game shares its thread, so it lets the page run in between.
+const SLICE = 25;   // ms of work before a rest
+const rest = () => (globalThis.scheduler && scheduler.yield ? scheduler.yield() : new Promise((done) => setTimeout(done)));
+
+export async function createSkaia(scene) {
   const group = new THREE.Group();
   scene.add(group);
   const rand = seeded(7);
@@ -115,10 +125,27 @@ export function createSkaia(scene) {
   const vision = visionMesh(sea.biggest, cu, visionAtlas());
   group.add(vision);
 
-  // Battlefield, landmarks and the arena floor.
-  const field = createBattlefield(group, cu, 11);
-  const landmarks = createLandmarks(group);
+  // Battlefield, landmarks and the arena floor. Terrain tiles and props are two sets, each one BatchedMesh.
+  await rest();
+  const field = createBattlefield(cu, 11);
+  await rest();
+  const landmarks = [];
+  let since = performance.now();
+  for (const it of landmarkItems()) {
+    landmarks.push(it);
+    if (performance.now() - since > SLICE) { await rest(); since = performance.now(); }
+  }
   const arena = createArena(group);
+  const terrainSet = createScenerySet(field.tiles, field.terrainMaterial);
+  const propSet = createScenerySet([...landmarks, ...field.props], field.propMaterial);
+  const solids = landmarks.filter((it) => it.solid).map((it) => it.solid);
+  const horizon = createHorizon({ heightAt, solids, half: HALF, extent: TERRAIN_HALF });
+  await rest();
+  const impostors = createImpostors({
+    items: landmarks, others: [...field.tiles, ...field.props], material: field.propMaterial,
+    fog: scene.fog, lights: scene.children.filter((c) => c.isLight),
+  });
+  group.add(terrainSet.mesh, propSet.mesh, impostors.mesh);
 
   // Walls and ceiling: glassy panels, faint until she is near.
   const panelUniforms = {
@@ -131,6 +158,7 @@ export function createSkaia(scene) {
     transparent: true, depthWrite: false, side: THREE.DoubleSide
   }));
   panels.renderOrder = 3;
+  panels.matrixAutoUpdate = false;
   group.add(panels);
 
   // Petals and light motes: one Points object, moved in place. Fewer and softer than before.
@@ -150,8 +178,11 @@ export function createSkaia(scene) {
   const pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(ppos, 3));
   pg.setAttribute('color', new THREE.BufferAttribute(pcol, 3));
-  const petals = new THREE.Points(pg, new THREE.PointsMaterial({ size: PETALS.size, map: softDot(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true }));
+  const petals = new THREE.Points(pg, new THREE.PointsMaterial({
+    size: PETALS.size, map: softDot(), vertexColors: true, transparent: true, depthWrite: false, sizeAttenuation: true,
+  }));
   petals.frustumCulled = false;
+  petals.matrixAutoUpdate = false;
   group.add(petals);
   const spreadHalf = PETALS.spread;
 
@@ -161,14 +192,43 @@ export function createSkaia(scene) {
     if (!root) return;
     const floorMesh = adoptScenery(root);
     group.add(root);
-    field.terrain.visible = false;
-    field.scenery.visible = false;
-    landmarks.visible = false;
+    terrainSet.mesh.visible = false;
+    propSet.mesh.visible = false;
+    impostors.mesh.visible = false;
     if (floorMesh) { arena.floor.visible = false; arena.kerb.visible = false; }
   });
 
+  // Which items want to be pictures: far enough away (or still pictures, until nearer than pictureBack), and not
+  // behind a hill. impostors.update asks this for each item.
+  let eyeNow = null, lastPx = 0;
+  const wants = (it) => {
+    const c = it.centre;
+    const d = Math.hypot(c.x - eyeNow.x, c.y - eyeNow.y, c.z - eyeNow.z);
+    return (d > SCENERY.pictureFrom || (it.pictured && d > SCENERY.pictureBack)) && !horizon.hides(it);
+  };
+
   return {
     group,
+    // Once a frame, before the main render: the horizon, the levels of detail, and the pictures (which are drawn here,
+    // into the atlas, so the renderer's target is put back before this returns).
+    prepare(renderer, camera) {
+      const eye = camera.position;
+      eyeNow = eye;
+      const pxPerMetre = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      const walked = horizon.update(eye);   // true each time the eye has moved 0.75 m: often enough for all of it
+      const swapped = impostors.update(renderer, camera, pxPerMetre, wants);
+      if (!walked && !swapped && pxPerMetre === lastPx) return;
+      lastPx = pxPerMetre;
+      terrainSet.update(eye, pxPerMetre, horizon);
+      propSet.update(eye, pxPerMetre, horizon);
+    },
+    stats() {
+      const p = propSet.stats(), t = terrainSet.stats(), im = impostors.stats();
+      return {
+        items: p.items, inUse: p.inUse, hidden: p.hidden, pictures: im.pictures, taken: im.taken,
+        levels: [0, 1, 2].map((l) => p.levels[l] + t.levels[l]), tiles: t.items, tilesHidden: t.hidden
+      };
+    },
     // camPos moves the sky with the camera. focusPos (default: wallFocus) is where the wall panels wake up.
     update(dt, camPos, focusPos) {
       sky.update(dt, camPos);

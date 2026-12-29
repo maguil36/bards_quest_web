@@ -3,7 +3,8 @@
 // No allocation per frame: all buffers are created up front.
 import * as THREE from '../vendor/three.module.js';
 import { POSED_BONES } from '../anims/bones.js';
-import { compileClip, sampleCompiled, slerpInto, remapPhase, remapTime } from './clipMath.js';
+import { sampleCompiled, slerpInto, remapPhase, remapTime } from './clipMath.js';
+import { compiledOf } from './clipStore.js';
 
 const NB = POSED_BONES.length;
 // The upper body: everything above the hips. An overlay clip drives only these, so the legs keep walking underneath.
@@ -39,13 +40,14 @@ export function createAnimator(rig) {
     const par = b.parent;
     if (par) par.getWorldQuaternion(_pq); else _pq.identity();
     b.getWorldQuaternion(_rq);
-    parentRestInv[i * 4] = -_pq.x; parentRestInv[i * 4 + 1] = -_pq.y; parentRestInv[i * 4 + 2] = -_pq.z; parentRestInv[i * 4 + 3] = _pq.w;
-    restW[i * 4] = _rq.x; restW[i * 4 + 1] = _rq.y; restW[i * 4 + 2] = _rq.z; restW[i * 4 + 3] = _rq.w;
+    parentRestInv[i * 4] = -_pq.x; parentRestInv[i * 4 + 1] = -_pq.y;
+    parentRestInv[i * 4 + 2] = -_pq.z; parentRestInv[i * 4 + 3] = _pq.w;
+    restW[i * 4] = _rq.x; restW[i * 4 + 1] = _rq.y;
+    restW[i * 4 + 2] = _rq.z; restW[i * 4 + 3] = _rq.w;
     if (i === 0) { restPos[0] = b.position.x; restPos[1] = b.position.y; restPos[2] = b.position.z; }
   }
   const hipsObj = objs[0];
 
-  const compiled = new WeakMap();
   const Q = new Float64Array(NB * 4);     // current deltas
   const H = new Float64Array(3);          // current hips offset
   const lastQ = new Float64Array(NB * 4); // deltas at the end of the last update (fade source)
@@ -56,7 +58,10 @@ export function createAnimator(rig) {
   Q.set(lastQ);
   const OQ = new Float64Array(NB * 4), OH = new Float64Array(3), oFrom = new Float64Array(NB * 4);
   const _inv = new Float64Array(4), _sp = new Float64Array(4), _yaw = new Float64Array(4);
-  const over = { clip: null, compiled: null, t: 0, elapsed: 0, duration: 0, loop: false, speed: 1, w: 0, fade: 0.08, ending: false, swap: 1 };
+  const over = {
+    clip: null, compiled: null, t: 0, elapsed: 0, duration: 0, loop: false,
+    speed: 1, w: 0, fade: 0.08, ending: false, swap: 1,
+  };
 
   let syncFrom = null;
   let fresh = true;   // nothing has been shown yet, so there is no pose to blend from
@@ -68,8 +73,6 @@ export function createAnimator(rig) {
 
     play(clip, opts = {}) {
       if (!clip) return A;
-      let c = compiled.get(clip);
-      if (!c) { c = compileClip(clip, POSED_BONES); compiled.set(clip, c); }
       // sync: from one step cycle to another. The step goes on where it was, and the old cycle keeps moving while it fades.
       const phase = opts.sync && A.current && A.compiled ? A.t : -1;
       syncFrom = phase >= 0 ? A.compiled : null;
@@ -80,7 +83,7 @@ export function createAnimator(rig) {
       A.duration = A.phases ? A.phases[0] + A.phases[1] + A.phases[2] : (opts.duration || clip.duration);
       A.speed = opts.speed !== undefined ? opts.speed : 1;
       A.elapsed = phase >= 0 ? phase * A.duration : 0; A.done = false; A.t = Math.max(0, phase);
-      A.compiled = c;
+      A.compiled = compiledOf(clip);
       A.fadeDur = fresh ? 0 : opts.fade || 0;
       fresh = false;
       A.fadeT = 0;
@@ -94,10 +97,9 @@ export function createAnimator(rig) {
     // Plays a clip on the upper body only, over whatever play() is doing. It ends by itself unless it loops or holds.
     playOver(clip, opts = {}) {
       if (!clip) return A;
-      let c = compiled.get(clip);
-      if (!c) { c = compileClip(clip, POSED_BONES); compiled.set(clip, c); }
       if (over.clip && over.w > 0.02) { oFrom.set(OQ); over.swap = 0; } else over.swap = 1;
-      over.clip = clip; over.compiled = c; over.elapsed = 0; over.t = 0; over.ending = false;
+      over.clip = clip; over.compiled = compiledOf(clip);
+      over.elapsed = 0; over.t = 0; over.ending = false;
       over.loop = opts.loop !== undefined ? !!opts.loop : !!clip.loop;
       over.hold = !!opts.hold; over.duration = opts.duration || clip.duration; over.speed = opts.speed || 1;
       over.fade = opts.fade ?? 0.08;
@@ -112,7 +114,8 @@ export function createAnimator(rig) {
 
     // Forget everything: the next clip starts in its own pose. For a body that is used again.
     reset() {
-      A.current = null; A.name = ''; A.legYaw = 0; fresh = true;
+      A.current = null; A.name = '';
+      A.legYaw = 0; fresh = true;
       over.clip = null; over.w = 0; over.ending = false;
       return A;
     },
@@ -127,10 +130,16 @@ export function createAnimator(rig) {
       return A;
     },
     // Goes to another time of the same clip and blends there from the pose on screen (a clip that plays a part again).
-    jump(seconds, fade = 0.12) { A.seek(seconds); fromQ.set(lastQ); fromH.set(lastH); A.fadeDur = fade; A.fadeT = 0; return A; },
+    jump(seconds, fade = 0.12) {
+      A.seek(seconds);
+      fromQ.set(lastQ); fromH.set(lastH);
+      A.fadeDur = fade; A.fadeT = 0;
+      return A;
+    },
     seekOver(seconds) { over.elapsed = seconds; return A; },
 
-    update(dt) {
+    // pose false moves every clock exactly as pose true does, but samples and writes nothing (an out-of-view figure).
+    update(dt, pose = true) {
       if (A.current) {
         if (!A.done) A.elapsed += dt * A.speed;
         if (A.phases) {
@@ -140,18 +149,21 @@ export function createAnimator(rig) {
           A.t = remapTime(A.elapsed, A.duration, A.loop);
           if (!A.loop && A.elapsed >= A.duration) { A.done = true; A.t = 1; }
         }
-        sampleCompiled(A.compiled, A.t, NB, Q, H);
+        if (pose) sampleCompiled(A.compiled, A.t, NB, Q, H);
         if (A.fadeDur > 0 && A.fadeT < A.fadeDur) {
-          if (syncFrom) sampleCompiled(syncFrom, A.t, NB, fromQ, fromH);
+          if (pose && syncFrom) sampleCompiled(syncFrom, A.t, NB, fromQ, fromH);
           A.fadeT += dt;
-          const w = Math.min(1, A.fadeT / A.fadeDur);
-          for (let i = 0; i < NB; i++) slerpInto(Q, i * 4, fromQ, i * 4, Q, i * 4, w);
-          for (let k = 0; k < 3; k++) H[k] = fromH[k] + (H[k] - fromH[k]) * w;
+          if (pose) {
+            const w = Math.min(1, A.fadeT / A.fadeDur);
+            for (let i = 0; i < NB; i++) slerpInto(Q, i * 4, fromQ, i * 4, Q, i * 4, w);
+            for (let k = 0; k < 3; k++) H[k] = fromH[k] + (H[k] - fromH[k]) * w;
+          }
         }
       }
+      if (!pose) { if (over.clip) layer(dt, false); return; }
       // The fade source is the pose without the overlay or the leg turn, or they would be added twice.
       lastQ.set(Q); lastH.set(H);
-      if (A.legYaw || over.clip) layer(dt);
+      if (A.legYaw || over.clip) layer(dt, true);
       apply();
     },
 
@@ -159,13 +171,16 @@ export function createAnimator(rig) {
     get finished() { return A.done; },
   };
 
-  function layer(dt) {
+  function layer(dt, pose) {
     // Remember where the chest pointed before the hips turned.
-    _sp[0] = Q[0]; _sp[1] = Q[1]; _sp[2] = Q[2]; _sp[3] = Q[3];
-    if (A.legYaw) {
-      _yaw[0] = 0; _yaw[1] = Math.sin(A.legYaw / 2); _yaw[2] = 0; _yaw[3] = Math.cos(A.legYaw / 2);
+    _sp[0] = Q[0]; _sp[1] = Q[1];
+    _sp[2] = Q[2]; _sp[3] = Q[3];
+    if (pose && A.legYaw) {
+      _yaw[0] = 0; _yaw[1] = Math.sin(A.legYaw / 2);
+      _yaw[2] = 0; _yaw[3] = Math.cos(A.legYaw / 2);
       mulTo(_out, _yaw, 0, Q, 0);
-      Q[0] = _out[0]; Q[1] = _out[1]; Q[2] = _out[2]; Q[3] = _out[3];
+      Q[0] = _out[0]; Q[1] = _out[1];
+      Q[2] = _out[2]; Q[3] = _out[3];
       // Undo the turn at the spine: spine' = inverse(new hips) * old hips * spine.
       reparent(_sp, 0, Q, SPINE * 4, Q);
     }
@@ -176,9 +191,12 @@ export function createAnimator(rig) {
     const step = over.fade > 0 ? dt / over.fade : 1;
     over.w = over.ending ? Math.max(0, over.w - step) : Math.min(1, over.w + step);
     if (over.w <= 0 && over.ending) { over.clip = null; return; }
+    if (over.swap < 1) over.swap = Math.min(1, over.swap + dt / 0.08);
+    if (!pose) return;
     sampleCompiled(over.compiled, over.t, NB, OQ, OH);
-    if (over.swap < 1) { over.swap = Math.min(1, over.swap + dt / 0.08); for (const i of UPPER) slerpInto(OQ, i * 4, oFrom, i * 4, OQ, i * 4, over.swap); }
-    _sp[0] = OQ[0]; _sp[1] = OQ[1]; _sp[2] = OQ[2]; _sp[3] = OQ[3];
+    if (over.swap < 1) for (const i of UPPER) slerpInto(OQ, i * 4, oFrom, i * 4, OQ, i * 4, over.swap);
+    _sp[0] = OQ[0]; _sp[1] = OQ[1];
+    _sp[2] = OQ[2]; _sp[3] = OQ[3];
     for (const i of UPPER) {
       if (i === SPINE) { reparent(_sp, 0, OQ, i * 4, _tmp2); slerpInto(Q, i * 4, Q, i * 4, _tmp2, 0, over.w); }
       else slerpInto(Q, i * 4, Q, i * 4, OQ, i * 4, over.w);
@@ -187,11 +205,13 @@ export function createAnimator(rig) {
 
   // out = inverse(Q hips) * from * child: the child keeps its direction although the hips differ.
   function reparent(from, fo, child, co, out) {
-    _inv[0] = -Q[0]; _inv[1] = -Q[1]; _inv[2] = -Q[2]; _inv[3] = Q[3];
+    _inv[0] = -Q[0]; _inv[1] = -Q[1];
+    _inv[2] = -Q[2]; _inv[3] = Q[3];
     mulTo(_tmp, from, fo, child, co);
     mulTo(_out, _inv, 0, _tmp, 0);
     const o = out === Q ? co : 0;
-    out[o] = _out[0]; out[o + 1] = _out[1]; out[o + 2] = _out[2]; out[o + 3] = _out[3];
+    out[o] = _out[0]; out[o + 1] = _out[1];
+    out[o + 2] = _out[2]; out[o + 3] = _out[3];
   }
 
   function apply() {

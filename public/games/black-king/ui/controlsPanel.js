@@ -1,8 +1,7 @@
-// controlsPanel.js: the CONTROLS panel, reached from SETTINGS only. Every control of the table (data/controls.js) with its keys
-// and pad buttons as caps: click one, press the new key, and the two swap if the key was another control's. RESET CONTROLS
-// puts the table's keys back. Its way out is ui/menu.js (onBack).
+// controlsPanel.js: the CONTROLS panel, reached from SETTINGS only. Every control of the table (data/controls.js)
+// with its keys and pad buttons as caps: click one, press the new key, and the two swap if the key was another
+// control's. RESET CONTROLS puts the table's keys back. Its way out is ui/menu.js (onBack).
 import { CONTROLS, CONTROL_GROUPS, TRICKS } from '../data/controls.js';
-import { TUNING } from '../data/tuning.js';
 import { keysOf, padOf, codeLabel, padLabel, fill, rebind, rebindPad, isDefault, resetBindings } from '../input/bindings.js';
 import { createNav } from './nav.js';
 import { el } from './strifeCard.js';
@@ -26,7 +25,7 @@ export function createControlsPanel(parent, { input, onBack = () => {} } = {}) {
     const b = el('button', cls, text);
     b.type = 'button';
     b.dataset.nav = navName;
-    b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+    b.addEventListener('click', (e) => { e.stopPropagation(); onClick(e); });
     return b;
   };
 
@@ -51,7 +50,6 @@ export function createControlsPanel(parent, { input, onBack = () => {} } = {}) {
     const s = pad ? (t.pad !== undefined ? t.pad : t.keys) : t.keys;
     return s ? fill(s, pad) : '';
   };
-  const trickShown = (t) => t.guard === undefined || (t.guard === 'hold') === !!TUNING.avenge.hold;
 
   // One key or button: a plain text when the player cannot change it, else a cap that starts a capture.
   function cap(c, slot, pad) {
@@ -121,7 +119,7 @@ export function createControlsPanel(parent, { input, onBack = () => {} } = {}) {
     for (const g of CONTROL_GROUPS) {
       const names = [];
       for (const c of CONTROLS) if (c.group === g.id && visible(c, pad) && !names.includes(c.row)) names.push(c.row);
-      const tricks = TRICKS.filter((t) => t.group === g.id && trickShown(t) && trickText(t, pad));
+      const tricks = TRICKS.filter((t) => t.group === g.id && trickText(t, pad));
       if (!names.length && !tricks.length) continue;
       const box = el('div', 'bk-cp-group');
       box.append(el('div', 'bk-cp-title', g.name));
@@ -153,12 +151,14 @@ export function createControlsPanel(parent, { input, onBack = () => {} } = {}) {
     const bar = el('div', 'bk-cp-bar');
     const seg = el('div', 'bk-cp-seg');
     for (const [id, text] of [['kb', 'Keyboard'], ['pad', 'Controller']]) {
-      const b = button(`bk-cp-segbtn${dev === id ? ' is-on' : ''}`, text, `dev-${id}`, () => {
+      const b = button(`bk-cp-segbtn${dev === id ? ' is-on' : ''}`, text, `dev-${id}`, (e) => {
         if (dev === id) return;
         stop();
         dev = id;
         render();
         nav.focus(`dev-${id}`);
+        // a real click, not the controller's: the next pad press brings its list back
+        if (id === 'kb' && e.detail) input.useKeyboard();
       });
       b.setAttribute('aria-pressed', String(dev === id));
       seg.append(b);
@@ -193,13 +193,20 @@ export function createControlsPanel(parent, { input, onBack = () => {} } = {}) {
       root.style.display = 'none';
       nav.clear();
     },
-    // The device in use changed: the list follows it (a capture is stopped first).
+    // The device in use changed: the list follows it (a capture is stopped first). The focus goes to the same control
+    // in the new list, else to the same button (back, reset), else to the device's own button.
     setDevice(pad) {
       const want = pad ? 'pad' : 'kb';
       if (want === dev) return;
       stop();
+      const was = root.contains(document.activeElement) ? document.activeElement.dataset.nav : '';
+      const m = /^cap-(kb|pad)-(.+)-(\d+)$/.exec(was);
       dev = want;
-      if (root.style.display !== 'none') render();
+      if (root.style.display === 'none') return;
+      render();
+      const mate = m ? (m[1] === 'kb' ? `cap-pad-${m[2]}-0` : `cap-kb-${m[2]}-${m[3]}`) : '';
+      const same = mate || (was && !was.startsWith('dev-') ? was : '');
+      if (!(same && nav.focus(same))) nav.focus(`dev-${want}`);
     },
     capturing() { return !!waiting; },
     get nav() { return nav; },

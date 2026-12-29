@@ -50,13 +50,32 @@ test('an attack, a jump, the guard or a blow on her breaks it off, and nobody is
   }
 });
 
-test('pressed during a swing it waits a moment for her to be free', () => {
+test('pressed during a swing it waits for her to be free, unless she goes on to do something else', () => {
+  for (const goesOn of [false, true]) {
+    const { w, e } = stage();
+    run(w, 0.02, { pressed: { heavy: true } });
+    ok(w.player.state === 'attack');
+    const ev = press(w, 0.1).concat(run(w, 1.1, { pressed: { heavy: goesOn } }));
+    eq(ev.some((x) => x.type === 'taunt' && x.enemyId === e.id), !goesOn);
+  }
+});
+
+test('in zero gravity she taunts too, and drifts on meanwhile', () => {
   const { w, e } = stage();
-  run(w, 0.02, { pressed: { heavy: true } });
-  ok(w.player.state === 'attack');
-  const ev = [];
-  for (let i = 0; i < 90 && !ev.some((x) => x.type === 'taunt'); i++) ev.push(...run(w, 1 / 60, { pressed: i % 20 === 0 ? { antagonize: true } : {} }));
-  ok(ev.some((x) => x.type === 'taunt' && x.enemyId === e.id));
+  Object.assign(w.player, { pos: v(0, 8, 0), vel: v(2, 0, 0), grounded: false, drifting: true, jumpWas: true });
+  const ev = run(w, TAUNTS.air.air + 0.1, (i) => ({ pressed: { antagonize: i === 0 }, held: { jump: true } }));
+  ok(ev.some((x) => x.type === 'taunt') && w.player.drifting);
+  near(w.player.vel.x, 2, 1e-6, 'her drift goes on');
+  eq(e.antagonized, true);
+});
+
+test('with nobody in range she taunts all the same, and nobody is angry', () => {
+  const { w, e } = stage();
+  e.pos.z = -36;
+  const ev = press(w, 2);
+  eq(ev.find((x) => x.type === 'taunt').enemyId, null);
+  ok(ev.some((x) => x.type === 'tauntEnd' && x.done));
+  eq(e.antagonized, false);
 });
 
 test('no taunt comes back within four, every one of the weapon turns up, and over half Rage they are the fierce ones', () => {

@@ -76,7 +76,8 @@ export function createSky(parent) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(R, 32, 16), new THREE.ShaderMaterial({
     uniforms, vertexShader: DOME_VERT, fragmentShader: DOME_FRAG, side: THREE.BackSide, depthWrite: false
   }));
-  dome.renderOrder = -10;
+  // Drawn after the opaque land and scenery, where nothing is in front of it (the depth test covers those pixels).
+  dome.renderOrder = 1;
   dome.frustumCulled = false;
   group.add(dome);
 

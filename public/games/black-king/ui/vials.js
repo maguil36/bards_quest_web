@@ -1,10 +1,11 @@
-// vials.js: the health vials over heads, ported from the Switch game's HEALTH VIAL (public/games/switch/battle/battleVial.js).
-// Two of them: hers, always (hidden while she is dead, gel #6600ff), and the enemy her next attack would go for (black gel).
-// Geometry is in reference pixels of the Switch vial's 160 px box, each times --vu (one CSS length per reference pixel, set in vials.css).
-// Pure functions first (testable in Node); the DOM part is createVials, which writes only when a value changes.
+// vials.js: the health vials over heads, ported from the Switch game's HEALTH VIAL
+// (public/games/switch/battle/battleVial.js). Two of them: hers, always (hidden while she is dead, gel #6600ff), and
+// the enemy her next attack would go for (black gel). Geometry is in reference pixels of the Switch vial's 160 px
+// box, each times --vu (one CSS length per reference pixel, set in vials.css). Pure functions first (testable in
+// Node); the DOM part is createVials, which writes only when a value changes.
 import { autoTarget } from '../sim/autoTarget.js';
 
-export const VIAL_GEL = 148;      // gel length at full health
+const VIAL_GEL = 148;      // gel length at full health
 export const LINGER = 0.6;        // s the last target stays after it is lost, and a dead one after its death
 const OVER_HOLD = 0.3;            // s hers stays see-through after it has left the enemy's body, so it does not flicker
 const CLIP_L = 2;                 // the capsule's inside: x 2 to 158
@@ -17,16 +18,18 @@ const POP_MS = 384;               // the capsule pop: 8 steps
 const isDead = (e) => e.state === 'dead' || !(e.hp > 0);
 const clamp01 = (f) => (Number.isFinite(f) ? Math.max(0, Math.min(1, f)) : 0);
 
-// The rod's shift and the gel's width, in reference pixels, for `frac` (0 to 1) of health. The rod shift is 0 at full, -158 at 0.
+// The rod's shift and the gel's width, in reference pixels, for `frac` (0 to 1) of health. The rod shift is 0 at
+// full, -158 at 0.
 export function vialGeometry(frac) {
   const f = clamp01(frac);
   const rod = (f > 0 ? ROD_BASE + VIAL_GEL * f : ROD_ZERO) - CLIP_L - ROD_LEN;
   return { rod, gel: VIAL_GEL * f };
 }
 
-// Which enemy the enemy vial shows, given the one it showed last (`held`: { id, time, dead } or null) and the step's dt.
-// A new autoTarget is shown at once. With none, the last one stays LINGER seconds; a dead one stays LINGER seconds from its
-// death (so the rod slides out and the capsule pops), even if a new target has come up. An abused one is dropped at once.
+// Which enemy the enemy vial shows, given the one it showed last (`held`: { id, time, dead } or null) and the step's
+// dt. A new autoTarget is shown at once. With none, the last one stays LINGER seconds; a dead one stays LINGER
+// seconds from its death (so the rod slides out and the capsule pops), even if a new target has come up. An abused
+// one is dropped at once.
 export function vialTarget(world, held, dt = 0) {
   const shown = held ? (world.enemies || []).find((e) => e.id === held.id) : null;
   if (held && (!shown || shown.state === 'abused')) return null;
@@ -41,8 +44,8 @@ export function vialTarget(world, held, dt = 0) {
   return time > 0 ? { id: shown.id, time, dead: false } : null;
 }
 
-// Two vials of w x h px, each with its bottom centre on its point. Gives the y for the enemy's (moved up if it would touch hers)
-// and `over`: whether hers lies over the enemy's body (from its vial down to its feet).
+// Two vials of w x h px, each with its bottom centre on its point. Gives the y for the enemy's (moved up if it would
+// touch hers) and `over`: whether hers lies over the enemy's body (from its vial down to its feet).
 export function vialClear(mine, its, w, h) {
   const dx = Math.abs(mine.x - its.x);
   const y = dx < w && Math.abs(mine.y - its.y) < h + 2 ? mine.y - h - 2 : its.y;
@@ -127,11 +130,11 @@ function makeVial(doc, kind) {
     if (pos !== slot.pos) { slot.pos = pos; el.style.translate = pos; }
   }
 
-  return { el, set, place, setShown, clearPop, paint, slot };
+  return { el, set, place, setShown, paint, slot };
 }
 
-// A vial that stays where it is (the Stats page's picture): full or empty as `frac` says, no pop. Its box is the 160 px
-// capsule times --vu, set by the page's CSS. Hers, so the hero colours.
+// A vial that stays where it is (the Stats page's picture): full or empty as `frac` says, no pop. Its box is the 160
+// px capsule times --vu, set by the page's CSS. Hers, so the hero colours.
 export function stillVial(doc, frac) {
   const v = makeVial(doc, 'hero');
   v.setShown(true);
@@ -146,7 +149,8 @@ export function createVials(doc) {
   const foe = makeVial(doc, 'enemy');
   el.append(hero.el, foe.el);
   let held = null, foeEntity = null, size = { at: 0, w: 0, h: 0 };   // size: a vial's px, read again when the window changes
-  let shift = 0, shiftId = null, overLeft = 0;   // how far the enemy's vial is moved up, eased; s that hers still stays see-through
+  // how far the enemy's vial is moved up, eased; s that hers still stays see-through
+  let shift = 0, shiftId = null, overLeft = 0;
   const cache = {};
 
   // Once per sim step: picks the enemy and sets both health fractions.
@@ -161,8 +165,9 @@ export function createVials(doc) {
     if (foeEntity) foe.set(foeEntity.id, foeEntity.maxHp ? clamp01(foeEntity.hp / foeEntity.maxHp) : 0);
   }
 
-  // Once per rendered frame: positions only. `project(entity, dt)` gives { x, y, visible, foot } in HUD pixels, or null.
-  // The enemy stands behind her head most of the time: its vial keeps clear of hers, and hers turns see-through over its body.
+  // Once per rendered frame: positions only. `project(entity, dt)` gives { x, y, visible, foot } in HUD pixels, or
+  // null. The enemy stands behind her head most of the time: its vial keeps clear of hers, and hers turns see-through
+  // over its body.
   function place(world, project, dt = 0) {
     if (!project) return;
     const mine = hero.slot.shown ? project(world.player, dt) : null;

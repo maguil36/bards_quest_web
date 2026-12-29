@@ -1,5 +1,5 @@
-// bindings.js: which button each control is bound to now. data/controls.js is the default; the player's changes live here.
-// Pure: no DOM, so Node tests drive it directly. Module-level state, one game at a time.
+// bindings.js: which button each control is bound to now. data/controls.js is the default; the player's changes live
+// here. Pure: no DOM, so Node tests drive it directly. Module-level state, one game at a time.
 import { CONTROLS } from '../data/controls.js';
 
 const BY_ID = Object.fromEntries(CONTROLS.map((c) => [c.id, c]));
@@ -120,8 +120,8 @@ export function savedBindings() {
   return out;
 }
 
-// Applies a saved set. Unknown ids, wrong slots, codes that may not be bound and fixed controls are skipped. A set that
-// leaves a key or a button on two controls is dropped whole. Returns true when the saved set was kept.
+// Applies a saved set. Unknown ids, wrong slots, codes that may not be bound and fixed controls are skipped. A set
+// that leaves a key or a button on two controls is dropped whole. Returns true when the saved set was kept.
 export function loadBindings(saved) {
   const next = fresh();
   let kept = true;

@@ -55,14 +55,15 @@
 .bk-rage.bk-invincible .bk-invuln { display: block; }
 /* What Rage adds, right of the bar (centred on it). Small while it fills; at full it jumps out and keeps pulsing. */
 .bk-boost {
-  position: absolute; left: calc(100% + 1.4em); top: 0.53em;   /* the middle of the Rage bar (it is the first bar) */ display: none; transform: translateY(-50%) skewX(-12deg);
+  position: absolute; left: calc(100% + 1.4em); top: 0.58em;   /* by the Rage bar (the first bar); two lines, so its top edge stays level with the full badge's */ display: none; transform: translateY(-50%) skewX(-12deg);
   transform-origin: left top;   /* it is lifted by half its height, so this keeps its middle in place while it grows */ white-space: nowrap; line-height: 1; text-transform: none; color: var(--paper);
 }
 .bk-boost.bk-show { display: block; }
 .bk-boost-damage { font-size: 1.4em; }
-.bk-boost-speed { font-size: 1.35em; color: var(--paper); }
+.bk-boost-speed { font-size: 1em; color: var(--paper); }
 .bk-boost.bk-full { top: 1.1em; animation: bk-boost-pop 0.4s ease-out, bk-pulse 0.45s ease-in-out 0.4s infinite alternate; }
 .bk-boost.bk-full .bk-boost-damage { font-size: 2.1em; color: var(--gold); }
+.bk-boost.bk-full .bk-boost-speed { font-size: 1.35em; }
 .bk-anthem { height: 0.7em; background: var(--ink); }
 .bk-anthem-fill { background: linear-gradient(#fff3a0, var(--gold)); }
 .bk-anthem-label { display: none; }
@@ -144,6 +145,17 @@
 }
 .bk-toast:empty { display: none; }
 
+/* Quest step notices: top centre, the Switch game's panel look (dark, gold border, pixel type). One after the other. */
+.bk-quest-note {
+  left: 50%; top: 4%; transform: translateX(-50%); display: none; max-width: 60vw; padding: 0.5em 0.9em; text-align: center;
+  background: #12101c; border: 2px solid #e8b64c; font-family: 'Press Start 2P', 'Courier New', monospace; line-height: 1.7;
+  text-shadow: none; text-transform: none; letter-spacing: normal; white-space: normal; color: #f2ecff; pointer-events: none;
+}
+.bk-quest-note.bk-show { display: block; animation: bk-note-in 0.25s ease-out; }
+.bk-quest-note-head { font-size: 9px; color: #e8b64c; }
+.bk-quest-note-name { font-size: 8px; }
+@keyframes bk-note-in { from { opacity: 0; transform: translate(-50%, -6px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
 @keyframes bk-flicker { 0% { filter: brightness(1); } 50% { filter: brightness(1.35); } 100% { filter: brightness(1); } }
 @keyframes bk-pulse { from { scale: 1; } to { scale: 1.06; } }
 @keyframes bk-boost-pop { 0% { scale: 0.4; } 50% { scale: 1.6; } 100% { scale: 1; } }
@@ -196,6 +208,7 @@
 .bk-rage.bk-fading:not(.bk-invincible) .bk-fade-tag { display: block; }
 .bk-boost.bk-fading { opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) {
+  .bk-quest-note.bk-show { animation: none; }
   .bk-rage.bk-fading .bk-rage-fill { animation: none; background-image: linear-gradient(#8f7fa6, #4a3c5e); }
   .bk-rage.bk-fading .bk-rage-fill::before,
   .bk-rage.bk-fading .bk-rage-fill::after { display: none; }

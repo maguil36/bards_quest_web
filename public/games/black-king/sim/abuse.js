@@ -1,6 +1,8 @@
 // abuse.js: the paired finisher on a broken enemy. Picks a clip for the held weapon, plays it, then kills the enemy.
-// While the player mashes during the clip's `loop`, that part plays again and the OVERKILL number climbs (ui/overkill.js).
-import { v, sub, add, scale, dot, len, flat, dist } from './vec.js';
+// While the player mashes during the clip's `loop`, that part plays again and the OVERKILL number climbs
+// (ui/overkill.js).
+import { v, sub, add, scale, dot, len, dist } from './vec.js';
+import { emit, findEnemy, planeDir } from './common.js';
 import { TUNING } from '../data/tuning.js';
 import { ABUSES } from '../data/abuses.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -13,20 +15,11 @@ import { motifHook } from './motifs/index.js';
 const FACE_DIST = 1.1;       // m between her and the enemy during an abuse
 const FACING_WEIGHT = 1.5;   // how much a turned-away enemy costs when picking the best target
 
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const findEnemy = (world, id) => world.enemies.find((e) => e.id === id) || null;
-
 export function isBroken(e) {
   return e.state !== 'dead' && e.hp > 0 && (!!e.broken || e.hp / e.maxHp <= TUNING.abuse.brokenAt);
 }
 
 const canBeAbused = (e) => isBroken(e) && e.state !== 'abused';
-
-function planeDir(vec, up) {
-  const f = flat(vec, up);
-  const l = len(f);
-  return l > 1e-6 ? scale(f, 1 / l) : null;
-}
 
 // The broken enemy to abuse: the lock if it is in range, else the nearest that she faces.
 export function findBroken(world) {
@@ -58,8 +51,8 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   const pool = ABUSES[p.weapon];
   if (!pool || !pool.length) return false;
   // One she has not used on the last few.
-  const last = p.lastAbuse[p.weapon] || (p.lastAbuse[p.weapon] = []), ready = pool.filter((c) => !c.draft);
-  const choices = ready.filter((c) => !last.slice(-Math.ceil(ready.length / 2)).includes(c.clip));
+  const last = (p.lastAbuse[p.weapon] ||= []);
+  const choices = pool.filter((c) => !last.slice(-Math.ceil(pool.length / 2)).includes(c.clip));
   // The abuse-<weapon>-<n> scenarios force one clip.
   const clip = pool[world.debug.forceAbuse - 1] || world.rng.pick(choices);
   last.push(clip.clip);
@@ -68,7 +61,6 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   // Face to face.
   if (p.attack && p.attack.charging) emit(world, 'chargeCancel', { weapon: p.attack.weapon });
   p.attack = null;
-  p.blocking = false;
   const toEnemy = planeDir(sub(enemy.pos, p.pos), p.up);
   if (toEnemy) p.facing = toEnemy;
   const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
@@ -197,7 +189,13 @@ export function updateAbuse(world, input, dt) {
     a.hitCount++;
     a.last = last;
     a.overkill += last ? Math.round(O.last * (1 + a.loops * O.lastPerLoop)) : Math.round(O.hit * (1 + a.hitCount * O.grow));
-    emit(world, 'abuseHit', { enemyId: enemy.id, pos: v(enemy.pos.x, enemy.pos.y, enemy.pos.z), boom: a.next === a.boom, last, overkill: a.overkill });
+    emit(world, 'abuseHit', {
+      enemyId: enemy.id,
+      pos: v(enemy.pos.x, enemy.pos.y, enemy.pos.z),
+      boom: a.next === a.boom,
+      last,
+      overkill: a.overkill,
+    });
     if (last) world.hitstop = Math.max(world.hitstop, TUNING.abuse.lastHitstop);
     a.next++;
   }

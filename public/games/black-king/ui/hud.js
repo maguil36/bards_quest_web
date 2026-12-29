@@ -1,21 +1,19 @@
-// hud.js: the on-screen interface. Reads the world and its events, never changes them.
-// Writes to the DOM only when a value changes. The pure view functions at the top are testable in Node.
+// hud.js: the on-screen interface. Reads the world and its events, never changes them. Writes to the DOM only when a
+// value changes. The pure view functions at the top are testable in Node.
 import { TUNING } from '../data/tuning.js';
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
 import { MOTIFS } from '../sim/motifs/index.js';
 import { findBroken } from '../sim/abuse.js';
 import { rageFor } from '../sim/rage.js';
-import { WEAPON_NAMES, COMBO_NAMES } from './deckData.js';
+import { arrowsNear } from '../sim/arrows.js';
+import { COMBO_NAMES } from './deckData.js';
 import { createStrifeDeck } from './strifeDeck.js';
 import { createVials } from './vials.js';
 import { fill, label } from '../input/bindings.js';
 
 // A control's key as a prompt names it: capitals, and the left mouse button as CLICK.
 const promptKey = (id, pad = false) => fill(`{${id}}`, pad).toUpperCase().replace('LEFT CLICK', 'CLICK');
-// The namespace, so the HUD still loads while sim/arrows.js has no arrowsNear (the prompt then shows nothing).
-import * as arrows from '../sim/arrows.js';
 
-export { WEAPON_NAMES };
 export const MOTIF_NAMES = {
   'fury-fugue': 'Fury Fugue', 'tempest-tonic': 'Tempest Tonic', 'vengeful-vibrato': 'Vengeful Vibrato',
   'raucous-ritardando': 'Raucous Ritardando', 'discordant-crescendo': 'Discordant Crescendo'
@@ -25,7 +23,7 @@ export const ARMED_TEXT = {
   'fury-fugue': 'ABUSE NOW', 'tempest-tonic': 'PERFECT DODGE NOW', 'vengeful-vibrato': 'ABUSE NOW',
   'raucous-ritardando': 'ANNIHILATE NOW', 'discordant-crescendo': 'RAGE MODE WHEN TIME RUNS OUT'
 };
-export const RAGE_FLAME_AT = 85; // flames show from this much Rage
+const RAGE_FLAME_AT = 85; // flames show from this much Rage
 const MOTIF_IDS = Object.keys(FRAYMOTIFS);       // motif1..motif5, in this order
 const PAD_LABELS = ['A', 'B', 'X', 'Y', 'RB'];   // the controller button for each motif slot
 
@@ -33,22 +31,34 @@ const isAlive = (e) => e && e.state !== 'dead' && e.hp > 0;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // Short messages for the sim's events, shown as a toast below the middle for a moment.
-export const SHORT_MESSAGES = { guardBreak: 'GUARD BROKEN', tooEarly: 'TOO EARLY' };
+export const SHORT_MESSAGES = { guardBreak: 'GUARD BROKEN' };
 export const SHORT_SECONDS = 0.6;
+const NOTE_SECONDS = 3.2;   // a quest step notice stays this long
 
-// The guard meter (player.guard, 0 to 1, missing = full). Shown below 99.5% or while she holds the guard. Red under 30%.
+// The guard meter (player.guard, 0 to 1, missing = full). Shown below 99.5% or while she is in the guard. Red under 30%.
 export function guardView(p) {
   const g = p && p.guard != null ? Math.max(0, Math.min(1, p.guard)) : 1;
-  return { show: g < 0.995 || (!!p && p.state === 'block'), frac: Math.round(g * 1000) / 1000, low: g < 0.3, down: !!(p && p.guardDown) };
+  return {
+    show: g < 0.995 || (!!p && p.state === 'block'),
+    frac: Math.round(g * 1000) / 1000,
+    low: g < 0.3,
+    down: !!(p && p.guardDown),
+  };
 }
 
-// What Rage adds, for the badge right of the bar. Rounded down, so it never promises more than she has. Speed shows at full only.
-// Hidden while Rage does nothing for the weapon in her hand.
+// What Rage adds, for the badge right of the bar. Rounded down, so it never promises more than
+// she has: damage to one decimal, speed always to two, so the word after it stands still while
+// it climbs. Hidden while Rage does nothing for the weapon in her hand.
 export function rageBoost(p) {
   const at = { rage: (p && p.rage) || 0, weapon: p && p.weapon };
-  const times = (max) => Math.floor(rageFor(at, max) * 10 + 1e-6) / 10;
+  const times = (max, m = 10) => Math.floor(rageFor(at, max) * m + 1e-6) / m;
   const damage = times(TUNING.rage.damageMax), full = at.rage >= TUNING.rage.max;
-  return { show: damage > 1, full, damage: `x${damage} DAMAGE`, speed: full ? `x${times(TUNING.rage.attackSpeedMax)} SPEED` : '' };
+  return {
+    show: damage > 1,
+    full,
+    damage: `x${damage} DAMAGE`,
+    speed: `x${full ? TUNING.rage.attackSpeedMax : times(TUNING.rage.attackSpeedMax, 100).toFixed(2)} SPEED`,
+  };
 }
 
 // Rage that is fading (no hit for 10 s, p.rageFading): no flame, and the bar looks dying (ui/hud.css).
@@ -57,9 +67,12 @@ export function rageFadeView(p) {
   return { fading, flames: ((p && p.rage) || 0) >= RAGE_FLAME_AT && !fading };
 }
 
-// The arrows she can take now, as the prompt reads. Hidden during a fraymotif and when an Abuse is offered on the same button.
+// The arrows she can take now, as the prompt reads. Hidden during a fraymotif and when an Abuse
+// is offered on the same button.
 export function arrowsView(world, gamepad, abusing = false) {
-  const n = world.motif || abusing || world.player.state === 'abuse' || world.player.state === 'dead' || !arrows.arrowsNear ? 0 : Math.max(0, arrows.arrowsNear(world) | 0);
+  const n = world.motif || abusing || world.player.state === 'abuse' || world.player.state === 'dead'
+    ? 0
+    : arrowsNear(world);
   if (!n) return { count: 0, text: '' };
   const body = n > 1 ? `PICK UP ${n} ARROWS` : 'PICK UP ARROWS';
   return { count: n, text: `${promptKey('abuse', gamepad)}  ${body}` };
@@ -81,7 +94,7 @@ export function counterCue(world) {
 }
 
 // The lock-on marker: the locked enemy if it is alive, else null.
-export function lockMarkerData(world) {
+function lockMarkerData(world) {
   const id = world.player && world.player.lockId;
   if (id == null) return null;
   const e = (world.enemies || []).find((en) => en.id === id);
@@ -89,7 +102,7 @@ export function lockMarkerData(world) {
 }
 
 // Between waves: no living enemies and no wave running. The heal prompt shows then.
-export function isBetweenWaves(world) {
+function isBetweenWaves(world) {
   const anyAlive = (world.enemies || []).some(isAlive);
   const waveRunning = !!(world.wave && world.wave.active);
   return !anyAlive && !waveRunning;
@@ -118,7 +131,7 @@ export function motifView(motif) {
 }
 
 // The fraymotifs she can start now, one line each, with the button that starts it. Built motifs only. '' when none.
-export function readyList(gamepad) {
+function readyList(gamepad) {
   const lines = [];
   MOTIF_IDS.forEach((id, i) => {
     if (!MOTIFS[id]) return;
@@ -137,7 +150,6 @@ export function healView(world) {
   const gain = Math.min(missing, (cost / TUNING.rage.max) * TUNING.rage.healPerRage * (world.player.maxHp || 0));
   return { rage, gain, show: isBetweenWaves(world) && rage > 0 && world.player.hp < world.player.maxHp };
 }
-
 
 const h = (tag, cls, text) => {
   const el = document.createElement(tag);
@@ -179,7 +191,8 @@ export function createHud(root) {
   q.boostDamage = h('div', 'bk-boost-damage', '');
   q.boostSpeed = h('div', 'bk-boost-speed', '');
   q.boost.append(q.boostDamage, q.boostSpeed);
-  top.append(rage, anthem, q.boost, q.guard);   // the guard meter hangs under the bars, out of the flow, so nothing moves when it shows
+  // the guard meter hangs under the bars, out of the flow, so nothing moves when it shows
+  top.append(rage, anthem, q.boost, q.guard);
 
   const topRight = h('div', 'bk-top-right');
   q.wave = h('div', 'bk-wave', 'WAVE 1');
@@ -221,16 +234,25 @@ export function createHud(root) {
   q.lock = h('div', 'bk-lock');
   q.banner = h('div', 'bk-banner', '');
   q.toast = h('div', 'bk-toast', '');
+  q.note = h('div', 'bk-quest-note');
+  q.noteHead = h('div', 'bk-quest-note-head', '');
+  q.noteName = h('div', 'bk-quest-note-name', '');
+  q.note.append(q.noteHead, q.noteName);
 
   root.classList.add('bk-hud');
   // The health vials over heads: under every panel and prompt, so they sit right after the tint.
   q.vials = createVials(document);
-  root.append(q.tint, q.vials.el, top, topRight, bottom, motif, q.callout, q.ready, q.abuse, q.arrows, q.heal, q.counter, q.lock, q.banner, q.toast);
+  root.append(
+    q.tint, q.vials.el, top, topRight, bottom, motif, q.callout, q.ready,
+    q.abuse, q.arrows, q.heal, q.counter, q.lock, q.banner, q.toast, q.note,
+  );
 
   let projector = null, headProjector = null;
   let usingGamepad = false;
   let bannerTime = 0, toastTime = 0, bannerPersist = false, prevDeath = false;
   let calloutTime = 0, calloutLow = null;
+  let noteTime = 0;
+  const notes = [];   // quest step notices waiting to show: { head, name }
 
   // A combo's or a Link's name at the side for a moment. A Link is bigger and gold.
   function showCallout(tag, name, seconds, link) {
@@ -250,13 +272,22 @@ export function createHud(root) {
     put(cache, 'toast', q.toast, (el, t) => { el.textContent = t; }, text);
   }
 
+  // The next quest notice in the queue, or none (hidden).
+  function nextNote() {
+    const n = notes.shift();
+    noteTime = n ? NOTE_SECONDS : 0;
+    q.note.classList.toggle('bk-show', !!n);
+    if (n) { q.noteHead.textContent = n.head; q.noteName.textContent = n.name; }
+  }
+
   // Events become banners and toasts. Only the latest one wins.
   function readEvents(events) {
     for (const e of events || []) {
       switch (e.type) {
         case 'waveStart': setBanner(`WAVE ${e.n}`, 1.6); break;
         case 'waveClear': setBanner(`WAVE ${e.n} CLEARED`, 2.2); break;
-        case 'gameWon': setBanner('', 0); setToast('', 0); break;   // the page's victory screen says it
+        // the page's victory screen says it
+        case 'gameWon': setBanner('', 0); setToast('', 0); break;
         case 'status':
           if (e.actorId === 0 && e.on && e.id === 'hex') setToast('HEXED: SLOW AND WEAK', 1.8);
           break;
@@ -273,7 +304,7 @@ export function createHud(root) {
         case 'heal': setToast(`+${Math.round(e.amount)} HP`, 1); break;
         case 'combo': showCallout('COMBO', COMBO_NAMES[e.id] || e.id, 1.2, false); break;
         case 'link': showCallout('LINK', e.name || '', 1.8, true); break;
-        case 'guardBreak': case 'tooEarly': setToast(SHORT_MESSAGES[e.type], SHORT_SECONDS); break;
+        case 'guardBreak': setToast(SHORT_MESSAGES[e.type], SHORT_SECONDS); break;
         default: break;
       }
     }
@@ -301,8 +332,7 @@ export function createHud(root) {
     put(cache, 'anthemFill', q.anthemFill, (el, v) => { el.style.width = `${v * 100}%`; }, anthemFrac);
     put(cache, 'anthemFull', anthem, (el, on) => { el.classList.toggle('bk-full', on); }, anthemFrac >= 1);
 
-    const wave = world.wave || {};
-    const waveNo = wave.n != null ? wave.n : wave.number != null ? wave.number : 0;
+    const waveNo = world.wave?.n ?? 0;
     put(cache, 'wave', q.wave, (el, t) => { el.textContent = waveNo ? `WAVE ${waveNo}` : 'SKAIA'; }, waveNo);
     const left = (world.enemies || []).filter(isAlive).length;
     put(cache, 'left', q.left, (el, t) => { el.textContent = left ? `${left} LEFT` : ''; }, left);
@@ -322,24 +352,31 @@ export function createHud(root) {
     // The callout sits under the fraymotif panel while that panel shows.
     if (calloutLow !== !!mv) { calloutLow = !!mv; q.callout.classList.toggle('bk-low', calloutLow); }
     const tempest = !!mv && mv.id === 'tempest-tonic';
-    put(cache, 'tint', q.tint, (el, t) => { el.className = `bk-tint${t ? ` bk-${t}` : ''}`; }, !tempest ? '' : mv.ending ? 'end' : 'on');
-    // Anthem full and no motif running: the list of fraymotifs she can start. An overlay, so nothing around it moves.
-    const readyText = anthemFrac >= 1 && !world.motif && !wave.won ? readyList(usingGamepad) : '';
+    put(cache, 'tint', q.tint, (el, t) => { el.className = `bk-tint${t ? ` bk-${t}` : ''}`; },
+      !tempest ? '' : mv.ending ? 'end' : 'on');
+    // Anthem full and no motif running: the list of fraymotifs she can start.
+    // An overlay, so nothing around it moves.
+    const readyText = anthemFrac >= 1 && !world.motif && !world.wave?.won ? readyList(usingGamepad) : '';
     put(cache, 'ready', q.ready, (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, readyText);
     put(cache, 'motifOn', motif, (el, on) => { el.classList.toggle('bk-show', on); }, !!mv);
     if (mv) {
       put(cache, 'motifName', q.motifName, (el, t) => { el.textContent = t; }, mv.name);
-      put(cache, 'motifTime', q.motifTime, (el, t) => { el.textContent = `${mv.seconds.toFixed(1)} s`; }, mv.seconds.toFixed(1));
+      put(cache, 'motifTime', q.motifTime, (el, t) => { el.textContent = `${mv.seconds.toFixed(1)} s`; },
+        mv.seconds.toFixed(1));
       put(cache, 'motifFill', q.motifFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.frac);
-      const condText = mv.ending ? 'UNLEASHED' : mv.armed ? ARMED_TEXT[mv.id] || 'READY' : `${Math.floor(mv.progress)} / ${mv.goal}`;
+      const condText = mv.ending ? 'UNLEASHED'
+        : mv.armed ? ARMED_TEXT[mv.id] || 'READY'
+          : `${Math.floor(mv.progress)} / ${mv.goal}`;
       put(cache, 'motifCond', q.motifCond, (el, t) => { el.textContent = t; }, condText);
       put(cache, 'motifCondFill', q.motifCondFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.progressFrac);
       put(cache, 'motifEnd', motif, (el, on) => { el.classList.toggle('bk-ending', on); }, mv.ending);
       const counterText = tempest ? `COUNTER ${Math.round(mv.counterDamage)}`
-        : mv.id === 'raucous-ritardando' ? (mv.ending ? '' : usingGamepad ? `HOLD ${promptKey('abuse', true)}: ${promptKey('light', true)} CUT, ${promptKey('heavy', true)} CROSS CUT, STICK TILTS`
+        : mv.id === 'raucous-ritardando' ? (mv.ending ? '' : usingGamepad
+          ? `HOLD ${promptKey('abuse', true)}: ${promptKey('light', true)} CUT, ${promptKey('heavy', true)} CROSS CUT, STICK TILTS`
           : `HOLD ${promptKey('abuse')}: ${promptKey('light')} CUT, ${promptKey('heavy')} CROSS CUT, ${label('left')}/${label('right')} TILT`)
         : '';
-      put(cache, 'motifCounter', q.motifCounter, (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, counterText);
+      put(cache, 'motifCounter', q.motifCounter,
+        (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, counterText);
     }
 
     const target = abuseTarget(world);
@@ -368,6 +405,10 @@ export function createHud(root) {
       calloutTime -= dt;
       if (calloutTime <= 0) q.callout.classList.remove('bk-show');
     }
+    if (noteTime > 0) {
+      noteTime -= dt;
+      if (noteTime <= 0) nextNote();
+    }
     const dead = p.state === 'dead';
     if (dead !== prevDeath) {
       prevDeath = dead;
@@ -390,8 +431,21 @@ export function createHud(root) {
 
   return {
     update,
+    // A quest step is done: its notice shows after the ones waiting.
+    // (Not cleared by reset: a step is not part of the fight.)
+    questStep({ step, at, total }) {
+      notes.push({ head: at === total ? 'QUEST COMPLETE' : `QUEST STEP DONE  ${at}/${total}`, name: step });
+      if (noteTime <= 0) nextNote();
+    },
     // A new world: no banner or toast from the old one.
-    reset() { setBanner('', 0); setToast('', 0); q.vials.reset(); calloutTime = 0; q.callout.classList.remove('bk-show'); prevDeath = false; },
+    reset() {
+      setBanner('', 0);
+      setToast('', 0);
+      q.vials.reset();
+      calloutTime = 0;
+      q.callout.classList.remove('bk-show');
+      prevDeath = false;
+    },
     // fn(pos) -> { x, y, visible } in root pixels. Supplied by the renderer.
     setProjector(fn) { projector = fn; },
     // fn(entity) -> { x, y, visible } in root pixels, for the vial over an entity's head. Set by main.js.

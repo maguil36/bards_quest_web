@@ -1,5 +1,5 @@
-// grist.js: the Grist page, the Switch game's grist torrent (map/mapGristTorrent.js) for Alexis. Transfers cannot start here:
-// switchPages.js answers every one "Not in this fight", and the cache is the Switch game's view of it.
+// grist.js: the Grist page, the Switch game's grist torrent (map/mapGristTorrent.js) for Alexis. Transfers cannot
+// start here: switchPages.js answers every one "Not in this fight", and the cache is the Switch game's view of it.
 import { withSwitch, hostEl } from '../switchPages.js';
 import { el } from '../strifeCard.js';
 

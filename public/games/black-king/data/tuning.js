@@ -13,7 +13,8 @@ export const TUNING = {
   input: { buffer: 0.15, doubleTap: 0.25 },
   // Zero gravity: tap = seconds between the two taps; the same double tap within stopWithin of a drift stops her.
   // level: a fall slower than this drifts level. kick: m/s off a wall or ceiling. catchSpeed: m/s toward a wall that makes her land on it.
-  drift: { tap: 0.3, stopWithin: 0.6, maxSpeed: 24, catchSpeed: 0.5, kick: 12, level: 4 },
+  // rocket: how hard a rocket's recoil throws her back, as a share of her sprinting speed.
+  drift: { tap: 0.3, stopWithin: 0.6, maxSpeed: 24, catchSpeed: 0.5, kick: 12, level: 4, rocket: 1 },
   // The whip's hold (sim/tow.js). Weights are in data/enemies.js; one without a weight cannot be moved. m, s, m/s.
   // yank: how fast it and she close on each other. trail: rope left to something small. swing: least rope round something big.
   // passBy: gap at which she flies past it. skim: she does not go lower than this while she hangs on.
@@ -22,25 +23,23 @@ export const TUNING = {
     bowl: 9, flight: 1.2, scrapeSpeed: 3, scrapeEvery: 0.3, scrapeDamage: 4
   },
   disarm: { toss: 9, up: 8, stare: 0.55, pick: 0.45, speed: 1.35 },
+  // The guard (sim/avenge.js). parryWindow: s before a blow a click parries; earlier it only blocks. parryTime: s the parry move
+  // plays before the Abuse of a small enemy starts; parryStop: s of hit-stop on a parry. riposteRange: m within which a counter's
+  // target must be. tell: s before a melee blow that the enemy glints red.
   avenge: {
-    hold: false,   // true: the old guard, held on Shift. false: no held guard at all, only the parry below (`parry`)
     parryWindow: 0.22, blockPush: 3, recoil: 4,
-    parryTime: 0.3, parryStop: 0.05,   // s the parry move plays before the Abuse of a small enemy starts; s of hit-stop on a parry
-    aimRange: 6, shotAimRange: 15, counterFactor: 2, counterTime: 1.2,
-    hurtGuard: 0.1,   // s after being hurt that a held guard comes up
-    riposteTime: 0.65, riposteRange: 6,  // after a block: s in which an attack is a counter, m within which its target must be
-    answerRange: 6,   // m: an enemy winding up this near is a blow on its way. A click behind the guard is then too early...
-    spoil: 0.5,       // ...and a blow that lands within this many s of it gives no counter
-    tell: 0.4         // s before a melee blow that the enemy glints red. A tap 0.2 to 0.38 s after the glint is a parry
+    parryTime: 0.3, parryStop: 0.05,
+    counterFactor: 2, counterTime: 1.2, riposteRange: 6,
+    tell: 0.4
   },
-  // The guard meter (p.guard, 0 to 1). What a blow, a rook's or bishop's blow, a shot and a press take off it; what comes back a second,
-  // `wait` s after the last. Empty, it breaks: she reels for `reel` s, and it stays down until the meter is at `back`.
-  // whiffLock: s without a parry window after a press that parried nothing. counter: what a counter gives back; a parry fills it.
-  guard: { block: 0.15, big: 0.32, shot: 0.06, press: 0.05, regen: 0.3, wait: 0.7, reel: 0.9, back: 0.45, whiffLock: 0.55, counter: 0.25 },
-  // The guard while avenge.hold is false, as in Metal Gear Rising: push toward the attacker and click light once it glints. She stands
-  // ready until the blow is due (`slack` s more). Clicked within avenge.parryWindow of the blow it is a parry. Earlier it only blocks,
-  // which takes block, big (a rook's or bishop's blow) or shot off the guard meter. cone: degrees either side of the stick an attacker
-  // may be. arc: degrees she covers. range: m. recover: s she stands there after the blow. shotLead: s before it arrives a shot can be answered.
+  // The guard meter (p.guard, 0 to 1). What a block, a rook's or bishop's blow and a shot take off it is in `parry`; what comes back a
+  // second, `wait` s after the last. Empty, it breaks: she reels for `reel` s, and it stays down until the meter is at `back`.
+  // counter: what a counter gives back; a parry fills it.
+  guard: { regen: 0.3, wait: 0.7, reel: 0.9, back: 0.45, counter: 0.25 },
+  // The guard: push toward the attacker and click light once it glints. She stands ready until the blow is due (`slack` s more).
+  // Clicked within avenge.parryWindow of the blow it is a parry. Earlier it only blocks, which takes block, big (a rook's or bishop's
+  // blow) or shot off the guard meter. cone: degrees either side of the stick an attacker may be. arc: degrees she covers.
+  // range: m. recover: s she stands there after the blow. shotLead: s before it arrives a shot can be answered.
   parry: { cone: 70, arc: 200, range: 9, slack: 0.15, recover: 0.22, shotLead: 0.4, block: 0.3, big: 0.5, shot: 0.1 },
   ninja: { speed: 1.9, accel: 1.5, turnRate: 30, arc: 240, rage: 2.5 },   // rage: what a second of it costs
   // Whom an attack goes for (sim/targeting.js) and how it closes in (sim/attackMotion.js). stick: how far the stick must be

@@ -1,15 +1,16 @@
-// gamepad.js: controller mapping. The readers are pure (a pad snapshot in, actions out) so Node can test them.
-// Which button does what comes from input/bindings.js. Standard mapping: buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT,
-// 8 Back, 9 Start, 10 left stick click, 11 right stick click, 12-15 D-pad up/down/left/right. Axes 0-1 left stick, 2-3 right stick.
+// gamepad.js: controller mapping. The readers are pure (a pad snapshot in, actions out) so Node can test them. Which
+// button does what comes from input/bindings.js. Standard mapping: buttons 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7
+// RT, 8 Back, 9 Start, 10 left stick click, 11 right stick click, 12-15 D-pad up/down/left/right. Axes 0-1 left
+// stick, 2-3 right stick.
 import { padOf, padPresses } from './bindings.js';
 
-export const PAD_DEADZONE = 0.18;
-export const PAD_PICK_MAGNITUDE = 0.6; // right stick this far out picks a weapon while LT is held
-export const PAD_TAP_TIME = 0.3; // LT released sooner than this, with no pick, is a tap (next weapon)
-export const WEAPON_SECTORS = 7;
-export const MENU_STICK = 0.6;       // a stick this far over picks a menu direction
-export const MENU_FIRST_REPEAT = 0.4; // seconds a menu direction is held before it repeats
-export const MENU_REPEAT = 0.12;      // seconds between repeats after that
+const PAD_DEADZONE = 0.18;
+const PAD_PICK_MAGNITUDE = 0.6; // right stick this far out picks a weapon while LT is held
+const PAD_TAP_TIME = 0.3; // LT released sooner than this, with no pick, is a tap (next weapon)
+const WEAPON_SECTORS = 7;
+const MENU_STICK = 0.6;       // a stick this far over picks a menu direction
+const MENU_FIRST_REPEAT = 0.4; // seconds a menu direction is held before it repeats
+const MENU_REPEAT = 0.12;      // seconds between repeats after that
 
 const LT = 6;
 // Buttons that send a motif while the anthem button is held (A, B, X, Y, RB = motif1..5).
@@ -60,7 +61,13 @@ export function readPad(pad, mem, now) {
 
   // LT: hold it and push the right stick to pick a weapon; tap it for the next weapon.
   const lt = down[LT];
-  if (lt && !mem.lt) { mem.lt = true; mem.ltDown = now; mem.ltPicked = false; mem.ltSector = -1; active = true; }
+  if (lt && !mem.lt) {
+    mem.lt = true;
+    mem.ltDown = now;
+    mem.ltPicked = false;
+    mem.ltSector = -1;
+    active = true;
+  }
   if (lt) {
     const sector = sectorFor(stick.x, stick.y);
     if (sector >= 0 && sector !== mem.ltSector) {
@@ -130,8 +137,8 @@ function menuDirections(pad, down) {
   };
 }
 
-// Reads one pad snapshot in the menu. The D-pad or left stick moves the menu: at once, again after MENU_FIRST_REPEAT, then
-// every MENU_REPEAT. A, B, LB, RB, Back and Start press their menu buttons. Returns { pressed: [name], active }.
+// Reads one pad snapshot in the menu. The D-pad or left stick moves the menu: at once, again after MENU_FIRST_REPEAT,
+// then every MENU_REPEAT. A, B, LB, RB, Back and Start press their menu buttons. Returns { pressed: [name], active }.
 export function readPadMenu(pad, mem, now) {
   const down = padDown(pad);
   const want = menuDirections(pad, down);

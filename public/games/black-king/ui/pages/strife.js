@@ -1,5 +1,6 @@
-// strife.js: the Strife Options page, as the Switch game's: the six option pictures two a row, and the description bar pinned
-// to the bottom. Hover, focus or click shows an option's text there; leaving it, or its blur, shows the hint again.
+// strife.js: the Strife Options page, as the Switch game's: the six option pictures two a row, and the description
+// bar pinned to the bottom. Hover, focus or click shows an option's text there; leaving it, or its blur, shows the
+// hint again.
 import { strifeOptions } from '../pageData.js';
 import { fill } from '../../input/bindings.js';
 import { el, img } from '../strifeCard.js';

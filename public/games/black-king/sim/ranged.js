@@ -1,27 +1,19 @@
 // ranged.js: the bow and the RPG. Quick shots, aimed shots (a charge with `aim`), aim steering and shot spawning.
 // Charging itself is in combat.js; shots themselves are projectiles (sim/projectiles.js).
 import { v, add, sub, scale, dot, len, norm, flat, cross, copy } from './vec.js';
+import { emit, alive, findEnemy, planeDir } from './common.js';
 import { TUNING } from '../data/tuning.js';
-import { WEAPONS } from '../data/weapons.js';
 import { AIM, AIM_CAM } from '../data/ranged.js';
 import { CAMERA } from '../data/visuals.js';
 import { moveBasis } from './player.js';
 import { spawnProjectile } from './projectiles.js';
 import { spendAmmo } from './ammo.js';
-import { findEnemy, playerDamageFactor } from './combat.js';
+import { driftRecoil } from './drift.js';
+import { playerDamageFactor } from './combat.js';
 
 const Y = v(0, 1, 0);
 const COS_CONE = Math.cos((AIM.cone * Math.PI) / 180);
 
-export const isRanged = (weapon) => !!(WEAPONS[weapon] && WEAPONS[weapon].ranged);
-
-const alive = (e) => !!e && e.state !== 'dead' && e.hp > 0;
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-export const planeDir = (vec, up) => {
-  const f = flat(vec, up);
-  const l = len(f);
-  return l > 1e-6 ? scale(f, 1 / l) : null;
-};
 // Her right-hand side for a look: forward x up, the same as the camera's right.
 const rightOf = (p, look) => {
   const f = planeDir(look, p.up) || planeDir(p.facing, p.up) || v(0, 0, -1);
@@ -37,18 +29,18 @@ export function storeLook(world, input) {
   else copy(p.look, dir);
 }
 
-export function muzzle(p) {
+function muzzle(p) {
   return add(p.pos, scale(p.up, AIM.muzzleUp));
 }
 
 // Where the camera sits while aiming: behind and to the right of her head, on the camera's look line.
-export function cameraOrigin(p, look) {
+function cameraOrigin(p, look) {
   const target = add(p.pos, scale(p.up, CAMERA.height));
   return add(add(target, scale(look, -AIM_CAM.dist)), scale(rightOf(p, look), AIM_CAM.side));
 }
 
 // The centre of an enemy along its own up.
-export function enemyCentre(e) {
+function enemyCentre(e) {
   const h = e.height || 1.6;
   const up = e.up || Y;
   return v(e.pos.x + up.x * h * 0.5, e.pos.y + up.y * h * 0.5, e.pos.z + up.z * h * 0.5);
@@ -66,7 +58,8 @@ function raySphere(o, d, c, r) {
   return cc < 0 ? 0 : null;
 }
 
-// The nearest enemy the ray from o along d passes through, within maxD and not between the camera and her. Returns { e, t } or null.
+// The nearest enemy the ray from o along d passes through, within maxD and not between the camera and her. Returns {
+// e, t } or null.
 function rayEnemy(world, o, d, maxD) {
   let best = null;
   let bestT = maxD;
@@ -104,7 +97,7 @@ export function airTarget(world, p, look, deg) {
 }
 
 // Quick direction: the locked enemy; else the enemy nearest the look inside a small cone; else the look itself.
-export function quickDir(world, p, look) {
+function quickDir(world, p, look) {
   const from = muzzle(p);
   const lock = findEnemy(world, p.lockId);
   if (alive(lock) && lock.state !== 'abused') {
@@ -132,7 +125,8 @@ function coneEnemy(world, p, look) {
   return best;
 }
 
-// Whom a shot now would go for: while she aims, the enemy under the crosshair or the one the draw follows; else the one in the cone.
+// Whom a shot now would go for: while she aims, the enemy under the crosshair or the one the draw follows; else the
+// one in the cone.
 export function aimedEnemy(world) {
   const p = world.player, look = p.look || p.facing, a = p.attack;
   if (!a || !a.aiming) return coneEnemy(world, p, look);
@@ -141,7 +135,7 @@ export function aimedEnemy(world) {
 }
 
 // Turns a direction by a random angle inside a cone of `deg` degrees. Uses the seeded rng.
-export function spread(world, dir, deg) {
+function spread(world, dir, deg) {
   if (!deg) return dir;
   const r0 = Math.tan((deg * Math.PI) / 180);
   const ref = Math.abs(dir.y) < 0.9 ? Y : v(1, 0, 0);
@@ -180,7 +174,8 @@ function fireShots(world, a, aim) {
     if (!world.motif) pr.paid = true;   // a paid arrow stays behind even if a fraymotif starts before it lands (arrows.js)
   }
   if (s.recoil && first) {
-    p.vel = add(p.vel, scale(first, -s.recoil));
+    if (p.drifting) driftRecoil(p, scale(first, -1));
+    else p.vel = add(p.vel, scale(first, -s.recoil));
   }
 }
 
@@ -195,9 +190,9 @@ export function fireOnActive(world, a) {
   fireShots(world, a, aim);
 }
 
-// Aim steering while an aim charge is held: she walks at the weapon's charge walk speed, along the camera.
-// steer() in player.js removes one step of velocity each step (a charge is a friction state there), so the velocity
-// is raised by that amount to end up on the target.
+// Aim steering while an aim charge is held: she walks at the weapon's charge walk speed, along the camera. steer() in
+// player.js removes one step of velocity each step (a charge is a friction state there), so the velocity is raised by
+// that amount to end up on the target.
 export function aimSteer(p, input, look, dt, walk) {
   const { forward, right } = moveBasis(p, look);
   let mx = input.move.x, my = input.move.y;

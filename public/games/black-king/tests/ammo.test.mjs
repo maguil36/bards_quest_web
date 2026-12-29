@@ -4,7 +4,7 @@ import { createWorld, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { spawnProjectile } from '../sim/projectiles.js';
 import { ammoOf, hasAmmo, spendAmmo, addAmmo, refillAmmo } from '../sim/ammo.js';
-import { stickArrow, clearArrows, takeArrows, arrowsNear } from '../sim/arrows.js';
+import { stickArrow, takeArrows, arrowsNear } from '../sim/arrows.js';
 import { startWave } from '../sim/waves.js';
 import { fireOnActive } from '../sim/ranged.js';
 import { AMMO, BLAST, PICKUP } from '../data/ranged.js';
@@ -336,12 +336,4 @@ test('no shot leaves an arrow during a fraymotif', () => {
   stickArrow(w, { vel: v(60, 0, 0) }, v(39, 1, 0), 'hit', undefined);
   eq((w.stuck || []).length, 0, 'nothing stuck');
   w.motif = null;
-});
-
-test('clearArrows empties the arena', () => {
-  const w = fresh();
-  fire(w, v(30, 1.2, 0), v(60, 0, 0));
-  run(w, 0.5);
-  clearArrows(w);
-  eq(w.stuck.length, 0, 'cleared');
 });

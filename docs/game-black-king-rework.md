@@ -22,17 +22,17 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 | Jump | Space, once, from the ground | A |
 | Zero gravity | double-tap Space and hold: she drifts on the way she was going, no lift, no steering. Double-tap again: she stops. Let go: gravity | double-tap and hold A |
 | Wall and ceiling | drift into one and she lands on it. On it, hold Space 0.25 s to push off, back to normal gravity | same |
-| Avenge (off for now, see `game-black-king-feel.md` section 6) | hold Shift | hold RB |
-| Counter | light or heavy within 0.9 s of a block | X or Y |
-| Cancel a fall | hold Shift in the air: she sinks slowly and lands safely, guard up | hold RB |
-| Ninja run | double-tap a direction and keep holding it | hold RT |
-| The stats window | I | Back |
+| Avenge: the guard (see `game-black-king-feel.md` section 6) | stick toward the attacker, then light as it glints red | stick toward the attacker, then X as it glints red |
+| Counter | light or heavy within 1.2 s of a parry | X or Y |
+| Cancel a fall | hold Shift in the air: she sinks slowly and lands safely | hold RB |
+| Ninja run (needs Rage) | double-tap a direction and keep holding it | hold RT |
+| Antagonize; the stats window; Anthem | R; E; hold Q | D-pad up; Back; D-pad left |
 | Settings | Esc | Start |
 
 The C key and LB do nothing now. Flight in Discordant Crescendo is unchanged, except that Shift goes down.
 
-**Ninja run:** 1.9x run speed, fast turns, jumps carry the speed. Shots from the front are deflected for free, 0 damage, at any time (event `deflect { mode: 'run' }`). Melee is not blocked. An attack ends it. Not while charging.
-**Avenge:** (off for now, see `game-black-king-feel.md` section 6) can start from anything but the start-up and active part of an attack, hurt, Abuse and death; a press during those counts as soon as they end while Shift is held. On start and while held she turns to the nearest threat (an enemy winding up or striking, else a shot coming at her, else the nearest within 6 m), so the guard always faces the danger. The guard meter, the parry window and the counter: `game-black-king-feel.md` section 6. Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`). **Shift held through an attack:** the move plays to its end and she is covered in its recovery (a blow then meets the guard, never as a parry). A fresh press still cuts the recovery short.
+**Ninja run:** 1.9x run speed, fast turns, jumps carry the speed. Shots from the front are deflected for free, 0 damage, at any time (event `deflect { mode: 'run' }`). Melee is not blocked. It needs Rage and ends when the Rage runs out. An attack ends it, and so does Avenge in the air. Not while charging.
+**Avenge:** the guard, as in Metal Gear Rising (`game-black-king-feel.md` section 6). Push the stick toward an attacker and click light once it glints red: she turns to it and stands ready until the blow is due. Clicked inside `avenge.parryWindow` of the blow it parries; earlier it only blocks. Holding Shift on the ground does nothing; in Tempest Tonic Avenge dodges on press. Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`).
 
 ## 3. Enemies
 Keep the flee and regroup behaviour and the bishop's blink: the user likes them. **Only a leader's death (rook, bishop, lead pawn) scares a squad.** Quirks: `data/quirks.js`.

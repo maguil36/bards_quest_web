@@ -3,7 +3,7 @@ import { test, eq, ok, near } from './kit.mjs';
 import { createActionState, createInput } from '../input/input.js';
 import { keyButtons, moveFromKeys, wheelSteps, attachKeyboard, isBindable, mouseButtons, WHEEL_NOTCH } from '../input/keyboard.js';
 import { readPad, createPadMemory, radialDeadzone, sectorFor, padButtons, readPadMenu, createPadMenuMemory } from '../input/gamepad.js';
-import { rebind, rebindPad, resetBindings } from '../input/bindings.js';
+import { rebind, resetBindings } from '../input/bindings.js';
 
 // A fake event target: enough for addEventListener, dispatch and the pointer-lock check.
 function fakeTarget() {
@@ -99,20 +99,20 @@ test('Ctrl combinations are never bound', () => {
   const s = actions.sample({ x: 0, y: 0, z: -1 });
   eq(Object.keys(s.pressed).length, 0, 'Ctrl+F presses nothing');
 });
-test('digits give weapons, and motifs while R is held', () => {
+test('digits give weapons, and motifs while the anthem is held', () => {
   eq(keyButtons('Digit3')[0], 'weapon3');
   eq(keyButtons('Digit4', true)[0], 'motif4');
   eq(keyButtons('Digit6', true).length, 0, 'no motif on 6');
   eq(keyButtons('Digit7')[0], 'weapon7');
 });
-test('the R key holds anthem and changes digits through the binder', () => {
+test('the Q key holds anthem and changes digits through the binder', () => {
   const { key, keyUp, actions } = bindKeys();
-  key('KeyR');
+  key('KeyQ');
   ok(actions.sample({ x: 0, y: 0, z: -1 }).held.anthem, 'anthem held');
   key('Digit2');
   const s = actions.sample({ x: 0, y: 0, z: -1 });
   ok(s.pressed.motif2 && !s.pressed.weapon2, 'digit 2 is motif2 under R');
-  keyUp('Digit2'); keyUp('KeyR');
+  keyUp('Digit2'); keyUp('KeyQ');
 });
 test('move keys build a camera-relative move', () => {
   eq(moveFromKeys(['KeyW', 'KeyD']).x, 1);
@@ -247,6 +247,26 @@ test('a controller press counts as the last device used', () => {
   ok(input.usingGamepad, 'now using the controller');
   input.dispose();
 });
+test('in the menu the device changes at once: before the pad press is handed on, and before a key moves the focus', () => bound(() => {
+  const pad = padSnap(), win = fakeTarget(), log = [];
+  const input = createInput(fakeTarget(), win, { pointerLockElement: null }, fakeNav(pad));
+  input.onDeviceChange((on) => log.push(on));
+  input.setUi(true);
+  input.sample({ x: 0, y: 0, z: -1 });
+  pad.buttons[13] = true;
+  ok(input.sample({ x: 0, y: 0, z: -1 }).pressed.menuDown && log.join() === 'true', 'told while the press was read');
+  input.sample({ x: 0, y: 0, z: -1 });
+  eq(log.join(), 'true', 'once');
+  pad.buttons[13] = false;
+  input.sample({ x: 0, y: 0, z: -1 });
+  win.fire('keydown', { code: 'ArrowDown', preventDefault() {} });
+  eq(log.join(), 'true,false', 'an arrow key brings the keyboard back, in the key event itself');
+  pad.buttons[13] = true;
+  input.sample({ x: 0, y: 0, z: -1 });
+  input.useKeyboard();
+  eq(log.join(), 'true,false,true,false', 'and so does choosing it');
+  input.dispose();
+}));
 test('mouse look is zero until the pointer is locked', () => {
   const canvas = fakeTarget();
   const win = fakeTarget();
@@ -261,10 +281,10 @@ test('mouse look is zero until the pointer is locked', () => {
 });
 
 // Rework section 2: C and LB are gone; I and Back open the deck; a double-tapped move key starts a ninja run.
-test('C and LB are unbound, and I and Back send deck', () => {
+test('C and LB are unbound, and E and Back send deck', () => {
   eq(keyButtons('KeyC').length, 0, 'C');
   eq(padButtons(4).length, 0, 'LB');
-  eq(keyButtons('KeyI')[0], 'deck', 'I');
+  eq(keyButtons('KeyE')[0], 'deck', 'E');
   eq(padButtons(8)[0], 'deck', 'Back');
   eq(padButtons(7)[0], 'ninja', 'RT');
   eq(keyButtons('Escape')[0], 'pause', 'Escape stays pause');
@@ -366,10 +386,10 @@ const bound = (fn) => { try { fn(); } finally { resetBindings(); } };
 
 test('a rebound jump works through the keyboard, and the old key does nothing', () => bound(() => {
   const { actions, key, keyUp } = bindKeys();
-  ok(rebind('jump', 0, 'KeyQ').ok, 'rebind');
-  key('KeyQ');
+  ok(rebind('jump', 0, 'KeyZ').ok, 'rebind');
+  key('KeyZ');
   ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.jump === true, 'Q jumps');
-  keyUp('KeyQ');
+  keyUp('KeyZ');
   key('Space');
   ok(!actions.sample({ x: 0, y: 0, z: -1 }).pressed.jump, 'Space does nothing now');
   keyUp('Space');
@@ -414,7 +434,7 @@ test('rebinding while a key is held drops its button', () => bound(() => {
   const { actions, key, keyUp } = bindKeys();
   key('KeyF');
   ok(actions.sample({ x: 0, y: 0, z: -1 }).held.abuse, 'F holds abuse');
-  rebind('abuse', 0, 'KeyQ');
+  rebind('abuse', 0, 'KeyZ');
   ok(!actions.sample({ x: 0, y: 0, z: -1 }).held.abuse, 'the change lets go of it');
   keyUp('KeyF');
 }));
@@ -429,8 +449,8 @@ test('menu mode: only pause and deck respond, and the page keys are left alone',
   key('KeyW');
   const s1 = actions.sample({ x: 0, y: 0, z: -1 });
   ok(!s1.pressed.forward && s1.move.y === 0, 'W does not move in menu mode');
-  key('KeyI');
-  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.deck === true, 'I presses deck');
+  key('KeyE');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.deck === true, 'E presses deck');
   key('Escape');
   ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.pause === true, 'Escape presses pause');
   key('KeyF');
@@ -485,10 +505,10 @@ test('capture: a key goes to the waiting fn, its key-up is eaten, and Escape giv
   const input = createInput(canvas, win, { pointerLockElement: null }, fakeNav(null));
   const got = [];
   input.capture((r) => got.push(r));
-  win.fire('keydown', { code: 'KeyQ' });
-  eq(JSON.stringify(got), '[{"code":"KeyQ"}]', 'Q is captured');
+  win.fire('keydown', { code: 'KeyZ' });
+  eq(JSON.stringify(got), '[{"code":"KeyZ"}]', 'Z is captured');
   let eaten = false;
-  win.fire('keyup', { code: 'KeyQ', preventDefault() { eaten = true; } });
+  win.fire('keyup', { code: 'KeyZ', preventDefault() { eaten = true; } });
   ok(eaten, 'its key-up is eaten');
   input.capture((r) => got.push(r));
   win.fire('keydown', { code: 'Escape' });

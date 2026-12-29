@@ -1,6 +1,6 @@
-// pageStrife.js: the page's rage sprite and the game share one weapon. Only when the game is embedded in the comic page.
-// The page (src/components/GameStrifeBridge.astro) asks for the portfolio and sets the primary weapon; both games use the same
-// messages. The choice is stored under the page's key, so the game starts with it.
+// pageStrife.js: the page's rage sprite and the game share one weapon. Only when the game is embedded in the comic
+// page. The page (src/components/GameStrifeBridge.astro) asks for the portfolio and sets the primary weapon; both
+// games use the same messages. The choice is stored under the page's key, so the game starts with it.
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { WEAPON_NAMES, KIND_LABEL } from './deckData.js';
 
@@ -56,6 +56,8 @@ export function createPageStrife({ getWorld, swap, paused = () => false, win = w
   if (embedded) win.addEventListener('message', onMessage);
 
   return {
+    // The weapon picked on the page that she does not hold yet, or null. A reset starts with it.
+    get wanted() { return wanted; },
     // A new fight: a choice still waiting for her is dropped; the new world starts with the stored choice.
     reset() { wanted = null; lastHeld = null; sentWeapon = null; },
     // Once per rendered frame, also while paused (then nothing swaps; the choice waits).

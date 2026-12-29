@@ -4,13 +4,15 @@
 import { CLIP_NAMES } from '../data/visuals.js';
 
 const STILL = 0.7;       // m/s: slower than this she stands
-const FIERCE = [44, 50];  // Rage: over the second she moves in anger (the fierce clips, anims/weapons/gaits.js), until it falls under the first
+// Rage: over the second she moves in anger (the fierce clips, anims/weapons/gaits.js), until it falls under the first.
+const FIERCE = [44, 50];
 const DRIVE = 0.55;      // s: a sprint starts low and pushing, like out of the blocks, then she comes up into her stride
 const LEG_TURN = 1.35;   // rad: the legs turn at most this far from the chest; past it she walks backwards
 
 export function createPoser(clips) {
   const own = (w, name) => (clips[`${w}_${name}`] ? `${w}_${name}` : null);
-  const pick = (w, name, old) => (mood && own(w, 'fierce' + name[0].toUpperCase() + name.slice(1))) || own(w, name) || (clips[name] ? name : CLIP_NAMES[old || name] || CLIP_NAMES.idle);
+  const pick = (w, name, old) => (mood && own(w, 'fierce' + name[0].toUpperCase() + name.slice(1)))
+    || own(w, name) || (clips[name] ? name : CLIP_NAMES[old || name] || CLIP_NAMES.idle);
 
   // Above half Rage every stance and stride has an angry version.
   let mood = false;
@@ -43,7 +45,8 @@ export function createPoser(clips) {
       case 'dead': return { base: CLIP_NAMES.dead };
       case 'hurt': return { base: pick(w, 'hurt') };
       case 'dodge': return { base: CLIP_NAMES.dodge };
-      case 'attack': return { base: ent.attack ? pick(w, 'idle') : 'annihilate_stance' };   // blade mode holds the attack state with no attack
+      // Blade mode holds the attack state with no attack.
+      case 'attack': return { base: ent.attack ? pick(w, 'idle') : 'annihilate_stance' };
       case 'abuse': return { base: pick(w, 'idle') };
       default: break;
     }
@@ -51,7 +54,8 @@ export function createPoser(clips) {
     const guard = ent.state === 'block';
     if (!ent.grounded) {
       if (ent.drifting) return { base: pick(w, 'drift', 'jump'), over: guard ? own(w, 'guard') : null };
-      if (guard || ent.gliding) return { base: pick(w, 'hover', 'fall'), over: own(w, 'guard') };
+      if (ent.gliding) return { base: pick(w, 'hover', 'fall') };
+      if (guard) return { base: pick(w, 'hover', 'fall'), over: own(w, 'guard') };
       if (ent.ninja) return { base: pick(w, 'ninja', 'run') };
       return { base: m.up > 0 ? pick(w, 'jump') : pick(w, 'fall') };
     }

@@ -1,18 +1,18 @@
-// overkill.js: the OVERKILL counter and the title card for an Abuse finisher. Reads the events and the world, never changes them.
-// The counter sits on the right, 38% down, and grows and changes colour with each hit. The title card slams in at the final
-// hit. Pure helpers at the top are tested in Node (tests/overkill.test.mjs). Animates with transform and opacity only.
+// overkill.js: the OVERKILL counter and the title card for an Abuse finisher. Reads the events and the world, never
+// changes them. The counter sits on the right, 38% down, and grows and changes colour with each hit. The title card
+// slams in at the final hit. Pure helpers at the top are tested in Node (tests/overkill.test.mjs). Animates with
+// transform and opacity only.
 
 export const TALLY_S = 0.15;       // the shown number runs up to the real one in this time
-export const PUNCH_S = 0.18;       // a hit punches the counter from HIT_PUNCH back to 1
-export const HIT_PUNCH = 1.25;
-export const MASH_PUNCH = 1.08;
-export const GROW_PER_HIT = 0.05;  // the counter gets a little bigger with each hit...
-export const GROW_MAX = 1.5;       // ...up to this
-export const TITLE_IN_S = 0.14;    // the title slams from 1.8 to 1
-export const END_HOLD_S = 0.5;     // the counter and title start to leave this long after abuseEnd
-export const LEAVE_S = 0.25;       // fade and slide out
+const PUNCH_S = 0.18;       // a hit punches the counter from HIT_PUNCH back to 1
+const HIT_PUNCH = 1.25;
+const MASH_PUNCH = 1.08;
+const GROW_PER_HIT = 0.05;  // the counter gets a little bigger with each hit...
+const GROW_MAX = 1.5;       // ...up to this
+const TITLE_IN_S = 0.14;    // the title slams from 1.8 to 1
+const END_HOLD_S = 0.5;     // the counter and title start to leave this long after abuseEnd
+const LEAVE_S = 0.25;       // fade and slide out
 export const MASH_HINT_LIMIT = 3;  // the MASH hint goes after this many abuseMash events, ever (no storage)
-export const TIER_NAMES = ['white', 'yellow', 'orange', 'purple'];
 
 let mashCount = 0;                 // module-level: the player's abuseMash events so far in this page
 
@@ -88,7 +88,8 @@ export function createOverkill(parent, doc = globalThis.document) {
   const setTo = (v) => { s.from = s.shown; s.to = Number(v) || 0; s.tallyT = 0; };
   const punch = (peak) => {
     if (reducedMotion() || typeof num.animate !== 'function') return;
-    num.animate([{ transform: `scale(${peak})` }, { transform: 'scale(1)' }], { duration: PUNCH_S * 1000, easing: 'ease-out' });
+    num.animate([{ transform: `scale(${peak})` }, { transform: 'scale(1)' }],
+      { duration: PUNCH_S * 1000, easing: 'ease-out' });
   };
   const showCounter = () => { if (!s.counterOn) { s.counterOn = true; counter.classList.add('bk-on'); } };
   const hideCounter = () => {
@@ -116,6 +117,16 @@ export function createOverkill(parent, doc = globalThis.document) {
     title.classList.remove('bk-on', 'bk-leave');
     s.titleOn = false;
   };
+  // Everything off the screen, the count at 0 and no Abuse running.
+  const clear = () => {
+    clearTitle();
+    hideCounter();
+    Object.assign(s, {
+      active: false, landed: false, endT: -1, leaving: false, leaveT: 0,
+      hits: 0, shown: 0, from: 0, to: 0, tallyT: TALLY_S,
+    });
+    num.textContent = '0';
+  };
   // Writes the MASH hint only when it changes.
   const syncHint = () => {
     const want = s.active && mashHintOn(mashCount, s.landed);
@@ -138,11 +149,8 @@ export function createOverkill(parent, doc = globalThis.document) {
       const a = world && world.player && world.player.abuse;
       for (const e of events || []) {
         if (e.type === 'abuseStart') {
-          clearTitle();
-          hideCounter();
-          s.active = true; s.landed = false; s.endT = -1; s.leaving = false; s.leaveT = 0;
-          s.hits = 0; s.shown = 0; s.from = 0; s.to = 0; s.tallyT = TALLY_S;
-          num.textContent = '0';
+          clear();
+          s.active = true;
           s.name = String(e.name || (a && a.name) || '');
         } else if (e.type === 'abuseHit') {
           if (a && a.hitCount != null) s.hits = a.hitCount; else s.hits += 1;
@@ -194,11 +202,7 @@ export function createOverkill(parent, doc = globalThis.document) {
 
     reset() {
       mashCount = 0;
-      clearTitle();
-      hideCounter();
-      s.active = false; s.landed = false; s.endT = -1; s.leaving = false; s.leaveT = 0;
-      s.hits = 0; s.shown = 0; s.from = 0; s.to = 0; s.tallyT = TALLY_S;
-      num.textContent = '0';
+      clear();
       syncHint();
     }
   };

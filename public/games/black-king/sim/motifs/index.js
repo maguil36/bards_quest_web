@@ -1,6 +1,6 @@
-// index.js: the fraymotif registry and the shared flow. Each built motif is one module in this folder.
-// Timing: a motif starts on motif1..5 when Anthem is full, counts down, may enter an ending, and ends once.
-// Module interface and events: docs/game-black-king-contracts.md (Fraymotifs).
+// index.js: the fraymotif registry and the shared flow. Each built motif is one module in this folder. Timing: a
+// motif starts on motif1..5 when Anthem is full, counts down, may enter an ending, and ends once. Module interface
+// and events: docs/game-black-king-contracts.md (Fraymotifs).
 import { FRAYMOTIFS, EXTEND, DEFAULT_DURATION } from '../../data/fraymotifs.js';
 import { spendRage } from '../rage.js';
 import tempestTonic from './tempest-tonic.js';
@@ -8,17 +8,23 @@ import raucousRitardando from './raucous-ritardando.js';
 import furyFugue from './fury-fugue.js';
 import vengefulVibrato from './vengeful-vibrato.js';
 import discordantCrescendo from './discordant-crescendo.js';
-import { setRegistry, arm, disarm, beginEnding, endMotif } from './flow.js';
+import { setRegistry, arm, beginEnding, endMotif } from './flow.js';
+import { emit } from '../common.js';
 
 // Built motifs only. An id missing here does nothing when pressed and does not spend Anthem.
-export const MOTIFS = { 'tempest-tonic': tempestTonic, 'raucous-ritardando': raucousRitardando, 'fury-fugue': furyFugue, 'vengeful-vibrato': vengefulVibrato, 'discordant-crescendo': discordantCrescendo };
+export const MOTIFS = {
+  'tempest-tonic': tempestTonic,
+  'raucous-ritardando': raucousRitardando,
+  'fury-fugue': furyFugue,
+  'vengeful-vibrato': vengefulVibrato,
+  'discordant-crescendo': discordantCrescendo,
+};
 setRegistry(MOTIFS);
-export { arm, disarm, beginEnding, endMotif };
+export { arm, beginEnding, endMotif };
 
 const ANTHEM_FULL = 100;
 const EPS = 1e-6;
 const MOTIF_IDS = Object.keys(FRAYMOTIFS);
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
 
 // Countdown length: the data's number if it has one, else the track length the page reports, else the default.
 function countdownFor(world, id) {

@@ -4,31 +4,14 @@ import { TUNING } from '../data/tuning.js';
 import { PROJECTILE } from '../data/enemyAI.js';
 import { ENEMIES } from '../data/enemies.js';
 import { AIM, BLAST } from '../data/ranged.js';
-import * as combat from './combat.js';
+import { damageEnemy, hurtPlayer } from './combat.js';
 import { stickArrow, updateArrows } from './arrows.js';
 import { v, copy, cross, norm, len, sub, scale } from './vec.js';
+import { emit } from './common.js';
 
 // Head band: the top 22% of an enemy's height. The head is a sphere centred at 89% of the height.
 const HEAD_CENTRE = 0.89, HEAD_RADIUS = 0.11;
 const DRIFT_FREQ = 3;     // rad/s of the lateral drift of a shot with `drift`
-
-// Calls combat.hurtPlayer when it exists. Until combat.js lands, a plain hit so the sim still works.
-export function callHurt(world, opts) {
-  if (typeof combat.hurtPlayer === 'function') return combat.hurtPlayer(world, opts);
-  const p = world.player;
-  if (p.invincible || world.debug.god) return 'immune';
-  p.hp = Math.max(0, p.hp - opts.amount);
-  world.events.push({ type: 'playerHurt', time: world.time, amount: opts.amount });
-  return 'hit';
-}
-
-// Calls combat.damageEnemy when it exists. Until combat.js lands, a plain hit.
-export function callDamage(world, enemy, opts) {
-  if (typeof combat.damageEnemy === 'function') return combat.damageEnemy(world, enemy, opts);
-  enemy.hp -= opts.amount;
-  world.stats.damage += opts.amount;
-  return 'hit';
-}
 
 // Up-aware centre of her body and her head, from her up (not always +Y).
 function herCentre(p) {
@@ -44,8 +27,8 @@ function enemyHead(e) {
   return v(e.pos.x + up.x * k, e.pos.y + up.y * k, e.pos.z + up.z * k);
 }
 
-// o: { owner, pos, vel, radius, damage, blast: { radius, damage } | null, life, type, gravity, pierce, headMult, drift, knock }
-// drift: sideways wobble in m/s^2 (0 for none). headMult: damage factor on a head hit (1 for none).
+// o: { owner, pos, vel, radius, damage, blast: { radius, damage } | null, life, type, gravity, pierce, headMult,
+// drift, knock } drift: sideways wobble in m/s^2 (0 for none). headMult: damage factor on a head hit (1 for none).
 // knock, lift: the push a hit on an enemy gives (default 3, 0).
 export function spawnProjectile(world, o) {
   const dir = len(o.vel) > 1e-9 ? norm(o.vel) : v(0, 0, 1);
@@ -59,10 +42,10 @@ export function spawnProjectile(world, o) {
     radius: o.radius ?? PROJECTILE.radius, damage: o.damage ?? 0,
     blast: o.blast ? { radius: o.blast.radius, damage: o.blast.damage } : null,
     life: o.life ?? PROJECTILE.life, age: 0, gravity: o.gravity ?? 0, pierce: !!o.pierce, knock: o.knock ?? 3, lift: o.lift || 0,
-    passed: false, reflected: false, hitIds: [], dead: false, direct: null
+    passed: false, hitIds: [], dead: false, direct: null
   };
   world.projectiles.push(pr);
-  world.events.push({ type: 'shot', time: world.time, shotType: pr.type, pos: copy(v(), pr.pos) });
+  emit(world, 'shot', { shotType: pr.type, pos: copy(v(), pr.pos) });
   return pr;
 }
 
@@ -104,9 +87,10 @@ function hitPlayer(world, pr) {
   const p = world.player;
   const hit = segmentHit(pr.prev, pr.pos, herCentre(p), TUNING.player.radius + pr.radius);
   if (!hit) return;
-  const result = callHurt(world, { amount: pr.damage, from: copy(v(), pr.prev), sourceId: pr.owner, projectile: true });
+  const result = hurtPlayer(world, { amount: pr.damage, from: copy(v(), pr.prev), sourceId: pr.owner, projectile: true });
   if (result === 'parried') {
-    // Sent back at whoever fired it: its chest if it is alive, else straight back. The shot now hits enemies and hits harder.
+    // Sent back at whoever fired it: its chest if it is alive, else straight back. The shot now hits enemies and hits
+    // harder.
     pr.shooterId = pr.owner;
     pr.owner = 'player';
     const speed = len(pr.vel);
@@ -114,7 +98,6 @@ function hitPlayer(world, pr) {
     const back = shooter ? norm(sub(enemyBody(shooter), hit.point)) : norm(scale(pr.vel, -1));
     pr.vel = scale(back, speed);
     pr.damage *= PROJECTILE.reflectFactor;
-    pr.reflected = true;
     pr.hitIds = [];
     copy(pr.pos, hit.point); copy(pr.prev, hit.point);
     return;
@@ -138,8 +121,17 @@ function hitEnemies(world, pr) {
   for (const h of hits) {
     pr.hitIds.push(h.e.id);
     const mult = h.head ? pr.headMult : 1;
-    if (h.head) world.events.push({ type: 'weakspot', time: world.time, enemyId: h.e.id, pos: copy(v(), h.at) });
-    callDamage(world, h.e, { amount: pr.damage * mult, kind: 'shot', weapon: pr.weapon || undefined, knock: pr.knock, lift: pr.lift, from: copy(v(), pr.prev), hitstop: 0.03, canKill: true });
+    if (h.head) emit(world, 'weakspot', { enemyId: h.e.id, pos: copy(v(), h.at) });
+    damageEnemy(world, h.e, {
+      amount: pr.damage * mult,
+      kind: 'shot',
+      weapon: pr.weapon || undefined,
+      knock: pr.knock,
+      lift: pr.lift,
+      from: copy(v(), pr.prev),
+      hitstop: 0.03,
+      canKill: true,
+    });
     if (!pr.pierce) { pr.direct = h.e.id; kill(world, pr, h.at); return; }
   }
 }
@@ -176,7 +168,17 @@ function playerBlast(world, pr, at, b) {
     const amount = e === target ? falloff(b, d) * large : 0;
     // The one that takes the damage is thrown harder than the ones only knocked.
     const hard = e === target;
-    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: hard ? BLAST.knock : BLAST.nearKnock, lift: hard ? BLAST.lift : BLAST.nearLift, from: pr.held && e === direct ? null : copy(v(), at), hitstop: 0.06, canKill: true, shield: hard ? 3 : 1 });
+    damageEnemy(world, e, {
+      amount,
+      kind: 'blast',
+      weapon: pr.weapon || undefined,
+      knock: hard ? BLAST.knock : BLAST.nearKnock,
+      lift: hard ? BLAST.lift : BLAST.nearLift,
+      from: pr.held && e === direct ? null : copy(v(), at),
+      hitstop: 0.06,
+      canKill: true,
+      shield: hard ? 3 : 1,
+    });
     if (e.state !== 'dead' && e.hp > 0) confuse(world, e);
   }
 }
@@ -186,7 +188,7 @@ function confuse(world, e) {
   const big = e.type === 'rook' || e.type === 'bishop';
   // A blow that lands during a reel does not shorten it.
   e.confusedUntil = Math.max(e.confusedUntil ?? 0, world.time + (big ? BLAST.confuseBig : BLAST.confuse));
-  world.events.push({ type: 'confused', time: world.time, enemyId: e.id });
+  emit(world, 'confused', { enemyId: e.id });
 }
 
 // Ends a shot at point `at`. A shot with a blast explodes there. A player arrow with no blast stays where it ended
@@ -207,12 +209,12 @@ export const explodeAt = (world, at, blast, weapon, direct) => explode(world, { 
 
 function explode(world, pr, at) {
   const b = pr.blast;
-  world.events.push({ type: 'explosion', time: world.time, pos: copy(v(), at), radius: b.radius });
+  emit(world, 'explosion', { pos: copy(v(), at), radius: b.radius });
   if (pr.owner === 'player') playerBlast(world, pr, at, b);
   else {
     const p = world.player;
     const c = herCentre(p);
     const d = Math.hypot(c.x - at.x, c.y - at.y, c.z - at.z);
-    if (d <= b.radius) callHurt(world, { amount: falloff(b, d), from: copy(v(), at), sourceId: pr.owner, projectile: true, blast: true });
+    if (d <= b.radius) hurtPlayer(world, { amount: falloff(b, d), from: copy(v(), at), sourceId: pr.owner, projectile: true, blast: true });
   }
 }

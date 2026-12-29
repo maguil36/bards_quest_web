@@ -1,9 +1,9 @@
 // clipMath.js: pure quaternion, key sampling and phase math. No three import, so Node tests can load it.
 // Quaternions are plain arrays [x, y, z, w]. Euler angles are XYZ degrees, meaning R = Rx * Ry * Rz (three's XYZ order).
 
-export const DEG = Math.PI / 180;
+const DEG = Math.PI / 180;
 
-export const qIdent = () => [0, 0, 0, 1];
+const qIdent = () => [0, 0, 0, 1];
 
 export function qMul(a, b) {
   const ax = a[0], ay = a[1], az = a[2], aw = a[3];
@@ -25,7 +25,7 @@ export function qNorm(q) {
 
 export function qDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; }
 
-export function qFromAxisAngle(axis, angleRad) {
+function qFromAxisAngle(axis, angleRad) {
   const l = Math.hypot(axis[0], axis[1], axis[2]) || 1;
   const s = Math.sin(angleRad / 2) / l;
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angleRad / 2)];
@@ -76,7 +76,8 @@ export function slerpInto(out, oo, a, ao, b, bo, t) {
   const x = a[ao] * s0 + b[bo] * s1, y = a[ao + 1] * s0 + b[bo + 1] * s1;
   const z = a[ao + 2] * s0 + b[bo + 2] * s1, w = a[ao + 3] * s0 + b[bo + 3] * s1;
   const l = Math.hypot(x, y, z, w) || 1;
-  out[oo] = x / l; out[oo + 1] = y / l; out[oo + 2] = z / l; out[oo + 3] = w / l;
+  out[oo] = x / l; out[oo + 1] = y / l;
+  out[oo + 2] = z / l; out[oo + 3] = w / l;
   return out;
 }
 
@@ -101,12 +102,12 @@ export function qFromTo(from, to) {
 // Twist about a direction, in degrees.
 export function qTwist(dir, deg) { return qFromAxisAngle(vNorm(dir), deg * DEG); }
 
-export function vNorm(v) {
+function vNorm(v) {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 
-export function vCross(a, b) {
+function vCross(a, b) {
   return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
@@ -119,7 +120,7 @@ export function retargetQuat(delta, parentRestInv, restWorld) {
 
 // Phase remapping. A real attack has three phases in seconds. The clip's t marks are 0 to 0.35 for startup,
 // 0.35 to 0.5 for the active (contact) window, and 0.5 to 1 for recovery.
-export const PHASE_MARKS = { contact: 0.35, end: 0.5 };
+const PHASE_MARKS = { contact: 0.35, end: 0.5 };
 
 export function remapPhase(elapsed, phases) {
   const [s, a, r] = phases;
@@ -140,7 +141,7 @@ export function remapTime(elapsed, duration, loop) {
   return Math.min(1, Math.max(0, elapsed / duration));
 }
 
-export function applyEase(name, a) {
+function applyEase(name, a) {
   switch (name) {
     case 'in': return a * a;
     case 'out': return 1 - (1 - a) * (1 - a);
@@ -151,19 +152,19 @@ export function applyEase(name, a) {
   }
 }
 
-export const EASE_NAMES = ['linear', 'in', 'out', 'inOut', 'snap'];
+const EASE_NAMES = ['linear', 'in', 'out', 'inOut', 'snap'];
 
 // Compile a clip for fast sampling. `boneList` is the array of bone names to animate, in a fixed order.
 // Missing bones hold the last value (or the first later value before their first key). A bone that no key
 // mentions is not animated: it gets an identity delta.
-// Returns { duration, loop, n, keyT, keyEase, keyHips, keyQ, animated } with Float64Arrays.
+// Returns { duration, loop, n, keyT, keyEase, keyHips, keyQ, animated }: keys as Float32Arrays (half the memory).
 export function compileClip(clip, boneList) {
   const keys = clip.keys;
   const n = keys.length, nb = boneList.length;
   const out = {
     duration: clip.duration, loop: !!clip.loop, n,
-    keyT: new Float64Array(n), keyEase: new Uint8Array(n),
-    keyHips: new Float64Array(n * 3), keyQ: new Float64Array(n * nb * 4),
+    keyT: new Float32Array(n), keyEase: new Uint8Array(n),
+    keyHips: new Float32Array(n * 3), keyQ: new Float32Array(n * nb * 4),
     animated: new Uint8Array(nb),
   };
   const easeIdx = (name) => Math.max(0, EASE_NAMES.indexOf(name || 'linear'));
@@ -183,7 +184,8 @@ export function compileClip(clip, boneList) {
       const o = (k * nb + b) * 4;
       if (e) {
         const q = eulerToQuat(e[0], e[1], e[2]);
-        out.keyQ[o] = q[0]; out.keyQ[o + 1] = q[1]; out.keyQ[o + 2] = q[2]; out.keyQ[o + 3] = q[3];
+        out.keyQ[o] = q[0]; out.keyQ[o + 1] = q[1];
+        out.keyQ[o + 2] = q[2]; out.keyQ[o + 3] = q[3];
       } else {
         out.keyQ[o + 3] = NaN; // marks a gap, filled below
       }
@@ -191,7 +193,11 @@ export function compileClip(clip, boneList) {
   }
   for (let b = 0; b < nb; b++) {
     if (!out.animated[b]) {
-      for (let k = 0; k < n; k++) { const o = (k * nb + b) * 4; out.keyQ[o] = 0; out.keyQ[o + 1] = 0; out.keyQ[o + 2] = 0; out.keyQ[o + 3] = 1; }
+      for (let k = 0; k < n; k++) {
+        const o = (k * nb + b) * 4;
+        out.keyQ[o] = 0; out.keyQ[o + 1] = 0;
+        out.keyQ[o + 2] = 0; out.keyQ[o + 3] = 1;
+      }
       continue;
     }
     // Backfill leading gaps from the first real key, then forward fill the rest.
@@ -213,7 +219,10 @@ export function compileClip(clip, boneList) {
 export function sampleCompiled(c, t, nb, outQ, outHips) {
   const n = c.n;
   if (n === 0) {
-    for (let i = 0; i < nb * 4; i += 4) { outQ[i] = 0; outQ[i + 1] = 0; outQ[i + 2] = 0; outQ[i + 3] = 1; }
+    for (let i = 0; i < nb * 4; i += 4) {
+      outQ[i] = 0; outQ[i + 1] = 0;
+      outQ[i + 2] = 0; outQ[i + 3] = 1;
+    }
     outHips[0] = 0; outHips[1] = 0; outHips[2] = 0;
     return;
   }
@@ -233,7 +242,11 @@ export function sampleCompiled(c, t, nb, outQ, outHips) {
   outHips[2] = c.keyHips[h0 + 2] + (c.keyHips[h1 + 2] - c.keyHips[h0 + 2]) * a;
   for (let b = 0; b < nb; b++) {
     const o0 = (k * nb + b) * 4, o1 = (k1 * nb + b) * 4;
-    if (a === 0) { outQ[b * 4] = c.keyQ[o0]; outQ[b * 4 + 1] = c.keyQ[o0 + 1]; outQ[b * 4 + 2] = c.keyQ[o0 + 2]; outQ[b * 4 + 3] = c.keyQ[o0 + 3]; continue; }
+    if (a === 0) {
+      outQ[b * 4] = c.keyQ[o0]; outQ[b * 4 + 1] = c.keyQ[o0 + 1];
+      outQ[b * 4 + 2] = c.keyQ[o0 + 2]; outQ[b * 4 + 3] = c.keyQ[o0 + 3];
+      continue;
+    }
     slerpInto(outQ, b * 4, c.keyQ, o0, c.keyQ, o1, a);
   }
 }

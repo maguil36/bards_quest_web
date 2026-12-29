@@ -2,7 +2,7 @@
 
 Status: **in progress on branch `black-king`.** A 3D third-person hack and slash played as Alexis on Skaia. Feel target: Bayonetta, Devil May Cry and Metal Gear Rising. This demo is eight waves of enemies on comic page 1-15; the map, its encounters and the Black King come later.
 
-Combat rules, controls and enemy moves in detail: [`game-black-king-rework.md`](game-black-king-rework.md). Animations: [`game-black-king-animation.md`](game-black-king-animation.md). Module contracts: [`game-black-king-contracts.md`](game-black-king-contracts.md). Landscape and Blender: [`game-black-king-skaia.md`](game-black-king-skaia.md).
+Movement, timing, weapons and squads as they are now: [`game-black-king-feel.md`](game-black-king-feel.md) (it wins over the others). Combat rules and enemy moves in detail: [`game-black-king-rework.md`](game-black-king-rework.md). Animations: [`game-black-king-animation.md`](game-black-king-animation.md). Module contracts: [`game-black-king-contracts.md`](game-black-king-contracts.md). Landscape and Blender: [`game-black-king-skaia.md`](game-black-king-skaia.md).
 
 All numbers here are starting values. They live in `data/`, and the user tunes them. "Default" marks a choice the user has not made explicitly.
 
@@ -30,17 +30,17 @@ These are the default keys. `data/controls.js` is the one table that names them,
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
 | Move / camera | WASD / mouse | Left stick / right stick |
-| Ninja run | Double-tap a direction and keep holding it | Hold RT |
+| Ninja run (needs Rage) | Double-tap a direction and keep holding it | Hold RT |
 | Light / heavy (Aggrieve); hold to charge or aim | Left click / right click | X / Y |
 | Jump | Space | A |
 | Zero gravity | Double-tap Space and hold; the same double tap again stops her | Double-tap A and hold |
 | Avenge: parry | Move toward the attacker and left click on the red glint | Left stick toward the attacker and X |
 | Dodge in Tempest Tonic; in the air: stop falling | Shift | RB |
 | Abuse (annihilate in Raucous Ritardando) | F, then mash light and heavy | B, then mash X and Y |
-| Antagonize | E | D-pad up |
+| Antagonize | R | D-pad up |
 | Alternate | 1-7, or wheel | Hold LT + right stick; tap LT for next |
-| Open the stats window (pauses) | I | Back |
-| Anthem | Hold R, then 1-5 | D-pad left, then pick |
+| Open the stats window (pauses) | E | Back |
+| Anthem | Hold Q, then 1-5 | D-pad left, then pick |
 | Extend fraymotif (costs Rage) | X | D-pad right |
 | Invincibility (costs Rage) | V | D-pad down |
 | Lock on | Middle click or Tab | Right stick click |
@@ -49,20 +49,23 @@ These are the default keys. `data/controls.js` is the one table that names them,
 
 Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 
-**Settings** (`ui/menu.js`) is the Switch game's panel: Resume, Controls, Stats, a slider for the music and one for the sound effects, fullscreen (only here, not on the main screen), and Reset game (asks first, then a new fight at wave 1; keys and volumes stay).
+**Settings** (`ui/menu.js`) is the Switch game's panel: Resume, Controls, Stats, a slider for the music and one for the sound effects, fullscreen (only here, not on the main screen), and Reset game (asks first, then a new fight at wave 1; quests, keys and volumes stay).
 
 **Controls** (`ui/controlsPanel.js`) is a panel of its own, reached from Settings only: every key and controller button. Click one and press the new one; a key in use swaps. Reset controls puts the defaults back.
 
-**Stats** (`ui/window.js`, also I in the fight) is the Switch character window with the Switch game's six pages:
+**Stats** (`ui/window.js`, also E in the fight) is the Switch character window with the Switch game's six pages and the quest log (keys 1 to 7):
 
 | Page | Holds |
 |---|---|
-| Stats | health, Rage, damage and speed now, and what each number means |
+| Stats | health, Rage, damage and speed now, what each number means, the wave, and the current quest |
 | Strife Options | the six options and what their controls do |
 | Fraymotifs | the five, with the Switch game's lightning on hover, and what each does |
 | Sylladex | the Switch game's own page for Alexis; does nothing in this fight |
 | Strife Portfolio | the combo page: pick a weapon, see its facts, combos and Links |
 | Grist | the Switch game's own page; does nothing in this fight |
+| Quests | the Switch game's quest log with Alexis's own quests |
+
+**Quests** (`data/quests.js`): seven quests of five steps, for Alexis only. The steps of a quest are done in order, and only the current one counts; all seven quests run side by side. A step is a small rule that looks at the sim's events (`ui/questLog.js`), so quests never change the fight and give nothing but the tick. A notice at the top says when a step is done. Progress is kept in `localStorage` under `mspa:black-king:quests`: it outlives a lost fight, a reload and Reset game.
 
 Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. The game is silent while paused, so a moving slider lets its own sound through: the music for a moment (then back to where it was), or a hit.
 
@@ -70,11 +73,12 @@ Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. Th
 
 - One jump, from the ground.
 - **Zero gravity: double-tap Space and hold.** She keeps going the way she was going, at that speed. It does not lift her and she cannot steer or speed up. The same double tap while drifting stops her dead; letting go gives gravity back.
-- **The whip in zero gravity** is how she gets about: a hook pulls something small to her and pulls her to something big, and swinging round it flings her on (`sim/tow.js`). Weights are in `data/enemies.js`.
-- **Holding Shift in the air** stops the fall: she sinks slowly with her guard up and lands without damage.
+- **Attacks in zero gravity** do not lunge: with nothing to push off from, she only turns to her target. Two weapons move her all the same. **A rocket** throws her the other way at sprint speed, for no Rage; the next one adds to it. **The ball and chain** takes her along with every throw, forward and down, faster the longer it was charged: a dive, not a way to stay up. Slams still drop her, and hops still hop.
+- **The whip in zero gravity** is the third way to get about: a hook pulls something small to her and pulls her to something big, and swinging round it flings her on (`sim/tow.js`). Weights are in `data/enemies.js`.
+- **Holding Shift in the air** stops the fall: she sinks slowly and lands without damage.
 - **Walls and ceiling:** drifting into one makes it her "down", and she walks and fights on it. Holding Space for 0.25 s pushes off, back to normal gravity.
 - Surfaces are flat, in the six axis directions. The camera eases to her new up over 0.35 s.
-- **Ninja run:** 1.9x run speed. Shots from the front are knocked aside for free.
+- **Ninja run:** 1.9x run speed, and it needs Rage. Shots from the front are knocked aside for free.
 - The demo arena is closed: its walls and ceiling are solid. Open edges come with the real map.
 - Falling off the arena returns her to the last safe ground with fall damage.
 
@@ -84,9 +88,9 @@ Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. Th
 
 **Alternate.** Swapping mid-combo carries the string on: after two hits with the whip, the axe goes on with its third (`sim/strings.js`). Past the end of a string it plays the weapon's swap attack. Swapping can cancel the recovery of any attack.
 
-**Avenge.** As in Metal Gear Rising, there is no block button: move toward an attacker and click light once it glints red. Just before the blow that is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a rook kneels and is open to 2x damage for a moment, and a click then is that weapon's own counter (`CO`). Any earlier click only blocks: no damage and no counter, and it wears the guard meter; an empty meter breaks the guard. Before the glint, or with the stick elsewhere, the click is an attack. Every weapon has its own block, and its own way to turn a shot aside. The old guard, held on Shift, is still in the code behind `TUNING.avenge.hold` (off). Details of both: `game-black-king-feel.md` section 6.
+**Avenge.** As in Metal Gear Rising, there is no block button: move toward an attacker and click light once it glints red. Just before the blow that is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a rook kneels and is open to 2x damage for a moment, and a click then is that weapon's own counter (`CO`). Any earlier click only blocks: no damage and no counter, and it wears the guard meter; an empty meter breaks the guard. Before the glint, or with the stick elsewhere, the click is an attack. Every weapon has its own block, and its own way to turn a shot aside. Details: `game-black-king-feel.md` section 6.
 
-**Antagonize.** She plays a taunt; when it is over, the locked or nearest enemy loses its temper: 1.3x speed, 1.5x damage, no fear, attacks more often. It is the way to fill the Rage bar: a calm enemy gives very little (section 6).
+**Antagonize.** She plays a taunt, also on the run, in the air and in zero gravity; when it is over, the locked or nearest enemy loses its temper: 1.3x speed, 1.5x damage, no fear, attacks more often. It is the way to fill the Rage bar: a calm enemy gives very little (section 6).
 
 **Abuse.** Works on a **broken** enemy (20% health or less, shown by a purple outline). A normal hit still kills a broken enemy but gives no Rage. When an enemy breaks it reels, confused, for 5 s, then fights on. It keeps the purple outline and can be Abused at any time, even in the middle of an attack. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 10 per weapon, 70 in total, none again within five. Nobody attacks during it: the others look on. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
 
@@ -98,13 +102,13 @@ Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. Th
 
 | Weapon | Purpose | How it attacks |
 |---|---|---|
-| Whip | Controls one enemy at long range | Clicks. Lashes pressed on the beat hit harder; hooks pull it in, drag it about, take its weapon or boot it away |
+| Whip | Controls one enemy at long range, and breaks it early | Clicks. Lashes pressed on the beat hit harder; hooks pull it in, drag it about, take its weapon or boot it away |
 | Polearm | Crowds | Clicks. Wide sweeps through everyone in reach |
 | Dual knife | Close and fast | Clicks, the fastest. Sticks to one target |
 | Axe | Strong and solid | Clicks, as quick as the polearm. The biggest clicked hits. Splits a shield and hits whoever is behind it in one blow; each kill speeds up the next swing |
-| Ball and chain | One huge blow | Only by holding: swing it round, let go. A tap does nothing |
+| Ball and chain | One huge blow | Only by holding: swing it round, let go. A tap does nothing. In zero gravity it takes her along, forward and down |
 | Bow | Precise | Hold to draw, let go to shoot. Weak spots take 3x |
-| RPG | Large targets | Hold to aim, let go to fire. Rockets wander off course. The blast hurts one and knocks the others down |
+| RPG | Large targets | Hold to aim, let go to fire. Rockets wander off course. The blast hurts one and knocks the others down. In zero gravity it is her engine |
 
 Every blow's damage is the move's number x 0.5 (`TUNING.weapon.base`) x the weapon's `power` x Rage. `power` in each weapon file: whip 1, polearm 1, dual knife 1, axe 1.2, ball and chain 0.85, bow 0.8, RPG 1.2. Full Rage is x4; at no Rage the blow is the table's number times 0.5 and the power.
 
@@ -165,14 +169,14 @@ Only the sword pawn and shield pawn give an instant Abuse from a parry. All of t
 - Skaia: a chequered battlefield with hills, giant chess pieces and both castles, a blue sky full of painted clouds that show visions, golden light.
 - Cel shading with ink outlines, colored slash trails, hit-stop, small camera shake.
 - Target: 60 fps on integrated graphics at 720p. Under 100 draw calls and 150k triangles.
-- One small shadow map or blob shadows, no post-processing passes, pooled effects, no per-frame allocations. Resolution scales between 50% and 100% to hold frame rate.
-- The game has its own fullscreen button. The iframe needs `allow="fullscreen; gamepad"`.
+- One small shadow map or blob shadows, no post-processing passes, pooled effects, no per-frame allocations. Resolution scales between 50% and 100% to hold frame rate, and only drops while the frame's own work is most of the interval (`render/pace.js`, `BUDGET.cpuShare`). Paused, the picture is drawn 30 times a second; off the comic page's screen, not at all. The audio device opens 300 ms after the first picture (or at the first key or click): `audio.open()`.
+- Fullscreen is in Settings. The iframe needs `allow="fullscreen; gamepad"`.
 
 ## 10. Models and animations
 
 - Animations are keyframe data in `anims/`, written against a fixed skeleton in T-pose: `hips, spine, chest, neck, head, shoulder.L/R, upperArm.L/R, foreArm.L/R, hand.L/R, thigh.L/R, shin.L/R, foot.L/R`, plus the attachment points `weapon.R` and `weapon.L`.
 - Rotations are stored relative to the T-pose in character space and converted at load, so the bones' own axes in Blender do not matter.
-- The debug panel exports the stick-figure rig as `.glb`. The user imports it in Blender, skins a model to it, and saves as `models/alexis.glb` or `models/pawn.glb`. If the file exists it is used; if not, the stick figure is.
+- `tools/preview.html` exports the stick-figure rig as `.glb`. The user imports it in Blender, skins a model to it, and saves as `models/alexis.glb` or `models/pawn.glb`. If the file exists it is used; if not, the stick figure is.
 - Model rules: T-pose, facing +Z on export, 1 unit = 1 metre, the bone names above, watertight meshes, under 8k triangles for Alexis and 2k for a pawn.
 - Weapons are separate files: `models/weapons/<id>.glb`, with the origin at the grip.
 
@@ -183,12 +187,12 @@ The simulation never imports rendering, audio or the page, so it runs in Node. I
 ```
 black-king/
   index.html  main.js   start-up and frame loop
-  data/       tuning, controls (every key), weapons/<id>, combos, links, abuses, fraymotifs, enemies, enemyAI, enemyLook, waves, visuals
-  sim/        world, player, gravity, ninja, combat, ranged, links, avenge, abuse, rage, motifs/<id>, squad, projectiles, enemies/<type>
+  data/       tuning, controls (every key), weapons/<id>, combos, links, abuses, taunts, quests, fraymotifs, enemies, enemyAI, enemyLook, waves, visuals
+  sim/        common (the helpers all use), world, player, gravity, ninja, combat, ranged, links, avenge, abuse, rage, motifs/<id>, squad, projectiles, enemies/<type>
   anims/      choreo and fk (the tools), weapons/<id>, weapons/carry, abuses/<id>, foes, foesBody, locomotion, flight
-  render/     scene, camera, rig, props, animator, poser, actors, trails, ribbon, effects, fireball, guardFx, <motif>Fx, slicer, skaia/
+  render/     scene, camera, hudPoints, rig, props, animator, poser, actors, trails, ribbon, effects, fireball, guardFx, <motif>Fx, slicer, skaia/
   input/      bindings (the keys as they are now), keyboard and mouse, gamepad
-  ui/         hud, strifeDeck (the seven cards), menu (Esc), controlsPanel, window and pages/<id>, pageData (their texts), switchPages (the Switch game's own pages), nav, settings, crosshair, debug panel
+  ui/         hud, strifeDeck (the seven cards), menu (Esc), controlsPanel, window and pages/<id>, pageData (their texts), questLog, switchPages (the Switch game's own pages), nav, settings, crosshair, debug panel
   audio/      audio.js, music/<fraymotif>.mp3, sfx/
   models/     user models
   tools/      sheet, strip, checkClips, preview, skaia (see the animation doc)
@@ -196,31 +200,13 @@ black-king/
   tests/      Node tests
 ```
 
-Contracts, written by the main agent before any builder starts:
-- `sim/world.js`: `createWorld({ seed, scenario })`, `step(world, input)`, `world.events`.
-- `input`: one plain object per step (`move`, `look`, `pressed`, `held`). Tests and controllers produce the same object.
-- `data/`: field names and units for every table.
-- Files stay under about 1,000 lines, and each builder owns separate files.
+Interfaces between the modules: `game-black-king-contracts.md`. Files stay under about 1,000 lines.
 
 ## 12. Testing anything instantly
 
 - **Scenarios:** `index.html?scene=<name>` starts directly in any situation: `sandbox`, `weapon-<id>`, `abuse-<id>-<n>`, `motif-<id>`, `enemy-<move>`, `spawn-<type>`, `pawn-panic`, `wave-<n>`. The full list is `sim/scenarios.js`.
 - **Film strip:** `tools/strip.js` films the running game, with scripted keys, into one picture.
-- **Debug panel (`?debug=1`):** spawn pawns, fill Rage or Anthem, god mode, freeze AI, slow motion, step one frame, show hitboxes and AI states, play any animation, live tuning sliders with copy to clipboard.
-- **Console:** `window.BlackKing` exposes the same controls to browser tests.
+- **Debug panel (`?debug=1`):** spawn pawns, fill Rage or Anthem, god mode, freeze AI, slow motion, step one frame, show hitboxes and AI states, live tuning sliders with copy to clipboard.
+- **Console:** `window.BlackKing` (end of `main.js`) gives browser tests the world, `restart(scene)`, `step(n)`, `pause()`, `resume()`, `spawn(type)`, `setSpeed(x)`, `stats()` and the quest log.
 - **Node tests:** `npm run test:king -- <suite>` runs the simulation without a browser. Suites follow the `sim/` modules.
-- **Replays:** inputs and seed can be recorded and replayed to reproduce a bug exactly.
-
-## 13. Build stages
-
-The main agent writes contracts and reviews all code. Haiku agents build, in parallel, on separate files. Sonnet agents test. A stage is finished only when its tests pass and the main agent has reviewed it.
-
-1. **Foundation:** contracts, world loop, scenarios, debug panel, rig and animator, input, test runner.
-2. **Core feel:** movement, gravity, camera, pawn AI, whip and axe with their Abuses, Avenge, basic HUD. Playable, but work continues without stopping; the user plays and gives notes whenever they like.
-3. **Arsenal:** the other five weapons, their Abuses, and Alternate.
-4. **Rage:** Antagonize, Rage scaling, invincibility.
-5. **Fraymotifs:** the shared flow, then all five.
-6. **Other enemies:** shield pawn, ranged pawn, rook, bishop, each with a `spawn` scenario and tests.
-7. **Demo:** waves, Skaia art, dummy audio, comic page hookup, performance pass, docs.
-
-The loop after stage 7: test, tune, optimize, repeat, until the user says stop.
+- **Same seed, same fight:** the simulation is deterministic, so a seed and a script of inputs reproduce a bug exactly.

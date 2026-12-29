@@ -1,13 +1,14 @@
-// strifeDeck.js: her strife portfolio on the HUD, bottom left. The same frame and cards as the deck window (deckFolio.js),
-// scaled to the HUD's size. The held weapon is raised and lit, the others dimmed; keys 1-7 on the cards and chips; above
-// the frame, the weapon's name, its shots left (bow, RPG) and the five flow pips. Reads the world, never changes it.
+// strifeDeck.js: her strife portfolio on the HUD, bottom left. The same frame and cards as the deck window
+// (deckFolio.js), scaled to the HUD's size. The held weapon is raised and lit, the others dimmed; keys 1-7 on the
+// cards and chips; above the frame, the weapon's name, its shots left (bow, RPG) and the five flow pips. Reads the
+// world, never changes it.
 import * as RANGED from '../data/ranged.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { WEAPON_NAMES } from './deckData.js';
 import { createFolio } from './deckFolio.js';
 import { el } from './strifeCard.js';
 
-export const FLOW_MAX = 5;
+const FLOW_MAX = 5;
 
 // Writes a value only when it differs from the last one written to that slot.
 function put(cache, key, node, fn, value) {

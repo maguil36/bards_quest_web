@@ -1,7 +1,8 @@
-// rangedPawn.js: a blaster pawn. Calm, it takes cover: a spot 2.2 m behind an ally as seen from her (with no ally, a spot
-// far off on her far side) and shoots from there. Hunted (she turns on it, closes in, or aims at it), it runs for the next
-// cover and cannot shoot for a second. Attacks: a 0.6 s windup, then a 3-shot burst through spawnProjectile. Shots lead her
-// a little. Shooters have their own token pool (squad.js). Enraged: the old ring, closes to 6 m and fires faster.
+// rangedPawn.js: a blaster pawn. Calm, it takes cover: a spot 2.2 m behind an ally as seen from her (with no ally, a
+// spot far off on her far side) and shoots from there. Hunted (she turns on it, closes in, or aims at it), it runs
+// for the next cover and cannot shoot for a second. Attacks: a 0.6 s windup, then a 3-shot burst through
+// spawnProjectile. Shots lead her a little. Shooters have their own token pool (squad.js). Enraged: the old ring,
+// closes to 6 m and fires faster.
 import { ENEMIES } from '../../data/enemies.js';
 import { PROJECTILE, RANGED_AI } from '../../data/enemyAI.js';
 import { TUNING } from '../../data/tuning.js';
@@ -148,8 +149,9 @@ function behindAlly(world, e) {
   return null;
 }
 
-// No ally to use: the spot R m from her, within fallbackArc of where it stands, that is farthest from her facing.
-// The spot it had is kept while it is still behind her (dot 0 or less): a walk of up to fallbackArc stays about 9 m from her.
+// No ally to use: the spot R m from her, within fallbackArc of where it stands, that is farthest from her facing. The
+// spot it had is kept while it is still behind her (dot 0 or less): a walk of up to fallbackArc stays about 9 m from
+// her.
 function fallbackSpot(world, e) {
   const p = world.player, R = RANGED_AI;
   const fl = Math.hypot(p.facing.x, p.facing.z) || 1;
@@ -198,8 +200,8 @@ function sidePoint(world, e, blocker) {
   return { x: e.pos.x + px * away * R.sideStep, z: e.pos.z + pz * away * R.sideStep };
 }
 
-// The old spacing ring: a point at its standoff from her, offset a little sideways. Too close, it backs off.
-// Enraged only: it holds 6 m.
+// The old spacing ring: a point at its standoff from her, offset a little sideways. Too close, it backs off. Enraged
+// only: it holds 6 m.
 function ringRange(world, e, dt) {
   const D = ENEMIES.rangedPawn, R = RANGED_AI, ai = e.ai;
   const p = world.player.pos;
@@ -242,11 +244,21 @@ function fire(world, e) {
   const tx = aim.x + p.vel.x * t, ty = aim.y + p.vel.y * t, tz = aim.z + p.vel.z * t;
   let dx = tx - from.x, dy = ty - from.y, dz = tz - from.z;
   const l = Math.hypot(dx, dy, dz);
-  if (l < 1e-6) { dx = 0; dy = 0; dz = 1; } else { dx /= l; dy /= l; dz /= l; }
+  if (l < 1e-6) {
+    dx = 0;
+    dy = 0;
+    dz = 1;
+  } else {
+    dx /= l;
+    dy /= l;
+    dz /= l;
+  }
   const s = D.shotSpeed;
   const pr = spawnProjectile(world, {
     owner: e.id, pos: from, vel: { x: dx * s, y: dy * s, z: dz * s },
-    radius: PROJECTILE.radius, damage: D.shotDamage * (e.antagonized ? TUNING.antagonize.damage : 1) * statusFactor(e, 'damage'), type: D.shotType
+    radius: PROJECTILE.radius,
+    damage: D.shotDamage * (e.antagonized ? TUNING.antagonize.damage : 1) * statusFactor(e, 'damage'),
+    type: D.shotType
   });
   pr.onHit = () => { e.ai.hitLanded = true; };   // a shot that hits her counts for a gloat
 }

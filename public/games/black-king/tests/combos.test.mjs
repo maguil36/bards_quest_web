@@ -1,6 +1,6 @@
 // combos.test.mjs: every named combo in data/combos.js is played through step(), plus the rules of the rework that
 // the combo list cannot show (polearm crowds, charges, the bow tap, light swing rhythm).
-import { test, heldTest, eq, ok, run } from './kit.mjs';
+import { test, eq, ok, run, inStance } from './kit.mjs';
 import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, hurtPlayer } from '../sim/combat.js';
@@ -28,10 +28,12 @@ function placeDummy(w, e) {
   if (e.state === 'dead') e.state = 'idle';
 }
 
-// Holds the guard past the parry window and lets the dummy hit it.
-function hurtPlayerInGuard(w, e, tick) {
-  for (let i = 0; i < sec(0.4); i++) tick({ held: { avenge: true } });
-  eq(hurtPlayer(w, { amount: 10, from: e.pos, sourceId: e.id, projectile: null }), 'blocked', 'blocked');
+// A rook's blow parried on the stance: the parry opens her counter (p.riposte), which the next press plays.
+function parryRook(w) {
+  const p = w.player, f = p.facing;
+  const rook = spawnEnemy(w, 'rook', v(p.pos.x + f.x * 1.8, 0, p.pos.z + f.z * 1.8));
+  inStance(w, 1);
+  eq(hurtPlayer(w, { amount: 10, from: rook.pos, sourceId: rook.id }), 'parried', 'parried');
 }
 
 // Plays combo inputs (data/combos.js) through step(). Returns every event.
@@ -50,13 +52,13 @@ function play(w, e, tokens) {
   for (const tok of tokens) {
     if (tok === '^') { w.player.grounded = false; w.player.pos.y = 2; continue; }
     if (tok === '0') { Object.assign(w.player, { grounded: false, drifting: true, jumpWas: true }); w.player.pos.y = 2; continue; }
-    if (tok === 'B') { hurtPlayerInGuard(w, e, tick); continue; }
+    if (tok === 'B') { parryRook(w); continue; }
     if (tok === '~') {
       const mark = events.length;
       ok(until(() => events.slice(mark).some((x) => x.type === 'beat'), sec(3)), 'a beat came');
       continue;
     }
-    if (tok === '>>') { for (let i = 0; i < 20; i++) tick({ held: { ninja: true }, move: { x: 0, y: 1 } }); continue; }
+    if (tok === '>>') { w.player.rage = 100; for (let i = 0; i < 20; i++) tick({ held: { ninja: true }, move: { x: 0, y: 1 } }); continue; }
     if (tok === '^^' || tok === '^J') {
       const before = swingCount();
       for (let i = 0; i < sec(1) && swingCount() === before; i++) tick({ held: { heavy: tok === '^^', jump: tok === '^J' } });
@@ -85,10 +87,9 @@ function play(w, e, tokens) {
   return events;
 }
 
-// The counters that begin with a guard (B) need the held guard; the others are plain combos.
+// Every named combo, the counters that begin with a parry (B) included.
 for (const c of COMBOS) {
-  const run_ = c.inputs.includes('B') ? heldTest : test;
-  run_(`combo ${c.weapon} ${c.name}: ${c.inputs.join(' ')} -> ${c.move}, fires ${c.id}`, () => {
+  test(`combo ${c.weapon} ${c.name}: ${c.inputs.join(' ')} -> ${c.move}, fires ${c.id}`, () => {
     const w = createWorld({ seed: 11, scenario: 'empty' });
     w.player.weapon = c.weapon;
     const e = dummy(w);

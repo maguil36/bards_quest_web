@@ -1,6 +1,6 @@
 // abuses/rpg2.js: seven more with the rocket launcher. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { scene, on, hers, FLAT, PRONE, KNEEL, SIT, CURL, FLAIL, LIMP } from './stage.js';
+import { scene, hers, FLAT, PRONE, SIT, CURL, FLAIL, LIMP } from './stage.js';
 const K = KITS.rpg;
 
 // Shared poses. Victim: standing with its arms down. Alexis: the tube on her right shoulder, level, muzzle forward.

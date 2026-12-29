@@ -3,6 +3,7 @@
 // statusFactor multiplies one kind of number across the active effects (speed, damage).
 // Events: status { actorId, id, on }.
 
+import { emit } from './common.js';
 const find = (actor, id) => (actor.status || []).find((s) => s.id === id) || null;
 
 export function applyStatus(world, actor, { id, duration, ...numbers }) {
@@ -15,12 +16,8 @@ export function applyStatus(world, actor, { id, duration, ...numbers }) {
   }
   const s = { id, left: duration, ...numbers };
   actor.status.push(s);
-  world.events.push({ type: 'status', time: world.time, actorId: actor.id, id, on: true });
+  emit(world, 'status', { actorId: actor.id, id, on: true });
   return s;
-}
-
-export function hasStatus(actor, id) {
-  return !!find(actor, id);
 }
 
 // Counts down every active effect on her and on the enemies. Expired effects are removed with an off event.
@@ -33,7 +30,7 @@ export function updateStatus(world, dt) {
       s.left -= dt;
       if (s.left > 0) continue;
       a.status.splice(i, 1);
-      world.events.push({ type: 'status', time: world.time, actorId: a.id, id: s.id, on: false });
+      emit(world, 'status', { actorId: a.id, id: s.id, on: false });
     }
   }
 }

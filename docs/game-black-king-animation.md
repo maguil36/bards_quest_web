@@ -15,6 +15,8 @@ Every move is code: a short list of keys in `public/games/black-king/anims/`. Th
 | `anims/weapons/gaits.js`, `running.js` | How she stands and walks; how she runs and sprints. The running legs are joint angles from real running (`swing`), not foot positions |
 | `anims/weapons/blocks.js` | Two blocks and a parry for each weapon |
 | `anims/weapons/taunts.js`, `skyA.js`, `skyB.js` | Her taunts, the rise and the flying attacks |
+| `anims/weapons/swaps.js` | The stow (old weapon away, `<id>_stow`) and the draw (new one out, `<id>_draw`) of each weapon, 0.22 s and 0.28 s. Look at them with `tools/sheet.html?clips=axe_stow,axe_draw` |
+| `render/weaponSwap.js` | Plays a swap on her upper body and moves the weapon: put away on her chest, then in her hand. A cut swap puts the new one in her hand at once |
 | `anims/foesSquad.js` | Timid pawns, the lead pawn and its orders, shooters in cover |
 | `anims/foes.js` | Enemy attacks, and enraged, dazed, beaten and dying rooks and bishops |
 | `anims/foesActs.js` | Enemies on the whip, on a weapon, without a weapon, and their quirks |
@@ -69,4 +71,5 @@ await strips([{ scene: 'weapon-axe', keys: [[0.2, 'tap', 'Mouse0'], [0.8, 'tap',
 - **Enemies:** `render/actors.js`. Each new hit draws another flinch. A launched pawn tumbles until it lands, then rolls to its feet. A death plays to the end, the body lies there for a moment, then goes.
 - **Weapons and the floor:** `render/floorGuard.js` tips a weapon up in the hand when a blend between two clips would push its point through the ground. A new long weapon needs its length in the `TIP` list there.
 - **Bodies are reused:** `animator.reset()` clears the old pose, so a new enemy does not get up out of the last one's death.
-- **Loading:** clips are worked out on first use. `warmClips` does the rest a little each frame, so nothing is left for the middle of a fight.
+- **Far figures:** out of the camera's view, a figure keeps its clock but is not posed; past 32 m it is posed on alternate frames. Its body drops to fewer sides past 15 m and 30 m; its ink outlines stay (`render/figureView.js`, `FIGURES` in `data/visuals.js`).
+- **Loading:** `anims/clipWorker.js` compiles every clip on a second thread (her weapon's clips first, then the pawns', then the rest; it starts once Alexis's model has been asked for, so its 40 modules do not hold up the first picture) and `render/clipStore.js` keeps one compiled copy per clip for all animators. Keys are Float32. A clip nobody compiled yet compiles on first use.

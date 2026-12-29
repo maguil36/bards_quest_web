@@ -1,21 +1,21 @@
-// combat.js: her attacks, charges, chains, the lock button, weapon swaps, and damage in both directions.
-// Rules: docs/game-black-king-rework.md sections 1 and 2. Interfaces: docs/game-black-king-contracts.md.
-import { v, add, sub, scale, dot, len, norm, flat, dist } from './vec.js';
+// combat.js: her attacks, charges, chains, the lock button, weapon swaps, and damage in both directions. Rules:
+// docs/game-black-king-rework.md sections 1 and 2. Interfaces: docs/game-black-king-contracts.md.
+import { v, add, sub, scale, dot, len, norm, flat, dist, clone } from './vec.js';
+import { emit, clamp, alive, radiusOf, findEnemy, planeDir } from './common.js';
 import { TUNING } from '../data/tuning.js';
-import { ENEMIES } from '../data/enemies.js';
 import { WEAPONS, WEAPON_ORDER, weaponPower } from '../data/weapons.js';
 import { CHARGE, MOVES } from '../data/ranged.js';
 import { LINK } from '../data/links.js';
-import { setState, moveBasis } from './player.js';
+import { setState } from './player.js';
 import { judgeHit } from './avenge.js';
 import { rageFor, rageFactor } from './rage.js';
 import { statusFactor } from './statusEffects.js';
-import * as squad from './squad.js';
-import { storeLook, aimSteer, aimedDir, airTarget, fireOnActive, planeDir } from './ranged.js';
+import { noteDeath } from './squad.js';
+import { storeLook, aimSteer, aimedDir, airTarget, fireOnActive } from './ranged.js';
 import { linkFor, cashLink, openEnemy, stateExempt } from './links.js';
 import { reprojectFacing } from './gravity.js';
 import { pickTarget, storeStick } from './targeting.js';
-import { lunge, lungeOf, moveBehind, hop, holdAir } from './attackMotion.js';
+import { lunge, lungeOf, moveBehind, haul, hop, holdAir } from './attackMotion.js';
 import { flowPress, flowChain, flowWait, flowFactor, updateFlow } from './flow.js';
 import { cutNotch, felledFactor, cleanCut, quake } from './feller.js';
 import { stepToss, endToss } from './toss.js';
@@ -27,7 +27,6 @@ import { disarm } from './enemies/disarmed.js';
 import { motifHook, endMotif } from './motifs/index.js';
 import { shieldRule } from './shield.js';
 
-// Gameplay numbers that have no home in data yet. Move them to data/ when the main agent next edits it.
 const HIT_HEIGHT = 2.5;   // m above or below her, along her up, that a hit still reaches
 const PULL_DIST = 1.5;    // m in front of her where a whip pull drops the enemy
 const PULL_TIME = 0.16;   // s the whip takes to drag an enemy in
@@ -39,11 +38,6 @@ const STEP_SLACK = 1 / 120; // s, half a fixed step (1/60 s)
 const LINKABLE = new Set(['light', 'heavy', 'shot', 'blast']);
 
 const NO_INPUT = { move: { x: 0, y: 0 }, held: {}, pressed: {} };
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const alive = (e) => !!e && e.state !== 'dead' && e.hp > 0;
-const radiusOf = (e) => (ENEMIES[e.type] || ENEMIES.pawn).radius;
-const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const copyV = (a) => v(a.x, a.y, a.z);
 // The move a press leads to from `def`. A sling needs someone on the rope.
 function branch(world, w, def, button, late) {
   const key = (late && def.next[button + 'Late']) || (world.player.drifting && def.next[button + 'Drift']) || def.next[button] || null;
@@ -51,14 +45,8 @@ function branch(world, w, def, button, late) {
 }
 const hasLate = (def) => Object.keys(def.next || {}).some((k) => k.endsWith('Late'));
 
-export function findEnemy(world, id) {
-  if (id == null) return null;
-  for (const e of world.enemies) if (e.id === id) return e;
-  return null;
-}
-
 // Damage multiplier of a charge at `charge` (0..1): 1 at min, `mult` at full. Moves without a charge stay at 1.
-export function chargeMult(def, charge) {
+function chargeMult(def, charge) {
   return def.charge ? 1 + (def.charge.mult - 1) * charge : 1;
 }
 
@@ -70,10 +58,16 @@ export function swapSpeed(world) {
   return rageFactor(world.player, TUNING.rage.swapSpeedMax);
 }
 
-// Multiplier on damage she deals: the weapon's base and `power` (weaponPower), Rage (none for a weapon with `rage: false`), times the counter window after a parry, times the motif's factor (p.motifDamage).
+// Multiplier on damage she deals: the weapon's base and `power` (weaponPower),
+// Rage (none for a weapon with `rage: false`), times the counter window after a parry,
+// times the motif's factor (p.motifDamage).
 export function playerDamageFactor(world, weapon = world.player.weapon) {
   const p = world.player;
-  return weaponPower(weapon) * rageFor(p, TUNING.rage.damageMax, weapon) * (p.counter > 0 ? TUNING.avenge.counterFactor : 1) * statusFactor(p, 'damage') * (p.motifDamage ?? 1);
+  return weaponPower(weapon)
+    * rageFor(p, TUNING.rage.damageMax, weapon)
+    * (p.counter > 0 ? TUNING.avenge.counterFactor : 1)
+    * statusFactor(p, 'damage')
+    * (p.motifDamage ?? 1);
 }
 
 // Ends the attack and frees her. With `world`, a charge in progress reports chargeCancel. A hit clears the chain.
@@ -87,7 +81,7 @@ export function cancelAttack(p, world = null) {
 // ---------- lock ----------
 
 // The enemy nearest the centre of the camera's view, within the antagonize range.
-export function findLockTarget(world, look) {
+function findLockTarget(world, look) {
   const p = world.player;
   const fwd = norm(look);
   let best = null;
@@ -167,7 +161,6 @@ function instantSwap(world, id) {
   if (p.state === 'dead' || p.state === 'abuse' || p.state === 'hurt') return false;
   dropCharge(world);
   p.attack = null;
-  p.blocking = false;
   if (p.state !== 'free') setState(p, 'free');
   doSwap(world, id, true, p.instantSwap);
   return true;
@@ -196,7 +189,7 @@ export function swapWeapon(world, id) {
 
 // ---------- starting moves ----------
 
-// The one whose blow she has just blocked or parried, while a counter is open and it is in range. On the ground only.
+// The one whose blow she has just parried, while a counter is open and it is in range. On the ground only.
 function riposteTarget(world) {
   const p = world.player, r = p.riposte;
   if (!r || world.time > r.until || !p.grounded) return null;
@@ -204,8 +197,8 @@ function riposteTarget(world) {
   return alive(e) && e.state !== 'abused' && dist(e.pos, p.pos) <= TUNING.avenge.riposteRange ? e : null;
 }
 
-// In the air: is this press a flying attack? With the stick pushed, or at someone the plain swing would not reach. The bow
-// and the RPG fly on heavy, since light aims.
+// In the air: is this press a flying attack? With the stick pushed, or at someone the plain swing would not reach.
+// The bow and the RPG fly on heavy, since light aims.
 function flies(world, w, button) {
   const p = world.player, key = w.start.airDash;
   if (!key || p.drifting || p.flying || button !== (w.ranged ? 'heavy' : 'light')) return false;
@@ -230,17 +223,26 @@ function startKey(world, w, button, back) {
 }
 
 // Plays one move now. `charge` is the released charge (0..1), `aim` the world direction of an aimed shot.
-function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = false, aimDir = null, charge = 0, startupScale = 1, depth = 1, timing = null, target: chosen = null } = {}) {
+function beginMove(world, key, weapon, {
+  heavy = false, aim = null, aimed = false, aimDir = null, charge = 0, startupScale = 1,
+  depth = 1, timing = null, target: chosen = null,
+} = {}) {
   const p = world.player;
   const w = WEAPONS[weapon];
   const def = w && w.moves[key];
   if (!def || (p.state !== 'free' && p.state !== 'attack')) return false;
   const k = key === w.start.swap ? swapSpeed(world) : attackSpeed(world, weapon);
   const dir = (aim && planeDir(aim, p.up)) || planeDir(p.facing, p.up) || v(0, 0, -1);
-  // The clean cut (feller.js): the axe's next swing after a kill, a felling or a split starts sooner and reaches further. Not CO.
+  // The clean cut (feller.js): the axe's next swing after a kill, a felling or a split starts sooner and reaches
+  // further. Not CO.
   const clean = weapon === 'axe' && key !== 'CO' && p.cleanUntil > world.time;
   const reachX = clean ? TUNING.cleanCut.reach : 0;
-  const target = chosen || (key === 'CO' && riposteTarget(world) ? riposteTarget(world) : def.hook ? hookTarget(world, p, norm(p.look || p.facing), TUNING.tow.hookRange) : pickTarget(world, def.reach + reachX, key !== w.start.launcher));
+  const target = chosen
+    || (key === 'CO' && riposteTarget(world)
+      ? riposteTarget(world)
+      : def.hook
+        ? hookTarget(world, p, norm(p.look || p.facing), TUNING.tow.hookRange)
+        : pickTarget(world, def.reach + reachX, key !== w.start.launcher));
   if (def.sling) faceSling(p);
   else if (target) {
     const t = planeDir(sub(target.pos, p.pos), p.up);
@@ -251,7 +253,7 @@ function beginMove(world, key, weapon, { heavy = false, aim = null, aimed = fals
   p.weapon = weapon;
   p.chain = null;
   p.targetId = target ? target.id : null;
-  const way = lungeOf(p, def, target, reachX);
+  const way = lungeOf(p, def, target, reachX, w.lunge ?? 1);
   if (clean) p.cleanUntil = 0;
   const startup = (def.startup * (clean ? TUNING.cleanCut.startup : 1) * startupScale) / k;
   const active = def.active / k;
@@ -300,11 +302,13 @@ function beginCharge(world, key, weapon, { heavy = false, button = null, depth =
   p.weapon = weapon;
   p.attack = {
     weapon, key, def, heavy, button, depth, air: !p.grounded, charging: true, aiming: !!def.charge.aim,
-    phase: 'charge', focusId: null, time: primed ? def.charge.min : 0, charge: 0, ready: false, full: false, startup: 0, active: 0, recovery: 0,
+    phase: 'charge', focusId: null, time: primed ? def.charge.min : 0, charge: 0,
+    ready: false, full: false, startup: 0, active: 0, recovery: 0,
     hitIds: [], hitTimes: {}, victims: [], target: null, lungeLeft: 0, queued: null, pendingSwap: null,
     aimed: false, aimDir: null, chargeMult: 1, shot: false, hopped: false, comboDone: false, activeEndAt: null, beatDone: false
   };
-  if (def.charge.assist) p.attack.focusId = airTarget(world, p, p.facing, def.charge.assist)?.id ?? null;   // where she faces, not where the view does
+  // where she faces, not where the view does
+  if (def.charge.assist) p.attack.focusId = airTarget(world, p, p.facing, def.charge.assist)?.id ?? null;
   setState(p, 'attack');
   emit(world, 'chargeStart', { weapon, move: key });
   return true;
@@ -334,7 +338,13 @@ function startFree(world, input) {
        carried = !!next && !c.key;
     // After a swap in mid-string the last swing counts as the wind-up: a shorter start, and a charge that is ready at once.
     if (next && !carried) flowChain(world);
-    const opts = { heavy: b.button === 'heavy', button: b.button, depth: next ? c.depth + 1 : 1, startupScale: carried ? MOVES.carryStartup : 1, primed: carried };
+    const opts = {
+      heavy: b.button === 'heavy',
+      button: b.button,
+      depth: next ? c.depth + 1 : 1,
+      startupScale: carried ? MOVES.carryStartup : 1,
+      primed: carried,
+    };
     if (pressMove(world, next || startKey(world, w, b.button, b.back), p.weapon, opts)) p.buffer = null;
     return;
   }
@@ -342,7 +352,10 @@ function startFree(world, input) {
   for (const button of ['light', 'heavy']) {
     if (!input.held[button] || used[button]) continue;
     const key = startKey(world, w, button, back);
-    if (w.moves[key] && w.moves[key].charge && (!w.moves[key].shot || hasAmmo(world, p.weapon))) { beginCharge(world, key, p.weapon, { heavy: button === 'heavy', button }); return; }
+    if (w.moves[key] && w.moves[key].charge && (!w.moves[key].shot || hasAmmo(world, p.weapon))) {
+      beginCharge(world, key, p.weapon, { heavy: button === 'heavy', button });
+      return;
+    }
   }
 }
 
@@ -380,7 +393,12 @@ export function updateCombat(world, input, dt) {
   updateFlow(world);
   updateHeld(p, input);
   // The chain ends when its window closes, or when she jumps, blocks, is in Abuse or is hurt.
-  if (p.chain && (world.time > p.chain.until || p.chain.air !== !p.grounded || input.pressed.jump || p.state === 'block' || p.state === 'abuse' || p.state === 'hurt')) {
+  if (p.chain && (world.time > p.chain.until
+    || p.chain.air !== !p.grounded
+    || input.pressed.jump
+    || p.state === 'block'
+    || p.state === 'abuse'
+    || p.state === 'hurt')) {
     p.chain = null;
   }
   if (p.attack && p.attack.charging) { updateCharge(world, input, dt); return; }
@@ -402,7 +420,10 @@ function updateCharge(world, input, dt) {
   const look = p.look || v(0, 0, -1);
   if (a.aiming) {
     // She keeps to the enemy she tossed; if it has landed, to another one in the air near the view.
-    if (C.assist) { const f = findEnemy(world, a.focusId); if (!f || f.grounded || f.hp <= 0) a.focusId = airTarget(world, p, look, C.assist)?.id ?? null; }
+    if (C.assist) {
+      const f = findEnemy(world, a.focusId);
+      if (!f || f.grounded || f.hp <= 0) a.focusId = airTarget(world, p, look, C.assist)?.id ?? null;
+    }
     const f = planeDir(look, p.up);
     if (f) { p.facing = f; reprojectFacing(p); }
   } else {
@@ -467,8 +488,8 @@ function updateAttack(world, dt, input) {
     a.beatDone = true;
     emit(world, 'beat', { weapon: a.weapon });
   }
-  // Heavy still held as a launcher lands, or jump at any time in it: she goes up with the one she launched.
-  // (Asked again in the step it lands, below: hit-stop follows.)
+  // Heavy still held as a launcher lands, or jump at any time in it: she goes up with the one she launched. (Asked
+  // again in the step it lands, below: hit-stop follows.)
   if (!inStartup && !a.rises) a.rises = canRise(world, a, w, input);
   if (a.rises && a.time >= activeEnd) {
     if (p.buffer && p.buffer.button === 'jump') p.buffer = null;
@@ -483,9 +504,11 @@ function updateAttack(world, dt, input) {
     pressMove(world, q.key, a.weapon, { heavy: q.button === 'heavy', button: q.button, depth: a.depth + 1, timing: a.timing });
     return;
   }
-  if (a.clean && a.queued && a.time >= activeEnd) { finishAttack(world); return; }   // with nothing pressed the swing plays out
+  // with nothing pressed the swing plays out
+  if (a.clean && a.queued && a.time >= activeEnd) { finishAttack(world); return; }
   if (a.time >= activeEnd + a.recovery) { finishAttack(world); return; }
   a.phase = a.time < a.startup ? 'startup' : a.time < activeEnd ? 'active' : 'recovery';
+  haul(world, a);
   if (inStartup) {
     lunge(world, a, dt);
     moveBehind(world, a, dt);
@@ -499,12 +522,12 @@ function updateAttack(world, dt, input) {
   if (a.air && !p.grounded) holdAir(p, a);
 }
 
-// A launcher that put someone in the air. A new press goes on with the string instead; the ball's heavy is a charge, so there
-// only jump does it.
+// A launcher that put someone in the air. A new press goes on with the string instead; the ball's heavy is a charge,
+// so there only jump does it.
 function canRise(world, a, w, input) {
   const p = world.player;
-  const asked = input && (input.held.jump || (input.held.heavy && !a.queued && !w.chargeOnly));
-  return !!asked && !!w.start.rise && p.grounded && a.def.opens === 'launched' && a.def.lift >= 8
+  const asked = input.held.jump || (input.held.heavy && !a.queued && !w.chargeOnly);
+  return asked && !!w.start.rise && p.grounded && a.def.opens === 'launched' && a.def.lift >= 8
     && a.victims.some((id) => { const e = findEnemy(world, id); return alive(e) && e.state === 'launched'; });
 }
 
@@ -515,15 +538,28 @@ function finishAttack(world) {
   const q = a.queued;
   p.attack = null;
   setState(p, 'free');
-  p.chain = { weapon: a.weapon, key: a.key, depth: a.depth, air: !p.grounded, activeEnd: a.activeEndAt ?? world.time, until: world.time + MOVES.chainOpen };
+  p.chain = {
+    weapon: a.weapon,
+    key: a.key,
+    depth: a.depth,
+    air: !p.grounded,
+    activeEnd: a.activeEndAt ?? world.time,
+    until: world.time + MOVES.chainOpen,
+  };
   if (!q) return;
   const w = WEAPONS[a.weapon];
-  // Its branch, when a sloppy press had to wait as long as the move lasts. Else the start of a new string.
-  pressMove(world, q.key || startKey(world, w, q.button, q.back), a.weapon, { heavy: q.button === 'heavy', button: q.button, depth: q.key ? a.depth + 1 : 1, timing: a.timing });
+  // Its branch, when a sloppy press had to wait as long as the move lasts.
+  // Else the start of a new string.
+  pressMove(world, q.key || startKey(world, w, q.button, q.back), a.weapon, {
+    heavy: q.button === 'heavy',
+    button: q.button,
+    depth: q.key ? a.depth + 1 : 1,
+    timing: a.timing,
+  });
 }
 
 // Is the enemy inside the move's reach, height band and arc?
-export function inReach(p, e, def) {
+function inReach(p, e, def) {
   const rel = sub(e.pos, p.pos);
   if (Math.abs(dot(rel, p.up)) > HIT_HEIGHT) return false;
   const flatRel = flat(rel, p.up);
@@ -592,7 +628,8 @@ function applyMove(world, a, e, def = a.def) {
     amount, kind: heavy ? 'heavy' : 'light', knock: def.knock, lift: def.lift, from: p.lasso && p.lasso.id === e.id ? null : p.pos,
     hitstop: def.hitstop, canKill: true, shield, weapon: a.weapon, heavy
   });
-  // The axe splits a shield through (shield.js) and the blow goes on to the body. A kill or a split is a clean cut (feller.js).
+  // The axe splits a shield through (shield.js) and the blow goes on to the body. A kill or a split is a clean cut
+  // (feller.js).
   const split = a.weapon === 'axe' && shieldUp && !(e.shield > 0);
   if (!dealt && !split) return;
   if (!alive(e)) { if (a.weapon === 'axe') cleanCut(world, a, p, e); return; }
@@ -652,7 +689,15 @@ function updateThrown(world) {
       t.thrownHits.push(o.id);
       // A bowl (Home Run) only hurts a rook or a bishop: it is not flung by it.
       const hurtOnly = (t.throwBowl || 0) > 0 && isAnchor(o);
-      damageEnemy(world, o, { amount: t.throwBowl || 0, kind: 'throw', knock: hurtOnly ? 0 : t.throwKnock, lift: hurtOnly ? 0 : MOVES.knockLift, from: t.pos, hitstop: 0, canKill: true });
+      damageEnemy(world, o, {
+        amount: t.throwBowl || 0,
+        kind: 'throw',
+        knock: hurtOnly ? 0 : t.throwKnock,
+        lift: hurtOnly ? 0 : MOVES.knockLift,
+        from: t.pos,
+        hitstop: 0,
+        canKill: true,
+      });
     }
   }
 }
@@ -676,28 +721,37 @@ export function killEnemy(world, e, abused) {
   e.stateTime = 0;
   e.hasToken = false;
   world.stats.kills++;
-  emit(world, 'enemyDied', { enemyId: e.id, abused, pos: copyV(e.pos) });
-  if (typeof squad.noteDeath === 'function') squad.noteDeath(world, e);
+  emit(world, 'enemyDied', { enemyId: e.id, abused, pos: clone(e.pos) });
+  noteDeath(world, e);
 }
 
 // Hits an enemy. Returns the damage that reached its health (0 if a shield took the hit).
 // A hit that lands on an opening from another weapon cashes its Link (x LINK.damage).
 export function damageEnemy(world, e, opts = {}) {
-  const { amount = 0, kind = 'light', knock = 0, lift = 0, from = null, hitstop = 0, canKill = true, weapon = null, heavy = false, shield = null } = opts;
+  const {
+    amount = 0, kind = 'light', knock = 0, lift = 0, from = null, hitstop = 0,
+    canKill = true, weapon = null, heavy = false, shield = null,
+  } = opts;
   if (!alive(e)) return 0;
   const p = world.player;
-  // Any blow of hers that connects (a shield's or a whip's floor's included) keeps the Rage bar up. A confused enemy's swing is not hers.
+  // Any blow of hers that connects (one a shield took included) keeps the Rage bar up. A confused enemy's swing is not hers.
   if (kind !== 'confused') p.idleTime = 0;
   if (e.shield > 0 && kind !== 'counter' && kind !== 'abuse' && from && enemyFaces(e, from)) {
     const rule = shieldRule(weapon, heavy, shield);
     const guardHit = (what) => {
-      emit(world, 'hit', { enemyId: e.id, amount: 0, pos: copyV(e.pos), weapon, heavy, hitstop, shielded: true, shield: what, from: copyV(from) });
+      emit(world, 'hit', {
+        enemyId: e.id, amount: 0, pos: clone(e.pos), weapon, heavy, hitstop,
+        shielded: true, shield: what, from: clone(from),
+      });
       addHitstop(world, hitstop);
     };
     if (rule === 'split') {
       // The axe cuts the shield through for good. The same blow goes on to the body, at full damage.
-      e.shield = 0; e.ai.shieldUp = false; e.ai.shieldBroken = true; e.ai.stash = 0;
-      emit(world, 'shieldBroken', { enemyId: e.id, pos: copyV(e.pos) });
+      e.shield = 0;
+      e.ai.shieldUp = false;
+      e.ai.shieldBroken = true;
+      e.ai.stash = 0;
+      emit(world, 'shieldBroken', { enemyId: e.id, pos: clone(e.pos) });
       guardHit('split');
     } else if (rule === 'break') {
       e.shield = 0;
@@ -720,9 +774,6 @@ export function damageEnemy(world, e, opts = {}) {
   const link = weapon && LINKABLE.has(kind) ? linkFor(world, e, weapon) : null;
   const W = weapon ? WEAPONS[weapon] : null, big = isAnchor(e);
   let dealt = Math.max(0, amount) * (link ? LINK.damage : 1) * felledFactor(world, e) * ((W && big && LINKABLE.has(kind) && W.vsBig) || 1);
-  // The whip finishes nobody: it stops short and leaves them broken, ready for an Abuse.
-  const tame = W && W.tames && kind !== 'abuse' && kind !== 'cut' ? (big ? W.tames.big : W.tames.small) : 0;
-  if (tame) dealt = Math.min(dealt, Math.max(0, e.hp - e.maxHp * W.tames.floor));
   if (!canKill && dealt >= e.hp) dealt = Math.max(0, e.hp - 1);
   e.hp -= dealt;
   if (knock || lift) {
@@ -731,7 +782,7 @@ export function damageEnemy(world, e, opts = {}) {
     // An upward hit sets the rising speed, so a falling enemy is caught again and juggles hold.
     if (lift) e.vel = add(e.vel, scale(e.up, lift > 0 ? lift - dot(e.vel, e.up) : lift));
   }
-  emit(world, 'hit', { enemyId: e.id, amount: dealt, pos: copyV(e.pos), weapon, heavy, hitstop, kind });
+  emit(world, 'hit', { enemyId: e.id, amount: dealt, pos: clone(e.pos), weapon, heavy, hitstop, kind });
   addHitstop(world, hitstop);
   // A confused enemy's swing at its neighbour is not her damage: no Link, no Anthem, no stats, no motif.
   if (dealt > 0 && kind !== 'confused') {
@@ -756,12 +807,14 @@ export function damageEnemy(world, e, opts = {}) {
     e.state = launches ? 'launched' : 'flinch';
     e.stateTime = 0;
   }
-  if (!e.broken && e.hp / e.maxHp <= Math.max(TUNING.abuse.brokenAt, tame)) breakEnemy(world, e);
+  // The whip breaks them sooner than the other weapons do.
+  const early = W && W.breaksAt && kind !== 'abuse' && kind !== 'cut' ? W.breaksAt[big ? 'big' : 'small'] : 0;
+  if (!e.broken && e.hp / e.maxHp <= Math.max(TUNING.abuse.brokenAt, early)) breakEnemy(world, e);
   return dealt;
 }
 
-// An enemy breaks: it is open for an Abuse for good (e.broken, the purple outline). It reels, confused, for abuse.reel s, then
-// fights on. Only the first break confuses it: a later hit just flinches it.
+// An enemy breaks: it is open for an Abuse for good (e.broken, the purple outline). It reels, confused, for
+// abuse.reel s, then fights on. Only the first break confuses it: a later hit just flinches it.
 export function breakEnemy(world, e) {
   if (e.broken) return;
   e.broken = true;
@@ -771,18 +824,21 @@ export function breakEnemy(world, e) {
 
 // ---------- damage to her ----------
 
-// Returns 'hit' | 'blocked' | 'parried' | 'dodged' | 'immune'. `hit`: { amount, from, sourceId, projectile }.
-// In the middle of a long finisher (a `paced` move, up to the end of its blows), or of any swing of the axe (`armour`, the
+// Returns 'hit' | 'blocked' | 'parried' | 'dodged' | 'immune'. `hit`: { amount, from, sourceId, projectile }. In the
+// middle of a long finisher (a `paced` move, up to the end of its blows), or of any swing of the axe (`armour`, the
 // share of the blow she then takes), a small enemy costs her health, not the move.
 function steady(world, p, hit) {
   const a = p.attack, e = findEnemy(world, hit.sourceId);
-  return p.state === 'attack' && !!a && (!!a.def.paced || !!WEAPONS[a.weapon].armour) && !a.charging && a.phase !== 'recovery' && !!e && !isAnchor(e);
+  return p.state === 'attack' && !!a
+    && (!!a.def.paced || !!WEAPONS[a.weapon].armour)
+    && !a.charging && a.phase !== 'recovery'
+    && !!e && !isAnchor(e);
 }
 
 export function hurtPlayer(world, hit) {
   const p = world.player;
   if (p.state === 'dead') return 'immune';
-  const stands = steady(world, p, hit), verdict = judgeHit(world, hit, stands);
+  const stands = steady(world, p, hit), verdict = judgeHit(world, hit);
   if (verdict === 'parried' || verdict === 'dodged' || verdict === 'immune') return verdict;
   if (world.debug.god || p.invincible || p.invuln > 0 || p.state === 'abuse') return 'immune';
   const amount = Math.max(0, hit.amount || 0) * (p.motifTaken ?? 1) * (stands && !p.attack.def.paced ? WEAPONS[p.attack.weapon].armour : 1);
@@ -790,7 +846,6 @@ export function hurtPlayer(world, hit) {
   if (verdict === 'hit') {
     if (!stands) {
       cancelAttack(p, world);
-      p.blocking = false;
       setState(p, 'hurt');
     }
     p.invuln = TUNING.player.hurtInvuln;

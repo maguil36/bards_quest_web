@@ -5,13 +5,13 @@ import * as THREE from '../vendor/three.module.js';
 import { WEAPON_VISUALS, EFFECTS } from '../data/visuals.js';
 import { createRibbon } from './ribbon.js';
 
-const Y = new THREE.Vector3(0, 1, 0);
 const tmpM = new THREE.Matrix4();
 const tmpX = new THREE.Vector3();
 const tmpZ = new THREE.Vector3();
 const tmpU = new THREE.Vector3();
 
-// Sets `out` to the rotation with local Y = up and local Z = facing projected on the up plane. Returns false if facing is parallel to up.
+// Sets `out` to the rotation with local Y = up and local Z = facing projected on the up plane.
+// Returns false if facing is parallel to up.
 export function orientQuat(out, up, facing) {
   tmpU.set(up.x, up.y, up.z).normalize();
   tmpZ.set(facing.x, facing.y, facing.z);
@@ -105,7 +105,14 @@ export function createTrails(scene, actors = null) {
       const rig = rigOf(), cfg = WEAPON_VISUALS[world.player.weapon];
       return rig && cfg && cfg.style && weaponPoints(rig, 'R', cfg, _b, _t) ? { x: _t.x, y: _t.y, z: _t.z } : null;
     },
-    reset() { for (const s of slots) { s.r.clear(); s.r.flashWhip(-1); s.cfg = null; s.owner = null; } },
+    reset() {
+      for (const s of slots) {
+        s.r.clear();
+        s.r.flashWhip(-1);
+        s.cfg = null;
+        s.owner = null;
+      }
+    },
     handle(events, world) {
       for (const e of events) {
         if (e.type === 'hit' && e.weapon === 'whip') slots[0].r.flashWhip(world.time + 0.12);

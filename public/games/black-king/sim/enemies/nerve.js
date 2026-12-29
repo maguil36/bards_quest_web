@@ -1,7 +1,8 @@
 // nerve.js: how timid pawns (pawn and shieldPawn, not antagonized) circle her. Faced, a pawn keeps its distance and
 // backs off if she comes close. When she is not minding it (an opening: she looks away, is in an attack on someone
-// else, in an Abuse or hurt) it creeps in. It takes an attack token at an opening, under a rush order, or after it has
-// waited past its patience. Orders from the lead pawn (leadPawn.js) change where they stand: hold, surround, cover.
+// else, in an Abuse or hurt) it creeps in. It takes an attack token at an opening, under a rush order, or after it
+// has waited past its patience. Orders from the lead pawn (leadPawn.js) change where they stand: hold, surround,
+// cover.
 import { ENEMIES } from '../../data/enemies.js';
 import { NERVE, PAWN_AI, LEAD_AI } from '../../data/enemyAI.js';
 import { approach } from './pawnMoves.js';
@@ -11,7 +12,7 @@ export const TIMID_TYPES = new Set(['pawn', 'shieldPawn']);
 
 // True when she is not minding this pawn: she is looking more than openAngle away from it, or she is in an Abuse,
 // hurt, or in an attack on another enemy.
-export function opening(world, e) {
+function opening(world, e) {
   const p = world.player;
   if (p.state === 'abuse' || p.state === 'hurt') return true;
   if (p.state === 'attack' && p.attack && p.attack.target != null && p.attack.target !== e.id) return true;
@@ -90,7 +91,7 @@ function moveTo(world, e, tx, tz, factor, dt) {
 }
 
 // Turns the facing to her (in the floor plane).
-export function faceHer(world, e) {
+function faceHer(world, e) {
   const p = world.player.pos;
   const dx = p.x - e.pos.x, dz = p.z - e.pos.z, l = Math.hypot(dx, dz);
   if (l > 1e-6) { e.facing.x = dx / l; e.facing.y = 0; e.facing.z = dz / l; }

@@ -27,7 +27,7 @@ test('every clip the weapon data references exists', () => {
 test('every weapon has its own carry clips and its Abuses', () => {
   for (const w of Object.keys(WEAPONS)) {
     for (const n of ['idle', 'walk', 'run', 'ninja', 'guard', 'block', 'block2', 'parry', 'deflect', 'runDeflect', 'jump', 'drift', 'fall', 'hover', 'land', 'hurt']) ok(CLIPS[`${w}_${n}`], `${w}_${n} missing`);
-    eq(GROUPS.abuse.filter((n) => n.startsWith(`abuse_${w}_`)).length, TABLE[w].filter((c) => !c.draft).length, `${w} abuses`);
+    eq(GROUPS.abuse.filter((n) => n.startsWith(`abuse_${w}_`)).length, TABLE[w].length, `${w} abuses`);
   }
 });
 

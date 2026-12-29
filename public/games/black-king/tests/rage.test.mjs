@@ -3,7 +3,7 @@ import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { rageFactor, addRage, spendRage, inEncounter } from '../sim/rage.js';
-import { attackSpeed, swapSpeed, playerDamageFactor, damageEnemy, hurtPlayer } from '../sim/combat.js';
+import { attackSpeed, swapSpeed, playerDamageFactor, damageEnemy, hurtPlayer, startMove } from '../sim/combat.js';
 import { TUNING } from '../data/tuning.js';
 import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { startMotif } from '../sim/motifs/index.js';
@@ -220,18 +220,13 @@ test('Rage fades only after rage.idleBefore s without hitting an enemy: a swing 
   ok(w.player.rage < 50, `Rage taken: ${w.player.rage}`);
 });
 
-test('a shield hit and a whip blow at its floor both keep the bar up; a confused swing does not', () => {
+test('a blow a shield takes keeps the bar up; a confused swing does not', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.rage = 50;
   run(w, TUNING.rage.idleBefore - 1, {});
   const shielded = foe(w, { shield: 6, pos: v(0, 0, -3) });
   damageEnemy(w, shielded, { amount: 8, from: v(0, 0, 0) });
   eq(w.player.idleTime, 0, 'a shield takes the blow, and the bar stays up');
-  run(w, 5, {});
-  const floor = foe(w, { pos: v(0, 0, -3) });
-  floor.hp = floor.maxHp * WEAPONS.whip.tames.floor;
-  damageEnemy(w, floor, { amount: 30, weapon: 'whip', kind: 'light', from: v(0, 0, 0) });
-  eq(w.player.idleTime, 0, 'a whip blow that deals nothing at the floor still counts as hers');
   run(w, 5, {});
   const neighbour = foe(w, { pos: v(0, 0, -3) });
   damageEnemy(w, neighbour, { amount: 5, kind: 'confused', canKill: false, from: v(0, 0, 0) });
@@ -264,4 +259,16 @@ test('rageFading is true exactly while the idle drain takes Rage away', () => {
   w.player.rage = 0;
   run(w, TUNING.rage.idleBefore, {});
   eq(w.player.rageFading, false, 'and with no Rage there is nothing to take');
+});
+
+test('a real axe L1 swing is 1.25 times as fast at 50 Rage and 1.5 times at 100', () => {
+  const startup = (rage) => {
+    const w = createWorld({ seed: 1, scenario: 'empty' });
+    w.player.weapon = 'axe'; w.player.rage = rage;
+    startMove(w, 'L1', 'axe');
+    return w.player.attack.startup;
+  };
+  const base = startup(0);
+  near(base / startup(50), 1.25, 0.01, 'half Rage');
+  near(base / startup(100), 1.5, 0.01, 'full Rage');
 });

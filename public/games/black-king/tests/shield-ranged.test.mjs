@@ -1,6 +1,6 @@
 // shield-ranged.test.mjs: shield pawn (frontal shield, breaks, lowered windup, charge) and ranged pawn (spacing,
 // burst, token pool, walls, reflect, enraged). Also the mixed scenarios and the long soak.
-import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, inStance } from './kit.mjs';
 import { createWorld, step, emptyInput } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy, hurtPlayer } from '../sim/combat.js';
@@ -102,7 +102,7 @@ test('a parry on a shield pawn starts an Abuse as soon as the parry move has pla
   const w = fresh();
   const e = spawnEnemy(w, 'shieldPawn', v(0, 0, -2));
   const p = w.player;
-  p.state = 'block'; p.blockTime = 0; p.blocking = true;
+  inStance(w, 2);
   const verdict = hurtPlayer(w, { amount: 12, from: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, sourceId: e.id });
   eq(verdict, 'parried', 'verdict');
   eq(p.state, 'block', 'the parry move first');
@@ -306,17 +306,15 @@ test('a ranged pawn shoots her while she stands on a wall, and does not scatter'
   ok(events.some((x) => x.type === 'windup' && x.enemyId === e.id), 'a windup while on the wall');
 });
 
-heldTest('a parried shot flies back at the pawn that fired it', () => {
+test('a parried shot flies back at the pawn that fired it', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'rangedPawn', v(0, 0, -13));
   e.cooldown = 100;
-  const p = w.player;
-  p.state = 'block'; p.blockTime = 0; p.blocking = true;
+  inStance(w, 2);
   const pr = spawnProjectile(w, { owner: e.id, pos: v(0, 0.9, -0.7), vel: v(0, 0, 18), damage: 8, type: 'blaster' });
-  run(w, 1 / 60, { held: { avenge: true } });
+  run(w, 1 / 60);
   eq(pr.owner, 'player', 'owner flipped');
   ok(pr.vel.z < -17, `not flying at the shooter, vz ${pr.vel.z}`);
-  eq(pr.reflected, true, 'marked reflected');
 });
 
 test('a ranged pawn leads her a little', () => {

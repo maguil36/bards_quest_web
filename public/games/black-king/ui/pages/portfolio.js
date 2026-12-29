@@ -1,8 +1,9 @@
-// portfolio.js: the Strife Portfolio page, the combo page: pick a weapon in the portfolio, and it tells you its facts, its
-// combos and its Links. Left: the portfolio art and the weapon's box (what runs out, if anything). Right: the combos, then the Links.
+// portfolio.js: the Strife Portfolio page, the combo page: pick a weapon in the portfolio, and it tells you its
+// facts, its combos and its Links. Left: the portfolio art and the weapon's box (what runs out, if anything). Right:
+// the combos, then the Links.
 import { createFolio } from '../deckFolio.js';
 import { ammoItems, SHIELD_TEXT } from '../pageData.js';
-import { weaponFacts, comboRows, linksFrom, openingCauses, LINK_EXPLAINER, PURPOSE } from '../deckData.js';
+import { WEAPON_NAMES, PURPOSE, LINK_EXPLAINER, speedOf, reachOf, comboRows, linksFrom, openingCauses } from '../deckData.js';
 import { WEAPONS } from '../../data/weapons.js';
 import { OPENINGS } from '../../data/links.js';
 import { fill } from '../../input/bindings.js';
@@ -16,7 +17,7 @@ const row = (label, value) => {
 };
 
 export function draw(ctx) {
-  const pad = !!ctx.pad, w = ctx.weapon, f = weaponFacts(w);
+  const pad = !!ctx.pad, w = ctx.weapon, name = WEAPON_NAMES[w];
   const root = el('div', 'bk-pt');
 
   // Left: the art and the weapon's box.
@@ -28,17 +29,21 @@ export function draw(ctx) {
   const box = el('div', 'bk-pt-box');
   box.dataset.scroll = `facts-${w}`;
   const title = el('div', 'bk-pt-ctop');
-  title.append(el('div', 'bk-pf-name', f.name));
+  title.append(el('div', 'bk-pf-name', name));
   const ammo = ammoItems(ctx.world).find((x) => x.id === w);
   if (ammo) title.append(el('span', 'bk-pt-dmg', `${ammo.name} ${ammo.now} / ${ammo.max}`));
   box.append(title, el('div', 'bk-pf-text', fill(PURPOSE[w], pad)));
-  box.append(row('Speed', f.speed), row('Reach', f.reach), row('Shields', fill(SHIELD_TEXT[w] || 'Nothing', pad)));
+  box.append(
+    row('Speed', speedOf(w).text),
+    row('Reach', `${reachOf(w).toFixed(1)} m`),
+    row('Shields', fill(SHIELD_TEXT[w] || 'Nothing', pad)),
+  );
   if (ammo) box.append(row(ammo.name, fill(ammo.text, pad)));
   left.append(art, box);
 
   // Right: the combos, then the Links, in one list.
   const right = el('section', 'bk-pt-right');
-  right.append(el('div', 'bk-pf-heading', `Combos: ${f.name}`));
+  right.append(el('div', 'bk-pf-heading', `Combos: ${name}`));
   const list = el('div', 'bk-pt-list');
   list.dataset.scroll = `combos-${w}`;
   for (const c of comboRows(w)) {

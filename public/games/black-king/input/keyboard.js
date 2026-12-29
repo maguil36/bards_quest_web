@@ -1,12 +1,12 @@
-// keyboard.js: keyboard and mouse input. The mapping functions are pure (no DOM) so Node can test them.
-// What a key or button does comes from input/bindings.js (the controls table). Ctrl, Meta and Alt are never bound.
-// Spec: docs/game-black-king-rework.md section 2.
+// keyboard.js: keyboard and mouse input. The mapping functions are pure (no DOM) so Node can test them. What a key or
+// button does comes from input/bindings.js (the controls table). Ctrl, Meta and Alt are never bound. Spec:
+// docs/game-black-king-rework.md section 2.
 import { TUNING } from '../data/tuning.js';
 import { pressesFor, moveFor, keysOf, onBindings, isBindableCode } from './bindings.js';
 
 const MENU_BUTTONS = ['pause', 'deck'];   // the only buttons a key presses in menu mode
 // Keys the menu itself uses (move, choose, change page): there they never close it, whatever they are bound to.
-const MENU_KEYS = /^(Enter|Space|Tab|Arrow\w+|Bracket\w+|Numpad[1-5])$/;
+const MENU_KEYS = /^(Enter|Space|Tab|Arrow\w+|Bracket\w+|Numpad[1-7])$/;
 const CAPTURE_SWALLOW = 0.1;             // seconds after a captured mouse button is let go in which its click is eaten
 
 // Which buttons a key code triggers. Digits 1-7 are weapons; with the anthem held, 1-5 are fraymotifs instead.
@@ -41,10 +41,10 @@ export function isBindable(e) {
 }
 
 // Keys the page must not use for scrolling or focus while the game runs.
-export const PAGE_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const PAGE_KEYS = new Set(['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 
-// Wheel notches. A trackpad sends many small deltas, so they add up until one notch's worth is reached.
-// Each full notch swaps weapon once. Returns { steps, acc }: steps is signed (+1 = wheel down = next).
+// Wheel notches. A trackpad sends many small deltas, so they add up until one notch's worth is reached. Each full
+// notch swaps weapon once. Returns { steps, acc }: steps is signed (+1 = wheel down = next).
 export const WHEEL_NOTCH = 100;
 export function wheelSteps(acc, deltaY, deltaMode = 0) {
   const px = deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 100 : deltaY;
@@ -58,9 +58,10 @@ export function wheelSteps(acc, deltaY, deltaMode = 0) {
 }
 
 // Bind keyboard and mouse to an action state. `actions` comes from input.js (press, setHeld, setMove, clearHeld).
-// Returns { takeMouseLook, capture, setUi, dispose }. Listeners go on window so keys work whatever has focus.
-// `clock` returns seconds; it times the double-tap that starts a ninja run.
-export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () => (globalThis.performance ? performance.now() : Date.now()) / 1000) {
+// Returns { takeMouseLook, capture, setUi, dispose }. Listeners go on window so keys work whatever has focus. `clock`
+// returns seconds; it times the double-tap that starts a ninja run.
+export function attachKeyboard(win, doc, canvas, actions, onDevice,
+  clock = () => (globalThis.performance ? performance.now() : Date.now()) / 1000) {
   const moveCodes = new Set();
   const heldKeys = new Map(); // code -> buttons it holds
   let anthemHeld = false;
@@ -72,7 +73,8 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
   let capturing = null;      // the fn of a capture waiting for the next key or button
   let captureBox = null;     // the element a mouse button must be pressed on to count; elsewhere it cancels (null: anywhere)
   let swallowKey = null;     // key whose key-up is eaten after a capture took its key-down
-  let swallowUntil = 0;      // until this clock time, a click, auxclick or contextmenu is eaten after a captured mouse button
+  // until this clock time, a click, auxclick or contextmenu is eaten after a captured mouse button
+  let swallowUntil = 0;
 
   const syncMove = () => actions.setMove(moveFromKeys(moveCodes));
   const syncNinja = () => {
@@ -81,9 +83,9 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
   };
   const isAnthemKey = (code) => keysOf('anthem').includes(code);
 
-  // The guard follows the Shift key itself, not only its key-down: if focus was away while Shift went down (or was held),
-  // the next key or mouse event over the game still says that it is down. A Mac sends no repeats for Shift.
-  // It holds what ShiftLeft is bound to, unless that is a move direction (the key-down path does those).
+  // The guard follows the Shift key itself, not only its key-down: if focus was away while Shift went down (or was
+  // held), the next key or mouse event over the game still says that it is down. A Mac sends no repeats for Shift. It
+  // holds what ShiftLeft is bound to, unless that is a move direction (the key-down path does those).
   let shiftSeen = false;
   const shiftKeyDown = () => heldKeys.has('ShiftLeft') || heldKeys.has('ShiftRight');
   const shiftButtons = () => (moveFor('ShiftLeft') ? [] : pressesFor('ShiftLeft'));
@@ -103,7 +105,10 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
         lastMoveDown[code] = now;
         if (prev !== undefined && now - prev < TUNING.input.doubleTap) { ninjaOn = true; actions.press('ninja'); }
       }
-      moveCodes.add(code); syncMove(); syncNinja(); onDevice(kind);
+      moveCodes.add(code);
+      syncMove();
+      syncNinja();
+      onDevice(kind);
       return;
     }
     if (repeat) return; // key repeat keeps a held button held but does not press it again
@@ -145,6 +150,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
     swallowKey = null;
     if (capturing && takeKey(e)) return;
     if (menu) {
+      onDevice('keyboard');
       if (isBindable(e) && !e.repeat && !MENU_KEYS.test(e.code)) {
         for (const b of pressesFor(e.code)) if (MENU_BUTTONS.includes(b)) actions.press(b);
       }
@@ -213,7 +219,10 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
 
   // Drops everything held. Used when focus is lost and when the bindings change (a held key may now mean something else).
   const dropHeld = () => {
-    moveCodes.clear(); syncMove(); ninjaOn = false; syncNinja();
+    moveCodes.clear();
+    syncMove();
+    ninjaOn = false;
+    syncNinja();
     for (const [code, buttons] of heldKeys) for (const b of buttons) actions.setHeld(b, `key:${code}`, false);
     heldKeys.clear();
     shiftSeen = false;
@@ -242,8 +251,8 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice, clock = () =
       lookX = 0; lookY = 0;
       return r;
     },
-    // fn({ code }) for the next key or mouse button that may be bound, or fn(null) for Escape. Returns a cancel that is silent.
-    // A second capture cancels the first with fn(null). box: see captureBox.
+    // fn({ code }) for the next key or mouse button that may be bound, or fn(null) for Escape. Returns a cancel that
+    // is silent. A second capture cancels the first with fn(null). box: see captureBox.
     capture(fn, box = null) {
       if (capturing) { const prev = capturing; capturing = null; prev(null); }
       capturing = fn;

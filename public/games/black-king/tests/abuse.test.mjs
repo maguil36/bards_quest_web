@@ -20,7 +20,7 @@ function foe(world, o = {}) {
   world.enemies.push(e);
   return e;
 }
-const ALL = Object.values(ABUSES).flat().filter((c) => !c.draft);   // `draft`: planned, not drawn yet
+const ALL = Object.values(ABUSES).flat();
 const LONG = Math.max(...Object.values(ABUSES).flat().map((c) => c.duration)) + 0.2;
 const count = (ev, type) => ev.filter((x) => x.type === type).length;
 
@@ -180,7 +180,7 @@ test('a dead enemy cannot be abused', () => {
 
 // ----- data table -----
 
-test('the Abuse table has 7 weapons with 10 clips each, 70 in all, and a draft is never picked', () => {
+test('the Abuse table has 7 weapons with 10 clips each, 70 in all, and every one is drawn', () => {
   eq(Object.keys(ABUSES).length, 7);
   for (const [weapon, list] of Object.entries(ABUSES)) eq(list.length, 10, `${weapon} count`);
   eq(new Set(ALL.map((c) => c.clip)).size, ALL.length);
@@ -191,7 +191,7 @@ test('no Abuse comes back within five', () => {
   const w = createWorld({ seed: 3, scenario: 'empty' }), seen = [];
   w.player.weapon = 'whip';
   for (let i = 0; i < 40; i++) { ok(startAbuse(w, foe(w), { forced: true })); seen.push(w.player.abuse.clip); w.player.abuse = null; w.player.state = 'free'; }
-  const n = Math.min(5, Math.ceil(ABUSES.whip.filter((c) => !c.draft).length / 2));
+  const n = Math.min(5, Math.ceil(ABUSES.whip.length / 2));
   seen.forEach((c, i) => ok(!seen.slice(Math.max(0, i - n), i).includes(c), `${c} again at ${i}`));
 });
 
@@ -223,7 +223,6 @@ test('every clip has one or more hit times, in order, within the clip', () => {
 
 test('a finisher with an explosion marks that one hit', () => {
   for (const [weapon, list] of Object.entries(ABUSES)) list.forEach((data, i) => {
-    if (data.draft) return;
     const w = createWorld({ seed: 1, scenario: 'empty' });
     w.player.weapon = weapon;
     w.debug.forceAbuse = i + 1;

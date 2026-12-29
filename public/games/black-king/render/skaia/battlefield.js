@@ -1,11 +1,15 @@
 // battlefield.js: the land beyond the arena. One displaced grid with a checker in the shader (cream and sky blue,
 // 12 m squares), smooth hills, a winding river drawn in the same shader, cloud shadows, and fading into mist.
-// Also the low-poly tree clusters and the pennants, merged into one toon mesh.
+// The grid is cut into 10 x 10 tiles (46 m square), so those out of view or behind a hill are not drawn. The cells under
+// the arena floor are left out. Also the low-poly tree clusters and the pennants, one item each.
 import * as THREE from '../../vendor/three.module.js';
-import { mergeGeometries } from '../../vendor/addons/BufferGeometryUtils.js';
 import { COLORS } from '../../data/visuals.js';
+import {
+  HALF, TERRAIN_HALF, TERRAIN_SEG, RIVER_W, MIST_NEAR, MIST_FAR, CASTLE_SITES, heightAt, riverZ, seeded, makePiece,
+  GLSL_NOISE,
+} from './layout.js';
+import { makeItem, weld } from './scenerySet.js';
 import { toonMaterial } from '../toon.js';
-import { TERRAIN_HALF, TERRAIN_SEG, RIVER_W, MIST_NEAR, MIST_FAR, CASTLE_SITES, heightAt, riverZ, seeded, makePiece, GLSL_NOISE } from './layout.js';
 
 const TERRAIN_VERT = `
 varying vec3 vW;
@@ -51,20 +55,35 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function terrainGeometry() {
-  const S = TERRAIN_HALF * 2, N = TERRAIN_SEG, cell = S / N;
-  const pos = new Float32Array((N + 1) * (N + 1) * 3);
+// The terrain material, and the uniforms it shares with the clouds (the caller's).
+function terrainMaterial(uniforms) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uSun: uniforms.uSun, uCam: uniforms.uCam, uTime: uniforms.uTime,
+      uA: { value: new THREE.Color(COLORS.terrainA) }, uB: { value: new THREE.Color(COLORS.terrainB) },
+      uWA: { value: new THREE.Color(COLORS.waterA) }, uWB: { value: new THREE.Color(COLORS.waterB) },
+      uHor: uniforms.uHor, uFogNear: { value: MIST_NEAR }, uFogFar: { value: MIST_FAR }
+    },
+    vertexShader: TERRAIN_VERT, fragmentShader: TERRAIN_FRAG
+  });
+}
+
+// The full grid, as the terrain was before tiles: heights, positions and normals (computed over the whole grid).
+function fullGrid() {
+  const S = TERRAIN_HALF * 2, N = TERRAIN_SEG, cell = S / N, N1 = N + 1;
+  const h = new Float32Array(N1 * N1), pos = new Float32Array(N1 * N1 * 3);
   let k = 0;
   for (let j = 0; j <= N; j++) {
     for (let i = 0; i <= N; i++) {
       const x = -TERRAIN_HALF + i * cell, z = -TERRAIN_HALF + j * cell;
-      pos[k++] = x; pos[k++] = heightAt(x, z); pos[k++] = z;
+      h[j * N1 + i] = heightAt(x, z);
+      pos[k++] = x; pos[k++] = h[j * N1 + i]; pos[k++] = z;
     }
   }
   const idx = [];
   for (let j = 0; j < N; j++) {
     for (let i = 0; i < N; i++) {
-      const a = j * (N + 1) + i, b = a + 1, c = a + (N + 1), d = c + 1;
+      const a = j * N1 + i, b = a + 1, c = a + N1, d = c + 1;
       idx.push(a, c, b, b, c, d);
     }
   }
@@ -72,7 +91,80 @@ function terrainGeometry() {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setIndex(idx);
   g.computeVertexNormals();
+  return { N, N1, cell, h, pos, normal: g.attributes.normal.array };
+}
+
+const TILE = 10;    // cells a side
+const BLOCK = 2;    // cells a side of the blocks the horizon looks at
+
+// A cell wholly inside the arena is under its floor: it is never seen.
+function underFloor(G, i, j) {
+  const x = -TERRAIN_HALF + i * G.cell, z = -TERRAIN_HALF + j * G.cell;
+  return Math.max(Math.abs(x), Math.abs(x + G.cell), Math.abs(z), Math.abs(z + G.cell)) <= HALF;
+}
+
+// One tile: its cells outside the arena floor, with the normals of the whole grid, so the seams do not show.
+function tileGeometry(G, ti, tj) {
+  const pos = [], nrm = [], idx = [], vid = new Map();
+  const vertex = (i, j) => {
+    const k = j * G.N1 + i;
+    if (!vid.has(k)) {
+      vid.set(k, pos.length / 3);
+      pos.push(G.pos[k * 3], G.pos[k * 3 + 1], G.pos[k * 3 + 2]);
+      nrm.push(G.normal[k * 3], G.normal[k * 3 + 1], G.normal[k * 3 + 2]);
+    }
+    return vid.get(k);
+  };
+  for (let j = tj * TILE; j < (tj + 1) * TILE; j++) {
+    for (let i = ti * TILE; i < (ti + 1) * TILE; i++) {
+      if (underFloor(G, i, j)) continue;
+      const a = vertex(i, j), b = vertex(i + 1, j), c = vertex(i, j + 1), d = vertex(i + 1, j + 1);
+      idx.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
+  g.setIndex(idx);
   return g;
+}
+
+// The tile in blocks, each a circle on the map and its highest point. A tile is hidden when all its blocks are, which is
+// far more often than when one circle around all of it is.
+function tileParts(G, ti, tj) {
+  const parts = [], side = BLOCK * G.cell;
+  for (let j = tj * TILE; j < (tj + 1) * TILE; j += BLOCK) {
+    for (let i = ti * TILE; i < (ti + 1) * TILE; i += BLOCK) {
+      let top = -Infinity, open = false;
+      for (let v = 0; v <= BLOCK; v++) {
+        for (let u = 0; u <= BLOCK; u++) top = Math.max(top, G.h[(j + v) * G.N1 + i + u]);
+      }
+      for (let v = 0; v < BLOCK; v++) {
+        for (let u = 0; u < BLOCK; u++) open = open || !underFloor(G, i + u, j + v);
+      }
+      if (open) {
+        parts.push({
+          x: -TERRAIN_HALF + i * G.cell + side / 2, z: -TERRAIN_HALF + j * G.cell + side / 2,
+          r: side * Math.SQRT1_2, top,
+        });
+      }
+    }
+  }
+  return parts;
+}
+
+// One level each: hills this gentle look wrong with fewer triangles at any distance the player can have from them.
+function terrainTiles(G) {
+  const items = [], T = TERRAIN_SEG / TILE;
+  for (let tj = 0; tj < T; tj++) {
+    for (let ti = 0; ti < T; ti++) {
+      items.push({
+        ...makeItem(`tile_${ti}_${tj}`, 'tile', [tileGeometry(G, ti, tj)], [0]),
+        parts: tileParts(G, ti, tj),
+      });
+    }
+  }
+  return items;
 }
 
 // A low-poly tree: a trunk and a faceted crown.
@@ -98,9 +190,9 @@ function nearCastle(x, z) {
   return false;
 }
 
-// Trees and pennants: one toon mesh with vertex colours.
-function sceneryMesh(rand) {
-  const parts = [];
+// Tree clusters and pennants, one item each. Each cluster has 1 to 3 trees.
+function sceneryItems(rand) {
+  const items = [];
   const clusters = 70;
   for (let i = 0; i < clusters; i++) {
     let x = 0, z = 0, ok = false;
@@ -111,36 +203,39 @@ function sceneryMesh(rand) {
     }
     if (!ok) continue;
     const n = 1 + Math.floor(rand() * 3);
+    const parts = [];
     for (let t = 0; t < n; t++) treePieces(parts, rand, x + (rand() - 0.5) * 9, z + (rand() - 0.5) * 9);
+    items.push(makeItem(`trees_${i}`, 'trees', [weld(parts)], [0]));
   }
   const flags = [COLORS.pennantGold, COLORS.pennantPurple];
   for (let i = 0; i < 18; i++) {
     const a = rand() * Math.PI * 2, r = 60 + rand() * 120;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(z - riverZ(x)) < 8 || nearCastle(x, z)) continue;
+    const parts = [];
     pennant(parts, rand, x, z, flags[i % 2]);
+    items.push(makeItem(`pennant_${i}`, 'pennant', [weld(parts)], [0]));
   }
-  const g = mergeGeometries(parts, false);
-  const mat = toonMaterial(0xffffff, { owned: true });
-  mat.vertexColors = true;
-  mat.needsUpdate = true;
-  return new THREE.Mesh(g, mat);
+  return items;
 }
 
-// Returns the terrain mesh and the scenery mesh. Uniforms come from the caller (shared with the clouds).
-export function createBattlefield(parent, uniforms, seed = 11) {
+// The landscape beyond the arena: terrain tiles (drawn with `terrainMaterial`) and the props (trees and pennants,
+// toon material with vertex colours). Uniforms come from the caller (shared with the clouds).
+export function createBattlefield(uniforms, seed = 11) {
   const rand = seeded(seed);
-  const terrainUniforms = {
-    uSun: uniforms.uSun, uCam: uniforms.uCam, uTime: uniforms.uTime,
-    uA: { value: new THREE.Color(COLORS.terrainA) }, uB: { value: new THREE.Color(COLORS.terrainB) },
-    uWA: { value: new THREE.Color(COLORS.waterA) }, uWB: { value: new THREE.Color(COLORS.waterB) },
-    uHor: uniforms.uHor, uFogNear: { value: MIST_NEAR }, uFogFar: { value: MIST_FAR }
+  const G = fullGrid();
+  const tiles = terrainTiles(G);
+  const props = sceneryItems(rand);
+  const propMaterial = toonMaterial(0xffffff, { owned: true });
+  propMaterial.vertexColors = true;
+  // Mist by the distance from the eye, as the terrain has it. Three's own goes by depth, so a castle cleared up as it slid
+  // to the edge of the screen, and its picture (impostors.js) could not carry the mist.
+  const toon = propMaterial.onBeforeCompile;
+  propMaterial.onBeforeCompile = (shader) => {
+    toon(shader);
+    shader.vertexShader = shader.vertexShader.replace('#include <fog_vertex>', 'vFogDepth = length(mvPosition.xyz);');
   };
-  const terrain = new THREE.Mesh(terrainGeometry(), new THREE.ShaderMaterial({
-    uniforms: terrainUniforms, vertexShader: TERRAIN_VERT, fragmentShader: TERRAIN_FRAG
-  }));
-  terrain.frustumCulled = false;
-  const scenery = sceneryMesh(rand);
-  parent.add(terrain, scenery);
-  return { terrain, scenery };
+  propMaterial.customProgramCacheKey = () => 'landscape-prop';
+  propMaterial.needsUpdate = true;
+  return { tiles, props, terrainMaterial: terrainMaterial(uniforms), propMaterial };
 }

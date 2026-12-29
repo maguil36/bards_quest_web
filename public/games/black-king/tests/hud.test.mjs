@@ -26,8 +26,10 @@ import { rageBoost } from '../ui/hud.js';
 import { CONTROLS, TRICKS } from '../data/controls.js';
 import { fill } from '../input/bindings.js';
 import { TUNING } from '../data/tuning.js';
-test('the controls: the deck is on I, and no control uses C', () => {
-  eq(CONTROLS.find((c) => c.id === 'deck').keys[0], 'KeyI');
+test('the controls: stats on E, antagonize on R, the anthem on Q, and no control uses C', () => {
+  eq(CONTROLS.find((c) => c.id === 'antagonize').keys[0], 'KeyR');
+  eq(CONTROLS.find((c) => c.id === 'anthem').keys[0], 'KeyQ');
+  eq(CONTROLS.find((c) => c.id === 'deck').keys[0], 'KeyE');
   ok(!CONTROLS.some((c) => c.keys.includes('KeyC')), 'no C key');
   ok(!TRICKS.some((t) => t.name === 'Gravity'), 'no gravity row');
 });
@@ -41,11 +43,11 @@ test('the counter prompt: open after a block, else nothing', () => {
 });
 
 import { guardView, SHORT_MESSAGES, SHORT_SECONDS } from '../ui/hud.js';
-test('the guard meter is hidden at full and shown when it drops or while she holds the guard', () => {
+test('the guard meter is hidden at full and shown when it drops or while she is in the guard', () => {
   eq(guardView({ guard: 1, state: 'free' }).show, false);
   eq(guardView({}).show, false, 'missing guard counts as full');
   eq(guardView({ guard: 0.9, state: 'free' }).show, true);
-  eq(guardView({ guard: 1, state: 'block' }).show, true, 'holding the guard shows it');
+  eq(guardView({ guard: 1, state: 'block' }).show, true, 'being in the guard shows it');
 });
 test('the guard meter is red under 30%, flashes when down, and clamps to 0 to 1', () => {
   eq(guardView({ guard: 0.5 }).low, false);
@@ -54,27 +56,35 @@ test('the guard meter is red under 30%, flashes when down, and clamps to 0 to 1'
   near(guardView({ guard: 1.4 }).frac, 1);
   near(guardView({ guard: -1 }).frac, 0);
 });
-test('the two short messages: guard broken and too early, about 0.6 s', () => {
+test('the short message: guard broken, about 0.6 s', () => {
   eq(SHORT_MESSAGES.guardBreak, 'GUARD BROKEN');
-  eq(SHORT_MESSAGES.tooEarly, 'TOO EARLY');
   near(SHORT_SECONDS, 0.6);
 });
-test('the guard rows: the keys come from the table, and the text names no fixed key', () => {
-  const guard = TRICKS.find((t) => t.name === 'Guard');
-  ok(/Hold Shift/.test(fill(guard.keys)), 'hold guard reads its key');
+test('the parry row: its keys come from the table, on the red glint, with no Shift', () => {
   const parry = TRICKS.find((t) => t.name === 'Parry');
   ok(/glint/.test(parry.keys), 'parry on the glint');
-  eq(parry.guard, 'rising');
-  ok(!TRICKS.some((t) => t.guard === 'rising' && /Shift/.test(t.keys)), 'no Shift on the rising guard');
+  ok(!/Shift/.test(parry.keys), 'no Shift on the guard');
+  ok(!TRICKS.some((t) => t.name === 'Guard'), 'no Guard row');
 });
 
-test('the Rage badge: hidden at no Rage, shown from half, speed only at full', () => {
+test('the Rage badge: hidden at no Rage, shown from half, with the speed from half on', () => {
   eq(rageBoost({ rage: 0, weapon: 'whip' }).show, false, 'no Rage');
   eq(rageBoost({ weapon: 'whip' }).show, false, 'missing rage');
   const half = rageBoost({ rage: TUNING.rage.max / 2, weapon: 'whip' });
   eq(half.show, true, 'shown at half');
   eq(half.full, false, 'not full');
-  eq(half.speed, '', 'no speed at half');
+  eq(half.speed, 'x1.25 SPEED', 'speed at half');
+});
+
+test('the Rage badge speed climbs with every 10 Rage, never above the real value, and never falls', () => {
+  let last = 0;
+  for (let r = 10; r <= TUNING.rage.max; r += 10) {
+    const s = parseFloat(rageBoost({ rage: r, weapon: 'whip' }).speed.slice(1));
+    const real = 1 + (TUNING.rage.attackSpeedMax - 1) * r / TUNING.rage.max;
+    ok(s > last, `${r} Rage shows ${s}, after ${last}`);
+    ok(s <= real + 1e-9, `${r} Rage shows ${s}, above ${real}`);
+    last = s;
+  }
 });
 
 test('the Rage badge at full: the damage and the attack speed, and it is not rounded up', () => {
@@ -84,7 +94,7 @@ test('the Rage badge at full: the damage and the attack speed, and it is not rou
   eq(full.speed, `x${TUNING.rage.attackSpeedMax} SPEED`);
   const almost = rageBoost({ rage: TUNING.rage.max * 0.99, weapon: 'whip' });
   ok(parseFloat(almost.damage.slice(1)) < TUNING.rage.damageMax, `99% shows ${almost.damage}`);
-  eq(almost.speed, '', 'no speed short of full');
+  ok(parseFloat(almost.speed.slice(1)) < TUNING.rage.attackSpeedMax, `99% shows ${almost.speed}`);
 });
 
 test('the Rage badge is hidden with the RPG, even at full Rage', () => {

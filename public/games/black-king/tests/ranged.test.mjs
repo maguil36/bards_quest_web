@@ -1,5 +1,5 @@
 // ranged.test.mjs: the bow and the RPG. Shots, weak spots, aim mode, recoil, walls and ceilings, and the data links.
-import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, inStance } from './kit.mjs';
 import { createWorld, emptyInput, step, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { spawnProjectile } from '../sim/projectiles.js';
@@ -13,8 +13,6 @@ import { TUNING } from '../data/tuning.js';
 import { CLIPS } from '../anims/index.js';
 import { BOW_CLIPS } from '../anims/weapons/bow.js';
 import { RPG_CLIPS } from '../anims/weapons/rpg.js';
-import { ABUSES_BOW } from '../anims/abuses/bow.js';
-import { ABUSES_RPG } from '../anims/abuses/rpg.js';
 
 const fresh = (weapon = 'bow', seed = 7) => {
   const w = createWorld({ seed, scenario: 'empty' });
@@ -23,7 +21,6 @@ const fresh = (weapon = 'bow', seed = 7) => {
   return w;
 };
 const foe = (w, pos) => { const e = spawnEnemy(w, 'pawn', pos); e.up = v(0, 1, 0); return e; };
-const press = (button, extra = {}) => ({ pressed: { [button]: true }, held: { [button]: true }, ...extra });
 // Steps until a step's events match `stop`. Returns true if it did. Lets a test read her state on that step.
 function runUntil(w, seconds, input, stop) {
   const n = Math.round(seconds / DT);
@@ -317,13 +314,13 @@ test('shooting from the ceiling: the arrow flies along the look and hits', () =>
   ok(e.hp < 100, `ceiling enemy hp ${e.hp}`);
 });
 
-heldTest('a parried shot goes back at the shooter chest', () => {
+test('a parried shot goes back at the shooter chest', () => {
   const w = createWorld({ seed: 3, scenario: 'empty' });
   w.debug.freezeAI = true;
   const e = foe(w, v(0, 0, -8));
-  run(w, 0.05, { held: { avenge: true } });
+  inStance(w, 2);
   const pr = spawnProjectile(w, { owner: e.id, pos: v(0, 0.9, -2), vel: v(0, 0, 20), damage: 8 });
-  run(w, 1, { held: { avenge: true } });
+  run(w, 1);
   eq(pr.shooterId, e.id, 'shooter kept');
   ok(e.hp < 100, `shooter hp ${e.hp}`);
 });
@@ -345,7 +342,7 @@ test('every ranged move has a clip and the abuse pairs match data/abuses.js', ()
     const moves = WEAPONS[id].moves;
     eq(Object.keys(moves).length, count, `${id} move count`);
     for (const m of Object.values(moves)) ok(CLIPS[m.clip], `${id} missing clip ${m.clip}`);
-    const pool = ABUSES[id].filter((c) => !c.draft);
+    const pool = ABUSES[id];
         for (const a of pool) {
       const pair = CLIPS[a.clip];
       ok(pair, `${id} missing pair ${a.clip}`);

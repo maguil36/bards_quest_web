@@ -1,7 +1,8 @@
-// menu.js: the Esc menu, the Switch game's settings panel: RESUME, CONTROLS and STATS (I), the music and sound effects volumes,
-// the screen, and RESET GAME. CONTROLS opens the controls panel (ui/controlsPanel.js), STATS the window (ui/window.js). RESET GAME
-// asks first (the 'confirm' view). Each way back returns to the panel it came from. Drawn at a fixed size and scaled to fit (--fit,
-// set by fit()). main.js owns the pause; this file reports a resume and a reset.
+// menu.js: the Esc menu, the Switch game's settings panel: RESUME, CONTROLS and STATS, the music and sound
+// effects volumes, the screen, and RESET GAME. CONTROLS opens the controls panel (ui/controlsPanel.js), STATS the
+// window (ui/window.js). RESET GAME asks first (the 'confirm' view). Each way back returns to the panel it came from.
+// Drawn at a fixed size and scaled to fit (--fit, set by fit()). main.js owns the pause; this file reports a resume
+// and a reset.
 import { PAGES } from './pageData.js';
 import { createWindow } from './window.js';
 import { createControlsPanel } from './controlsPanel.js';
@@ -13,9 +14,11 @@ import { saveSettings } from './settings.js';
 const FIT_W = 640, FIT_H = 480;
 const KEYS = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } };
 
-// root: the #menu element. fullscreen: { on(), toggle() } or none. onResume(byClick): the fight goes on (byClick: a click,
-// on RESUME, X, the scrim or a back tab).
-export function createMenu(root, { getWorld, input, audio, storage, fullscreen = null, onResume = () => {}, onReset = () => {} } = {}) {
+// root: the #menu element. fullscreen: { on(), toggle() } or none. onResume(byClick): the fight goes on (byClick: a
+// click, on RESUME, X, the scrim or a back tab).
+export function createMenu(root, {
+  getWorld, quests, input, audio, storage, fullscreen = null, onResume = () => {}, onReset = () => {},
+} = {}) {
   let view = null;             // null, 'settings', 'controls', 'window' or 'confirm'
   let fromSettings = false;    // the window came from the panel (its back goes there)
   let lastPage = 'stats';      // the page looked at last in this session
@@ -33,6 +36,7 @@ export function createMenu(root, { getWorld, input, audio, storage, fullscreen =
   const controls = createControlsPanel(root, { input, onBack: () => backOut(true) });
   const win = createWindow(root, {
     getWorld,
+    quests,
     onBack: (byClick) => backOut(byClick),
     onPage: (p) => { lastPage = p; }
   });
@@ -53,8 +57,8 @@ export function createMenu(root, { getWorld, input, audio, storage, fullscreen =
   });
   onBindings(() => persist());
 
-  // A volume slider, 0 to 100 (a label above it, then the percent). set() takes 0..1; the change is heard at once (preview),
-  // and saved.
+  // A volume slider, 0 to 100 (a label above it, then the percent). set() takes 0..1; the change is heard at once
+  // (preview), and saved.
   function volumeRow(text, nav, aria, get, set, preview) {
     const range = el('input', 'bk-sw-range');
     range.type = 'range';
@@ -128,7 +132,7 @@ export function createMenu(root, { getWorld, input, audio, storage, fullscreen =
   // The reset question: its title and text, then CANCEL and RESET GAME on the right.
   function buildAsk() {
     const title = el('div', 'bk-ask-title', 'Reset game?');
-    const text = el('div', 'bk-ask-text', 'The fight starts over at wave 1. Your controls and volume stay as they are.');
+    const text = el('div', 'bk-ask-text', 'The fight starts over at wave 1. Your quests, controls and volume stay as they are.');
     const cancel = button('bk-sw-button', 'Cancel', 'ask-cancel', () => cancelAsk());
     const go = button('bk-sw-button bk-sw-danger', 'Reset game', 'ask-reset', () => reset(true));
     const row = el('div', 'bk-ask-row');
@@ -157,7 +161,7 @@ export function createMenu(root, { getWorld, input, audio, storage, fullscreen =
       return;
     }
     if (view !== 'window') return;
-    const m = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
+    const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
     if (m) { e.preventDefault(); win.show(PAGES[Number(m[1]) - 1].id); return; }
     if (e.code === 'BracketLeft') { e.preventDefault(); win.step(-1); }
     else if (e.code === 'BracketRight') { e.preventDefault(); win.step(1); }

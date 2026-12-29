@@ -6,7 +6,6 @@ import { startMove } from '../sim/combat.js';
 import { WEAPONS } from '../data/weapons.js';
 import { ABUSES } from '../data/abuses.js';
 import { CLIPS, isPair } from '../anims/index.js';
-import { axe } from '../data/weapons/axe.js';
 import { polearm } from '../data/weapons/polearm.js';
 import { dualKnife } from '../data/weapons/dualKnife.js';
 
@@ -53,7 +52,7 @@ test('both weapons are registered in the weapon table', () => {
 
 test('each Abuse is a pair whose duration and hit times match data/abuses.js', () => {
   for (const id of ['polearm', 'dualKnife']) {
-    for (const a of ABUSES[id].filter((c) => !c.draft)) {
+    for (const a of ABUSES[id]) {
       const clip = CLIPS[a.clip];
       ok(clip && isPair(clip), `${a.clip} is a pair`);
       eq(clip.duration, a.duration, `${a.clip} duration`);

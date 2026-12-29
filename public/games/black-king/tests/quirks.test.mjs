@@ -4,7 +4,6 @@ import { test, eq, ok, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy } from '../sim/combat.js';
-import { setState } from '../sim/player.js';
 import { antagonize } from '../sim/rage.js';
 import { startAbuse } from '../sim/abuse.js';
 import { v } from '../sim/vec.js';
@@ -16,7 +15,6 @@ const fresh = (seed = 7, god = false) => {
   return w;
 };
 const FEAR = ['scared', 'flee', 'cower', 'regroup', 'rally'];
-const ATTACK = ['windup', 'strike', 'recover'];
 const scaredOf = (events, e) => events.some((x) => x.type === 'scared' && x.enemyId === e.id);
 const countOf = (events, type) => events.filter((x) => x.type === type).length;
 

@@ -9,6 +9,7 @@ import { WEAPONS } from '../data/weapons.js';
 import { COMBOS } from '../data/combos.js';
 import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
+import { lungeOf } from '../sim/attackMotion.js';
 
 // The axe in hand, frozen enemies (only her moves act), no rope and no ammo to think about.
 const fresh = () => { const w = createWorld({ seed: 4, scenario: 'empty' }); w.player.weapon = 'axe'; w.debug.freezeAI = true; return w; };
@@ -175,11 +176,26 @@ test('Undercut: a heavy out of a sprint is X4; a light out of a sprint is still 
   for (const [btn, key] of [['heavy', 'X4'], ['light', 'FL']]) {
     const w = createWorld({ seed: 4, scenario: 'empty' });
     w.player.weapon = 'axe';
+    w.player.rage = 100;
     const look = { ...w.player.facing };
     run(w, 0.8, { move: { x: 0, y: 1 }, held: { ninja: true }, moveLook: look });
     run(w, 0.02, { pressed: { [btn]: true }, move: { x: 0, y: 1 }, held: { ninja: true }, moveLook: look });
     eq(w.player.attack && w.player.attack.key, key, `${btn} out of a sprint`);
   }
+});
+
+test('the axe is heavier on the move: its lunges cover 0.85 of the usual, and the whip keeps its full one', () => {
+  for (const key of ['X1', 'FL']) {
+    const w = fresh();
+    startMove(w, key, 'axe');
+    run(w, 1);
+    near(Math.hypot(w.player.pos.x, w.player.pos.z), WEAPONS.axe.moves[key].lunge * TUNING.aim.lunge * 0.85, 0.02, key);
+  }
+  const far = { pos: v(0, 0, -20), type: 'pawn' };
+  const m = WEAPONS.axe.moves.X1, w = fresh();
+  ok(lungeOf(w.player, m, far, 0, 0.85) < lungeOf(w.player, m, far, 0, 1), 'toward one out of reach she covers less');
+  eq(WEAPONS.whip.lunge, undefined, 'no weight on the whip');
+  near(lungeOf(w.player, WEAPONS.whip.moves.L1, null), WEAPONS.whip.moves.L1.lunge * TUNING.aim.lunge, 0.001, 'the whip L1');
 });
 
 test('the axe\'s shield rule: every blow splits a raised shield (the axe\'s value is split, not a number)', () => {

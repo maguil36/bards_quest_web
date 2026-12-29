@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 import { CAMERA, SHAKE } from '../data/visuals.js';
 import { TUNING } from '../data/tuning.js';
 import { AIM_CAM } from '../data/ranged.js';
+import { rushes } from '../sim/ninja.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const ABUSE_SIDE = 1.15;  // rad: how far round to her side the view swings for an Abuse, so her back does not hide it
@@ -18,11 +19,11 @@ export function createCamera(threeCamera) {
     yaw: 0, pitch: CAMERA.pitch, dist: CAMERA.distance, extraDist: 0,
     frame: new THREE.Quaternion(), // maps local Y to the player's up
     goal: new THREE.Quaternion(), goalUp: new THREE.Vector3(0, 1, 0), // where the frame is rolling to
-    target: new THREE.Vector3(), ready: false, shake: 0, shakeT: 0, lockYaw: null,
+    target: new THREE.Vector3(), ready: false, shake: 0, shakeT: 0,
     swing: 0, swingTo: 0, close: 0, // Abuse view: extra yaw and closeness. The look direction the player steers by is unchanged
     body: null, lead: new THREE.Vector3(), back: 0, // where the abused body is (world), how far the view leans to it and backs off
     home: null, homeWait: 0, // the tilt to go back to after the view followed an enemy into the air
-    rush: 0, // 0 to 1: the ninja run's wide lens
+    rush: 0, // 0 to 1: the wide lens at a sprinter's speed
     aim: 0, // 0 normal view, 1 over-the-shoulder aim view
   };
   const tmpA = new THREE.Vector3();
@@ -123,7 +124,10 @@ export function createCamera(threeCamera) {
       if (st.home === null) st.home = st.pitch;
       st.homeWait = 0.3;
       const k = 1 - Math.exp(-dt * 12);
-      tmpB.set(focus3.pos.x, focus3.pos.y, focus3.pos.z).addScaledVector(up, focus3.height * 0.5 || 0.8).sub(st.target).applyQuaternion(tmpQ.copy(st.frame).invert());
+      tmpB.set(focus3.pos.x, focus3.pos.y, focus3.pos.z)
+        .addScaledVector(up, focus3.height * 0.5 || 0.8)
+        .sub(st.target)
+        .applyQuaternion(tmpQ.copy(st.frame).invert());
       tmpB.x -= Math.cos(st.yaw) * AIM_CAM.side; tmpB.z += Math.sin(st.yaw) * AIM_CAM.side;
       const want = Math.atan2(-tmpB.x, -tmpB.z);
       st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * k;
@@ -176,10 +180,14 @@ export function createCamera(threeCamera) {
 
     // Offset in the local frame, then to world. The aim view moves the camera to her right by `side`.
     const a = st.aim;
-    let dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a) * (1 - ABUSE_CLOSE * st.close) + st.back;
+    let dist = (CAMERA.distance + st.extraDist + (AIM_CAM.dist - CAMERA.distance - st.extraDist) * a)
+      * (1 - ABUSE_CLOSE * st.close) + st.back;
     const focus = tmpC.copy(st.target).add(st.lead);
-    // Looking up, the view moves in along its own line instead of going into the ground, so a shot still goes where it points.
-    const drop = -Math.sin(st.pitch), above = up.y > 0.9 ? focus.y - CAMERA.floor : p.grounded ? tmpB.copy(focus).sub(p.pos).dot(up) - CAMERA.floor : Infinity;
+    // Looking up, the view moves in along its own line instead of going into the ground,
+    // so a shot still goes where it points.
+    const drop = -Math.sin(st.pitch);
+    const above = up.y > 0.9 ? focus.y - CAMERA.floor
+      : p.grounded ? tmpB.copy(focus).sub(p.pos).dot(up) - CAMERA.floor : Infinity;
     if (drop > 0.01) dist = Math.min(dist, Math.max(0.9, above / drop));
     const tight = Math.min(1, Math.max(0, (3 - dist) / 1.6));   // close behind her, it looks past her shoulder
     const side = AIM_CAM.side * Math.max(a, tight);
@@ -187,7 +195,7 @@ export function createCamera(threeCamera) {
     localToWorld(offset, sinY * cosP * dist + cosY * side, Math.sin(st.pitch) * dist, cosY * cosP * dist - sinY * side);
     cam.position.copy(focus).add(offset);
     // Narrower lens while aiming.
-    st.rush += ((p.ninja ? 1 : 0) - st.rush) * (1 - Math.exp(-dt * 6));   // the lens opens up while she sprints
+    st.rush += ((rushes(p) ? 1 : 0) - st.rush) * (1 - Math.exp(-dt * 6));   // the lens opens up while she sprints or a rocket throws her
     const fov = CAMERA.fov + (AIM_CAM.fov - CAMERA.fov) * a + 9 * st.rush;
     if (cam.fov !== fov) { cam.fov = fov; cam.updateProjectionMatrix(); }
 
@@ -216,5 +224,17 @@ export function createCamera(threeCamera) {
     return alpha;
   }
 
-  return { update, forward, heading, rotate, handle, setBody(pos) { st.body = pos; }, get yaw() { return st.yaw; }, get pitch() { return st.pitch; }, reset() { st.ready = false; st.home = null; st.shake = 0; st.swing = 0; st.close = 0; st.back = 0; st.lead.set(0, 0, 0); st.body = null; st.abusing = false; st.extraDist = 0; st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y); } };
+  return {
+    update, forward, heading, rotate, handle,
+    setBody(pos) { st.body = pos; },
+    get yaw() { return st.yaw; },
+    get pitch() { return st.pitch; },
+    reset() {
+      st.ready = false; st.home = null; st.shake = 0;
+      st.swing = 0; st.close = 0; st.back = 0;
+      st.lead.set(0, 0, 0); st.body = null;
+      st.abusing = false; st.extraDist = 0;
+      st.frame.identity(); st.goal.identity(); st.goalUp.copy(Y);
+    },
+  };
 }

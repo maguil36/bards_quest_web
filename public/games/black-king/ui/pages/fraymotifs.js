@@ -1,7 +1,9 @@
-// fraymotifs.js: the Fraymotifs page, the Switch game's (map/mapStatsFray.js). Her five fraymotifs as the Switch game's buttons
-// (rage look, charge bar under each) painted by battle/fraymotifStyle.js; the hover animation is css/switch-fraymotif-hover.css.
-// Hovering or focusing a button (mouse, keys or controller) lights it and shows what it does in the bar under the list, one at a
-// time: a hover takes the focus from the button that has it, and keys put the pointer out of play (.is-keys) until it moves. The bar: the keys, her Anthem, and the text. Nothing is picked and nothing is played from here.
+// fraymotifs.js: the Fraymotifs page, the Switch game's (map/mapStatsFray.js). Her five fraymotifs as the Switch
+// game's buttons (rage look, charge bar under each) painted by battle/fraymotifStyle.js; the hover animation is
+// css/switch-fraymotif-hover.css. Hovering or focusing a button (mouse, keys or controller) lights it and shows what
+// it does in the bar under the list, one at a time: a hover takes the focus from the button that has it, and keys put
+// the pointer out of play (.is-keys) until it moves. The bar: the keys, her Anthem, and the text. Nothing is picked
+// and nothing is played from here.
 import { withSwitch, hostEl, nameCanvas } from '../switchPages.js';
 import { fraymotifTexts } from '../pageData.js';
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';

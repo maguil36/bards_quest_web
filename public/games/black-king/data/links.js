@@ -2,10 +2,10 @@
 // Swap, then land any hit of a weapon that cashes that opening while it lasts: a Link, with extra damage and Rage.
 export const LINK = { time: 1.6, damage: 1.5, rage: 4 };   // s the opening lasts, damage factor, Rage gained
 export const OPENINGS = {
-  pulled: { label: 'PULLED IN', how: 'dragged to your feet' },
-  launched: { label: 'LAUNCHED', how: 'knocked into the air' },
-  dazed: { label: 'DAZED', how: 'staggering on the spot' },
-  flung: { label: 'FLUNG', how: 'sent flying away' }
+  pulled: { label: 'PULLED IN' },
+  launched: { label: 'LAUNCHED' },
+  dazed: { label: 'DAZED' },
+  flung: { label: 'FLUNG' }
 };
 // LINKS[weapon][opening] = the Link's name. A pair that is missing gives nothing.
 export const LINKS = {

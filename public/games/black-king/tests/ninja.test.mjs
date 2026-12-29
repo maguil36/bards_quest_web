@@ -1,10 +1,10 @@
 // Ninja run: start rules, speed, the attack and Avenge ends, and shots from the front deflected for free.
-import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer } from '../sim/combat.js';
 
-const fresh = () => createWorld({ seed: 1, scenario: 'empty' });
+const fresh = () => { const w = createWorld({ seed: 1, scenario: 'empty' }); w.player.rage = 100; return w; };
 const find = (events, type) => events.find((e) => e.type === type);
 const speedXZ = (p) => Math.hypot(p.vel.x, p.vel.z);
 const run1 = { held: { ninja: true }, move: { x: 0, y: 1 } };
@@ -16,13 +16,36 @@ test('a ninja run starts on the ground with movement and says so', () => {
   eq(find(ev, 'ninja').on, true, 'ninja {on: true}');
 });
 
-test('a sprint costs a little Rage, and with none left she still runs', () => {
+test('a sprint costs a little Rage, and runs out with it', () => {
   const w = fresh();
   w.player.rage = 5; w.player.idleTime = -100;
   run(w, 1, run1);
   near(w.player.rage, 2.5, 0.1, 'Rage after a second');
   run(w, 2, run1);
-  eq(w.player.rage, 0, 'empty'); ok(w.player.ninja, 'still running');
+  eq(w.player.rage, 0, 'empty'); ok(!w.player.ninja, 'the run ends with it');
+});
+
+test('no Rage, no run: no ninja event, and she walks', () => {
+  const w = fresh();
+  w.player.rage = 0;
+  const ev = run(w, 1, run1);
+  ok(!w.player.ninja, 'stays off');
+  ok(!find(ev, 'ninja'), 'no ninja event');
+  near(speedXZ(w.player), 7.5, 0.3, 'walk speed');
+});
+
+test('running out of Rage ends the run once; Rage that comes back while the key is held does not restart it', () => {
+  const w = fresh();
+  w.player.rage = 1; w.player.idleTime = -100;
+  const ev = run(w, 1, run1);
+  eq(ev.filter((e) => e.type === 'ninja').length, 2, 'on, then off once');
+  ok(!w.player.ninja, 'off');
+  w.player.rage = 50;
+  run(w, 0.3, run1);
+  ok(!w.player.ninja, 'no flicker back while held');
+  run(w, 0.1, { move: { x: 0, y: 1 } });
+  run(w, 0.1, run1);
+  ok(w.player.ninja, 'a fresh press starts it again');
 });
 
 test('no movement, no ninja run', () => {
@@ -65,12 +88,15 @@ test('an attack press ends the run, and it must be let go before it starts again
   ok(w.player.ninja, 'a fresh press starts it again');
 });
 
-heldTest('holding Avenge ends the run', () => {
+test('Shift does not end a run on the ground, but in the air it does', () => {
   const w = fresh();
   run(w, 0.3, run1);
   run(w, 0.05, { held: { ninja: true, avenge: true }, move: { x: 0, y: 1 } });
-  ok(!w.player.ninja, 'off');
-  eq(w.player.state, 'block', 'guarding');
+  ok(w.player.ninja, 'on the ground Shift does nothing to the run');
+  run(w, 0.05, { ...run1, pressed: { jump: true } });
+  ok(!w.player.grounded, 'in the air');
+  run(w, 0.05, { held: { ninja: true, avenge: true }, move: { x: 0, y: 1 } });
+  ok(!w.player.ninja, 'in the air it ends');
 });
 
 test('a shot from the front is deflected for free while running', () => {

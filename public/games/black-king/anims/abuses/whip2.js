@@ -1,7 +1,7 @@
 // abuses/whip2.js: seven more. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
 import { pointAt } from '../fk.js';
-import { scene, on, toVictim, FLAT, PRONE, HANDS_KNEES, CURL, PINNED, LIMP, FLAIL, SIT } from './stage.js';
+import { scene, on, toVictim, FLAT, PRONE, HANDS_KNEES, CURL, PINNED, SIT } from './stage.js';
 const K = KITS.whip;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 // A smooth path (Catmull-Rom) through [seconds, x, y, z] points, in her space.

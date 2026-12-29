@@ -1,11 +1,14 @@
 // guardFx.js: the small comic beats of the fight. Glints, charge sparks, link stars, guard and deflect flashes,
-// anger marks, ninja speed lines, glide streaks and dazed stars. Sparks, smoke, stars and rings are the pools of
+// anger marks, speed lines, glide streaks and dazed stars. Sparks, smoke, stars and rings are the pools of
 // effects.js (passed in as `shared`). This module adds five draw calls of its own, one per shape.
 import * as THREE from '../vendor/three.module.js';
+import { scatter } from './effectShapes.js';
 import { WEAPON_VISUALS } from '../data/visuals.js';
 import { ENEMIES } from '../data/enemies.js';
+import { rushes } from '../sim/ninja.js';
+import { findEnemy } from '../sim/common.js';
 
-const GOLD = 0xffd34d, WHITE = 0xffffff, RED = 0xff4a4a, INK = 0x1a1224, PALE = 0xcfefff, SHIELD = 0xeaf6ff;
+const GOLD = 0xffd34d, WHITE = 0xffffff, RED = 0xff4a4a, INK = 0x1a1224, PALE = 0xcfefff;
 const tmpM = new THREE.Matrix4();
 const tmpP = new THREE.Vector3(), tmpS = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -64,7 +67,8 @@ function facingPool(geo, capacity) {
       for (let k = 0; k < capacity; k++) { const j = (cursor + k) % capacity; if (!slots[j].active) { idx = j; break; } }
       cursor = (idx + 1) % capacity;
       const s = slots[idx];
-      s.active = true; s.t = 0; s.total = time; s.size = size; s.grow = grow;
+      s.active = true; s.t = 0; s.total = time;
+      s.size = size; s.grow = grow;
       s.pos.set(pos.x, pos.y, pos.z);
       color.setHex(hex);
       mesh.setColorAt(idx, color);
@@ -88,7 +92,13 @@ function facingPool(geo, capacity) {
       }
       if (touched) mesh.instanceMatrix.needsUpdate = true;
     },
-    reset() { for (let i = 0; i < capacity; i++) { slots[i].active = false; mesh.setMatrixAt(i, hidden); } mesh.instanceMatrix.needsUpdate = true; }
+    reset() {
+      for (let i = 0; i < capacity; i++) {
+        slots[i].active = false;
+        mesh.setMatrixAt(i, hidden);
+      }
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   };
 }
 
@@ -108,7 +118,13 @@ function streakPool(capacity) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 9;
   const slots = [];
-  for (let i = 0; i < capacity; i++) slots.push({ on: false, t: 0, total: 0.2, a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(), width: 0.1, r: 1, g: 1, bl: 1 });
+  for (let i = 0; i < capacity; i++) {
+    slots.push({
+      on: false, t: 0, total: 0.2,
+      a: new THREE.Vector3(), b: new THREE.Vector3(), v: new THREE.Vector3(),
+      width: 0.1, r: 1, g: 1, bl: 1
+    });
+  }
   let cursor = 0;
   const side = new THREE.Vector3(), dir = new THREE.Vector3(), toCam = new THREE.Vector3(), tmpColor = new THREE.Color();
   const hideSlot = (i) => {
@@ -121,7 +137,8 @@ function streakPool(capacity) {
       const i = cursor;
       cursor = (cursor + 1) % capacity;
       const s = slots[i];
-      s.on = true; s.t = 0; s.total = time; s.width = width;
+      s.on = true; s.t = 0; s.total = time;
+      s.width = width;
       s.a.set(a.x, a.y, a.z); s.b.set(b.x, b.y, b.z);
       if (vel) s.v.set(vel.x, vel.y, vel.z); else s.v.set(0, 0, 0);
       tmpColor.setHex(hex);
@@ -167,7 +184,11 @@ export function createGuardFx(scene, shared) {
   const anger = facingPool(angerGeometry(), 8);
   const streaks = streakPool(48);
   // Dazed stars: one instanced mesh, three stars per dazed enemy, positioned every frame.
-  const orbitMesh = new THREE.InstancedMesh(starGeometry(5, 0.42), new THREE.MeshBasicMaterial({ color: WHITE, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 12);
+  const orbitMesh = new THREE.InstancedMesh(
+    starGeometry(5, 0.42),
+    new THREE.MeshBasicMaterial({ color: WHITE, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    12
+  );
   orbitMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   orbitMesh.frustumCulled = false;
   orbitMesh.renderOrder = 8;
@@ -180,17 +201,24 @@ export function createGuardFx(scene, shared) {
   const pools = [glint, shield, anger];
   let clock = 0, streakAcc = 0, glideAcc = 0, driftAcc = 0, chargeAcc = 0;
 
-  function enemyOf(id, world) { return id != null ? world.enemies.find((x) => x.id === id) || null : null; }
   function chestOf(p, up, h = 0.95) { return { x: p.x + up.x * h, y: p.y + up.y * h, z: p.z + up.z * h }; }
   // A point at the blade's tip, from her position and facing. Good enough for a glint.
   function tipOf(world, weapon) {
     const p = world.player;
     const reach = ((WEAPON_VISUALS[weapon] || WEAPON_VISUALS.axe).radius) * 0.6;
-    return { x: p.pos.x + p.up.x * 0.95 + p.facing.x * reach, y: p.pos.y + p.up.y * 0.95 + p.facing.y * reach, z: p.pos.z + p.up.z * 0.95 + p.facing.z * reach };
+    return {
+      x: p.pos.x + p.up.x * 0.95 + p.facing.x * reach,
+      y: p.pos.y + p.up.y * 0.95 + p.facing.y * reach,
+      z: p.pos.z + p.up.z * 0.95 + p.facing.z * reach
+    };
   }
   function handArea(world) {
     const p = world.player;
-    return { x: p.pos.x + p.up.x * 1.0 + p.facing.x * 0.4, y: p.pos.y + p.up.y * 1.0 + p.facing.y * 0.4, z: p.pos.z + p.up.z * 1.0 + p.facing.z * 0.4 };
+    return {
+      x: p.pos.x + p.up.x * 1.0 + p.facing.x * 0.4,
+      y: p.pos.y + p.up.y * 1.0 + p.facing.y * 0.4,
+      z: p.pos.z + p.up.z * 1.0 + p.facing.z * 0.4
+    };
   }
   function randomSide(out) {
     const a = Math.random() * Math.PI * 2;
@@ -215,7 +243,7 @@ export function createGuardFx(scene, shared) {
       const p = world.player;
       switch (e.type) {
         case 'tell': {   // tap the guard now
-          const en = enemyOf(e.enemyId, world);
+          const en = findEnemy(world, e.enemyId);
           if (!en) break;
           const g = chestOf(en.pos, en.up, (en.height || 1.6) * 1.2);
           glint.spawn(g, RED, 1.5, 0.34, 0.2); glint.spawn(g, WHITE, 0.7, 0.34, 0.2);
@@ -244,14 +272,17 @@ export function createGuardFx(scene, shared) {
         }
         case 'chargeFull': {
           const h = handArea(world);
-          if (p.attack && p.attack.aiming) { for (let i = 0; i < 8; i++) shared.spark(h.x, h.y, h.z, (Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3, 0.25, GOLD); break; }
+          if (p.attack && p.attack.aiming) {
+            scatter(shared.spark, 8, h, 3, [0, 3], 0.25, GOLD);
+            break;
+          }
           shared.ring(h, GOLD, 1.9, 0.34);
           shared.star(h, WHITE, 0.8, { time: 0.2 });
-          for (let i = 0; i < 10; i++) shared.spark(h.x, h.y, h.z, (Math.random() - 0.5) * 8, Math.random() * 6, (Math.random() - 0.5) * 8, 0.35, GOLD);
+          scatter(shared.spark, 10, h, 8, [0, 6], 0.35, GOLD);
           break;
         }
         case 'link': {
-          const en = enemyOf(e.enemyId, world);
+          const en = findEnemy(world, e.enemyId);
           const c = en ? chestOf(en.pos, en.up, 1.0) : chestOf(p.pos, p.up);
           shared.ring(c, GOLD, 1.6, 0.36);
           shared.star(c, GOLD, 0.9, { time: 0.24 });
@@ -262,7 +293,10 @@ export function createGuardFx(scene, shared) {
           // Where the weapon meets the shot, an arm's length in front of her, so the flash never hides the move.
           const c = chestOf(p.pos, p.up), s = e.pos || c, f = p.facing;
           const at = { x: c.x + f.x * 0.95 + (s.x - c.x) * 0.3, y: Math.max(c.y + 0.1, s.y), z: c.z + f.z * 0.95 + (s.z - c.z) * 0.3 };
-          for (let i = 0; i < 12; i++) shared.spark(at.x, at.y, at.z, (Math.random() - 0.5) * 9, Math.random() * 7, (Math.random() - 0.5) * 9, 0.3, i % 2 ? WHITE : GOLD);
+          for (let i = 0; i < 12; i++) {
+            shared.spark(at.x, at.y, at.z, (Math.random() - 0.5) * 9, Math.random() * 7, (Math.random() - 0.5) * 9, 0.3,
+              i % 2 ? WHITE : GOLD);
+          }
           shared.star(at, WHITE, 0.5, { time: 0.14 });
           const d = randomSide(dirTmp);
           const tail = { x: at.x, y: at.y, z: at.z };
@@ -281,12 +315,18 @@ export function createGuardFx(scene, shared) {
           const at = chestOf(p.pos, p.up);
           shield.spawn(at, INK, 1.5, 0.3, 0.9); shield.spawn(at, RED, 1.35, 0.28, 0.9);
           shared.star(at, WHITE, 1.2, { time: 0.16 });
-          for (let i = 0; i < 12; i++) { const d = randomSide(dirTmp), v = 4 + Math.random() * 4; shared.spark(at.x, at.y, at.z, d.x * v, 2 + Math.random() * 3, d.z * v, 0.5, i % 3 ? RED : WHITE); }
+          for (let i = 0; i < 12; i++) {
+            const d = randomSide(dirTmp), v = 4 + Math.random() * 4;
+            shared.spark(at.x, at.y, at.z, d.x * v, 2 + Math.random() * 3, d.z * v, 0.5, i % 3 ? RED : WHITE);
+          }
           break;
         }
-        case 'tooEarly': shield.spawn(handArea(world), 0x8a8496, 0.5, 0.16, 0.1); break;
         case 'flow': if (e.clean) glint.spawn(tipOf(world, p.weapon), GOLD, 0.34 + 0.05 * Math.min(6, e.n), 0.16, 0.5); break;
-        case 'dry': { const at = handArea(world); for (let i = 0; i < 4; i++) shared.dust(at.x, at.y, at.z, (Math.random() - 0.5) * 1.2, 0.6 + Math.random() * 0.5, (Math.random() - 0.5) * 1.2, 0.4, 0xa9a4b4); break; }
+        case 'dry': {
+          const at = handArea(world);
+          scatter(shared.dust, 4, at, 1.2, [0.6, 0.5], 0.4, 0xa9a4b4);
+          break;
+        }
         case 'arrowPickup': glint.spawn({ x: e.pos.x, y: e.pos.y + 0.3, z: e.pos.z }, GOLD, 0.4, 0.2, 0.5); break;
         case 'parry': {
           const at = chestOf(p.pos, p.up);
@@ -294,14 +334,15 @@ export function createGuardFx(scene, shared) {
           break;
         }
         case 'antagonized': {
-          const en = enemyOf(e.enemyId, world);
+          const en = findEnemy(world, e.enemyId);
           if (!en) break;
           const head = { x: en.pos.x + en.up.x * 1.9, y: en.pos.y + en.up.y * 1.9, z: en.pos.z + en.up.z * 1.9 };
           anger.spawn(head, INK, 0.62, 0.7, 0.2);
           anger.spawn(head, RED, 0.5, 0.7, 0.2);
           for (let i = 0; i < 4; i++) {
             const a = (i / 4) * Math.PI * 2;
-            shared.puff(head.x + Math.cos(a) * 0.2, head.y + 0.1, head.z + Math.sin(a) * 0.2, Math.cos(a) * 0.4, 1.1 + Math.random() * 0.5, Math.sin(a) * 0.4, 1.0, WHITE);
+            shared.puff(head.x + Math.cos(a) * 0.2, head.y + 0.1, head.z + Math.sin(a) * 0.2,
+              Math.cos(a) * 0.4, 1.1 + Math.random() * 0.5, Math.sin(a) * 0.4, 1.0, WHITE);
           }
           shared.shock(en.pos, 2.2);
           break;
@@ -309,7 +350,7 @@ export function createGuardFx(scene, shared) {
         case 'ninja': {
           if (!e.on) break;
           const at = chestOf(p.pos, p.up, 0.5);
-          for (let i = 0; i < 12; i++) shared.dust(at.x, at.y, at.z, (Math.random() - 0.5) * 6, Math.random() * 2, (Math.random() - 0.5) * 6, 0.5, 0xe8dcc0);
+          scatter(shared.dust, 12, at, 6, [0, 2], 0.5, 0xe8dcc0);
           shared.ring(at, PALE, 1.1, 0.25);
           break;
         }
@@ -346,8 +387,8 @@ export function createGuardFx(scene, shared) {
           shared.spark(sx, sy, sz, (h.x - sx) / life, (h.y - sy) / life, (h.z - sz) / life, life, level > 0.7 ? GOLD : PALE);
         }
       } else chargeAcc = 0;
-      // Ninja run: speed lines behind her.
-      if (p.ninja && !p.dead) {
+      // A sprint, or a rocket's recoil in zero gravity: speed lines behind her.
+      if (rushes(p)) {
         streakAcc += dt;
         while (streakAcc >= 0.03) {
           streakAcc -= 0.03;
@@ -356,12 +397,16 @@ export function createGuardFx(scene, shared) {
           const ox = (Math.random() - 0.5) * 0.9, oy = 0.2 + Math.random() * 1.2, oz = (Math.random() - 0.5) * 0.9;
           const o = { x: p.pos.x + ox, y: p.pos.y + oy, z: p.pos.z + oz };
           const a = { x: o.x + (bx / bl) * 0.3, y: o.y + (by / bl) * 0.3, z: o.z + (bz / bl) * 0.3 };
-          const b = { x: o.x + (bx / bl) * (1.0 + Math.random()), y: o.y + (by / bl) * (1.0 + Math.random()), z: o.z + (bz / bl) * (1.0 + Math.random()) };
+          const b = {
+            x: o.x + (bx / bl) * (1.0 + Math.random()),
+            y: o.y + (by / bl) * (1.0 + Math.random()),
+            z: o.z + (bz / bl) * (1.0 + Math.random())
+          };
           streaks.spawn(a, b, WHITE, 0.2, 0.06);
         }
       } else streakAcc = 0;
       // Gliding: small streaks trailing up from her.
-      if (p.gliding && !p.dead) {
+      if (p.gliding) {
         glideAcc += dt;
         while (glideAcc >= 0.05) {
           glideAcc -= 0.05;
@@ -374,9 +419,15 @@ export function createGuardFx(scene, shared) {
         driftAcc += dt;
         while (driftAcc >= 0.045) {
           driftAcc -= 0.045;
-          const o = { x: p.pos.x + (Math.random() - 0.5) * 1.3, y: p.pos.y + Math.random() * 1.8, z: p.pos.z + (Math.random() - 0.5) * 1.3 };
+          const o = {
+            x: p.pos.x + (Math.random() - 0.5) * 1.3,
+            y: p.pos.y + Math.random() * 1.8,
+            z: p.pos.z + (Math.random() - 0.5) * 1.3
+          };
           shared.spark(o.x, o.y, o.z, (Math.random() - 0.5) * 0.4, 0.25, (Math.random() - 0.5) * 0.4, 0.7, PALE);
-          if (Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 9) streaks.spawn(o, { x: o.x - p.vel.x * 0.09, y: o.y - p.vel.y * 0.09, z: o.z - p.vel.z * 0.09 }, PALE, 0.22, 0.05);
+          if (Math.hypot(p.vel.x, p.vel.y, p.vel.z) > 9) {
+            streaks.spawn(o, { x: o.x - p.vel.x * 0.09, y: o.y - p.vel.y * 0.09, z: o.z - p.vel.z * 0.09 }, PALE, 0.22, 0.05);
+          }
         }
       } else driftAcc = 0;
       // Dazed enemies: three stars circling the head.
@@ -387,8 +438,13 @@ export function createGuardFx(scene, shared) {
           const h = ((ENEMIES[en.type] && ENEMIES[en.type].height) || 1.8);
           for (let i = 0; i < 3 && k < 12; i++, k++) {
             // Confused: the other way round, wobbling, and blue.
-            const lost = en.state === 'confused', big = h / 1.7, a = clock * (lost ? -3.4 : 5) + (i * Math.PI * 2) / 3, r = 0.35 * big;
-            tmpP.set(en.pos.x + en.up.x * h + Math.cos(a) * r, en.pos.y + en.up.y * h + (lost ? 0.16 : 0.08) * Math.sin(a * 2 + i), en.pos.z + en.up.z * h + Math.sin(a) * r);
+            const lost = en.state === 'confused', big = h / 1.7;
+            const a = clock * (lost ? -3.4 : 5) + (i * Math.PI * 2) / 3, r = 0.35 * big;
+            tmpP.set(
+              en.pos.x + en.up.x * h + Math.cos(a) * r,
+              en.pos.y + en.up.y * h + (lost ? 0.16 : 0.08) * Math.sin(a * 2 + i),
+              en.pos.z + en.up.z * h + Math.sin(a) * r
+            );
             tmpS.setScalar(0.14 * big);
             orbitMesh.setColorAt(k, orbitColor.setHex(lost ? 0x8fe3ff : GOLD));
             orbitMesh.setMatrixAt(k, tmpM.compose(tmpP, tmpQ.copy(q), tmpS));
@@ -408,7 +464,8 @@ export function createGuardFx(scene, shared) {
       streaks.reset();
       for (let i = 0; i < 12; i++) orbitMesh.setMatrixAt(i, hidden);
       orbitMesh.instanceMatrix.needsUpdate = true;
-      clock = 0; streakAcc = 0; glideAcc = 0; driftAcc = 0; chargeAcc = 0;
+      clock = 0; streakAcc = 0; glideAcc = 0;
+      driftAcc = 0; chargeAcc = 0;
     }
   };
 }

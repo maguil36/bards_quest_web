@@ -1,5 +1,5 @@
-// stats.js: the Stats page, as the Switch game's Stats area: her picture with the still health vial over its corner, the
-// wave box where the quest is; on the right what she is doing now, and what each number means.
+// stats.js: the Stats page, as the Switch game's Stats area: her picture with the still health vial over its corner,
+// under it the wave and the current quest; on the right what she is doing now, and what each number means.
 import { statNow, statTexts, waveNow } from '../pageData.js';
 import { stillVial } from '../vials.js';
 import { fill } from '../../input/bindings.js';
@@ -23,6 +23,12 @@ export function draw(ctx) {
   const box = el('div', 'bk-st-wave');
   box.append(el('div', 'bk-st-wtitle', wave.title), el('div', 'bk-st-wtext', wave.text));
   left.append(box);
+  const quest = ctx.quests && ctx.quests.current();
+  if (quest) {
+    const qbox = el('div', 'bk-st-wave bk-st-quest');
+    qbox.append(el('div', 'bk-st-wtitle', quest.name), el('div', 'bk-st-wtext', fill(quest.text, pad)));
+    left.append(qbox);
+  }
 
   const right = el('section', 'bk-st-right');
   right.dataset.scroll = 'stats';

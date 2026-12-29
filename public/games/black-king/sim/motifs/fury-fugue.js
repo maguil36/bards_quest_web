@@ -1,9 +1,11 @@
-// fury-fugue.js: enemies near her are antagonized and Rage fills while they are close. Each finished Abuse counts;
-// at the goal the next Abuse press becomes a whip Abuse on every enemy in the radius (the mass Abuse). Pawns die at
-// the end, a rook or bishop loses half its health (or dies if broken). Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md section 7.
+// fury-fugue.js: enemies near her are antagonized and Rage fills while they are close. Each finished Abuse counts; at
+// the goal the next Abuse press becomes a whip Abuse on every enemy in the radius (the mass Abuse). Pawns die at the
+// end, a rook or bishop loses half its health (or dies if broken). Numbers: data/fraymotifs.js. Spec:
+// docs/game-black-king.md section 7.
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
 import { TUNING } from '../../data/tuning.js';
 import { v, dist } from '../vec.js';
+import { emit, alive, findEnemy } from '../common.js';
 import { setState } from '../player.js';
 import { addRage, antagonize } from '../rage.js';
 import { killEnemy, damageEnemy } from '../combat.js';
@@ -12,9 +14,6 @@ import { arm, disarm, beginEnding } from './flow.js';
 
 const F = FRAYMOTIFS['fury-fugue'];
 const PAWN_TYPES = new Set(['pawn', 'shieldPawn', 'rangedPawn']);
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
-const alive = (e) => e.state !== 'dead' && e.hp > 0;
-const find = (world, id) => world.enemies.find((e) => e.id === id) || null;
 
 // Living enemies within the radius of her, now.
 function inRadius(world) {
@@ -45,7 +44,6 @@ function startMass(world, m, targets) {
     e.hasToken = false;
   }
   p.attack = null;
-  p.blocking = false;
   p.idleTime = 0;
   // The ability is a whip Abuse whatever she holds. The weapon is put back in finish (no weaponSwap event).
   m.data.prevWeapon = p.weapon;
@@ -57,10 +55,11 @@ function startMass(world, m, targets) {
   beginEnding(world, F.abuseTime);
 }
 
-// The end of the mass Abuse: pawns die, a rook or bishop dies if broken or loses half its health, then the held enemies are let go.
+// The end of the mass Abuse: pawns die, a rook or bishop dies if broken or loses half its health, then the held
+// enemies are let go.
 function resolve(world, m) {
   for (const id of m.data.held) {
-    const e = find(world, id);
+    const e = findEnemy(world, id);
     if (!e || !alive(e)) continue;
     if (PAWN_TYPES.has(e.type) || isBroken(e)) {
       killEnemy(world, e, true);
@@ -75,7 +74,7 @@ function resolve(world, m) {
 // Lets go of every enemy the mass Abuse holds. Safe to call more than once.
 function release(world, m) {
   for (const id of m.data.held) {
-    const e = find(world, id);
+    const e = findEnemy(world, id);
     if (e && e.state === 'abused') { e.state = 'flinch'; e.stateTime = 0; }
   }
   m.data.held = [];
@@ -105,7 +104,7 @@ export default {
     while (d.hitsDone < F.hitTimes.length && elapsed >= F.hitTimes[d.hitsDone] * m.endingDuration) {
       d.hitsDone++;
       for (const id of d.held) {
-        const e = find(world, id);
+        const e = findEnemy(world, id);
         if (e && alive(e)) emit(world, 'abuseHit', { enemyId: e.id, pos: v(e.pos.x, e.pos.y, e.pos.z) });
       }
     }

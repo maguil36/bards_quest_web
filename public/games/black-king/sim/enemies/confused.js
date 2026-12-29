@@ -2,8 +2,9 @@
 // next to it. It never hurts her. Its brain does not run while it lasts (enemies/index.js calls confusedStep in place
 // of the brain). Numbers: CONFUSED in data/ranged.js.
 import { CONFUSED } from '../../data/ranged.js';
-import * as combat from '../combat.js';
+import { damageEnemy } from '../combat.js';
 import { v, copy } from '../vec.js';
+import { emit } from '../common.js';
 
 const TWO_PI = Math.PI * 2;
 
@@ -21,9 +22,9 @@ function nearestNeighbour(world, e) {
   return best;
 }
 
-// Runs one step of the confused state. Returns true while it is on: the brain must not run this step.
-// brain: the type's brain (enemies/index.js BRAINS), for its interrupt hook. free(e): puts e in its free state when
-// the confusion ends (freeFromHold in index.js). A broken enemy reels this way for abuse.reel s, then fights on.
+// Runs one step of the confused state. Returns true while it is on: the brain must not run this step. brain: the
+// type's brain (enemies/index.js BRAINS), for its interrupt hook. free(e): puts e in its free state when the
+// confusion ends (freeFromHold in index.js). A broken enemy reels this way for abuse.reel s, then fights on.
 export function confusedStep(world, e, dt, brain, free) {
   const on = world.time < (e.confusedUntil ?? 0) && onFeet(e);
   if (!on) {
@@ -49,8 +50,14 @@ export function confusedStep(world, e, dt, brain, free) {
     if (dl > 1e-6) { e.facing.x = dx / dl; e.facing.y = 0; e.facing.z = dz / dl; }
     if (ai.swingCd <= 0) {
       ai.swingCd = CONFUSED.swingEvery;
-      combat.damageEnemy(world, target, { amount: CONFUSED.swingDamage, kind: 'confused', canKill: false, knock: CONFUSED.swingKnock, from: copy(v(), e.pos) });
-      world.events.push({ type: 'confusedSwing', time: world.time, enemyId: e.id, targetId: target.id });
+      damageEnemy(world, target, {
+        amount: CONFUSED.swingDamage,
+        kind: 'confused',
+        canKill: false,
+        knock: CONFUSED.swingKnock,
+        from: copy(v(), e.pos),
+      });
+      emit(world, 'confusedSwing', { enemyId: e.id, targetId: target.id });
     }
   }
   // Staggering: a new heading every stepMin to stepMax s. Some of the time it stands still.

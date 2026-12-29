@@ -20,22 +20,6 @@ function prism(poly, z0, z1) {
   return fixOutward(pos, idx);
 }
 
-// Merge exactly equal positions (the sphere's pole rings) and drop triangles that became degenerate.
-function dedupe(pos, idx) {
-  const map = new Map(), remap = [], out = [];
-  for (let i = 0; i < pos.length / 3; i++) {
-    const key = pos.slice(i * 3, i * 3 + 3).map((x) => x.toFixed(9)).join(',');
-    if (!map.has(key)) { map.set(key, out.length / 3); out.push(pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]); }
-    remap[i] = map.get(key);
-  }
-  const tris = [];
-  for (let t = 0; t < idx.length; t += 3) {
-    const a = remap[idx[t]], b = remap[idx[t + 1]], c = remap[idx[t + 2]];
-    if (a !== b && b !== c && a !== c) tris.push(a, b, c);
-  }
-  return [out, tris];
-}
-
 // Flip the whole mesh if its signed volume is negative.
 function fixOutward(pos, idx) {
   if (meshVolume(pos, idx) < 0) {

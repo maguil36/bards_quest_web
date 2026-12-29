@@ -1,6 +1,6 @@
 // abuses/bow2.js: seven more. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { scene, on, hers, FLAT, PRONE, LIMP, FLAIL, SIT } from './stage.js';
+import { scene, on, hers, FLAT, PRONE, FLAIL } from './stage.js';
 const K = KITS.bow;
 const DRAWN = (up = 0) => ({ yaw: -64, lean: -2, az2: 2, el2: 15 + up, ext2: 0.62, wz2: -2, we2: -15, cant2: -8, az: -116, el: 62 - up * 0.6, ext: 0.21, wz: 116, we: 0, elbow: 0.75, head: -up * 0.5, headYaw: 4 });
 const FLY = { az: -128, el: 24, ext: 0.46, elbow: 0.3 };

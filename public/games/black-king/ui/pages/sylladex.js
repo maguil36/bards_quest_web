@@ -1,5 +1,5 @@
-// sylladex.js: the Sylladex page, the Switch game's own binary and gate page for Alexis (map/sylladex/ui). It only looks:
-// nothing here changes her deck (switchPages.js), and the cards and modus guides are the Switch game's.
+// sylladex.js: the Sylladex page, the Switch game's own binary and gate page for Alexis (map/sylladex/ui). It only
+// looks: nothing here changes her deck (switchPages.js), and the cards and modus guides are the Switch game's.
 import { withSwitch, hostEl } from '../switchPages.js';
 
 export function draw(ctx) {
@@ -10,8 +10,8 @@ export function draw(ctx) {
   });
 }
 
-// For ui/nav.js: every redraw builds the page anew, so each target gets a name that stays the same (a slot its number, a hand's
-// buttons their place, the rest their words), and the open modus guide covers the page.
+// For ui/nav.js: every redraw builds the page anew, so each target gets a name that stays the same (a slot its
+// number, a hand's buttons their place, the rest their words), and the open modus guide covers the page.
 function nameTargets(page) {
   const guide = page.querySelector('.syl-guide');
   const count = {};

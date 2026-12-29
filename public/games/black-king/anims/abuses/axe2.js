@@ -1,6 +1,6 @@
 // abuses/axe2.js: seven more axe finishers. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { scene, on, hers, FLAT, PRONE, CURL, LIMP } from './stage.js';
+import { scene, hers, FLAT, PRONE, CURL, LIMP } from './stage.js';
 const K = KITS.axe;
 const K1 = { ...K, mode: 'one' };   // the axe in her right hand, the left free
 

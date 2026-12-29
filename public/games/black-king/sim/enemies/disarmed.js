@@ -3,8 +3,7 @@
 import { TUNING } from '../../data/tuning.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { v } from '../vec.js';
-
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
+import { emit, clampTo } from '../common.js';
 
 // The whip takes its weapon and slings it over her shoulder. Too big a grip (a rook) cannot be broken: returns false.
 export function disarm(world, e) {
@@ -12,7 +11,11 @@ export function disarm(world, e) {
   const T = TUNING.disarm, p = world.player.pos;
   const dx = p.x - e.pos.x, dz = p.z - e.pos.z, d = Math.hypot(dx, dz) || 1, side = world.rng.range(-0.5, 0.5);
   const x = dx / d - (dz / d) * side, z = dz / d + (dx / d) * side;
-  e.dropped = { pos: v(e.pos.x, e.pos.y + e.height * 0.6, e.pos.z), vel: v(x * T.toss, T.up, z * T.toss), spin: 0, landed: false, phase: 'stare', t: 0 };
+  e.dropped = {
+    pos: v(e.pos.x, e.pos.y + e.height * 0.6, e.pos.z),
+    vel: v(x * T.toss, T.up, z * T.toss),
+    spin: 0, landed: false, phase: 'stare', t: 0,
+  };
   e.hasToken = false;
   emit(world, 'disarm', { enemyId: e.id, pos: { ...e.dropped.pos } });
   return true;
@@ -23,9 +26,9 @@ export function flyDropped(e, dt) {
   const d = e.dropped, lim = TUNING.arena.half - 2;
   if (!d || d.landed) return;
   d.vel.y -= TUNING.player.gravity * dt;
-  d.pos.x = Math.max(-lim, Math.min(lim, d.pos.x + d.vel.x * dt));
+  d.pos.x = clampTo(d.pos.x + d.vel.x * dt, lim);
   d.pos.y += d.vel.y * dt;
-  d.pos.z = Math.max(-lim, Math.min(lim, d.pos.z + d.vel.z * dt));
+  d.pos.z = clampTo(d.pos.z + d.vel.z * dt, lim);
   d.spin += dt * 16;
   if (d.pos.y <= 0.05) { d.pos.y = 0.05; d.landed = true; }
 }

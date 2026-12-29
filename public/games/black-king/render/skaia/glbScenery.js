@@ -2,7 +2,6 @@
 // code-made battlefield, castles and pieces (those are hidden). The sky, clouds, walls and petals stay. A mesh named
 // "floor" replaces the arena floor. Materials become toon, keeping their colour and texture.
 import * as THREE from '../../vendor/three.module.js';
-import { GLTFLoader } from '../../vendor/addons/GLTFLoader.js';
 
 const url = new URL('../../models/skaia.glb', import.meta.url);
 
@@ -16,6 +15,8 @@ export async function loadSkaiaGlb() {
   }
   if (!exists) return null;
   try {
+    // The loader (117 KB) is only fetched when there is a model to read.
+    const { GLTFLoader } = await import('../../vendor/addons/GLTFLoader.js');
     const gltf = await new GLTFLoader().loadAsync(url.href);
     return gltf.scene;
   } catch (e) {

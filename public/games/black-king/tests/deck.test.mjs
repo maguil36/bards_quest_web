@@ -5,8 +5,8 @@ import { fill } from '../input/bindings.js';
 import { LINKS, OPENINGS, LINK } from '../data/links.js';
 import { TUNING } from '../data/tuning.js';
 import {
-  PURPOSE, KIND_LABEL, KIND_ICON, WEAPON_NAMES, weaponFacts, comboRows, comboDamage, openingCauses,
-  LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, targetsOf, attackOf, linksFrom
+  PURPOSE, KIND_LABEL, KIND_ICON, WEAPON_NAMES, comboRows, comboDamage, openingCauses,
+  LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, linksFrom
 } from '../ui/deckData.js';
 
 const TOKENS = new Set(['L', 'H', '(L)', '(H)', '~', 'vH', '^', '0', 'B']);
@@ -19,10 +19,6 @@ test('every weapon has a name, a purpose, a kind label and a kind picture', () =
     ok(KIND_ICON[w] && KIND_ICON[w].endsWith('.webp'), `icon ${w}`);
   }
   eq(WEAPON_ORDER.length, 7);
-});
-
-test('the enemies hit come from the moves: only the polearm hits everyone in reach', () => {
-  for (const w of WEAPON_ORDER) eq(targetsOf(w), w === 'polearm' ? 'Everyone in reach' : 'One', w);
 });
 
 test('reach is the longest move reach of the weapon', () => {
@@ -38,21 +34,6 @@ test('speed follows the first light attack: knife, whip, polearm and axe', () =>
   eq(speedOf('dualKnife').word, 'Fast');
   eq(speedOf('axe').word, 'Medium');
   ok(speedOf('ballAndChain').text.startsWith('Slow, charges'), 'charge weapons say so');
-});
-
-test('attacks: a charging light or heavy says Hold and release', () => {
-  eq(attackOf('ballAndChain'), 'Hold and release');
-  eq(attackOf('whip'), 'Click');
-  eq(attackOf('bow'), 'Light: hold and release. Heavy: click.');
-});
-
-test('HOLDING facts are complete for every weapon', () => {
-  for (const w of WEAPON_ORDER) {
-    const f = weaponFacts(w);
-    eq(f.name, WEAPON_NAMES[w]);
-    ok(f.speed && f.reach && f.targets && f.attack, `facts ${w}`);
-    ok(Array.isArray(f.opens) && Array.isArray(f.linksFrom), `lists ${w}`);
-  }
 });
 
 test('Links from lists the openings a weapon cashes, with the Link name', () => {

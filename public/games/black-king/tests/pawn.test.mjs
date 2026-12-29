@@ -29,7 +29,6 @@ const leaderDies = (w, x, z) => {
   noteDeath(w, r);
   return r;
 };
-const isAttack = (s) => s === 'windup' || s === 'strike' || s === 'recover';
 
 test('spawnEnemy fills the whole enemy shape', () => {
   const w = fresh();
@@ -368,7 +367,6 @@ test('pawns do not move in lockstep', () => {
   const traits = new Set(pawns.map((p) => p.ai.trait.toFixed(3)));
   ok(radii.size > 1 && traits.size > 1, 'pawns differ');
 });
-
 
 test('a kill through combat fires enemyDied once, not twice', () => {
   const w = fresh();

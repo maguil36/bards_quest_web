@@ -1,9 +1,10 @@
 // arrows.js: bow arrows that stay where they hit. One in an enemy moves with it; one in a wall or the ceiling stays;
-// one on the floor lies there. An enemy that dies (or goes) drops its arrows on the floor. Walking over one does nothing:
-// the Abuse button (F) takes back every arrow in reach (takeArrows), each one arrow of ammo again.
+// one on the floor lies there. An enemy that dies (or goes) drops its arrows on the floor. Walking over one does
+// nothing: the Abuse button (F) takes back every arrow in reach (takeArrows), each one arrow of ammo again.
 import { AMMO, PICKUP } from '../data/ranged.js';
 import { ammoOf, addAmmo } from './ammo.js';
 import { v, copy, add, sub, scale, dot, cross, len, norm } from './vec.js';
+import { emit, findEnemy } from './common.js';
 
 const Y = v(0, 1, 0);
 const FLOOR_Y = 0.05;   // m: height of an arrow lying on the floor
@@ -48,7 +49,7 @@ export function stickArrow(world, pr, at, why, direct) {
   if (stuck.length + ammoOf(world.player, 'bow') + 1 > AMMO.bow) return;
   const dir = len(pr.vel) > 1e-9 ? norm(pr.vel) : v(0, -1, 0);
   const a = { id: world.nextId++, pos: copy(v(), at), dir, enemyId: null, local: null, floor: false, stuckAt: world.time };
-  const e = direct != null ? world.enemies.find((x) => x.id === direct) : null;
+  const e = findEnemy(world, direct);
   if (why === 'life' || at.y <= 1e-6) {
     // On the floor: lying flat, a little in from the spot.
     a.floor = true;
@@ -84,7 +85,7 @@ export function updateArrows(world, dt) {
   if (!list || !list.length) return;
   for (const a of list) {
     if (a.enemyId == null) continue;
-    const e = world.enemies.find((x) => x.id === a.enemyId);
+    const e = findEnemy(world, a.enemyId);
     if (!e || e.state === 'dead') toFloor(world, a);
     else follow(a, e);
   }
@@ -101,7 +102,7 @@ function nearArrows(world) {
   return list.filter((a) => {
     if (world.time - a.stuckAt < WAIT || !inReach(p, a.pos)) return false;
     if (a.enemyId == null) return true;
-    const e = world.enemies.find((x) => x.id === a.enemyId);
+    const e = findEnemy(world, a.enemyId);
     return !e || e.state === 'dead';
   });
 }
@@ -112,12 +113,7 @@ export function takeArrows(world) {
   for (const a of near) {
     world.stuck.splice(world.stuck.indexOf(a), 1);
     addAmmo(world, 'bow', 1);
-    world.events.push({ type: 'arrowPickup', time: world.time, pos: copy(v(), a.pos) });
+    emit(world, 'arrowPickup', { pos: copy(v(), a.pos) });
   }
   return near.length;
-}
-
-// Removes every stuck arrow (a new world, or a refill of the ammo).
-export function clearArrows(world) {
-  world.stuck = [];
 }

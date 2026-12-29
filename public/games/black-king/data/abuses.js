@@ -2,7 +2,6 @@
 // Each has three parts: she gets hold of it, she makes a fool of it (`loop`: this stretch plays again for as long as the
 // player mashes, up to TUNING.abuse.loops times), and an overkill finish. All times are seconds.
 // `hits` in order; `boom`: which of them (0-based) is an explosion for the picture, the camera and the sound.
-// `draft`: not drawn yet, so it is never picked.
 // The clip name is the animation key in anims/abuses/, which reads its times from here.
 export const ABUSES = {
   whip: [

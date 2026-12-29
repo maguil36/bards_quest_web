@@ -1,18 +1,16 @@
-// pawnMoves.js: the melee moves of pawn-type enemies (PAWN_MOVES in data/enemyAI.js). The picker chooses a move
-// from distance and angle, with a little randomness. A move winds up (turning toward her, closing in), strikes
-// (lunge, one hit check per strike) and recovers. Shared helpers for pawn.js and slots.js live here too.
+// pawnMoves.js: the melee moves of pawn-type enemies (PAWN_MOVES in data/enemyAI.js). The picker chooses a move from
+// distance and angle, with a little randomness. A move winds up (turning toward her, closing in), strikes (lunge, one
+// hit check per strike) and recovers. Shared helpers for pawn.js and slots.js live here too.
 import { ENEMIES } from '../../data/enemies.js';
 import { PAWN_AI, PAWN_MOVES, PAWN_PICK } from '../../data/enemyAI.js';
 import { TUNING } from '../../data/tuning.js';
 import { statusFactor } from '../statusEffects.js';
-import { callHurt } from '../projectiles.js';
+import { hurtPlayer } from '../combat.js';
 import { takeStrikeSlot } from './slots.js';
-
-const clamp = (x, lim) => Math.max(-lim, Math.min(lim, x));
-const emit = (world, type, data) => world.events.push({ type, time: world.time, ...data });
+import { emit, clampTo } from '../common.js';
 
 // Cosine of her bearing from the pawn's facing: 1 in front, 0 beside, -1 behind. 1 when she stands on it.
-export function bearingCos(e, p) {
+function bearingCos(e, p) {
   const dx = p.x - e.pos.x, dz = p.z - e.pos.z, d = Math.hypot(dx, dz);
   if (d < 1e-6) return 1;
   const fl = Math.hypot(e.facing.x, e.facing.z) || 1;
@@ -79,7 +77,7 @@ function windupLen(e, m) {
 }
 
 // Turns the facing toward (dx, dz) by at most rate * dt. Keeps the facing in the floor plane.
-export function turnToward(e, dx, dz, rate, dt) {
+function turnToward(e, dx, dz, rate, dt) {
   const l = Math.hypot(dx, dz);
   if (l < 1e-6) return;
   const want = Math.atan2(dx / l, dz / l);
@@ -87,7 +85,7 @@ export function turnToward(e, dx, dz, rate, dt) {
   let diff = want - cur;
   while (diff > Math.PI) diff -= 2 * Math.PI;
   while (diff < -Math.PI) diff += 2 * Math.PI;
-  const a = cur + clamp(diff, rate * dt);
+  const a = cur + clampTo(diff, rate * dt);
   e.facing.x = Math.sin(a); e.facing.y = 0; e.facing.z = Math.cos(a);
 }
 
@@ -101,8 +99,8 @@ export function approach(e, tx, tz, speed, dt, accel = PAWN_AI.accel) {
     wx = (dx / d) * s; wz = (dz / d) * s;
   }
   const max = accel * dt;
-  e.vel.x += clamp(wx - e.vel.x, max);
-  e.vel.z += clamp(wz - e.vel.z, max);
+  e.vel.x += clampTo(wx - e.vel.x, max);
+  e.vel.z += clampTo(wz - e.vel.z, max);
 }
 
 // Windup: closes in on her, turns toward her until the turn stop, then strikes when the squad allows it.
@@ -124,8 +122,8 @@ export function moveWindup(world, e, dt) {
   if (e.stateTime >= len) beginStrike(world, e, m);
 }
 
-// The red glint, once per blow, a fixed time before it lands: the moment to tap the guard for a parry.
-// blowAt is the world time the blow is due. The parry reads it, but only once `told` is set.
+// The red glint, once per blow, a fixed time before it lands: the moment to tap the guard for a parry. blowAt is the
+// world time the blow is due. The parry reads it, but only once `told` is set.
 export function tellWhenDue(world, e, timeLeft) {
   e.ai.blowAt = world.time + Math.max(0, timeLeft);
   if (e.ai.told || timeLeft > TUNING.avenge.tell) return;
@@ -160,7 +158,8 @@ function beginStrike(world, e, m) {
 // Strike: a lunge along her facing, one hit check per live hit. A block stops the lunge. After the last one, the recovery.
 export function moveStrike(world, e, dt) {
   const ai = e.ai, m = PAWN_MOVES[ai.move];
-  if (ai.bounced) approach(e, e.pos.x, e.pos.z, 0, dt);   // blocked: its lunge ends on her guard, and it is thrown back (sim/avenge.js)
+  // blocked: its lunge ends on her guard, and it is thrown back (sim/avenge.js)
+  if (ai.bounced) approach(e, e.pos.x, e.pos.z, 0, dt);
   else if (!m.leap && e.stateTime < m.strike) {
     e.vel.x = e.facing.x * (m.lunge / m.strike);
     e.vel.z = e.facing.z * (m.lunge / m.strike);
@@ -197,7 +196,7 @@ function strikeCheck(world, e, m) {
 function applyHit(world, e, m, dx, dz) {
   e.ai.hitDone = true;
   const amount = m.damage * (e.antagonized ? TUNING.antagonize.damage : 1) * statusFactor(e, 'damage');
-  const verdict = callHurt(world, { amount, from: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, sourceId: e.id });
+  const verdict = hurtPlayer(world, { amount, from: { x: e.pos.x, y: e.pos.y, z: e.pos.z }, sourceId: e.id });
   if (verdict === 'hit') e.ai.hitLanded = true;
   if (verdict === 'blocked') e.ai.bounced = true;
   if (verdict === 'hit' && m.knock) {

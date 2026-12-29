@@ -1,6 +1,7 @@
 // ammo.js: how many shots she has left of each limited weapon (bow arrows, RPG rockets). The list is made the first
 // time it is read, full. A fraymotif never uses ammo. Weapons not in AMMO (data/ranged.js) have no limit.
 import { AMMO } from '../data/ranged.js';
+import { emit } from './common.js';
 
 // Her ammo table, made full when it is first needed.
 function table(p) {
@@ -12,7 +13,7 @@ function table(p) {
 const stuckCount = (world) => (world.stuck ? world.stuck.length : 0);
 
 function emitAmmo(world, weapon, left) {
-  world.events.push({ type: 'ammo', time: world.time, weapon, left });
+  emit(world, 'ammo', { weapon, left });
 }
 
 // Shots left of a weapon for her, or Infinity when it has no ammo.
@@ -46,8 +47,8 @@ export function addAmmo(world, weapon, n) {
   emitAmmo(world, weapon, next);
 }
 
-// Everything full again. With arrows false (a break between waves) the bow stays as it is, and the arrows in the arena stay
-// where they are. Announces each weapon that changed.
+// Everything full again. With arrows false (a break between waves) the bow stays as it is, and the arrows in the
+// arena stay where they are. Announces each weapon that changed.
 export function refillAmmo(world, { arrows = true } = {}) {
   const t = table(world.player);
   for (const weapon of Object.keys(AMMO)) {
