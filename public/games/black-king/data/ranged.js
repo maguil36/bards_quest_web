@@ -28,6 +28,9 @@ export const MOVES = {
   carryOpen: 0.7,        // s after a swap in the middle of a string that the string can go on
   carryStartup: 0.55,    // start-up factor of the first move after such a swap
   behindGap: 0.9,        // m beyond the target's radius where a `behind` move puts her
+  holdFor: 0.3,          // s heavy is held before the axe's first chop turns into the throw
+  toHand: 0.22,          // s after an empty weapon's last shot (or the throw) that her hands take over
+  lost: 0.5,             // s the one she runs round does not turn to her
   knockLift: 4,          // lift (m/s) that knocks an enemy down (thrown, blast or sweep)
   dazeFactor: { rook: 0.5 }   // daze time factor by enemy type (rooks take half)
 };

@@ -20,6 +20,5 @@ export const WAVE_TIMING = {
   restartDelay: 2.5    // s after her death before the wave restarts
 };
 
-// Scenario data: abuse clips per weapon (the pool size in spec section 4) and the sizes of the test groups.
-export const SCENARIO_ABUSE_CLIPS = 10;
+// Scenario data: the sizes of the test groups.
 export const SCENARIO_GROUP = { weapon: 3, rage: 3, panic: 6, distance: 6 };

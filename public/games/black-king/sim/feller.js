@@ -1,35 +1,39 @@
-// feller.js: what the axe does that no other weapon does. Its big chops cut a notch into one enemy, and the third
-// fells it: a small one is thrown, a rook or a bishop comes down and lies open for a while
-// (docs/game-black-king-feel.md section 7).
+// feller.js: what the axe does that no other weapon does. Its combos wound: the legs (slow), the arms (weak blows) or the
+// armour (every weapon hurts it more). A wound lasts, works on rooks and bishops too, and all three at once bring anyone
+// down for a while. Numbers: TUNING.wounds. Rules: docs/game-black-king-feel.md section 7.
 import { add, sub, scale, flat, len, norm, v, copy } from './vec.js';
 import { emit } from './common.js';
 import { TUNING } from '../data/tuning.js';
 import { isAnchor } from './tow.js';
+import { applyStatus, clearStatus, hasStatus } from './statusEffects.js';
 
-// More damage on a rook or bishop that lies felled.
-export const felledFactor = (world, e) => ((e.felledUntil || 0) > world.time ? TUNING.feller.open : 1);
+export const WOUNDS = ['legs', 'arms', 'armor'];
 
-// A chop that cuts `n` notches has landed on a living enemy. True when it felled it.
-export function cutNotch(world, e, n, knockFrom) {
-  const F = TUNING.feller;
-  if ((e.felledUntil || 0) > world.time) return false;   // it is down already
-  e.notches = Math.min(F.notches, (e.notches || 0) + n);
-  emit(world, 'notch', { enemyId: e.id, n: e.notches });
-  if (e.notches < F.notches) return false;
-  e.notches = 0;
-  if (isAnchor(e)) {
-    e.felledUntil = world.time + F.time;
-    e.dazeTime = F.time * 2;   // their brains cut every daze in half
-    e.state = 'dazed';
-    e.stateTime = 0;
-  } else {
-    const d = flat(sub(e.pos, knockFrom), e.up), l = len(d);
-    e.vel = add(l > 1e-6 ? scale(d, F.knock / l) : scale(e.facing, -F.knock), scale(e.up, F.lift));
-    e.state = 'launched';
-    e.stateTime = 0;
-  }
+// More damage on one that lies felled.
+export const felledFactor = (world, e) => ((e.felledUntil || 0) > world.time ? TUNING.wounds.open : 1);
+
+// With hurt legs it does not leap or charge.
+export const isLame = (e) => hasStatus(e, 'legs');
+
+// A combo of the axe has landed on a living enemy: the wound starts, or starts over. True when it was the third kind.
+export function wound(world, e, kind) {
+  const W = TUNING.wounds;
+  if (felledFactor(world, e) > 1) return false;   // it is down already
+  applyStatus(world, e, { id: kind, duration: W.time, ...W[kind] });
+  emit(world, 'wound', { enemyId: e.id, kind });
+  if (!WOUNDS.every((k) => hasStatus(e, k))) return false;
+  for (const k of WOUNDS) clearStatus(world, e, k);
+  e.felledUntil = world.time + W.fell;
+  e.dazeTime = W.fell * (isAnchor(e) ? 2 : 1);   // a rook's and a bishop's brain cut every daze in half
+  e.state = 'dazed';
+  e.stateTime = 0;
   emit(world, 'felled', { enemyId: e.id, big: isAnchor(e) });
   return true;
+}
+
+// Nail It: every wound it has starts over.
+export function deepen(world, e) {
+  for (const k of WOUNDS) if (hasStatus(e, k)) applyStatus(world, e, { id: k, duration: TUNING.wounds.time });
 }
 
 // The clean cut (combat.js applyMove): a blow of the axe that kills, fells or splits a shield carries the swing on.

@@ -1,18 +1,19 @@
-// Parry: the guard. The stick toward an attacker and one light click once it glints: a parry inside avenge.parryWindow of the
+// Parry: the guard. The stick toward an attacker and one light click once it glints: a parry inside the weapon's window (`guard` in data/weapons) of the
 // blow, a block before it. Driven through the real enemy AI.
 import { test, eq, ok, near, run, stickAt, clickOnGlint } from './kit.mjs';
 import { createWorld, step, emptyInput } from '../sim/world.js';
 import { TUNING } from '../data/tuning.js';
+import { WEAPONS } from '../data/weapons.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer, playerDamageFactor } from '../sim/combat.js';
 
 const input = (o) => ({ ...emptyInput(), ...o });
 
 const MELEE = ['enemy-slash', 'enemy-thrust', 'enemy-combo', 'enemy-spin', 'enemy-leap', 'enemy-feint', 'enemy-bash', 'enemy-rook-stomp'];
-test('a click toward the attacker 0.2, 0.26, 0.32 and 0.38 s after the glint parries, unhurt, in each melee move', () => {
+test('with the axe a click toward the attacker 0.26, 0.32 and 0.38 s after the glint parries, unhurt, in each melee move', () => {
   for (const scene of MELEE) {
-    for (const react of [0.2, 0.26, 0.32, 0.38]) {
-      const { log } = clickOnGlint(createWorld({ seed: 2, scenario: scene }), react);
+    for (const react of [0.26, 0.32, 0.38]) {
+      const { log } = clickOnGlint(createWorld({ seed: 2, scenario: scene, weapon: 'axe' }), react);
       ok(log.some((e) => e.type === 'parry'), `${scene}, clicked ${react} s after the glint: parry`);
       ok(!log.some((e) => e.type === 'playerHurt'), `${scene}, clicked ${react} s after the glint: unhurt`);
     }
@@ -20,12 +21,21 @@ test('a click toward the attacker 0.2, 0.26, 0.32 and 0.38 s after the glint par
 });
 
 test('a click 0.05 s after the glint only blocks: no parry, no damage, no counter, and the guard wears by the block', () => {
-  const { log, w } = clickOnGlint(createWorld({ seed: 2, scenario: 'enemy-slash' }), 0.05);
+  const { log, w } = clickOnGlint(createWorld({ seed: 2, scenario: 'enemy-slash', weapon: 'axe' }), 0.05);
   ok(log.some((e) => e.type === 'blocked'), 'blocked');
   ok(!log.some((e) => e.type === 'parry'), 'no parry');
   ok(!log.some((e) => e.type === 'playerHurt'), 'no damage');
   ok(!w.player.riposte, 'no counter after an early block');
-  near(1 - w.player.guard, TUNING.parry.block, 1e-6, 'guard wear');
+  near(1 - w.player.guard, WEAPONS.axe.guard.cost, 1e-6, 'guard wear');
+});
+
+test('the ball and her bare hands must be later than the axe, and a block costs them more', () => {
+  const early = { axe: true, whip: true, ballAndChain: false, hand: false }, late = { axe: true, whip: true, ballAndChain: true, hand: true };
+  for (const [react, wants] of [[0.27, early], [0.36, late]]) for (const id of Object.keys(wants)) {
+    const { log, w } = clickOnGlint(createWorld({ seed: 2, scenario: 'enemy-slash', weapon: id }), react);
+    eq(log.some((e) => e.type === 'parry'), wants[id], `${id}, ${react} s after the glint`);
+    if (!wants[id]) near(1 - w.player.guard, WEAPONS[id].guard.cost, 1e-6, `${id}: the guard`);
+  }
 });
 
 test('the same click with the stick pushed away from the attacker, or with no stick, is an attack, not a stance', () => {

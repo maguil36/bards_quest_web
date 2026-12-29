@@ -6,7 +6,7 @@ import { PAGES, statNow, statTexts, waveNow, strifeOptions, fraymotifTexts, ammo
 import { fill, label } from '../input/bindings.js';
 import { createWorld } from '../sim/world.js';
 import { WAVES } from '../data/waves.js';
-import { WEAPON_ORDER } from '../data/weapons.js';
+import { WEAPONS } from '../data/weapons.js';
 import { ENEMIES } from '../data/enemies.js';
 import { TUNING } from '../data/tuning.js';
 import { shieldRule } from '../sim/shield.js';
@@ -86,13 +86,16 @@ test('waveNow names the wave and the enemies left', () => {
 test('SHIELD_TEXT agrees with shieldRule and the shield points of the enemies', () => {
   const points = ENEMIES.shieldPawn.shield;
   const projectiles = readFileSync(new URL('../sim/projectiles.js', import.meta.url), 'utf8');
-  const rocket = Number(/shield: hard \? (\d+)/.exec(projectiles)[1]);
+  const rocket = Number(/shield: hard \? pr\.shield \?\? (\d+)/.exec(projectiles)[1]);
+  eq(points / shieldRule('ballAndChain', true), 2, 'throws');
+  eq(WEAPONS.whip.moves.P1.shield, 'take', 'Come Here');
+  eq(Object.values(WEAPONS.whip.moves).filter((m) => m.shield === 'take' && m.combo).length, 6, 'whip combos that take it');
   eq(points / shieldRule('polearm', false), 12, 'polearm light hits');
   eq(points / shieldRule('polearm', true), 6, 'polearm heavy hits');
   eq(points / shieldRule('bow', false), 12, 'arrows');
   eq(points / rocket, 2, 'rockets');
   ok(SHIELD_TEXT.polearm.includes('12 light hits or 6 heavy'), 'polearm text');
-  eq(SHIELD_TEXT.bow, '12 arrows', 'bow text');
-  eq(SHIELD_TEXT.rpg, '2 rockets', 'rpg text');
-  eq(Object.keys(SHIELD_TEXT).sort().join(','), [...WEAPON_ORDER].sort().join(','), 'a text for each weapon');
+  ok(SHIELD_TEXT.bow.startsWith('12 arrows'), 'bow text');
+  ok(SHIELD_TEXT.rpg.startsWith('2 rockets'), 'rpg text');
+  eq(Object.keys(SHIELD_TEXT).sort().join(','), Object.keys(WEAPONS).sort().join(','), 'a text for each weapon');
 });

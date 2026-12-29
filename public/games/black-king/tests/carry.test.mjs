@@ -19,7 +19,7 @@ const stage = (type = 'pawn') => {
   return { w, e };
 };
 
-test('axe, polearm and whip each have a move that carries', () => eq(CARRIES.map((c) => c.id).sort().join(), 'axe,polearm,whip'));
+test('axe, polearm, whip and her bare hands each have a move that carries', () => eq(CARRIES.map((c) => c.id).sort().join(), 'axe,hand,polearm,whip'));
 
 for (const { id, key, m } of CARRIES) {
   test(`${id} ${key}: it follows the path, is thrown at the end, and comes free`, () => {
@@ -41,9 +41,9 @@ for (const { id, key, m } of CARRIES) {
     const top = Math.max(...m.carry.path.map((p) => p[3])), wide = Math.max(...m.carry.path.map((p) => p[2]));
     ok(high > top - 0.35 && high < top + 0.5, `height ${high.toFixed(2)} of ${top}`);
     ok(far < wide + 0.6, `distance ${far.toFixed(2)} of ${wide}`);
-    if (id !== 'polearm') ok(turned > Math.PI * 3, `went round ${(turned / Math.PI / 2).toFixed(1)} times`);
+    if (id === 'axe' || id === 'whip') ok(turned > Math.PI * 3, `went round ${(turned / Math.PI / 2).toFixed(1)} times`);
     eq(w.player.carry, null, 'let go');
-    eq(ev.filter((x) => x.type === 'hit' && x.enemyId === e.id && x.amount > 0).length, m.hits + 1, 'hits and the throw');
+    eq(ev.filter((x) => x.type === 'hit' && x.enemyId === e.id && x.amount > 0).length, (m.hits || 1) + 1, 'hits and the throw');
     eq(e.opening && e.opening.kind, m.opens, 'the opening');
     run(w, 6, {});
     ok(e.state !== 'towed' && e.pos.y < 0.1, `free again: ${e.state} at ${e.pos.y.toFixed(2)}`);
@@ -69,14 +69,14 @@ test('a rook is too big to carry: it takes the hits where it stands', () => {
   ok(Math.hypot(e.pos.x - at.x, e.pos.z - at.z) < 0.8 && e.state !== 'towed', 'still there');
 });
 
-test('a small enemy hurts her in the middle of a finisher but does not stop it; a rook does; a normal swing stops for both, but the axe is armour', () => {
-  for (const [type, id, key, stands, share = 1] of [['pawn', 'axe', 'E3', true], ['pawn', 'dualKnife', 'Q1', true], ['rook', 'axe', 'E3', false], ['pawn', 'whip', 'L1', false], ['pawn', 'axe', 'L1', true, 0.5], ['rook', 'axe', 'L1', false]]) {
+test('a small enemy hurts her in the middle of a finisher but does not stop it; a rook does; a normal swing stops for both', () => {
+  for (const [type, id, key, stands] of [['pawn', 'axe', 'E3', true], ['pawn', 'dualKnife', 'Q1', true], ['rook', 'axe', 'E3', false], ['pawn', 'whip', 'L1', false], ['pawn', 'axe', 'L1', false], ['rook', 'axe', 'L1', false]]) {
     const { w } = stage();
     const o = spawnEnemy(w, type, v(0, 0, 6)), hp = w.player.hp;
     startMove(w, key, id);
     run(w, 0.1, {});
     eq(hurtPlayer(w, { amount: 5, from: o.pos, sourceId: o.id }), 'hit');
-    eq(w.player.hp, hp - 5 * share, 'it costs health');
+    eq(w.player.hp, hp - 5, 'it costs health');
     eq(w.player.state, stands ? 'attack' : 'hurt', `${type} against ${id} ${key}`);
   }
 });

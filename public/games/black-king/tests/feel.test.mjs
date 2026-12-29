@@ -5,8 +5,6 @@ import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy, startMove, hurtPlayer } from '../sim/combat.js';
 import { startAbuse } from '../sim/abuse.js';
-import { cutNotch } from '../sim/feller.js';
-import { TUNING } from '../data/tuning.js';
 import { WEAPONS } from '../data/weapons.js';
 import { v } from '../sim/vec.js';
 
@@ -43,29 +41,15 @@ test('the whip leaves everyone alive and ready for an Abuse', () => {
   }
 });
 
-test('three notches fell: a pawn is thrown, a rook lies open and takes more', () => {
-  const w = world('axe');
+test('a pawn stops the axe in mid-swing as it does any other weapon', () => {
+  const w = world('axe'), e = spawnEnemy(w, 'pawn', v(0, 0, -1.6));
   w.debug.freezeAI = true;
-  const p = spawnEnemy(w, 'pawn', v(0, 0, -1.8)), r = spawnEnemy(w, 'rook', v(4, 0, -1.8));
-  for (const e of [p, r]) { cutNotch(w, e, 1, w.player.pos); eq(e.notches, 1); cutNotch(w, e, 1, w.player.pos); eq(e.notches, 2); cutNotch(w, e, 1, w.player.pos); eq(e.notches, 0, 'used up'); }
-  eq(p.state, 'launched');
-  eq(r.state, 'dazed');
-  const hp = r.hp;
-  damageEnemy(w, r, { amount: 10, kind: 'throw', from: w.player.pos });
-  near(hp - r.hp, 10 * TUNING.feller.open, 0.01, 'damage while it lies');
-});
-
-test('a pawn does not stop the axe in mid-swing, a rook does', () => {
-  for (const [type, stands] of [['pawn', true], ['rook', false]]) {
-    const w = world('axe'), e = spawnEnemy(w, type, v(0, 0, -1.6));
-    w.debug.freezeAI = true;
-    ok(startMove(w, 'L1'));
-    step(w, emptyInput());
-    const hp = w.player.hp;
-    hurtPlayer(w, { amount: 10, from: e.pos, sourceId: e.id });
-    eq(w.player.state, stands ? 'attack' : 'hurt', type);
-    if (stands) near(hp - w.player.hp, 10 * WEAPONS.axe.armour, 0.01, 'and it costs half');
-  }
+  ok(startMove(w, 'L1'));
+  step(w, emptyInput());
+  const hp = w.player.hp;
+  hurtPlayer(w, { amount: 10, from: e.pos, sourceId: e.id });
+  eq(w.player.state, 'hurt');
+  near(hp - w.player.hp, 10, 0.01, 'and it costs the whole blow');
 });
 
 test('the polearm is for pawns: a rook takes about half', () => {

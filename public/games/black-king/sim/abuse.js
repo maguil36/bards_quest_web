@@ -8,6 +8,7 @@ import { ABUSES } from '../data/abuses.js';
 import { WEAPONS } from '../data/weapons.js';
 import { setState } from './player.js';
 import { takeArrows } from './arrows.js';
+import { takeAxe } from './hands.js';
 import { addRage } from './rage.js';
 import { killEnemy, startMove } from './combat.js';
 import { motifHook } from './motifs/index.js';
@@ -164,8 +165,8 @@ export function updateAbuse(world, input, dt) {
       if (target && dist(target.pos, p.pos) > TUNING.abuse.range) lasso(world, target);
       else if (target) startAbuse(world, target);
       if (target) p.buffer = null;
-      // No one broken in reach: the press takes back the arrows in reach instead (arrows.js).
-      else if (takeArrows(world)) p.buffer = null;
+      // No one broken in reach: the press takes back the axe or the arrows in reach instead (hands.js, arrows.js).
+      else if (takeAxe(world) || takeArrows(world)) p.buffer = null;
     }
     if (p.lasso) reel(world, p);
     return;

@@ -2,7 +2,7 @@
 // it, the hop, going up with a launched enemy, and hanging in the air while she swings. In zero gravity an attack
 // only turns her: she has nothing to push off from, so no lunge and no slipping behind. Only the ball and chain takes
 // her along, forward and down (haul).
-import { v, add, sub, scale, dot, len, flat } from './vec.js';
+import { v, add, sub, scale, dot, cross, len, norm, flat } from './vec.js';
 import { clamp, alive, radiusOf, findEnemy, planeDir } from './common.js';
 import { TUNING } from '../data/tuning.js';
 import { MOVES } from '../data/ranged.js';
@@ -10,15 +10,18 @@ import { WEAPONS } from '../data/weapons.js';
 import { reprojectFacing } from './gravity.js';
 
 const LUNGE_CLEAR = 0.3;  // m kept between a lunge and an enemy ahead of it
+const CLIMB_OVER = 0.4, CLIMB_OFF = 3, CLIMB_BACK = 2;   // m over its head a climb ends, and m/s up and back she still has then
+const CLIMB_NEAR = 0.32, CLIMB_IN = 0.06;   // m from its front while she runs up it, and s to get there
 const WALL_MARGIN = 1;    // m kept from the arena wall when a behind move puts her there
 const targetOf = (world, a) => { const e = findEnemy(world, a.target); return alive(e) ? e : null; };
 
 // How far a move lunges: its own way, and further when its target stands out of reach. extra: m the clean cut
-// (feller.js) lets her chase further. k: share of it her weapon covers (the axe is heavy).
-export function lungeOf(p, def, target, extra = 0, k = 1) {
+// (feller.js) lets her chase further. k: share of it her weapon covers (the axe is heavy). near: m from the target's body she
+// goes for, when that is less than the move's reach would have it (fists, knees and elbows must touch).
+export function lungeOf(p, def, target, extra = 0, k = 1, near = Infinity) {
   const own = (def.lunge || 0) * TUNING.aim.lunge * k;
   if (!target || !(def.reach > 0) || def.behind || def.hook || def.sling || def.hop) return own;
-  const gap = len(flat(sub(target.pos, p.pos), p.up)) - radiusOf(target) - def.reach * 0.75;
+  const gap = len(flat(sub(target.pos, p.pos), p.up)) - radiusOf(target) - Math.min(def.reach * 0.75, near);
   // the whip is long enough as it is
   const chase = Math.max(0, Math.min(TUNING.aim.chase, TUNING.aim.chaseTo - def.reach)) * k;
   return Math.max(own, Math.min(gap, own + chase + extra * k));
@@ -41,7 +44,7 @@ export function lunge(world, a, dt) {
   if (a.lungeLeft <= 0) return;
   const dir = planeDir(p.facing, p.up);
   if (!dir) return;
-  const step = Math.min(a.lungeLeft, (a.lunge * dt) / a.startup, clearAhead(world, p, dir));
+  const step = Math.min(a.lungeLeft, (a.lunge * dt) / a.startup, clearAhead(world, p, dir, Math.min(LUNGE_CLEAR, Math.max(0, a.near - TUNING.player.radius))));
   if (step <= 0) return;
   const h = TUNING.arena.half - WALL_MARGIN / 2, q = add(p.pos, scale(dir, step));
   p.pos = p.up.y > 0.99 ? v(clamp(q.x, -h, h), q.y, clamp(q.z, -h, h)) : q;
@@ -68,20 +71,27 @@ export function haul(world, a) {
   }
 }
 
-// `behind` moves: during start-up she slides to the far side of her target, facing it, inside the arena.
+// `behind` moves: during start-up she runs round her target to its far side, facing it, inside the arena. Round, not
+// through: the enemy is pushed off by her body (enemies/index.js separate). It loses sight of her for a moment, so a
+// raised shield does not turn with her.
 export function moveBehind(world, a, dt) {
   const p = world.player, t = a.def.behind && !p.drifting ? targetOf(world, a) : null;
   if (!t) return;
-  const d = flat(sub(t.pos, p.pos), p.up);
-  const l = len(d);
+  const from = flat(sub(p.pos, t.pos), p.up), l = len(from);
   if (l < 1e-6) return;
-  const dir = scale(d, 1 / l);
-  const want = add(t.pos, scale(dir, radiusOf(t) + MOVES.behindGap));
-  const left = Math.max(a.startup - a.time, dt);
-  const delta = scale(flat(sub(want, p.pos), p.up), Math.min(1, dt / left));
+  const touch = radiusOf(t) + TUNING.player.radius + LUNGE_CLEAR;
+  if (!a.round) {
+    const dir = scale(from, 1 / l), side = cross(p.up, dir);
+    a.round = { dir, side: dot(side, p.facing) < 0 ? scale(side, -1) : side, r: l };
+    t.lostUntil = world.time + MOVES.lost;
+  }
+  const R = a.round, u = clamp(a.time / a.startup, 0, 1), turn = Math.PI * u;
+  const r = Math.max(touch, R.r + (radiusOf(t) + MOVES.behindGap - R.r) * u);
+  const out = add(scale(R.dir, Math.cos(turn)), scale(R.side, Math.sin(turn)));
+  const step = flat(sub(add(t.pos, scale(out, r)), p.pos), p.up);
   const h = TUNING.arena.half - WALL_MARGIN;
-  p.pos = v(clamp(p.pos.x + delta.x, -h, h), p.pos.y + delta.y, clamp(p.pos.z + delta.z, -h, h));
-  p.facing = scale(dir, -1);
+  p.pos = v(clamp(p.pos.x + step.x, -h, h), p.pos.y + step.y, clamp(p.pos.z + step.z, -h, h));
+  p.facing = scale(out, -1);
   reprojectFacing(p);
 }
 
@@ -97,7 +107,43 @@ export function hop(p, def, a) {
   if (def.rise) a.air = true;
 }
 
-function clearAhead(world, p, dir) {
+// `drive`: she keeps going through the blow, the way she faces. In zero gravity it pulls her where she looks, like a propeller.
+export function drive(p, speed) {
+  if (p.drifting) {
+    const dir = norm(p.look || p.facing);
+    p.vel = scale(dir, Math.max(speed, dot(p.vel, dir)));
+    return;
+  }
+  const f = planeDir(p.facing, p.up);
+  if (f) p.vel = add(scale(f, speed), scale(p.up, dot(p.vel, p.up)));
+}
+
+// `cling`: she is on it by the time the first blow is due, and stays on it until the last.
+export function cling(world, a, dt) {
+  const p = world.player, t = targetOf(world, a);
+  if (!t) return;
+  const from = sub(p.pos, t.pos), l = len(from), out = l > 1e-6 ? scale(from, 1 / l) : scale(p.facing, -1);
+  const at = add(t.pos, scale(out, radiusOf(t) + TUNING.player.radius)), left = Math.max(a.startup - a.time + dt, dt);
+  p.pos = add(p.pos, scale(sub(at, p.pos), Math.min(1, dt / left)));
+  p.vel = v(t.vel.x, t.vel.y, t.vel.z);
+}
+
+// `climb`: she runs up its front during the blows (enemies/index.js separate leaves the two alone meanwhile), is a little over
+// its head when they are done, and pushes off backwards.
+export function climb(world, a, dt) {
+  const p = world.player, t = targetOf(world, a), last = a.time + 1 / 60 >= a.startup + a.active;
+  const out = t && (planeDir(sub(p.pos, t.pos), p.up) || planeDir(scale(p.facing, -1), p.up));
+  p.vel = scale(p.up, last ? CLIMB_OFF : ((t ? t.height : TUNING.player.height) + CLIMB_OVER) / a.active);
+  if (out && last) p.vel = add(p.vel, scale(out, CLIMB_BACK));
+  else if (out) {
+    const gap = len(flat(sub(p.pos, t.pos), p.up)) - radiusOf(t) * 0.5 - CLIMB_NEAR;
+    p.pos = add(p.pos, scale(out, -gap * Math.min(1, dt / CLIMB_IN)));
+  }
+  p.grounded = false;
+  a.air = true;
+}
+
+function clearAhead(world, p, dir, clear) {
   let max = Infinity;
   for (const e of world.enemies) {
     if (!alive(e) || e.state === 'abused') continue;
@@ -107,9 +153,18 @@ function clearAhead(world, p, dir) {
     if (t <= 0) continue;
     const lateral = len(sub(rel, scale(dir, t)));
     if (lateral > radiusOf(e) + TUNING.player.radius) continue;
-    max = Math.min(max, t - radiusOf(e) - TUNING.player.radius - LUNGE_CLEAR);
+    max = Math.min(max, t - radiusOf(e) - TUNING.player.radius - clear);
   }
   return Math.max(0, max);
+}
+
+// An air slam does not end in mid-air: its blow goes on until she is down, from any height. a.falling: it is waiting for
+// the floor (render/actors.js holds the pose).
+export function holdSlam(p, a, w) {
+  const end = a.startup + a.active;
+  a.falling = a.key === w.start.airHeavy && a.def.lift < 0 && a.time >= end && a.activeEndAt === null
+    && !p.grounded && !p.flying && !p.drifting;
+  if (a.falling) a.time = end - 1e-6;
 }
 
 // Air attacks hover: no downward speed. An air slam (negative lift) drops her during its active phase.

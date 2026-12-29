@@ -1,6 +1,7 @@
 // skyB.js: the rising, flying, sprint and last air attacks of the axe, the ball and chain, the RPG and the bow.
 import { choreo, curve } from '../choreo.js';
 import { KITS } from './kits.js';
+import { drawn, draw, loose, FLY } from './bow.js';
 // A ball path through points [t, x, y, z], smoothly.
 const ballPath = (pts) => {
   const c = [1, 2, 3].map((i) => curve(pts.map((p) => [p[0], p[i]]))), t0 = pts[0][0], t1 = pts[pts.length - 1][0], n = 120;
@@ -78,51 +79,22 @@ const ballAndChain_FL = choreo(KITS.ballAndChain, 1, [
   [0.8, { az: 30, el: 20, ext: 0.5, lean: 14, hy: 0.7, feet: 'lungeL' }],
   [1, { az: 30, el: 20, ext: 0.5, lean: 14, hy: 0.7, feet: 'lungeL' }]], { balls: ballFL.path, from: { turn: 0 } });
 
-// Broomstick: she rides the tube in between her legs, then swings it from under herself round into the target.
-const rpg_AD = choreo(KITS.rpg, 1, [
-  [0.2, { az: 0, el: -80, ext: 0.3, wz: 0, we: 80, lean: 40, hy: 0.6, feet: 'split', turn: 0 }],
-  [0.28, { az: 0, el: -80, ext: 0.32, we: 84, lean: 40, hy: 0.56, feet: 'split', turn: 0 }],
-  [0.34, { az: -50, el: -56, ext: 0.5, we: 56, lean: 34, hy: 0.66, feet: 'split', turn: 80 }],
-  [0.41, { az: -60, el: -26, ext: 0.62, we: 34, lean: 24, hy: 0.74, feet: 'split', turn: 230 }],
-  [0.48, { az: 0, el: 6, ext: 0.7, we: 0, lean: 12, hy: 0.8, feet: 'lungeL', turn: 360 }],
-  [0.58, { az: 70, el: 14, ext: 0.6, wz: 30, we: 0, lean: 10, yaw: 40, hy: 0.9, feet: 'split', turn: 360 }],
-  [0.8, { az: -20, el: 60, ext: 0.44, wz: 10, we: -10, lean: -6, yaw: 0, hy: 0.98, feet: 'tuck', turn: 360 }]], { end: { hy: 0.98, feet: 'tuck', turn: 360 } });
-// Battering Ram: tube under the right arm, three pounding steps, rams to full reach, heaves it up and back on the shoulder.
+// Burnout: she sits on the tube like a broom while she slides, the mouth pointing back; the shot drives her forward onto her feet.
+const SEAT = [[0.14, 0.1, 0.86], [-0.14, 0.1, 0.84]];   // legs straight out in front, on the floor
+const rpgSit = { az: -30, el: -10, ext: 0.4, wz: 210, we: 0, az2: 20, el2: -20, ext2: 0.38, yaw: -10, lean: -10, hy: 0.42, feet: SEAT };
+const rpg_FL_charge = choreo(KITS.rpg, 1, [[0.3, { ...rpgSit, hy: 0.6 }], [0.7, rpgSit], [0.97, rpgSit]], { end: rpgSit, samples: 32 });
 const rpg_FL = choreo(KITS.rpg, 1, [
-  [0.14, { az: -40, el: -5, ext: 0.45, wz: 40, we: 5, lean: 40, hy: 0.7, feet: 'lungeL' }],
-  [0.22, { az: -40, el: -5, ext: 0.45, wz: 40, we: 5, lean: 40, hy: 0.66, feet: 'lungeR' }],
-  [0.3, { az: -36, el: -5, ext: 0.46, wz: 40, we: 5, lean: 42, hy: 0.62, feet: 'lungeL' }],
-  [0.36, { az: -30, el: -4, ext: 0.5, wz: 30, we: 4, lean: 40, hy: 0.6, feet: 'deepL' }],
-  [0.47, { az: 0, el: 0, ext: 1.0, wz: 0, we: 0, lean: 40, hy: 0.6, feet: 'deepL' }],
-  [0.6, { az: 10, el: 60, ext: 0.6, wz: 0, we: 0, lean: -10, hy: 0.9, feet: 'square' }],
-  [0.85, { az: -46, el: 26, ext: 0.4, wz: 40, we: -8, lean: 0, hy: 0.87, feet: 'ready' }],
-  [1, { az: -46, el: 26, ext: 0.4, wz: 40, we: -8, lean: 0, hy: 0.87, feet: 'ready' }]]);
+  [0.34, rpgSit],
+  [0.42, { ...rpgSit, lean: -30, hy: 0.5, az: -10, el: 20, feet: SEAT }],
+  [0.6, { lean: 16, hy: 0.7, az: -40, el: -20, wz: 40, we: 0, feet: 'lungeL' }],
+  [0.8, { lean: 4, hy: 0.84, feet: 'ready' }]], { from: rpgSit });
 
-// Death from Above: folds at the hips, both legs swing up behind, both heels stamp forward at the blow, then a back flip.
-const bow_AD = choreo(KITS.bow, 1, [
-  [0.2, { hy: 0.8, lean: 40, feet: 'dive', az2: 60, el2: 80, ext2: 0.46 }],
-  [0.35, { hy: 1.1, lean: 60, feet: 'dive', az2: 20, el2: 100, ext2: 0.5 }],
-  [0.46, { hy: 0.8, lean: -34, feet: 'dropkick', az2: 0, el2: -4, ext2: 0.6, flip: 0 }],
-  [0.52, { hy: 0.9, lean: -34, feet: 'dropkick', az2: 20, el2: 0, ext2: 0.6, flip: 0 }],
-  [0.66, { hy: 1.2, lean: -30, flip: -150, feet: 'ball', az2: 60, el2: 20, ext2: 0.5 }],
-  [0.84, { hy: 1.0, flip: -360, feet: 'tuck', az2: 60, el2: 20, ext2: 0.5 }],
-  [1, { hy: 1.0, flip: -360, feet: 'tuck', az2: 60, el2: 20, ext2: 0.5 }]]);
-// Rising Bow: one knee up, the bow hooked overhead, one turn, and the blow comes down through the front.
-const bow_RS = choreo(KITS.bow, 1, [
-  [0.2, { hy: 0.9, lean: -6, feet: 'kickR', az2: 0, el2: 96, ext2: 0.5, az: -30, el: -10, ext: 0.4, turn: 0, head: 0 }],
-  [0.35, { hy: 1.2, lean: -10, feet: 'kickR', az2: 0, el2: 110, ext2: 0.56, az: -40, el: 20, ext: 0.4, turn: 150 }],
-  [0.46, { hy: 1.1, lean: 14, feet: 'lungeL', az2: 0, el2: -4, ext2: 0.62, az: -10, el: -10, ext: 0.44, turn: 360 }],
-  [0.7, { hy: 1.0, lean: 10, feet: 'ready', az2: 30, el2: 40, ext2: 0.5, turn: 360 }],
-  [0.9, { hy: 0.92, lean: 4, feet: 'ready', az2: 20, el2: -10, ext2: 0.42, az: -20, el: -10, ext: 0.28, turn: 360, head: 20 }],
-  [1, { hy: 0.92, lean: 4, feet: 'ready', az2: 20, el2: -10, ext2: 0.42, az: -20, el: -10, ext: 0.28, turn: 360, head: 20 }]]);
-// Hang Time: flat in the air behind one long straight leg, the other tucked, the bow flung out behind her; lands low.
-const KICK = [[0.12, 0.92, 0.1], [-0.04, 1.28, 0.98]];
-const bow_FL = choreo(KITS.bow, 1, [
-  [0.14, { hy: 0.7, lean: 26, feet: 'deepL', az2: 120, el2: -20, ext2: 0.5, az: 10, el: 0, ext: 0.56 }],
-  [0.3, { hy: 1.16, lean: -8, feet: 'ball', az2: 134, el2: 10, ext2: 0.5, az: -50, el: 0, ext: 0.4 }],
-  [0.42, { hy: 1.16, lean: -44, side: 10, feet: KICK, az2: 150, el2: 4, ext2: 0.58, az: -120, el: 10, ext: 0.62, head: 26 }],
-  [0.52, { hy: 1.12, lean: -48, side: 12, feet: KICK, az2: 156, el2: 10, ext2: 0.6, az: -130, el: 16, ext: 0.64 }],
-  [0.68, { hy: 0.62, lean: 20, side: 0, feet: 'deepR', az2: 70, el2: -10, ext2: 0.56, az: -150, el: 50, ext: 0.34, elbow: 0.7, head: 0 }],
-  [0.86, { hy: 0.6, lean: 14, feet: 'deepR', az2: 24, el2: 0, ext2: 0.56, az: -40, el: 20, ext: 0.36, elbow: 0.7 }]]);
+// Slide Rule: she slides on one knee, low, with a full draw, and looses from there; then up to her feet.
+const DFL = drawn(4, { hy: 0.42, feet: 'kneelR', lean: 10, yaw: -52, head: -6 });
+const bow_FL_charge = draw(DFL, { hy: 0.42, feet: 'kneelR', lean: 10 });
+const bow_FL = loose(DFL, [
+  [0.48, { ...FLY, el2: 14, we2: -30, lean: 6 }],
+  [0.62, { hy: 0.6, lean: 14, feet: 'lungeL' }],
+  [0.8, { hy: 0.84, lean: 4, feet: 'ready', head: 0 }]]);
 
-export const SKY_B_CLIPS = { axe_RS, axe_A3, axe_AD, axe_FL, ballAndChain_RS, ballAndChain_A2, ballAndChain_FL, rpg_AD, rpg_FL, bow_RS, bow_AD, bow_FL };
+export const SKY_B_CLIPS = { axe_RS, axe_A3, axe_AD, axe_FL, ballAndChain_RS, ballAndChain_A2, ballAndChain_FL, rpg_FL, rpg_FL_charge, bow_FL, bow_FL_charge };

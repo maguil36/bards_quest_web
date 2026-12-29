@@ -4,6 +4,7 @@ import { test, eq, ok, run, inStance } from './kit.mjs';
 import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, hurtPlayer } from '../sim/combat.js';
+import { axeNear } from '../sim/throwAxe.js';
 import { v } from '../sim/vec.js';
 import { COMBOS } from '../data/combos.js';
 import { WEAPONS } from '../data/weapons.js';
@@ -38,8 +39,9 @@ function parryRook(w) {
 
 // Plays combo inputs (data/combos.js) through step(). Returns every event.
 // L/H: press, then wait for its swing (a chained press swings when its chain opens). ~: wait for the 'beat' event.
-// (L)/(H): hold until the charge is ready, then let go. vH: heavy with back. ^: in the air, 0: in zero gravity (set before the first token).
-// ^^ (^J: jump): heavy held until she goes up with the one she launched. >>: sprinting. >L and >H: with the stick pushed.
+// (L)/(H): hold until the charge is ready, then let go; (L)!: until it is full; (L)+: until it glints a second time.
+// vH, v(L): with back. ^: in the air, 0: in zero gravity (set before the first token). F: the Abuse button, once the axe can be taken.
+// ^^ (^J: jump): heavy held until she goes up with the one she launched. >>: sprinting. >L: with the stick pushed.
 function play(w, e, tokens) {
   const events = [];
   const tick = (input = {}) => {
@@ -65,7 +67,7 @@ function play(w, e, tokens) {
       eq(w.player.attack && w.player.attack.key, 'RS', 'she goes up with it');
       continue;
     }
-    if (['L', 'H', 'vH', '>L', '>H'].includes(tok)) {
+    if (['L', 'H', 'vH', '>L'].includes(tok)) {
       const b = tok.endsWith('H') ? 'heavy' : 'light';
       const before = swingCount();
       tick({ pressed: { [b]: true }, move: { x: 0, y: tok === 'vH' ? -1 : tok[0] === '>' ? 1 : 0 } });
@@ -73,14 +75,21 @@ function play(w, e, tokens) {
       tick();
       continue;
     }
+    if (tok === 'F') {
+      ok(until(() => axeNear(w), sec(3)), 'the axe is in reach');
+      const before = swingCount();
+      tick({ pressed: { abuse: true } });
+      until(() => swingCount() > before, sec(1));
+      continue;
+    }
     // (L) or (H): hold. A press queued in a chain starts its charge later, so wait for the ready event too.
-    const b = tok[1] === 'L' ? 'light' : 'heavy';
+    const back = { x: 0, y: tok[0] === 'v' ? -1 : 0 }, b = tok.includes('L') ? 'light' : 'heavy', glints = { '!': 1, '+': 2 }[tok.at(-1)] || 0;
     const mark = events.length;
-    tick({ pressed: { [b]: true }, held: { [b]: true } });
-    const ready = () => events.slice(mark).some((x) => x.type === 'chargeReady');
+    tick({ pressed: { [b]: true }, held: { [b]: true }, move: back });
+    const ready = () => (glints ? events.slice(mark).filter((x) => x.type === 'chargeFull').length >= glints : events.slice(mark).some((x) => x.type === 'chargeReady'));
     const cancelled = () => events.slice(mark).some((x) => x.type === 'chargeCancel');
     for (let i = 0; i < sec(4) && !ready() && !cancelled(); i++) tick({ held: { [b]: true } });
-    for (let i = 0; i < 6 && ready(); i++) tick({ held: { [b]: true } });
+    for (let i = 0; i < 6 && ready() && !glints; i++) tick({ held: { [b]: true } });
     tick();
   }
   for (let i = 0; i < sec(6) && (w.player.attack || w.player.state !== 'free'); i++) tick();

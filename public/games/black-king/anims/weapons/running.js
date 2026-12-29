@@ -77,7 +77,8 @@ const CARRY = {
   bow: { arm2: [0.55, -14, 66, 0.34], aim2: [-50, 90, 0], along: true },
   ballAndChain: { pin: [-0.18, 0.12, 0.2], aim: [20, 170, 0], ball: (u) => [-0.22 + 0.1 * sin(u * 360 * D), 0.95 + 0.07 * cos(u * 720 * D), -0.56],
     sprint: { pin: null, arm: [0.8, -18, 80, 0.34], aim: [2, 176, 0.1], ball: (u) => [-0.42 + 0.16 * sin(u * 360 * D), 1.1 + 0.12 * sin(u * 720 * D), -2.5] } },
-  axe: { arm: [0.6, -14, 66, 0.34], aim: [4, 6, 0.12], slide: 0.56, edge: 180, sprint: { arm: [0.78, -13, 78, 0.32] } }
+  axe: { arm: [0.6, -14, 66, 0.34], aim: [4, 6, 0.12], slide: 0.56, edge: 180, sprint: { arm: [0.78, -13, 78, 0.32] } },
+  hand: {}   // nothing to carry: both arms swing
 };
 const N = 28;
 

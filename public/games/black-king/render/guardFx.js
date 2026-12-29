@@ -322,7 +322,7 @@ export function createGuardFx(scene, shared) {
           break;
         }
         case 'flow': if (e.clean) glint.spawn(tipOf(world, p.weapon), GOLD, 0.34 + 0.05 * Math.min(6, e.n), 0.16, 0.5); break;
-        case 'dry': {
+        case 'locked': {   // she reaches for a weapon she has not got
           const at = handArea(world);
           scatter(shared.dust, 4, at, 1.2, [0.6, 0.5], 0.4, 0xa9a4b4);
           break;

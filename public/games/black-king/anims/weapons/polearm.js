@@ -100,12 +100,45 @@ const A2 = p([
 const AS = p([
   [0.16, { az: -10, el: 96, ext: 0.5, wz: 0, we: 40, hy: 1.16, lean: -20, feet: 'ball' }],
   [0.35, { az: 0, el: 100, we: 50, hy: 1.24, lean: -24, feet: 'split' }],
-  [0.5, { az: 0, el: -24, ext: 0.54, we: 0, hy: 0.72, lean: 42, feet: 'deepR' }],
-  [0.74, { el: -28, we: 4, hy: 0.56, lean: 44, feet: 'deepR' }]], { from: AIR });
+  [0.44, { az: 0, el: 34, ext: 0.5, we: -88, hy: 0.96, lean: 6, feet: 'ball' }],   // point down, in front of her
+  [0.5, { az: 0, el: 26, ext: 0.5, we: -88, hy: 0.7, lean: 16, feet: 'deepR' }],
+  [0.74, { az: 0, el: 22, ext: 0.5, we: -86, hy: 0.62, lean: 20, feet: 'deepR' }]], { from: AIR });
 const SW = p([
   [0.16, { az: 70, el: 40, wz: 30, we: 20, turn: 60, hy: 0.84, feet: 'crossR' }],
   [0.35, { az: 60, el: 10, ext: 0.46, wz: 20, we: 0, turn: -60, feet: 'crossL' }],
   [0.5, { az: 0, el: -4, ext: 0.5, wz: 0, turn: -330, hy: 0.74, lean: 14, feet: 'lungeL' }], [0.66, { az: -70, wz: -26, turn: -372 }], [0.8, { turn: -360 }]]);
 
-export const POLEARM_CLIPS = { polearm_L1: L1, polearm_L2: L2, polearm_L3: L3, polearm_L4: L4, polearm_S1: S1, polearm_F1: F1, polearm_W1: W1, polearm_C1: C1, polearm_V1: V1,
+// Round Up: one wide low circle with the blade far out, then the pole is dragged home to her hip, weight on the back foot.
+const R1 = p([
+  [0.16, { az: -96, el: -12, ext: 0.58, wz: 0, we: 20, lean: -16, hy: 0.8, turn: 0, feet: 'lungeL' }],
+  [0.34, { az: -96, el: -12, ext: 0.58, lean: -22, hy: 0.82, turn: -360, feet: 'lungeR' }],
+  [0.5, { az: -92, el: -10, ext: 0.3, we: 20, lean: -10, hy: 0.7, turn: -360, hz: -0.1, feet: 'lungeR' }],
+  [0.8, { az: -92, el: -8, ext: 0.34, lean: -4, hy: 0.8, feet: 'lungeL' }]]);
+// Pogo: the butt planted in the floor, a crouch, and she is thrown up the shaft; the blade swings out under her on the way down.
+const U1 = p([
+  [0.1, { az: -6, el: 62, ext: 0.44, wz: 0, we: 20, lean: -4, hy: 0.92, feet: 'ready' }],
+  [0.2, { az: 0, el: 60, ext: 0.36, we: 10, lean: 16, hy: 0.7, feet: 'together' }],
+  [0.3, { az: 0, el: 62, ext: 0.34, we: 0, lean: 22, hy: 0.56, feet: 'together' }],
+  [0.42, { az: 0, el: 84, ext: 0.42, we: 30, lean: -44, hy: 1.3, feet: 'ball' }],
+  [0.52, { az: 10, el: 58, ext: 0.5, we: 30, lean: -10, hy: 1.2, feet: 'tuck' }],
+  [0.66, { az: 50, el: -40, ext: 0.56, wz: 0, we: 0, lean: 12, hy: 1.06, feet: 'split' }],
+  [0.84, { az: 30, el: -24, ext: 0.5, lean: 20, hy: 0.96, feet: 'tuck' }]], { end: AIR });
+// Snow Plow: the blade flat and low, four running steps through the snow, then a heave off the shovel to the left.
+const X1 = p([
+  [0.18, { az: -100, el: -14, ext: 0.5, wz: -30, we: 10, lean: -14, hy: 0.74, feet: 'lungeL' }],
+  [0.35, { az: 10, el: -22, ext: 0.56, wz: 0, we: 0, lean: 34, hy: 0.66, feet: 'lungeL' }],
+  [0.39, { lean: 34, hy: 0.64, feet: 'lungeR' }],
+  [0.43, { lean: 34, hy: 0.66, feet: 'lungeL' }],
+  [0.47, { lean: 34, hy: 0.64, feet: 'lungeR' }],
+  [0.6, { az: 70, el: 40, ext: 0.5, wz: 0, we: 10, lean: -10, hy: 0.92, feet: 'square' }],
+  [0.8, { az: 84, el: 20, ext: 0.44, lean: -4, hy: 0.86, feet: 'lungeL' }]], { samples: 120 });
+// Propeller: stretched out in the air with the shaft in both hands, and it spins three times, pulling her along.
+const AIRLEGS = [[0.12, 1.3, -0.8], [-0.12, 1.22, -0.9]];   // both legs trailing behind, off the floor
+const Z1 = p([
+  [0.2, { az: 0, el: 20, ext: 0.56, wz: 0, we: 0, lean: 76, hy: 1.5, feet: AIRLEGS }],
+  [0.33, { wz: 0, lean: 80 }],
+  [0.52, { wz: 1080, lean: 82 }],
+  [0.8, { wz: 1080, lean: 70, hy: 1.4 }]], { from: { ...AIR, az: 0, el: 20, ext: 0.56, wz: 0, we: 0, lean: 76, hy: 1.5, feet: AIRLEGS }, end: { ...AIR, wz: 1080, we: 0, lean: 40, hy: 1.1 }, samples: 120 });
+
+export const POLEARM_CLIPS = { polearm_R1: R1, polearm_U1: U1, polearm_X1: X1, polearm_Z1: Z1, polearm_L1: L1, polearm_L2: L2, polearm_L3: L3, polearm_L4: L4, polearm_S1: S1, polearm_F1: F1, polearm_W1: W1, polearm_C1: C1, polearm_V1: V1,
   polearm_H1: whirl(1, 0), polearm_H2: whirl(2, 0.06, SPUN), polearm_H3: whirl(3, 0.12, SPUN), polearm_LA: LA, polearm_A1: A1, polearm_A2: A2, polearm_AS: AS, polearm_SW: SW };

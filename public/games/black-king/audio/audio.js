@@ -29,10 +29,10 @@ const SYNTH = {
   soft: [[520, 300, 0.22, 'sine', 0.1]],
   guardBreak: [[900, 120, 0.3, 'square', 0.1], [320, 70, 0.4, 'sawtooth', 0.12, 0.04]],
   flow: [[1040, 1040, 0.05, 'triangle', 0.07], [1560, 1560, 0.08, 'triangle', 0.06, 0.04]],
-  dry: [[1400, 900, 0.03, 'square', 0.08], [700, 500, 0.04, 'square', 0.06, 0.05]],
+  locked: [[1400, 900, 0.03, 'square', 0.08], [700, 500, 0.04, 'square', 0.06, 0.05]],
   pickup: [[880, 1320, 0.09, 'triangle', 0.1]],
   confused: [[620, 380, 0.16, 'sine', 0.12], [380, 660, 0.16, 'sine', 0.12, 0.16], [660, 330, 0.24, 'sine', 0.12, 0.32]],
-  notch: [[210, 90, 0.12, 'square', 0.12], [1700, 700, 0.05, 'triangle', 0.08]],
+  wound: [[210, 90, 0.12, 'square', 0.12], [1700, 700, 0.05, 'triangle', 0.08]],
   felled: [[160, 38, 0.6, 'sawtooth', 0.16], [520, 90, 0.22, 'square', 0.08]],
   order: [[1175, 1175, 0.08, 'square', 0.05], [1568, 1568, 0.2, 'square', 0.05, 0.1]]
 };
@@ -72,17 +72,19 @@ const EVENT_SFX = {
   fallCancel: () => 'soft',
   guardBreak: () => 'guardBreak',
   flow: (e) => (e.clean ? 'flow' : null),
-  dry: () => 'dry',
+  locked: () => 'locked',
   arrowPickup: () => 'pickup',
   confused: () => 'confused',
-  notch: () => 'notch',
+  wound: () => 'wound',
   felled: () => 'felled',
   order: () => 'order',
-  // The axe: the throw, the catch, the quake, the clean cut, and a shield taken off a blocker (the shield breaking sound).
-  toss: () => 'swing-heavy',
-  tossCatch: () => 'pickup',
+  // The axe: thrown, stuck, on the floor, back in her hand; the quake, the clean cut, and a shield taken off a blocker (the shield breaking sound).
+  axeThrow: () => 'swing-heavy',
+  axeStuck: () => 'hit-heavy',
+  axeDown: () => 'land',
+  axeTaken: () => 'pickup',
   quake: () => 'felled',
-  cleanCut: () => 'notch',
+  cleanCut: () => 'wound',
   shieldBroken: () => 'guardBreak',
   shieldTaken: () => 'guardBreak'
 };

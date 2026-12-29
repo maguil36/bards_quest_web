@@ -3,6 +3,7 @@
 // override one state, add a hook, change how it strikes, or give it a move set (`moves`). Fear and tokens: squad.js.
 // Melee moves: pawnMoves.js. Slots, flanks, backoff: slots.js. Quirks and acts: acts.js. Shared enemy rules (physics,
 // stun, death): enemies/index.js.
+import { statusFactor } from '../statusEffects.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
 import { PAWN_AI, PAWN_MOVE_SETS, NERVE } from '../../data/enemyAI.js';
@@ -190,7 +191,7 @@ export function enter(world, e, state, resume = false) {
 
 // Walking speed for this enemy's type, scaled by `factor`. Antagonized pawns are faster.
 export function speedFor(e, factor = 1) {
-  return ENEMIES[e.type].speed * e.ai.trait * (e.antagonized ? TUNING.antagonize.speed : 1) * factor;
+  return ENEMIES[e.type].speed * e.ai.trait * (e.antagonized ? TUNING.antagonize.speed : 1) * statusFactor(e, 'speed') * factor;
 }
 
 function speedOf(e) {

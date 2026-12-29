@@ -11,9 +11,9 @@ import { v } from '../sim/vec.js';
 
 const pawnAt = (w, z = -1.6) => { w.debug.freezeAI = true; const e = spawnEnemy(w, 'pawn', v(0, 0, z)); e.hp = e.maxHp = 1000; return e; };
 
-test('the 14 links and the four openings are data, each link names an opening', () => {
+test('the 16 links and the four openings are data, each link names an opening', () => {
   const pairs = Object.entries(LINKS).flatMap(([w, o]) => Object.entries(o).map(([k, name]) => ({ w, k, name })));
-  eq(pairs.length, 14, 'link count');
+  eq(pairs.length, 16, 'link count');
   for (const { w, k, name } of pairs) {
     ok(OPENINGS[k], `${w} links on unknown opening ${k}`);
     ok(name && name.length > 0, `${w} ${k} has a name`);
@@ -88,11 +88,11 @@ test('shot and blast hits cash a link too; motif cuts do not', () => {
 test('a dazed opening dazes the pawn for the move\'s daze, and lasts at least as long', () => {
   const w = createWorld({ seed: 2, scenario: 'empty' });
   const e = pawnAt(w);
-  ok(startMove(w, 'X2', 'dualKnife'), 'backstab starts');
-  run(w, 0.6);
+  ok(startMove(w, 'X3', 'dualKnife'), 'Pincushion starts');
+  run(w, 0.4);
   eq(e.state, 'dazed', 'dazed');
-  near(e.dazeTime, WEAPONS.dualKnife.moves.X2.daze, 1e-9, 'daze time');
-  ok(e.opening.until >= w.time + WEAPONS.dualKnife.moves.X2.daze - 0.7, 'the opening lasts at least the daze');
+  near(e.dazeTime, WEAPONS.dualKnife.moves.X3.daze, 1e-9, 'daze time');
+  ok(e.opening.until >= w.time + WEAPONS.dualKnife.moves.X3.daze - 0.7, 'the opening lasts at least the daze');
 });
 
 test('a rook is dazed for half the time and never enters the dazed state', () => {
@@ -100,10 +100,10 @@ test('a rook is dazed for half the time and never enters the dazed state', () =>
   w.debug.freezeAI = true;
   const r = spawnEnemy(w, 'rook', v(0, 0, -1.6));
   r.hp = r.maxHp = 1000;
-  ok(startMove(w, 'X2', 'dualKnife'), 'backstab starts');
-  run(w, 0.6);
+  ok(startMove(w, 'X3', 'dualKnife'), 'Pincushion starts');
+  run(w, 0.4);
   ok(r.state !== 'dazed', `rook state ${r.state}`);
-  near(r.dazeTime, WEAPONS.dualKnife.moves.X2.daze * MOVES.dazeFactor.rook, 1e-9, 'rook daze time');
+  near(r.dazeTime, WEAPONS.dualKnife.moves.X3.daze * MOVES.dazeFactor.rook, 1e-9, 'rook daze time');
 });
 
 test('a rook or bishop is never launched by a lift, but a pawn is', () => {
@@ -124,19 +124,18 @@ test('a broken enemy stays broken after a daze, and can still be Abused', () => 
   const e = pawnAt(w);
   e.hp = e.maxHp * 0.1;
   e.broken = true;
-  ok(startMove(w, 'X2', 'dualKnife'), 'backstab starts');
-  run(w, 0.6);
+  ok(startMove(w, 'X3', 'dualKnife'), 'Pincushion starts');
+  run(w, 0.4);
   ok(e.broken, 'still broken');
   eq(e.hp > 0, true, 'alive');
 });
 
-test('an air slam dazes the pawn it lands on for its daze time', () => {
+test('only the stun move of a weapon dazes: the axe\'s air slam opens for a Link and wounds, and the enemy stays awake', () => {
   const w = createWorld({ seed: 2, scenario: 'empty' });
   const e = pawnAt(w);
   ok(startMove(w, 'AS', 'axe'), 'air slam starts');
   run(w, 0.6);
-  eq(e.state, 'dazed', 'dazed');
-  near(e.dazeTime, WEAPONS.axe.moves.AS.daze, 1e-9, 'daze time');
+  ok(e.state !== 'dazed', e.state); eq(e.opening && e.opening.weapon, 'axe', 'open for a Link');
 });
 
 test('a Link gives a calm enemy a quarter of its Rage, and an enraged one all of it', () => {

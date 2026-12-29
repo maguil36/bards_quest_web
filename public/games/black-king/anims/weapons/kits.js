@@ -13,5 +13,7 @@ export const KITS = {
   // Dragged down by the weight, leaning away from it.
   ballAndChain: { mode: 'two', lag: 0.03, guard: { az: -34, el: -30, ext: 0.36, wz: 20, we: 24, grip: 0.18, yaw: -12, lean: 12, side: 7, hy: 0.78, feet: 'wide' } },
   // The haft over the right shoulder, feet planted.
-  axe: { mode: 'two', len: 0.8, lag: 0.025, guard: { az: -48, el: -6, ext: 0.33, wz: -92, we: 48, grip: 0.3, yaw: -12, lean: 2, side: -3, hy: 0.83, feet: 'wide' } }
+  axe: { mode: 'two', len: 0.8, lag: 0.025, guard: { az: -48, el: -6, ext: 0.33, wz: -92, we: 48, grip: 0.3, yaw: -12, lean: 2, side: -3, hy: 0.83, feet: 'wide' } },
+  // Fists up, left foot first, chin down. `we`, `we2`: her fists follow her forearms.
+  hand: { mode: 'dual', lag: 0.012, guard: { az: -16, el: 6, ext: 0.32, wz: 8, we: 52, az2: 16, el2: 10, ext2: 0.42, wz2: -8, we2: 46, yaw: -22, lean: 12, hy: 0.81, feet: 'ready' } }
 };

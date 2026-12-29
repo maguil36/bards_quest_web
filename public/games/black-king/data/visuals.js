@@ -10,7 +10,9 @@ export const WEAPON_VISUALS = {
   rpg: { color: 0xff8a3d, radius: 2.6 },
   bow: { color: 0x8fe39a, radius: 2.2 },
   ballAndChain: { color: 0xb08cff, radius: 3.4, ribbon: { life: 0.14, base: 0.5, hot: 0.6, taper: 0.5, style: 'smear' } },
-  axe: { color: 0xffd34d, radius: 2.8, ribbon: { life: 0.16, base: 0.5, hot: 0.7, taper: 0.4, style: 'blade' } }
+  axe: { color: 0xffd34d, radius: 2.8, ribbon: { life: 0.16, base: 0.5, hot: 0.7, taper: 0.4, style: 'blade' } },
+  // Her bare hands: the trail follows both fists, or both boots in the moves of `kicks`.
+  hand: { color: 0xffe9c9, radius: 1.6, ribbon: { life: 0.1, base: 0.5, hot: 1, taper: 0.8, style: 'limb', kicks: ['H1', 'H3', 'A2', 'A3', 'RS', 'AD', 'FL', 'X1', 'Z1'] } }
 };
 
 // Enemy figures by distance from the camera (render/figureView.js), in metres. An enemy taller than a pawn counts as

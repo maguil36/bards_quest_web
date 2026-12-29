@@ -1,10 +1,10 @@
 // strifeDeck.js: her strife portfolio on the HUD, bottom left. The same frame and cards as the deck window
-// (deckFolio.js), scaled to the HUD's size. The held weapon is raised and lit, the others dimmed; keys 1-7 on the
-// cards and chips; above the frame, the weapon's name, its shots left (bow, RPG) and the five flow pips. Reads the
+// (deckFolio.js), scaled to the HUD's size. The held weapon is raised and lit, the others dimmed; keys 1-8 on the
+// cards and chips; a weapon that is out of ammo or stuck in someone is crossed out, and only then is there an eighth card, her hands; above the frame, the weapon's name, its shots left (bow, RPG) and the five flow pips. Reads the
 // world, never changes it.
 import * as RANGED from '../data/ranged.js';
-import { WEAPON_ORDER } from '../data/weapons.js';
-import { WEAPON_NAMES } from './deckData.js';
+import { HAND } from '../data/weapons.js';
+import { WEAPON_NAMES, CARDS } from './deckData.js';
 import { createFolio } from './deckFolio.js';
 import { el } from './strifeCard.js';
 
@@ -38,14 +38,14 @@ export function flowCount(player) {
   return Math.max(0, Math.min(FLOW_MAX, Math.floor((player && player.flow) || 0)));
 }
 
-// Which cards are marked: the held weapon, and the weapons the running fraymotif has finished (doneIds).
-export function cardStates(heldWeapon, doneIds = []) {
+// Which cards are marked: the held weapon, the weapons the running fraymotif has finished (doneIds), and those she has not got (goneIds).
+export function cardStates(heldWeapon, doneIds = [], goneIds = []) {
   const states = {};
-  for (const w of WEAPON_ORDER) states[w] = { held: w === heldWeapon, done: doneIds.includes(w) };
+  for (const w of CARDS) states[w] = { held: w === heldWeapon, done: doneIds.includes(w), gone: goneIds.includes(w) };
   return states;
 }
 
-// parent: the HUD's bottom-left box. Returns { update(heldWeapon, doneIds, player), dispose() }.
+// parent: the HUD's bottom-left box. Returns { update(heldWeapon, doneIds, player, goneIds), dispose() }.
 export function createStrifeDeck(parent) {
   const root = el('div', 'bk-deck');
   const head = el('div', 'bk-deck-head');
@@ -84,8 +84,9 @@ export function createStrifeDeck(parent) {
   const cache = {};
   let held = null;
   return {
-    update(heldWeapon, doneIds = [], player = null) {
+    update(heldWeapon, doneIds = [], player = null, goneIds = []) {
       if (!scaled) { scaled = true; scaleToHud(); }
+      put(cache, 'hand', folio, (f, on) => f.deal(on), goneIds.length > 0 || heldWeapon === HAND);
       put(cache, 'name', name, (n, t) => { n.textContent = t; }, WEAPON_NAMES[heldWeapon] || heldWeapon || '');
 
       const shots = ammoView(player, heldWeapon);
@@ -96,11 +97,12 @@ export function createStrifeDeck(parent) {
       put(cache, 'flowZero', pips, (n, on) => { n.classList.toggle('is-zero', on); }, lit === 0);
       pipNodes.forEach((pip, i) => put(cache, `pip${i}`, pip, (n, on) => { n.classList.toggle('is-on', on); }, i < lit));
 
-      const states = cardStates(heldWeapon, doneIds);
-      for (const w of WEAPON_ORDER) {
+      const states = cardStates(heldWeapon, doneIds, goneIds);
+      for (const w of CARDS) {
         for (const node of marked[w] || []) {
           put(cache, `held-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('is-held', on); }, states[w].held);
           put(cache, `done-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('bk-done', on); }, states[w].done);
+          put(cache, `gone-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('bk-gone', on); }, states[w].gone);
         }
       }
       // A swap: the card that came up slides in from the left for a moment.

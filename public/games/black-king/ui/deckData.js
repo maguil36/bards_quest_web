@@ -1,31 +1,35 @@
 // deckData.js: the strife deck's facts, all derived from data/weapons, data/links.js and data/combos.js. Pure: no
 // DOM, so Node tests read it. Nothing here is a number typed by hand, except the one-line purposes and the speed
 // cut-offs.
-import { WEAPONS, WEAPON_ORDER, weaponPower } from '../data/weapons.js';
+import { WEAPONS, WEAPON_ORDER, HAND, weaponPower } from '../data/weapons.js';
 import { LINKS, OPENINGS, LINK } from '../data/links.js';
 import { COMBOS, combosFor } from '../data/combos.js';
 
+// The cards of the portfolio, in the order of keys 1 to 8. The last one is there only while a weapon is missing (sim/hands.js).
+export const CARDS = [...WEAPON_ORDER, HAND];
 export const WEAPON_NAMES = {
-  whip: 'Whip', polearm: 'Polearm', dualKnife: 'Dual Knife', rpg: 'RPG', bow: 'Bow', ballAndChain: 'Ball & Chain', axe: 'Axe'
+  whip: 'Whip', polearm: 'Polearm', dualKnife: 'Dual Knife', rpg: 'RPG', bow: 'Bow', ballAndChain: 'Ball & Chain', axe: 'Axe', hand: 'Bare Hands'
 };
 // The kind word printed on the card, and the kind picture in its window (public/images/rage, as the Switch game uses).
 export const KIND_LABEL = {
-  whip: 'whip', polearm: 'polearm', dualKnife: 'knife', rpg: 'rpg', bow: 'bow', ballAndChain: 'ballandchain', axe: 'axe'
+  whip: 'whip', polearm: 'polearm', dualKnife: 'knife', rpg: 'rpg', bow: 'bow', ballAndChain: 'ballandchain', axe: 'axe', hand: 'hand'
 };
 export const KIND_ICON = {
   whip: 'Whipkind.webp', polearm: 'Polearmkind.webp', dualKnife: 'Knifekind.webp', rpg: 'Rpgkind.webp',
-  bow: 'Bowkind.webp', ballAndChain: 'Ballandchainkind.webp', axe: 'Axekind.webp'
+  bow: 'Bowkind.webp', ballAndChain: 'Ballandchainkind.webp', axe: 'Axekind.webp', hand: 'Fistkind.webp'
 };
+// The picture of the weapon itself (public/images/rage/weapons). The comic page's rage sprite uses the same names.
+export const artOf = (weapon) => (weapon === HAND ? 'fist' : weapon);
 // One plain sentence per weapon, from the comments in data/weapons/*.js.
 export const PURPOSE = {
   whip: 'Controls one enemy at a time: pulls it in, drags it along, takes its weapon. It breaks them earliest of all, and your Abuse reaches 7 m with it.',
   polearm: 'Long sweeps through everything in reach. The only weapon that hits a crowd, and no use against a rook or a bishop.',
   dualKnife: 'The fastest weapon, with the longest strings of cuts, on one enemy at arm\u2019s length.',
-  rpg: 'Loud and wild, six rockets. The blast hurts the nearest enemy and throws the rest; whoever lives is confused and hits its own side.',
-  bow: 'Precise arrows at one small target, twelve of them, and no more. They stay where they hit, or drop from the dead: {abuse} picks them up again.',
+  rpg: 'Loud and wild, six rockets, and every combo spends them. The blast hurts the nearest enemy and throws the rest; whoever lives is confused and hits its own side.',
+  bow: 'Precise arrows at one small target, twelve of them, and no more. Every combo is a shot. They stay where they hit, or drop from the dead: {abuse} picks them up again.',
   ballAndChain: 'Works only by charging. Spin the ball, release to throw it, and let the momentum carry into the next. In zero gravity it drags you forward and down.',
-  axe:
-    'The feller. Splits a shield and whoever is behind it in one blow. Every enemy or shield it cuts down speeds up the next swing, and the third notch brings down anything.'
+  axe: 'Slow, short, and the hardest hits there are. Splits a shield and whoever is behind it in one blow. Every combo wounds: the legs (slow), the arms (weak blows) or the armour (every weapon hurts it more), and all three bring down anything. Hold {heavy} to throw it, {abuse} to take it back.',
+  hand: 'What is left when the axe is in somebody, or the arrows and rockets are gone. Quick and weak, on one enemy at arm\u2019s length, and a poor guard. She has her weapon back in hand the moment there is something to hold.'
 };
 
 // Speed cut-offs for the first light attack's length, in seconds.
@@ -65,7 +69,7 @@ export function speedOf(weapon) {
 }
 
 export function reachOf(weapon) {
-  return Math.max(...moveList(weapon).map(([, m]) => m.reach));
+  return Math.max(...moveList(weapon).filter(([, m]) => !m.throw).map(([, m]) => m.reach));   // a thrown weapon is not reach
 }
 
 // The openings this weapon cashes, with the Link's name for each.
@@ -79,9 +83,9 @@ export function linksFrom(weapon) {
 // Every number shown is times the weapon's base and `power` first (weaponPower), then the charge
 // factor, and rounded once when shown.
 export function comboDamage(combo) {
-  const w = WEAPONS[combo.weapon];
-  const m = w.moves[combo.move];
-  const power = weaponPower(combo.weapon);
+  const by = combo.by || combo.weapon;
+  const m = WEAPONS[by].moves[combo.move];
+  const power = weaponPower(by);
   const mult = m.charge ? m.charge.mult : 1;
   if (m.shot) {
     const s = m.shot;
@@ -94,12 +98,7 @@ export function comboDamage(combo) {
   const exact = m.damage * hits * power;
   const low = Math.round(exact);
   const high = Math.round(exact * mult);
-  const main = high !== low ? `${low} to ${high}` : `${low}`;
-  // A thrown axe hits again on its way back (toss.back): that damage, at the same factor, after a plus.
-  if (!m.toss || !m.toss.back) return main;
-  const back = m.toss.back * power;
-  const backLow = Math.round(back), backHigh = Math.round(back * mult);
-  return `${main} + ${backHigh !== backLow ? `${backLow} to ${backHigh}` : backLow}`;
+  return high !== low ? `${low} to ${high}` : `${low}`;
 }
 
 // Combos of a weapon, ready to draw: name, input tokens, text, damage.
@@ -112,8 +111,10 @@ export function comboRows(weapon) {
 // LINKS tab: for an opening, the moves that cause it and the weapons that cash it.
 export function openingCauses(opening) {
   const out = [];
-  for (const w of WEAPON_ORDER) {
-    for (const [key, m] of moveList(w)) if (m.opens === opening) out.push({ weapon: w, name: moveName(w, key) });
+  for (const w of CARDS) {
+    const moves = moveList(w).filter(([, m]) => m.opens === opening), named = moves.filter(([, m]) => m.combo);
+    // a move on the way to a combo has no name of its own: it is listed only when nothing else does it
+    for (const [key] of named.length ? named : moves) out.push({ weapon: w, name: moveName(w, key) });
   }
   return out;
 }

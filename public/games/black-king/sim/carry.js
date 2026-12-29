@@ -1,7 +1,8 @@
 // carry.js: moves that take the one they hit along on the weapon (the axe's Grindstone, the polearm's Flag Day, the
 // whip's Carousel), and the rocket that is left in someone's hands (Hold This).
 // `carry`: { path: [[u, az, r, h], ...], knock, lift, damage, clip }. u is 0..1 of the active phase, az degrees to her
-// left of where she faces, r metres from her, h metres above her feet. At the end it is thrown with knock and lift.
+// left of where she faces, r metres from her, h metres above her feet. At the end it is thrown with knock and lift
+// (a negative r or knock: behind her).
 // clip: how it hangs there (default: dragged by a foot, as on the whip). The paths follow the clips' weapon tips.
 // `fuse`: { time, radius, damage }. Too big to lift (a rook, a bishop): it takes the hits where it stands.
 import { v, add, sub, scale, len, flat } from './vec.js';

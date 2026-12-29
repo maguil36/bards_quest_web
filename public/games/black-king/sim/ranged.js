@@ -7,7 +7,7 @@ import { AIM, AIM_CAM } from '../data/ranged.js';
 import { CAMERA } from '../data/visuals.js';
 import { moveBasis } from './player.js';
 import { spawnProjectile } from './projectiles.js';
-import { spendAmmo } from './ammo.js';
+import { ammoOf, spendAmmo } from './ammo.js';
 import { driftRecoil } from './drift.js';
 import { playerDamageFactor } from './combat.js';
 
@@ -146,9 +146,10 @@ function spread(world, dir, deg) {
   return norm(add(dir, add(scale(a, Math.cos(ang) * rad), scale(b, Math.sin(ang) * rad))));
 }
 
-// The direction of one shot of a move. dir 'up' and 'down' ignore the aim.
+// The direction of one shot of a move. dir 'up', 'down' and 'back' ignore the aim.
 function shotDir(world, p, s, aim) {
   if (s.dir === 'down') return norm(add(scale(p.up, -1), scale(planeDir(p.facing, p.up) || v(), 0.3)));
+  if (s.dir === 'back') return scale(planeDir(p.facing, p.up) || v(0, 0, -1), -1);
   if (s.dir === 'up') return norm(add(p.up, scale(planeDir(p.facing, p.up) || v(), 0.2)));
   return aim;
 }
@@ -161,14 +162,15 @@ function fireShots(world, a, aim) {
   const from = muzzle(p);
   const mult = playerDamageFactor(world, a.weapon) * a.chargeMult;
   let first = null;
-  for (let i = 0; i < (s.count || 1); i++) {
+  const count = Math.min(a.bonus?.count || s.count || 1, world.motif ? Infinity : Math.max(1, ammoOf(p, a.weapon)));
+  for (let i = 0; i < count; i++) {
     const d = spread(world, shotDir(world, p, s, aim), s.spread || 0);
     if (!first) first = d;
     const pr = spawnProjectile(world, {
       owner: 'player', weapon: a.weapon, pos: from, vel: scale(d, s.speed), radius: s.radius, damage: s.damage * mult,
       blast: s.blast ? { radius: s.blast.radius, damage: s.blast.damage * mult } : null,
       life: s.life, type: s.type, gravity: s.gravity || 0,
-      headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock, lift: s.lift
+      headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock, lift: s.lift, shield: s.shield, move: a.def
     });
     spendAmmo(world, a.weapon, 1);   // one shot of ammo per shot spawned
     if (!world.motif) pr.paid = true;   // a paid arrow stays behind even if a fraymotif starts before it lands (arrows.js)
@@ -184,9 +186,12 @@ export function fireOnActive(world, a) {
   const s = a.def.shot;
   if (!s || a.shot) return;
   a.shot = true;
-  if (a.def.combo && !a.comboDone) { a.comboDone = true; emit(world, 'combo', { id: a.def.combo }); }
+  const combo = a.bonus?.combo || a.def.combo;
+  if (combo && !a.comboDone) { a.comboDone = true; emit(world, 'combo', { id: combo }); }
   const p = world.player;
-  const aim = a.aimed && a.aimDir ? a.aimDir : quickDir(world, p, p.look || v(0, 0, -1));
+  // A counter goes to the one she parried, whatever she looks at.
+  const foe = a.key === 'CO' ? findEnemy(world, a.target) : null;
+  const aim = foe ? norm(sub(enemyCentre(foe), muzzle(p))) : a.aimed && a.aimDir ? a.aimDir : quickDir(world, p, p.look || v(0, 0, -1));
   fireShots(world, a, aim);
 }
 

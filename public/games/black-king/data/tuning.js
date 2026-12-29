@@ -23,11 +23,11 @@ export const TUNING = {
     bowl: 9, flight: 1.2, scrapeSpeed: 3, scrapeEvery: 0.3, scrapeDamage: 4
   },
   disarm: { toss: 9, up: 8, stare: 0.55, pick: 0.45, speed: 1.35 },
-  // The guard (sim/avenge.js). parryWindow: s before a blow a click parries; earlier it only blocks. parryTime: s the parry move
+  // The guard (sim/avenge.js). How long before a blow a click parries is each weapon's own (`guard` in data/weapons). parryTime: s the parry move
   // plays before the Abuse of a small enemy starts; parryStop: s of hit-stop on a parry. riposteRange: m within which a counter's
   // target must be. tell: s before a melee blow that the enemy glints red.
   avenge: {
-    parryWindow: 0.22, blockPush: 3, recoil: 4,
+    blockPush: 3, recoil: 4,
     parryTime: 0.3, parryStop: 0.05,
     counterFactor: 2, counterTime: 1.2, riposteRange: 6,
     tell: 0.4
@@ -37,8 +37,8 @@ export const TUNING = {
   // counter: what a counter gives back; a parry fills it.
   guard: { regen: 0.3, wait: 0.7, reel: 0.9, back: 0.45, counter: 0.25 },
   // The guard: push toward the attacker and click light once it glints. She stands ready until the blow is due (`slack` s more).
-  // Clicked within avenge.parryWindow of the blow it is a parry. Earlier it only blocks, which takes block, big (a rook's or bishop's
-  // blow) or shot off the guard meter. cone: degrees either side of the stick an attacker may be. arc: degrees she covers.
+  // Clicked within the weapon's guard.window of the blow it is a parry. Earlier it only blocks, which takes block, big (a rook's or bishop's
+  // blow) or shot off the guard meter; the weapon's guard.cost takes the place of `block`, and the other two follow it. cone: degrees either side of the stick an attacker may be. arc: degrees she covers.
   // range: m. recover: s she stands there after the blow. shotLead: s before it arrives a shot can be answered.
   parry: { cone: 70, arc: 200, range: 9, slack: 0.15, recover: 0.22, shotLead: 0.4, block: 0.3, big: 0.5, shot: 0.1 },
   ninja: { speed: 1.9, accel: 1.5, turnRate: 30, arc: 240, rage: 2.5 },   // rage: what a second of it costs
@@ -53,8 +53,11 @@ export const TUNING = {
   flow: { max: 5, damage: 0.06, sloppy: 0.65, quick: 0.4, wait: 0.16, fade: 2.5 },
   // Someone struck in the air by her in the air: s it hangs there, its share of gravity meanwhile, and m/s up from the blow.
   air: { float: 0.55, floatGravity: 0.3, juggle: 1.4 },
-  // The axe (sim/feller.js). notches: how many fell someone. time: s a big one lies, taking `open` times the damage. knock, lift: a small one flies.
-  feller: { notches: 3, time: 3, open: 1.5, knock: 15, lift: 8 },
+  // The axe's wounds (sim/feller.js). time: s one lasts. legs: its speed; arms: its damage; armor: the damage it takes, from every
+  // weapon. All three at once: it is down for `fell` s and takes `open` times the damage.
+  wounds: { time: 10, legs: { speed: 0.5 }, arms: { damage: 0.5 }, armor: { taken: 1.5 }, fell: 3, open: 1.5 },
+  // The thrown axe (sim/throwAxe.js). speed: m/s. range: m it flies. radius: m around it that it hits. wait: s before she can take it back.
+  axe: { speed: 26, range: 18, radius: 0.55, wait: 0.2, spin: 22 },
   // The axe's clean cut (sim/feller.js): a blow that kills, fells or splits a shield carries the swing on. For time s after
   // it, the next swing starts in startup x its own, reaches reach m further, and chases reach m further.
   cleanCut: { time: 1.2, startup: 0.5, reach: 3 },

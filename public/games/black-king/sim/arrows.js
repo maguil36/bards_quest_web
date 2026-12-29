@@ -12,7 +12,7 @@ const WAIT = 0.35;      // s after it sticks before she can take it back
 const CHEST = 1.0;      // m above her feet: where her chest is, for pickups
 
 // Basis of an enemy: its up, its forward (planar) and its side. An arrow keeps its place in this frame.
-function frameOf(e) {
+export function frameOf(e) {
   const up = e.up || Y;
   const f0 = e.facing || v(0, 0, 1);
   let fwd = sub(f0, scale(up, dot(f0, up)));
@@ -20,8 +20,8 @@ function frameOf(e) {
   fwd = norm(fwd);
   return { up, fwd, side: cross(fwd, up) };
 }
-const toFrame = (d, f) => ({ u: dot(d, f.up), f: dot(d, f.fwd), s: dot(d, f.side) });
-const fromFrame = (l, f) => add(add(scale(f.up, l.u), scale(f.fwd, l.f)), scale(f.side, l.s));
+export const toFrame = (d, f) => ({ u: dot(d, f.up), f: dot(d, f.fwd), s: dot(d, f.side) });
+export const fromFrame = (l, f) => add(add(scale(f.up, l.u), scale(f.fwd, l.f)), scale(f.side, l.s));
 
 // A direction lying nearly flat on the floor, from the seeded rng.
 function lieDir(world) {
@@ -73,7 +73,7 @@ function follow(a, e) {
 }
 
 // Near her: from her chest (1 m up her body) or her feet, whichever is nearer.
-function inReach(p, pos) {
+export function inReach(p, pos) {
   const chest = add(p.pos, scale(p.up, CHEST));
   const dc = len(sub(pos, chest)), df = len(sub(pos, p.pos));
   return Math.min(dc, df) <= PICKUP.reach;

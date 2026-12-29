@@ -50,10 +50,12 @@ test('whip L1 to L4 wear nothing: each blow shows as dull and the shield keeps i
   }
 });
 
-test('whip H1 takes the shield (shieldTaken, no grab); the next H1 pulls the enemy in', () => {
+test('whip H1 alone does nothing to a shield; Come Here (L H) takes it, with no grab, and the next pull brings the enemy in', () => {
   const w = world('whip');
   const e = raised(w, v(0, 0, -5));
-  const ev = play(w, e, 'H1', 'whip', { heavy: true });
+  play(w, e, 'H1', 'whip', { heavy: true });
+  eq(e.shield, 6, 'H1 is dull');
+  const ev = play(w, e, 'P1', 'whip', { heavy: true });
   const taken = ev.find((x) => x.type === 'shieldTaken' && x.enemyId === e.id);
   ok(taken, 'shieldTaken');
   near(taken.dir.z, 1, 1e-6, 'dir points from it to her');
@@ -61,26 +63,41 @@ test('whip H1 takes the shield (shieldTaken, no grab); the next H1 pulls the ene
   eq(e.shield, 0, 'no shield left');
   ok(shielded(ev, e.id).some((h) => h.shield === 'take'), 'the hit says take');
   ok(!ev.some((x) => x.type === 'shieldBroken'), 'no shieldBroken: a take is not a break');
-  // Back out to 5 m, then the second H1: with no shield left the rope brings it in (sim/combat.js applyMove).
   e.pos = v(0, 0, -5); e.vel = v(); e.facing = v(0, 0, 1);
   startMove(w, 'H1', 'whip', { heavy: true });
   run(w, 1.2);
   const after = Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z);
-  ok(after < 2, `the second H1 pulls it in (now ${after.toFixed(1)} m)`);
+  ok(after < 2, `with no shield H1 pulls it in (now ${after.toFixed(1)} m)`);
 });
 
-test('the whip moves that take a shield: P1, T1, G1, D1, D2, Z1 and H1', () => {
-  for (const k of ['P1', 'T1', 'G1', 'D1', 'D2', 'Z1', 'H1']) {
+test('the ball breaks a shield with its second blow', () => {
+  const w = world('ballAndChain'), e = raised(w);
+  play(w, e, 'L1', 'ballAndChain'); eq(e.shield, 3, 'half after one');
+  play(w, e, 'L1', 'ballAndChain'); eq(e.shield, 0, 'gone after two');
+});
+
+test('her hands do nothing to a shield, except Give Me That (G3), which takes it', () => {
+  for (const [k, left] of [['L1', 6], ['H1', 6], ['K1', 6], ['G3', 0]]) {
+    const w = world('hand'), e = raised(w);
+    const ev = play(w, e, k, 'hand');
+    eq(e.shield, left, k);
+    eq(ev.some((x) => x.type === 'shieldTaken'), left === 0, `${k} takes it`);
+  }
+});
+
+test('the whip moves that take a shield: P1, T1, G1, D1, D2 and Z1', () => {
+  for (const k of ['P1', 'T1', 'G1', 'D1', 'D2', 'Z1']) {
     const w = world('whip');
     const e = raised(w);
-    const ev = play(w, e, k, 'whip', { heavy: k === 'H1' });
+    const ev = play(w, e, k, 'whip');
     ok(ev.some((x) => x.type === 'shieldTaken'), `${k} takes it`);
     eq(e.shield, 0, `${k} leaves 0`);
   }
 });
 
-test('dual knife: every move but X5 leaves 6 points; X5 (Fan Dance) breaks it', () => {
+test('dual knife: every move but X5 leaves 6 points; X5 (Fan Dance) breaks it; X2 and CO go round it', () => {
   for (const k of Object.keys(WEAPONS.dualKnife.moves)) {
+    if (WEAPONS.dualKnife.moves[k].behind) continue;
     const w = world('dualKnife');
     const e = raised(w);
     const hits = shielded(play(w, e, k, 'dualKnife'), e.id);
@@ -109,13 +126,15 @@ test('the knives open a shield by playing Fan Dance (L H L H) from the start, in
   ok(ev.some((x) => x.type === 'shieldBroken'), 'shieldBroken');
 });
 
-test('dual knife X2 (behind) and CO (counter) do not get through a raised shield', () => {
+test('dual knife X2 (Backstab) and CO run round a shield pawn that is awake, and hit it in the back', () => {
   for (const k of ['X2', 'CO']) {
     const w = world('dualKnife');
     const e = raised(w);
+    run(w, 0.2);
+    w.debug.freezeAI = false; w.debug.god = true;
     const ev = play(w, e, k, 'dualKnife');
-    eq(e.hp, e.maxHp, `${k} does no damage through the shield`);
-    ok(!ev.some((x) => x.type === 'hit' && x.enemyId === e.id && x.amount > 0), `${k} lands no damaging hit`);
+    ok(ev.some((x) => x.type === 'hit' && x.enemyId === e.id && x.amount > 0), `${k} reaches the body`);
+    eq(e.shield, 6, `${k} leaves the shield whole`);
   }
 });
 

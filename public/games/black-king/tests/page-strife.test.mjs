@@ -47,6 +47,20 @@ test('the snapshot: one card per weapon in the order, each with that weapon, and
   eq(s.cards.find((c) => c.weapons[0].id === 'axe').weapons[0].name, 'Axe', 'name');
 });
 
+test('on her bare hands the page gets an eighth card, the fist; a weapon she has not got is not swapped to', () => {
+  const s = strifeSnapshot('hand');
+  eq(s.primary, 'fist'); eq(s.cards.length, WEAPON_ORDER.length + 1);
+  eq(s.cards[7].kind, 'hand'); eq(s.cards[7].weapons[0].id, 'fist');
+  const { win, sent, deliver } = fakeWindow();
+  const g = fakeGame('hand');
+  g.world.axe = { state: 'stuck' };   // she threw it
+  const ps = createPageStrife({ getWorld: () => g.world, swap: g.swap, win });
+  deliver({ type: 'SWITCH_STRIFE_SET', weapon: 'axe' });
+  for (let i = 0; i < 5; i++) ps.update();
+  eq(g.swaps.length, 0, 'no swap is tried');
+  eq(sent[sent.length - 1].msg.primary, 'fist', 'the page goes back to what she holds');
+});
+
 test('the start weapon: the stored one when it is this game\'s weapon, else the whip', () => {
   eq(startWeapon({ getItem: () => 'bow' }), 'bow', 'stored good');
   eq(startWeapon({ getItem: () => 'sword' }), 'whip', 'unknown id');

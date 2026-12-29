@@ -54,7 +54,9 @@ export function spawnEnemy(world, type, pos) {
 export function updateEnemies(world, dt) {
   const list = world.enemies;
   for (const e of list) {
+    const { x, z } = e.facing;
     tick(world, e, dt);
+    if ((e.lostUntil || 0) > world.time && e.state !== 'abused') { e.facing.x = x; e.facing.z = z; }   // she slipped behind it
     clockState(e, dt);
   }
   separate(world);
@@ -212,7 +214,8 @@ function separate(world) {
   for (let i = 0; i < list.length; i++) {
     const a = list[i];
     if (a.state === 'dead' || a.state === 'abused') continue;
-    push(a, p.pos.x, p.pos.y, p.pos.z, a.radius + TUNING.player.radius, a.height, null);
+    const climbed = p.attack && p.attack.def.climb && p.attack.target === a.id;
+    if (!climbed) push(a, p.pos.x, p.pos.y, p.pos.z, a.radius + TUNING.player.radius, a.height, null);
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
       if (b.state === 'dead' || b.state === 'abused') continue;

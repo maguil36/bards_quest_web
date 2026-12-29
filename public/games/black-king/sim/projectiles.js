@@ -5,6 +5,7 @@ import { PROJECTILE } from '../data/enemyAI.js';
 import { ENEMIES } from '../data/enemies.js';
 import { AIM, BLAST } from '../data/ranged.js';
 import { damageEnemy, hurtPlayer } from './combat.js';
+import { openEnemy } from './links.js';
 import { stickArrow, updateArrows } from './arrows.js';
 import { v, copy, cross, norm, len, sub, scale } from './vec.js';
 import { emit } from './common.js';
@@ -29,7 +30,8 @@ function enemyHead(e) {
 
 // o: { owner, pos, vel, radius, damage, blast: { radius, damage } | null, life, type, gravity, pierce, headMult,
 // drift, knock } drift: sideways wobble in m/s^2 (0 for none). headMult: damage factor on a head hit (1 for none).
-// knock, lift: the push a hit on an enemy gives (default 3, 0).
+// knock, lift: the push a hit on an enemy gives (default 3, 0). shield: what it does to a raised shield, if not the weapon's
+// own (sim/shield.js). move: the move that fired it: its opening and its stun go to the one it hits.
 export function spawnProjectile(world, o) {
   const dir = len(o.vel) > 1e-9 ? norm(o.vel) : v(0, 0, 1);
   const ref = Math.abs(dir.y) < 0.9 ? v(0, 1, 0) : v(1, 0, 0);
@@ -42,6 +44,7 @@ export function spawnProjectile(world, o) {
     radius: o.radius ?? PROJECTILE.radius, damage: o.damage ?? 0,
     blast: o.blast ? { radius: o.blast.radius, damage: o.blast.damage } : null,
     life: o.life ?? PROJECTILE.life, age: 0, gravity: o.gravity ?? 0, pierce: !!o.pierce, knock: o.knock ?? 3, lift: o.lift || 0,
+    shield: o.shield ?? null, move: o.move || null,
     passed: false, hitIds: [], dead: false, direct: null
   };
   world.projectiles.push(pr);
@@ -122,7 +125,7 @@ function hitEnemies(world, pr) {
     pr.hitIds.push(h.e.id);
     const mult = h.head ? pr.headMult : 1;
     if (h.head) emit(world, 'weakspot', { enemyId: h.e.id, pos: copy(v(), h.at) });
-    damageEnemy(world, h.e, {
+    const dealt = damageEnemy(world, h.e, {
       amount: pr.damage * mult,
       kind: 'shot',
       weapon: pr.weapon || undefined,
@@ -131,7 +134,9 @@ function hitEnemies(world, pr) {
       from: copy(v(), pr.prev),
       hitstop: 0.03,
       canKill: true,
+      shield: pr.shield,
     });
+    if (dealt > 0 && pr.move) openEnemy(world, h.e, pr.move, pr.weapon);
     if (!pr.pierce) { pr.direct = h.e.id; kill(world, pr, h.at); return; }
   }
 }
@@ -168,7 +173,7 @@ function playerBlast(world, pr, at, b) {
     const amount = e === target ? falloff(b, d) * large : 0;
     // The one that takes the damage is thrown harder than the ones only knocked.
     const hard = e === target;
-    damageEnemy(world, e, {
+    const dealt = damageEnemy(world, e, {
       amount,
       kind: 'blast',
       weapon: pr.weapon || undefined,
@@ -177,8 +182,9 @@ function playerBlast(world, pr, at, b) {
       from: pr.held && e === direct ? null : copy(v(), at),
       hitstop: 0.06,
       canKill: true,
-      shield: hard ? 3 : 1,
+      shield: hard ? pr.shield ?? 3 : 1,
     });
+    if (hard && dealt > 0 && pr.move) openEnemy(world, e, pr.move, pr.weapon);
     if (e.state !== 'dead' && e.hp > 0) confuse(world, e);
   }
 }

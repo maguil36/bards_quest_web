@@ -53,6 +53,12 @@ const W = {
     slot: { az: -118, el: 48, ext: 0.36, wz: 30, we: 64, az2: 56, el2: -34, ext2: 0.42, side: -8, lean: 8 },
     stow: [[0.42, { az: -54, el: 36, ext: 0.5, wz: -10, we: 44, lean: -6, side: 2 }]],
     draw: [[0.4, { az: -58, el: 64, ext: 0.58, wz: 10, we: 12, az2: 30, el2: 10, ext2: 0.4, lean: -8, side: -2 }], [0.72, { az: -14, el: -4, ext: 0.5, wz: 0, we: -10, az2: 14, el2: -14, ext2: 0.46, lean: 18, side: 4 }]]
+  },
+  // Fists down at her sides. The stow claps the dust off her hands once; the draw cracks her knuckles, then the fists go up.
+  hand: {
+    slot: { az: -12, el: -84, ext: 0.4, az2: 12, el2: -84, ext2: 0.4, lean: 4 },
+    stow: [[0.4, { az: -20, el: 16, ext: 0.4, az2: 20, el2: 16, ext2: 0.4 }], [0.6, { az: -4, el: 10, ext: 0.2, az2: 4, el2: 10, ext2: 0.2, lean: 6 }]],
+    draw: [[0.3, { az: -6, el: 14, ext: 0.3, we: 60, az2: 6, el2: 14, ext2: 0.3, we2: 60, lean: 6 }], [0.56, { az: -6, el: 14, ext: 0.3, we: 80, wz: -20, az2: 6, el2: 14, ext2: 0.3, we2: 80, wz2: 20, lean: 12 }]]
   }
 };
 

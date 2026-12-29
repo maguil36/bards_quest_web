@@ -1,7 +1,7 @@
-// comboIcons.js: a combo's inputs drawn as button icons. Tokens come from data/combos.js: L, H, (L), (H), ~ (wait for
-// the beat), vH (back + heavy), ^^ (heavy still held, or ^J jump: up with it), >> (out of a sprint), >L and >H (with
-// the stick pushed), ^ (in the air), 0 (in zero gravity), B (the parry chip: stick toward a blow, then light as it
-// glints). Mouse icons on keyboard and mouse, X / Y and a stick on a controller. The buttons come from
+// comboIcons.js: a combo's inputs drawn as button icons. Tokens come from data/combos.js: L, H, (L), (H), (L)! (let go on
+// the glint), (L)+ (hold on past it), ~ (wait for the beat), vH and v(L) (with back), ^^ (heavy still held, or ^J jump: up
+// with it), >> (out of a sprint), >L (with the stick pushed), ^ (in the air), 0 (in zero gravity), B (the parry chip:
+// stick toward a blow, then light as it glints), F (the Abuse button). Mouse icons on keyboard and mouse, X / Y and a stick on a controller. The buttons come from
 // input/bindings.js: a mouse button draws the mouse, any other key a key cap with its name.
 import { el } from './strifeCard.js';
 import { keysOf, label, fill } from '../input/bindings.js';
@@ -59,9 +59,11 @@ function padChip(id, title) {
 }
 
 // The hold bar under a held input: "HOLD" and a bar that reads as a charge.
-function holdNode(child) {
+// Under it, when to let go, if that matters.
+function holdNode(child, when = '') {
   const wrap = el('span', 'bk-hold');
   wrap.append(child, el('span', 'bk-hold-tag', 'HOLD'), el('span', 'bk-hold-bar'));
+  if (when) wrap.append(el('span', 'bk-hold-tag', when));
   return wrap;
 }
 
@@ -79,12 +81,14 @@ const MOUSE_KEYS = {
   '>>': () => word('SPRINT', 'Out of a sprint'),
   '>L': () => both(keyCap(label('forward'), fill('{forward}, or any direction')),
     pressIcon('light', fill('A direction + {light}'))),
-  '>H': () => both(keyCap(label('forward'), fill('{forward}, or any direction')),
-    pressIcon('heavy', fill('A direction + {heavy}'))),
   L: () => pressIcon('light', fill('{light}')),
   H: () => pressIcon('heavy', fill('{heavy}')),
   '(L)': () => holdNode(pressIcon('light', fill('Hold {light}, then release'))),
+  '(L)!': () => holdNode(pressIcon('light', fill('Hold {light}, let go as it glints')), 'GO ON THE GLINT'),
+  '(L)+': () => holdNode(pressIcon('light', fill('Hold {light} on past the glint')), 'PAST THE GLINT'),
+  'v(L)': () => both(keyCap(label('back'), label('back')), holdNode(pressIcon('light', fill('{back} + hold {light}, then release')))),
   '(H)': () => holdNode(pressIcon('heavy', fill('Hold {heavy}, then release'))),
+  F: () => pressIcon('abuse', fill('{abuse} beside it')),
   '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
   vH: () => {
     const w = el('span', 'bk-combo-pair');
@@ -92,7 +96,7 @@ const MOUSE_KEYS = {
     return w;
   },
   '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' }),
-  B: () => keyNode({ name: 'air', text: 'PARRY A ROOK', title: fill('Move toward it and {light} as it glints red') }),
+  B: () => keyNode({ name: 'air', text: 'PARRY', title: fill('Move toward it and {light} as it glints red') }),
   0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY', title: fill('In zero gravity: double-tap {jump} and hold') })
 };
 const PAD_KEYS = {
@@ -103,12 +107,15 @@ const PAD_KEYS = {
   '>>': () => word('SPRINT', 'Out of a sprint'),
   '>L': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }),
     padChip('light', fill('Stick + {light}', true))),
-  '>H': () => both(keyNode({ name: 'stick', svg: STICK_UP, title: 'Stick in any direction' }),
-    padChip('heavy', fill('Stick + {heavy}', true))),
   L: () => padChip('light', fill('{light}', true)),
   H: () => padChip('heavy', fill('{heavy}', true)),
   '(L)': () => holdNode(padChip('light', fill('Hold {light}, then release', true))),
+  '(L)!': () => holdNode(padChip('light', fill('Hold {light}, let go as it glints', true)), 'GO ON THE GLINT'),
+  '(L)+': () => holdNode(padChip('light', fill('Hold {light} on past the glint', true)), 'PAST THE GLINT'),
+  'v(L)': () => both(keyNode({ name: 'stick', svg: STICK_DOWN, title: 'Stick down' }),
+    holdNode(padChip('light', fill('Stick down + hold {light}, then release', true)))),
   '(H)': () => holdNode(padChip('heavy', fill('Hold {heavy}, then release', true))),
+  F: () => padChip('abuse', fill('{abuse} beside it', true)),
   '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
   vH: () => {
     const w = el('span', 'bk-combo-pair');
@@ -117,16 +124,19 @@ const PAD_KEYS = {
     return w;
   },
   '^': () => keyNode({ name: 'air', text: 'IN THE AIR', title: 'In the air' }),
-  B: () => keyNode({ name: 'air', text: 'PARRY A ROOK',
+  B: () => keyNode({ name: 'air', text: 'PARRY',
     title: fill('Left stick toward it and {light} as it glints red', true) }),
   0: () => keyNode({ name: 'air', text: 'ZERO GRAVITY',
     title: fill('In zero gravity: double-tap {jump} and hold', true) })
 };
 
+// The icon makers by token (the test looks here for every token of data/combos.js).
+export const iconsFor = (gamepad) => (gamepad ? PAD_KEYS : MOUSE_KEYS);
+
 // The inputs of one combo as a row of icons. gamepad: draw the controller's buttons.
 export function inputIcons(tokens, gamepad = false) {
   const row = el('span', 'bk-combo-keys');
-  const table = gamepad ? PAD_KEYS : MOUSE_KEYS;
+  const table = iconsFor(gamepad);
   for (const t of tokens) {
     const make = table[t];
     row.append(make ? make() : keyNode({ name: 'text', text: t, title: t }));

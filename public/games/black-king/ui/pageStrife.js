@@ -1,17 +1,19 @@
 // pageStrife.js: the page's rage sprite and the game share one weapon. Only when the game is embedded in the comic
 // page. The page (src/components/GameStrifeBridge.astro) asks for the portfolio and sets the primary weapon; both
 // games use the same messages. The choice is stored under the page's key, so the game starts with it.
-import { WEAPON_ORDER } from '../data/weapons.js';
-import { WEAPON_NAMES, KIND_LABEL } from './deckData.js';
+import { WEAPON_ORDER, HAND } from '../data/weapons.js';
+import { canHold } from '../sim/hands.js';
+import { WEAPON_NAMES, KIND_LABEL, CARDS, artOf } from './deckData.js';
 
 export const PRIMARY_KEY = 'mspa:strife-primary:alexis';
 const DEFAULT_WEAPON = 'whip';
 
-// The portfolio message: one card per weapon, in WEAPON_ORDER, each with that one weapon. `primary` is the held one.
+// The portfolio message: one card per weapon, in WEAPON_ORDER, each with that one weapon, and her hands while she fights
+// with them. `primary` is the held one. On the page a weapon goes by the name of its picture (artOf).
 export function strifeSnapshot(weapon) {
   return {
-    type: 'SWITCH_STRIFE', character: 'alexis', primary: weapon, canChoose: true, locked: false,
-    cards: WEAPON_ORDER.map((id) => ({ kind: KIND_LABEL[id], weapons: [{ id, name: WEAPON_NAMES[id] }] }))
+    type: 'SWITCH_STRIFE', character: 'alexis', primary: artOf(weapon), canChoose: true, locked: false,
+    cards: (weapon === HAND ? CARDS : WEAPON_ORDER).map((id) => ({ kind: KIND_LABEL[id], weapons: [{ id: artOf(id), name: WEAPON_NAMES[id] }] }))
   };
 }
 
@@ -72,6 +74,7 @@ export function createPageStrife({ getWorld, swap, paused = () => false, win = w
       }
       lastHeld = held;
       if (wanted && held === wanted) wanted = null;
+      if (wanted && !canHold(world, wanted)) wanted = null;   // it is empty, or in somebody: the page goes back to what she holds
       const shown = wanted || held;
       if (shown !== sentWeapon) { sentWeapon = shown; send(shown); }
       if (wanted && !paused()) swap(world, wanted);

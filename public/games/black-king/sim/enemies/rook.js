@@ -8,6 +8,7 @@ import { ACTS } from '../../data/quirks.js';
 import { TUNING } from '../../data/tuning.js';
 import { hurtPlayer } from '../combat.js';
 import { statusFactor } from '../statusEffects.js';
+import { isLame } from '../feller.js';
 import { tellWhenDue } from './pawnMoves.js';
 import { startAct, endAct, updateAct, farAct } from './acts.js';
 import { clone } from '../vec.js';
@@ -81,7 +82,7 @@ function walk(world, e, dt) {
   if (e.state === 'idle') e.state = 'walk';
   if (farAct(world, e, dt, ACTS.rook, 'rookScratch')) return;
   const dist = planar(e.pos, p);
-  if (dist >= ROOK_AI.chargeMin && ai.chargeCd <= 0) { startRookAttack(world, e, 'charge'); return; }
+  if (dist >= ROOK_AI.chargeMin && ai.chargeCd <= 0 && !isLame(e)) { startRookAttack(world, e, 'charge'); return; }
   if (dist <= ROOK_AI.attackRange) {
     startRookAttack(world, e, ai.onlyMove || pickAttack(world, e));
     return;
@@ -270,7 +271,7 @@ function steer(world, e, tx, tz, speed, accel, turn, dt) {
   const d = Math.hypot(dx, dz);
   let wx = 0, wz = 0;
   if (d > 0.01 && speed > 0) {
-    const s = speed * Math.min(1, d / 2);
+    const s = speed * statusFactor(e, 'speed') * Math.min(1, d / 2);
     wx = (dx / d) * s; wz = (dz / d) * s;
   }
   const max = accel * dt;

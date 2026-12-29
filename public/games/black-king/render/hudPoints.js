@@ -6,7 +6,7 @@ const HEAD = 0.87;        // height of the head bone over the feet, as a share o
 const NEAR_ENEMY = 1.5;   // m: a point this close to an enemy means that enemy
 const MARK_UP = 1.1;      // m a marker sits above the point it is for
 // m over the head bone and the head itself: a pawn's plume or crown, a rook's battlements, a bishop's tip.
-const HATS = { rook: 0.17, bishop: 0.03, other: 0.38, hero: 0.02 };
+export const HATS = { rook: 0.17, bishop: 0.03, other: 0.38, hero: 0.02 };
 
 export function createHudPoints(view, actors) {
   const at = new THREE.Vector3(), bonePos = new THREE.Vector3();

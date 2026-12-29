@@ -1,5 +1,6 @@
 // disarmed.js: enemies on the whip and enemies without their weapon. Both states belong to no brain (enemies/index.js
 // runs them), so they work the same for every type that can be towed or disarmed. Numbers: TUNING.disarm.
+import { statusFactor } from '../statusEffects.js';
 import { TUNING } from '../../data/tuning.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { v } from '../vec.js';
@@ -40,7 +41,7 @@ export function updateDisarmed(world, e, dt) {
   const dx = d.pos.x - e.pos.x, dz = d.pos.z - e.pos.z, dist = Math.hypot(dx, dz);
   if (dist > 0.05 && d.phase !== 'pick') e.facing = v(dx / dist, 0, dz / dist);
   if (d.phase === 'run' && dist > 0.6) {
-    const s = e.speed * T.speed;
+    const s = e.speed * T.speed * statusFactor(e, 'speed');
     e.vel.x = (dx / dist) * s; e.vel.z = (dz / dist) * s;
   } else {
     e.vel.x = 0; e.vel.z = 0;

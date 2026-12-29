@@ -1,11 +1,12 @@
 // avenge.js: the guard, its parry, and the Tempest Tonic dodge. judgeHit decides what happens to each hit that
 // reaches her. The guard: push the stick toward an attacker and click light once it glints red. A click within
-// avenge.parryWindow of its blow parries; an earlier click only blocks, which wears the guard meter (p.guard). Empty,
+// the weapon's guard.window of its blow parries; an earlier click only blocks, which wears the guard meter (p.guard). Empty,
 // the meter breaks and she reels. One click per blow, the front only. Holding avenge does nothing on the ground; in
 // Tempest Tonic it dodges on press instead.
 import { sub, add, scale, dot, len, norm, flat, clone } from './vec.js';
 import { emit, findEnemy, planeDir } from './common.js';
 import { TUNING } from '../data/tuning.js';
+import { WEAPONS } from '../data/weapons.js';
 import { ENEMIES } from '../data/enemies.js';
 import { setState, moveBasis } from './player.js';
 import { reprojectFacing } from './gravity.js';
@@ -120,6 +121,10 @@ const riposteOpen = (world, p) => !!p.riposte
   && world.time <= p.riposte.until
   && (findEnemy(world, p.riposte.id) || { state: 'dead' }).state !== 'dead';
 
+// How well the weapon in her hands guards: `window` s before the blow a click parries, `cost` what a block takes.
+export const guardOf = (p) => WEAPONS[p.weapon].guard;
+const cost = (p, blow) => (TUNING.parry[blow] * guardOf(p).cost) / TUNING.parry.block;
+
 // What a click answers: the blow or shot that lands next among those the stick points at. A blow counts from its glint on.
 function parryTarget(world, p) {
   if (!p.stick) return null;
@@ -158,7 +163,7 @@ function spend(world, p) {
   if (!p.stance) return;
   p.stance.spent = true;
   p.stance.until = world.time + TUNING.parry.recover;
-  p.blockTime = TUNING.avenge.parryWindow;
+  p.blockTime = guardOf(p).window;
 }
 
 // A click with the stick toward an attacker that has glinted is the guard. Any other click is an attack (combat.js).
@@ -212,7 +217,7 @@ export function judgeHit(world, hit) {
 
 // A shot on the guard: parried inside the window (it goes back), else deflected for no damage.
 function guardShot(world, p, hit, pos) {
-  if (p.blockTime < TUNING.avenge.parryWindow) {
+  if (p.blockTime < guardOf(p).window) {
     parried(world, p);
     emit(world, 'parry', { projectile: true, weapon: p.weapon, enemyId: hit.sourceId ?? null, pos });
     return 'parried';
@@ -220,7 +225,7 @@ function guardShot(world, p, hit, pos) {
   hit.amount = 0;
   emit(world, 'deflect', { mode: 'guard', weapon: p.weapon, pos });
   spend(world, p);
-  if (wear(world, p, TUNING.parry.shot)) reel(world, p);
+  if (wear(world, p, cost(p, 'shot'))) reel(world, p);
   return 'blocked';
 }
 
@@ -234,7 +239,7 @@ function parried(world, p) {
 // A melee hit on the guard: parried inside the window, else stopped dead. She turns to it, is pushed back a little,
 // and a small attacker bounces off.
 function guardMelee(world, p, hit, pos) {
-  if (p.blockTime < TUNING.avenge.parryWindow && parryMelee(world, p, hit)) return 'parried';
+  if (p.blockTime < guardOf(p).window && parryMelee(world, p, hit)) return 'parried';
   const A = TUNING.avenge, e = findEnemy(world, hit.sourceId);
   hit.amount = 0;
   const f = planeDir(sub(pos, p.pos), p.up) || planeDir(p.facing, p.up);
@@ -247,7 +252,7 @@ function guardMelee(world, p, hit, pos) {
   emit(world, 'blocked', { weapon: p.weapon, pos, enemyId: hit.sourceId ?? null });
   spend(world, p);
   const big = !!e && isAnchor(e);
-  if (wear(world, p, big ? TUNING.parry.big : TUNING.parry.block)) reel(world, p);
+  if (wear(world, p, cost(p, big ? 'big' : 'block'))) reel(world, p);
   return 'blocked';
 }
 

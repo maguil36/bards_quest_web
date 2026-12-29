@@ -5,6 +5,7 @@ import { ENEMIES } from '../../data/enemies.js';
 import { PAWN_AI, PAWN_MOVES, PAWN_PICK } from '../../data/enemyAI.js';
 import { TUNING } from '../../data/tuning.js';
 import { statusFactor } from '../statusEffects.js';
+import { isLame } from '../feller.js';
 import { hurtPlayer } from '../combat.js';
 import { takeStrikeSlot } from './slots.js';
 import { emit, clampTo } from '../common.js';
@@ -18,7 +19,7 @@ function bearingCos(e, p) {
 }
 
 // Weight of one move for this distance and bearing. Zero means the move is never picked here.
-function weightOf(name, d, cos) {
+function weightOf(name, d, cos, lame) {
   const P = PAWN_PICK, hi = P.weightHigh, lo = P.weightLow;
   const aside = cos < P.asideCos, behind = cos < P.behindCos;
   switch (name) {
@@ -26,7 +27,7 @@ function weightOf(name, d, cos) {
     case 'thrust': return d >= P.thrustMin && d <= P.thrustMax ? hi : lo * 0.5;
     case 'combo': return d <= P.comboMax ? hi : lo;
     case 'spin': return behind ? P.spinBehind : aside ? P.spinAside : P.spinFront;
-    case 'leap': return d >= P.leapMin && d <= P.leapMax && !aside ? hi : 0;
+    case 'leap': return d >= P.leapMin && d <= P.leapMax && !aside && !lame ? hi : 0;
     case 'feint': return d <= P.feintMax ? hi : lo;
     case 'bash': return d <= P.slashClose ? hi : lo;
     default: return 1;
@@ -43,7 +44,7 @@ export function pickMove(world, e, set) {
   const hist = ai.moveHist || [];
   let total = 0;
   const weights = set.map((name) => {
-    let w = weightOf(name, d, cos);
+    let w = weightOf(name, d, cos, isLame(e));
     if (w > 0 && hist.length === 2 && hist[0] === name && hist[1] === name) w = 0;
     w *= 1 - PAWN_PICK.jitter / 2 + r.next() * PAWN_PICK.jitter;
     total += w;

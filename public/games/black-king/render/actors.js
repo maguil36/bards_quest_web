@@ -7,6 +7,7 @@ import { toonMaterial, outlineMaterial, blobShadowTexture } from './toon.js';
 import { orientQuat } from './trails.js';
 import { PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS, FIGURES } from '../data/visuals.js';
 import { ENEMIES } from '../data/enemies.js';
+import { HAND } from '../data/weapons.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
 import { dress } from './foeDress.js';
 import { createPoser } from './poser.js';
@@ -48,7 +49,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   const live = new Map(); // 'player' or enemy id -> visual
   const pool = new Map(); // pool key -> [visual]
   let stamp = 0;
-  let worldTime = 0;
+  let worldTime = 0, axeOut = false;   // axeOut: she threw it (render/axeFx.js draws it)
   let enemyTimeScale = 1;
   let frames = 0;   // render frames so far
   let phaseCount = 0;   // 0 or 1 for each new visual: far figures are posed on alternate frames, odd and even mixed
@@ -409,6 +410,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   function step(world, events) {
     stamp++;
     worldTime = world.time;
+    axeOut = !!world.axe;
     enemyTimeScale = world.enemyTimeScale;
 
     // Player.
@@ -650,9 +652,9 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       }
       if (vis.animator) walkLegs(vis, ent, clips[name], animDt);
     }
-    // Her hand is empty while the axe is out (attack.toss): the axe flies in render/axeFx.js.
+    // Nothing to draw in her hand when she fights without a weapon, or in the moment after the axe has left it (render/axeFx.js).
     if (vis.rig && vis.rig.setWeapon) {
-      vis.rig.setWeapon(vis.kind === 'player' ? (ent.attack?.toss ? null : held)
+      vis.rig.setWeapon(vis.kind === 'player' ? (held === HAND || (held === 'axe' && axeOut) ? null : held)
         : unarmed(ent) ? null : ENEMY_LOOK[vis.type]?.weapon || null);
     }
     if (vis.kind === 'enemy') dress(vis, ent.quirk, ent.state === 'act' ? ent.ai?.act?.clip : null);
@@ -660,7 +662,10 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       vis.rig.setOffhand(vis.kind === 'enemy' && !ent.ai?.shieldBroken ? ENEMY_LOOK[vis.type]?.offhand || null : null);
     }
     if (vis.animator && vis.animator.update) {
-      const poseDt = vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
+      // A slam from high up (attack.falling): she holds the blow until she is down.
+      const falling = vis.kind === 'player' && ent.attack?.falling;
+      if (falling) vis.overrideUntil = worldTime + ent.attack.recovery;
+      const poseDt = falling ? 0 : vis.kind === 'enemy' && ent.state !== 'abused' ? animDt * enemyTimeScale : animDt;
       // Not posed: the clocks still run (update with pose false), and the rig waits for the next posed frame.
       const pose = vis.exact || (vis.seen && (!vis.far || ((frames + vis.phase) & 1) === 0));
       if (pose) counts.posed++;

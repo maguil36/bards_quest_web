@@ -1,4 +1,4 @@
-// abuses.js: the Abuse pools, 10 per weapon. No magic and no props out of nowhere: hands, boots and the weapon she holds.
+// abuses.js: the Abuse pools, 10 per weapon and 5 for her hands. No magic and no props out of nowhere: hands, boots and the weapon she holds.
 // Each has three parts: she gets hold of it, she makes a fool of it (`loop`: this stretch plays again for as long as the
 // player mashes, up to TUNING.abuse.loops times), and an overkill finish. All times are seconds.
 // `hits` in order; `boom`: which of them (0-based) is an explosion for the picture, the camera and the sound.
@@ -87,5 +87,12 @@ export const ABUSES = {
     { clip: 'abuse_axe_8', name: 'Arm Wrestling', duration: 4.3, loop: [1.2, 2.2], hits: [0.5, 1.7, 3.05], idea: 'Both its hands on her one. It is red in the face. She yawns. All right then.' },
     { clip: 'abuse_axe_9', name: 'Grindstone', duration: 4.1, loop: [1.1, 1.9], hits: [0.5, 1.3, 1.5, 1.7, 3], idea: 'To and fro over its head, a thumb along the edge. Sharp enough? There is one way to find out.' },
     { clip: 'abuse_axe_10', name: 'Hammer Throw', duration: 4.2, loop: [1.2, 2.2], hits: [0.5, 1.7, 2.95], idea: 'By the ankle, and round, and round, and round. The record is the far end of the board.' }
+  ],
+  hand: [
+    { clip: 'abuse_hand_1', name: 'Speed Bag', duration: 4.1, loop: [1, 1.8], hits: [0.45, 1.15, 1.35, 1.55, 2.95], idea: 'Its head goes to and fro on its neck like a speed bag. Then she winds up from the floor.' },
+    { clip: 'abuse_hand_2', name: 'Pat-a-Cake', duration: 4.2, loop: [1.1, 2.1], hits: [0.5, 1.6, 3.05], idea: 'Right, left, both together. It is getting good at it. One more time, with its head in the middle.' },
+    { clip: 'abuse_hand_3', name: 'Noogie', duration: 4.2, loop: [1.1, 1.9], hits: [0.5, 1.3, 1.7, 3.1], idea: 'Its head under her arm, her knuckles on the top of it. Then over backwards, both of them, it first.' },
+    { clip: 'abuse_hand_4', name: 'Behind You', duration: 4.3, loop: [1, 2], hits: [0.45, 1.25, 1.75, 3.1], idea: 'A tap on one shoulder, and it looks. A tap on the other, and it looks. There she is.' },
+    { clip: 'abuse_hand_5', name: 'Got Your Nose', duration: 4.3, loop: [1.2, 2.2], hits: [0.55, 1.7, 3.1], idea: 'She has it, look, there between her fingers. Up high. It jumps for it. She gives it back, all at once.' }
   ]
 };

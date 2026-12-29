@@ -68,6 +68,20 @@ const W = {
       swing: true
     }
   },
+  hand: {
+    // Both fists on her hips: she does not need it anyway.
+    proud: {
+      hold: { az: -66, el: -46, ext: 0.44, wz: 30, we: -20, az2: 66, el2: -46, ext2: 0.44, wz2: -30, we2: -20 }, idle: { az: -76, el: -60, ext: 0.31, wz: 60, az2: 76, el2: -60, ext2: 0.31, wz2: -60, yaw: 8, side: 4, hx: -0.03, hz: -0.05, feet: TALL_R },
+      keys: [[0.3, { side: 6, yaw: 4 }], [0.5, { headYaw: -14 }], [0.7, { headYaw: 0, side: 5 }]],
+      swing: true
+    },
+    // A boxer, bouncing on her toes.
+    fierce: {
+      hold: { az: -18, el: 4, ext: 0.34, wz: 8, we: 52, az2: 18, el2: 8, ext2: 0.44, wz2: -8, we2: 46 }, idle: { yaw: -20, feet: PROWL_L },
+      keys: [[0.12, { hy: 0.74 }], [0.25, { hy: 0.8, ext2: 0.5 }], [0.37, { hy: 0.74, ext2: 0.42 }], [0.5, { hy: 0.8, side: 5 }], [0.62, { hy: 0.74, ext: 0.4 }], [0.75, { hy: 0.8, side: -5, ext: 0.32 }], [0.88, { hy: 0.74 }]],
+      swing: true
+    }
+  },
   rpg: {
     proud: {
       hold: { az: -46, el: 26, ext: 0.3, wz: 40, we: -8 }, idle: { ...HIP, yaw: -8, side: -4, hx: 0.03, hz: -0.05, feet: TALL_L },

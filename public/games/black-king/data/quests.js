@@ -20,6 +20,9 @@ const downedType = (type) => (e, w) => downed(e, w)?.type === type;
 const abused = (e) => e.type === 'enemyDied' && e.abused;
 const parried = (e) => e.type === 'parry' && !!e.weapon;   // Vengeful Vibrato's own parries name no weapon
 
+// "With every weapon" means the seven she can choose, not her bare hands.
+const chosen = (id) => (WEAPON_ORDER.includes(id) ? id : false);
+
 export const QUESTS = [
   {
     id: 'king', name: 'Fight the Black King',
@@ -37,7 +40,7 @@ export const QUESTS = [
       { name: 'Show your work', text: 'Do 5 different combos', count: 5, each: true, when: (e) => e.type === 'combo' && e.id },
       { name: 'Missing link', text: 'Land 3 Links: open an enemy with one weapon, hit it with another', count: 3, when: is('link') },
       { name: 'In the pocket', text: `Get Timing up to ${TUNING.flow.max}: press each attack as the last blow lands`, when: (e) => e.type === 'flow' && e.n >= TUNING.flow.max },
-      { name: 'Full portfolio', text: 'Knock out an enemy with every weapon', count: WEAPON_ORDER.length, each: true, when: (e, w) => downed(e, w) && w.player.weapon },
+      { name: 'Full portfolio', text: 'Knock out an enemy with every weapon', count: WEAPON_ORDER.length, each: true, when: (e, w) => downed(e, w) && chosen(w.player.weapon) },
       { name: 'Combo platter', text: 'Do 30 different combos', count: 30, each: true, when: (e) => e.type === 'combo' && e.id }
     ]
   },
@@ -57,7 +60,7 @@ export const QUESTS = [
       { name: 'Kick them when they are down', text: 'Abuse an enemy with a purple outline: {abuse}', when: abused },
       { name: 'Overkill', text: 'Mash one Abuse all the way', when: (e, w) => e.type === 'abuseLoop' && w.player.abuse?.loops >= TUNING.abuse.loops },
       { name: 'Repeat offender', text: 'Abuse 10 enemies', count: 10, when: abused },
-      { name: 'Equal opportunity', text: 'Abuse an enemy with every weapon', count: WEAPON_ORDER.length, each: true, when: (e, w) => abused(e) && w.player.weapon },
+      { name: 'Equal opportunity', text: 'Abuse an enemy with every weapon', count: WEAPON_ORDER.length, each: true, when: (e, w) => abused(e) && chosen(w.player.weapon) },
       { name: 'The collection', text: 'See 30 different Abuses', count: 30, each: true, when: (e) => e.type === 'abuseStart' && e.name && e.clip }
     ]
   },
@@ -67,7 +70,7 @@ export const QUESTS = [
       { name: 'Nope', text: 'Parry a blow: move toward the attacker and press {light} on the red glint', when: parried },
       { name: 'Return to sender', text: 'Parry 3 shots', count: 3, when: (e) => parried(e) && e.projectile },
       { name: 'My turn', text: 'Counter a rook or a bishop after a parry', when: is('counter') },
-      { name: 'Seven kinds of no', text: 'Parry with every weapon', count: WEAPON_ORDER.length, each: true, when: (e) => parried(e) && e.weapon },
+      { name: 'Seven kinds of no', text: 'Parry with every weapon', count: WEAPON_ORDER.length, each: true, when: (e) => parried(e) && chosen(e.weapon) },
       { name: 'Do not even try', text: 'Parry 25 times', count: 25, when: parried }
     ]
   },

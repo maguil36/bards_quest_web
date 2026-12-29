@@ -69,6 +69,15 @@ const W = {
     // She bats it like a ball.
     deflect: [[0.14, { az: -60, el: 10, wz: -20, we: 30, yaw: -20 }], [0.36, { az: 30, el: 14, ext: 0.52, wz: 10, we: 0, lean: 14, yaw: 10 }], [0.6, { az: 80, el: 30, wz: 40, we: 10 }]],
     runDeflect: [[0.34, { az: 10, el: 10, ext: 0.5, wz: 0, we: 0, lean: 18 }], [0.64, { az: 60, el: 40, wz: 10 }]]
+  },
+  hand: {
+    ninja: { az: -60, el: -40, ext: 0.4, wz: 0, we: 0, az2: 60, el2: -40, ext2: 0.4, wz2: 0, we2: 0 },
+    // Peek-a-boo: both forearms up in front of her face.
+    guard: { az: -10, el: 30, ext: 0.32, wz: 6, we: 50, az2: 10, el2: 32, ext2: 0.34, wz2: -6, we2: 50, yaw: 0, lean: 16, hy: 0.72, feet: 'ready' }, guardDur: 1.1, guardKeys: [[0.5, { hy: 0.7, side: 3 }]],
+    // She slaps the shot out of the air, and shakes the hand that did it.
+    deflect: [[0.26, { az: 34, el: 16, ext: 0.54, wz: 20, we: 10, lean: 14, yaw: 14 }], [0.5, { az: -60, el: 10, ext: 0.5, we: -20 }], [0.62, { we: 40 }], [0.74, { we: -20 }], [0.86, { we: 40 }]],
+    deflect2: [[0.26, { az2: -34, el2: 16, ext2: 0.54, wz2: -20, we2: 10, lean: 14, yaw: -14 }], [0.5, { az2: 60, el2: 10, ext2: 0.5, we2: -20 }], [0.62, { we2: 40 }], [0.74, { we2: -20 }], [0.86, { we2: 40 }]],
+    runDeflect: [[0.3, { az: 30, el: 20, ext: 0.5, lean: 18 }], [0.6, { az: -80, el: 10, ext: 0.52 }]]
   }
 };
 

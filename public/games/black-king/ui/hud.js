@@ -6,6 +6,9 @@ import { MOTIFS } from '../sim/motifs/index.js';
 import { findBroken } from '../sim/abuse.js';
 import { rageFor } from '../sim/rage.js';
 import { arrowsNear } from '../sim/arrows.js';
+import { axeNear } from '../sim/throwAxe.js';
+import { ready } from '../sim/hands.js';
+import { WEAPON_ORDER } from '../data/weapons.js';
 import { COMBO_NAMES } from './deckData.js';
 import { createStrifeDeck } from './strifeDeck.js';
 import { createVials } from './vials.js';
@@ -32,6 +35,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
 // Short messages for the sim's events, shown as a toast below the middle for a moment.
 export const SHORT_MESSAGES = { guardBreak: 'GUARD BROKEN' };
+const MISSING = { bow: 'NO ARROWS', rpg: 'NO ROCKETS', axe: 'THE AXE IS OUT THERE' };   // a weapon she reaches for and has not got
 export const SHORT_SECONDS = 0.6;
 const NOTE_SECONDS = 3.2;   // a quest step notice stays this long
 
@@ -76,6 +80,12 @@ export function arrowsView(world, gamepad, abusing = false) {
   if (!n) return { count: 0, text: '' };
   const body = n > 1 ? `PICK UP ${n} ARROWS` : 'PICK UP ARROWS';
   return { count: n, text: `${promptKey('abuse', gamepad)}  ${body}` };
+}
+
+// The thrown axe, when the same button would take it back now (the sim takes it before any arrows, sim/abuse.js).
+export function axeView(world, gamepad, abusing = false) {
+  if (world.motif || abusing || world.player.state === 'abuse' || world.player.state === 'dead' || !axeNear(world)) return '';
+  return `${promptKey('abuse', gamepad)}  ${world.axe.state === 'stuck' ? 'PULL OUT THE AXE' : 'PICK UP THE AXE'}`;
 }
 
 // The enemy a press would Abuse right now (the whip reaches further), or null.
@@ -305,6 +315,7 @@ export function createHud(root) {
         case 'combo': showCallout('COMBO', COMBO_NAMES[e.id] || e.id, 1.2, false); break;
         case 'link': showCallout('LINK', e.name || '', 1.8, true); break;
         case 'guardBreak': setToast(SHORT_MESSAGES[e.type], SHORT_SECONDS); break;
+        case 'locked': setToast(MISSING[e.weapon] || '', 1); break;
         default: break;
       }
     }
@@ -339,7 +350,7 @@ export function createHud(root) {
 
     // Weapons the running fraymotif has finished (data.done, a list of ids) get a stripe. Empty outside a motif.
     const doneIds = (world.motif && world.motif.data && world.motif.data.done) || [];
-    q.deck.update(p.weapon, doneIds, p);
+    q.deck.update(p.weapon, doneIds, p, WEAPON_ORDER.filter((id) => !ready(world, id)));
 
     // The guard meter under the Anthem bar: width only when it changes, flashing while it is down.
     const guard = guardView(p);
@@ -382,7 +393,7 @@ export function createHud(root) {
     const target = abuseTarget(world);
     put(cache, 'abuse', q.abuse, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
       target ? `${promptKey('abuse', usingGamepad)}  ABUSE` : '');
-    const arrowText = arrowsView(world, usingGamepad, !!target).text;
+    const arrowText = axeView(world, usingGamepad, !!target) || arrowsView(world, usingGamepad, !!target).text;
     put(cache, 'arrows', q.arrows, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, arrowText);
     const cue = counterCue(world);
     put(cache, 'counter', q.counter, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },

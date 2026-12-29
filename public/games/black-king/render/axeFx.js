@@ -1,5 +1,5 @@
-// axeFx.js: the axe's throw and the feller's marks. The thrown axe in flight (its hand is empty meanwhile),
-// the toss and catch rings, the quake rings on the floor, the clean cut's slash, and a shield flying off a blocker.
+// axeFx.js: the thrown axe (world.axe: in the air, in somebody, or in the floor, where a ring shows the way to it), the quake
+// rings on the floor, the clean cut's slash, and a shield flying off a blocker.
 // `shared` is the pool set of effects.js, as foeFx.js takes it.
 import * as THREE from '../vendor/three.module.js';
 import { weaponParts } from './rig.js';
@@ -10,8 +10,12 @@ const AXE_SCALE = 1.25;
 const QUAKES = 3, SLASHES = 3, SHIELDS = 4;        // at once
 const SHIELD_SPEED = 9, SHIELD_UP = 6, GRAVITY = 14, SHIELD_SHRINK = 0.7, SHIELD_LIFE = 1.2;
 const FLOOR_Y = 0.06;
+const SUNK = 0.42, DEEPER = 0.2;                   // m its middle stays out of a body, and how much less after Nail It
+const HANDLE_UP = 0.5;                             // rad its handle points up out of a body
+const CALL = 0.9;                                  // s between two glints of an axe in someone
 
 const ringGeo = new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2);
+const haloGeo = [[0.8, 1.06], [0.85, 1]].map(([a, b]) => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
 const slashGeo = new THREE.PlaneGeometry(1, 0.05);
 const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({
   color, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...extra
@@ -21,13 +25,21 @@ export function createAxeFx(scene, shared) {
   const mat = Object.assign(toonMaterial(0xffffff, { owned: true }), { vertexColors: true });   // foeFx's material
   const axeGeo = weaponParts('axe').clone().translate(-0.6, 0, 0), shieldGeo = weaponParts('shield');
   const H = new THREE.Matrix4(), Q = new THREE.Quaternion(), Ax = new THREE.Vector3(), Ay = new THREE.Vector3(), Az = new THREE.Vector3();
-  const Zaxis = new THREE.Vector3(0, 0, 1), tmpQ = new THREE.Quaternion();
-  let clock = 0, trail = 0;
+  const Zaxis = new THREE.Vector3(0, 0, 1), DOWN = new THREE.Vector3(0.12, -1, 0.05), tmpQ = new THREE.Quaternion();
+  const GRIP = new THREE.Vector3();
+  let clock = 0, trail = 0, call = 0, still = 0, nailed = false;
 
-  // The thrown axe: one mesh, shown while attack.toss is set.
   const axe = new THREE.Mesh(axeGeo, mat);
   axe.scale.setScalar(AXE_SCALE); axe.visible = false; axe.frustumCulled = false;
   scene.add(axe);
+
+  // The ring round it on the floor: gold on dark, breathing, there as long as the axe lies there.
+  const halo = [basic(0x1a1420, { opacity: 0.55 }), basic(GOLD)].map((m, i) => {
+    const r = new THREE.Mesh(haloGeo[i], m);
+    r.visible = false; r.renderOrder = 6 + i;
+    scene.add(r);
+    return r;
+  });
 
   // Quake rings: white inside, orange outside, grown and faded over 0.45 s.
   const quakes = [];
@@ -89,24 +101,62 @@ export function createAxeFx(scene, shared) {
     s.m.visible = true;
   }
 
-  // The axe in flight: its shaft (local X) in the upright plane of the flight, turning end over end about the level axis
-  // square to it (local Z), head first.
-  function placeAxe(t) {
-    Az.set(-t.dir.z, 0, t.dir.x);
+  // Its shaft (local X, head first) lies along `dir`, turned by `angle` about the level axis square to it (local Z).
+  function placeAxe(pos, dir, angle) {
+    Az.set(-dir.z, 0, dir.x);
     if (Az.lengthSq() < 1e-6) Az.set(1, 0, 0);
     Az.normalize();
-    Ax.copy(t.dir).normalize();
+    Ax.copy(dir).normalize();
     Ay.crossVectors(Az, Ax).normalize();
     Q.setFromRotationMatrix(H.makeBasis(Ax, Ay, Az));
-    axe.quaternion.copy(Q.multiply(tmpQ.setFromAxisAngle(Zaxis, -(t.spin || 0))));
-    axe.position.set(t.pos.x, t.pos.y, t.pos.z);
+    axe.quaternion.copy(Q.multiply(tmpQ.setFromAxisAngle(Zaxis, angle)));
+    axe.position.set(pos.x, pos.y, pos.z);
+  }
+
+  // The hum of a blade that has just stopped.
+  const hum = () => Math.sin(still * 40) * 0.16 * Math.exp(-still * 6);
+
+  function drawAxe(x, dt) {
+    axe.visible = true;
+    for (const r of halo) r.visible = false;
+    if (!!x.nailed !== nailed) { nailed = !!x.nailed; if (nailed) still = 0; }   // Nail It: it hums again
+    still = x.state === 'stuck' || x.state === 'floor' ? still + dt : 0;
+    if (x.state === 'stuck') {
+      placeAxe(x.pos, x.dir, -HANDLE_UP + hum());
+      axe.position.addScaledVector(Ax, -SUNK + (x.nailed ? DEEPER : 0));
+      axe.position.y += SUNK * Math.sin(HANDLE_UP);
+      call -= dt;   // a glint at the end of the handle
+      if (call <= 0) {
+        call = CALL;
+        GRIP.set(-0.6, 0, 0).applyMatrix4(axe.matrix.compose(axe.position, axe.quaternion, axe.scale));
+        for (let i = 0; i < 6; i++) shared.spark(GRIP.x, GRIP.y, GRIP.z, Math.cos(i) * 1.2, 0.6 + Math.sin(i * 2) * 0.8, Math.sin(i) * 1.2, 0.35, GOLD);
+      }
+      return;
+    }
+    if (x.state === 'floor') {   // head down in the floor, handle up
+      placeAxe({ x: x.pos.x, y: 0.62, z: x.pos.z }, DOWN, 0.24 + hum());
+      for (const r of halo) { r.visible = true; r.position.set(x.pos.x, FLOOR_Y, x.pos.z); r.scale.setScalar(1 + Math.sin(clock * 5) * 0.12); }
+      return;
+    }
+    placeAxe(x.pos, x.dir, -(x.spin || 0) - (x.fall || 0) * 0.8);
+    if (x.state !== 'fly') return;
+    trail += dt;
+    while (trail > 0.035) {
+      trail -= 0.035;
+      shared.spark(x.pos.x, x.pos.y, x.pos.z, (Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2, 0.3, GOLD);
+    }
   }
 
   return {
     handle(e) {
       switch (e.type) {
-        case 'toss': shared.ring(e.pos, GOLD, 0.8, 0.2); break;
-        case 'tossCatch': shared.star(e.pos, GOLD, 0.6, { time: 0.15 }); break;
+        case 'axeThrow': shared.ring(e.pos, GOLD, 0.8, 0.2); break;
+        case 'axeStuck': shared.star(e.pos, WHITE, 1, { time: 0.2 }); shared.ring(e.pos, ORANGE, 1.2, 0.25); break;
+        case 'axeDown':
+          call = 0;
+          for (let i = 0; i < 8; i++) shared.dust(e.pos.x, 0.1, e.pos.z, (Math.random() - 0.5) * 3, 1 + Math.random(), (Math.random() - 0.5) * 3, 0.4, DUST);
+          break;
+        case 'axeTaken': shared.star(e.pos, GOLD, 0.8, { time: 0.18 }); shared.ring(e.pos, GOLD, 1, 0.25); break;
         case 'quake': spawnQuake(e.pos, e.radius || 3); break;
         case 'cleanCut': spawnSlash(e.pos); shared.star(e.pos, GOLD, 0.9, { time: 0.18 }); break;
         case 'shieldTaken': spawnShield(e.pos, e.dir || { x: 0, z: 1 }); break;
@@ -115,16 +165,8 @@ export function createAxeFx(scene, shared) {
     },
     update(dt, world, cam) {
       clock += dt;
-      const t = world.player.attack && world.player.attack.toss;
-      axe.visible = !!t;
-      if (t) {
-        placeAxe(t);
-        trail += dt;
-        while (trail > 0.035) {
-          trail -= 0.035;
-          shared.spark(t.pos.x, t.pos.y, t.pos.z, (Math.random() - 0.5) * 2, Math.random() * 2, (Math.random() - 0.5) * 2, 0.3, GOLD);
-        }
-      } else trail = 0;
+      if (world.axe) drawAxe(world.axe, dt);
+      else { axe.visible = halo[0].visible = halo[1].visible = false; trail = still = 0; }
       for (const q of quakes) {
         if (!q.active) continue;
         q.t += dt;
@@ -165,7 +207,7 @@ export function createAxeFx(scene, shared) {
       }
     },
     reset() {
-      axe.visible = false; trail = 0;
+      axe.visible = false; trail = still = call = 0;
       for (const q of quakes) { q.active = false; q.outer.visible = q.inner.visible = false; }
       for (const s of slashes) { s.active = false; s.m.visible = false; }
       for (const s of shields) { s.active = false; s.m.visible = false; }

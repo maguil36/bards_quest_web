@@ -226,7 +226,7 @@ function steer(e, tx, tz, speed, dt) {
   const d = Math.hypot(dx, dz);
   let wx = 0, wz = 0;
   if (d > 0.05 && speed > 0) {
-    const s = speed * Math.min(1, d / 2);
+    const s = speed * statusFactor(e, 'speed') * Math.min(1, d / 2);
     wx = (dx / d) * s; wz = (dz / d) * s;
   }
   const max = B.moveAccel * dt;

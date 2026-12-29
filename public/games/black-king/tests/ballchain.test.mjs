@@ -22,14 +22,15 @@ test('the move table has every key, each with its own ballAndChain_<key> clip', 
     ok(CLIPS[m.clip] && !isPair(CLIPS[m.clip]), `${k} clip exists`);
   }
 });
-test('every start and next key exists in the table, every move breaks a shield, and every move is a charge but the counter, the rise and the attack out of a sprint', () => {
+test('every start and next key exists in the table, two blows break a shield, and every move is a charge but the counter, the rise, the dash in the air and the two out of a sprint', () => {
   const { start, moves } = ballAndChain;
   for (const [role, key] of Object.entries(start)) if (key) ok(moves[key], `start.${role} -> ${key}`);
   eq(start.swap, null, 'no swap move');
+  eq(ballAndChain.shield, 3, 'three of a shield\'s six points a blow');
   for (const [k, m] of Object.entries(moves)) {
     for (const [btn, to] of Object.entries(m.next || {})) ok(moves[to], `${k}.next.${btn} -> ${to}`);
-    eq(m.breaksBlock, true, `${k} breaks a shield`);
-    ok(['CO', 'RS', 'FL'].includes(k) || m.charge && m.charge.min < m.charge.full && m.charge.mult >= 1.8, `${k} is a charge`);
+    eq(m.breaksBlock || m.shield, undefined, `${k}: the weapon's own rule`);
+    ok(['CO', 'RS', 'FL', 'AD', 'X1'].includes(k) || m.charge && m.charge.min < m.charge.full && m.charge.mult >= 1.8, `${k} is a charge`);
   }
 });
 test('the ball and chain abuses are paired clips with the same name, duration and hit times as data/abuses.js', () => {

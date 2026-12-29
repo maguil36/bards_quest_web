@@ -51,6 +51,8 @@ export const TRICKS = [
   { group: 'fight', name: 'Parry', keys: 'Toward the attacker + {light}, on the red glint', pad: 'Stick toward the attacker + {light}, on the red glint' },
   { group: 'fight', name: 'Launch', keys: '{back} + {heavy}. Keep {heavy} held to go up too', pad: 'Stick back + {heavy}. Keep {heavy} held to go up too' },
   { group: 'fight', name: 'Swap weapon', keys: '1 to 7, or the wheel', pad: 'Tap LT, or hold it and push the right stick' },
+  { group: 'fight', name: 'Bare hands', keys: '8, while a weapon is empty or thrown', pad: 'LT, while a weapon is empty or thrown' },
+  { group: 'fight', name: 'Throw the axe', keys: 'Hold {heavy}, then let go. {abuse} beside it takes it back' },
   { group: 'fight', name: 'Take arrows', keys: '{abuse} beside them' },
   { group: 'rage', name: 'Fraymotif', keys: 'Hold {anthem}, then 1 to 5', pad: 'Hold {anthem}, then A, B, X, Y or RB' },
   { group: 'rage', name: 'Heal', keys: 'Hold {abuse} between waves' }

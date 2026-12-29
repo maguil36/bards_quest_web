@@ -5,8 +5,10 @@ import { ENEMY_LOOK } from '../data/enemyLook.js';
 import { ENEMIES } from '../data/enemies.js';
 import { weaponParts } from './rig.js';
 import { toonMaterial } from './toon.js';
+import { HATS } from './hudPoints.js';
 import { WEAPON_VISUALS } from '../data/visuals.js';
 import { findEnemy } from '../sim/common.js';
+import { hasStatus } from '../sim/statusEffects.js';
 
 const GOLD = 0xffd23f, WHITE = 0xffffff, RED = 0xff4a3d, DUST = 0xd9c9ae, PALE = 0xc9e8ff;
 const MAX = 8;   // weapons lying about at once
@@ -30,19 +32,21 @@ function markerGeometry() {
   return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
 }
 
-// The axe's notches: slashes over an enemy's head, lit up to the count. The third fells it (sim/feller.js).
-const CUTS = 3, CUT_MAX = 36;
-function cutMesh() {
-  const s = new THREE.Shape();
-  s.moveTo(-0.5, -1);
-  s.lineTo(0.1, -1);
-  s.lineTo(0.5, 1);
-  s.lineTo(-0.1, 1);
-  s.closePath();
+// What the axe has done to an enemy (sim/feller.js), over its head: a boot, a sword and a shield, lit while that wound lasts and
+// blinking in its last two seconds. All three at once and it is felled.
+const MARKS = 12;   // wounded enemies shown at once
+const VIAL = 0.05;  // of the picture's height: the health vial over the head, with some air
+const MARK_SHAPES = {
+  legs: [[-0.5, 1], [0.1, 1], [0.1, -0.2], [0.8, -0.45], [0.8, -1], [-0.5, -1]],
+  arms: [[0, 1.15], [0.22, 0.8], [0.22, -0.3], [0.62, -0.3], [0.62, -0.55], [0.16, -0.55], [0.16, -1.1], [-0.16, -1.1], [-0.16, -0.55], [-0.62, -0.55], [-0.62, -0.3], [-0.22, -0.3], [-0.22, 0.8]],
+  armor: [[-0.8, 0.95], [0.1, 0.95], [-0.12, 0.3], [0.16, 0], [0, -1.05], [-0.62, -0.5], [-0.8, 0.1]]   // the half that is left
+};
+function markMesh(points) {
+  const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
   const m = new THREE.InstancedMesh(
     new THREE.ShapeGeometry(s),
     new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, side: THREE.DoubleSide }),
-    CUT_MAX
+    MARKS * 2
   );
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.count = 0; m.frustumCulled = false; m.renderOrder = 9;
@@ -58,10 +62,10 @@ export function createFoeFx(scene, shared) {
   );
   marker.visible = false; marker.renderOrder = 9; marker.frustumCulled = false;
   scene.add(marker);
-  const cuts = cutMesh(), M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Vector3(),
+  const marks = Object.entries(MARK_SHAPES).map(([kind, points]) => ({ kind, mesh: markMesh(points) })), M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Vector3(),
     right = new THREE.Vector3(), tint = new THREE.Color();
-  const fresh = new Map();   // enemy id -> clock of its last notch
-  scene.add(cuts);
+  const fresh = new Map();   // enemy id + kind -> clock of its last wound
+  scene.add(...marks.map((m) => m.mesh));
   let clock = 0, scrape = 0;
   const mid = (e, k = 0.55) => {
     const h = (e.height || 1.6) * k;
@@ -74,22 +78,30 @@ export function createFoeFx(scene, shared) {
     }
   };
 
-  // Two instances per slash, the dark one behind: at most six enemies wear notches at once.
-  function drawCuts(world, cam) {
-    let k = 0;
+  // Two instances per mark, the dark one behind.
+  function drawMarks(world, cam) {
+    let n = 0;
     right.set(1, 0, 0).applyQuaternion(cam.quaternion);
     for (const e of world.enemies) {
-      if (!e.notches || e.state === 'dead' || k + CUTS * 2 > CUT_MAX) continue;
-      const at = mid(e, 1.24), pop = Math.max(0, 1 - (clock - (fresh.get(e.id) ?? -9)) * 4), size = (e.height || 1.6) * 0.075;
-      for (let i = 0; i < CUTS; i++) {
-        const on = i < e.notches, g = size * (on && i === e.notches - 1 ? 1 + pop * 1.4 : 1);
-        P.set(at.x, at.y, at.z).addScaledVector(right, (i - 1) * size * 1.7);
-        cuts.setMatrixAt(k, M.compose(P, cam.quaternion, Z.setScalar(g * 1.35))); cuts.setColorAt(k++, tint.setHex(0x1a1420));
-        cuts.setMatrixAt(k, M.compose(P, cam.quaternion, Z.setScalar(g))); cuts.setColorAt(k++, tint.setHex(on ? 0xff8a2a : 0x5a5266));
-      }
+      if (e.state === 'dead' || n >= MARKS || !marks.some((m) => hasStatus(e, m.kind))) continue;
+      // Over its hat and over the health vial, which has the same height in pixels at any distance (ui/vials.js).
+      const h = e.height || 1.6, size = h * 0.075, at = mid(e, 1.01), view = 2 * Math.tan((cam.fov * Math.PI) / 360) * cam.position.distanceTo(P.set(at.x, at.y, at.z));
+      const over = (HATS[e.type] ?? HATS.other) + VIAL * view + size * 1.5;
+      at.x += e.up.x * over; at.y += e.up.y * over; at.z += e.up.z * over;
+      marks.forEach(({ kind, mesh }, i) => {
+        const st = (e.status || []).find((x) => x.id === kind), left = st ? st.left : 0;
+        const on = st && (left > 2 || Math.sin(clock * 14) > -0.2);
+        const pop = Math.max(0, 1 - (clock - (fresh.get(e.id + kind) ?? -9)) * 4), g = size * (st ? 1 + pop * 1.4 : 0.8);
+        P.set(at.x, at.y, at.z).addScaledVector(right, (i - 1) * size * 2.2);
+        mesh.setMatrixAt(n * 2, M.compose(P, cam.quaternion, Z.setScalar(g * 1.35))); mesh.setColorAt(n * 2, tint.setHex(0x1a1420));
+        mesh.setMatrixAt(n * 2 + 1, M.compose(P, cam.quaternion, Z.setScalar(g))); mesh.setColorAt(n * 2 + 1, tint.setHex(on ? 0xff8a2a : 0x5a5266));
+      });
+      n++;
     }
-    cuts.count = k;
-    if (k) { cuts.instanceMatrix.needsUpdate = true; cuts.instanceColor.needsUpdate = true; }
+    for (const { mesh } of marks) {
+      mesh.count = n * 2;
+      if (n) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
+    }
   }
 
   function weaponDown(e) {
@@ -151,9 +163,9 @@ export function createFoeFx(scene, shared) {
             break;
           }
           break;
-        case 'notch':
+        case 'wound':
           if (en) {
-            fresh.set(en.id, clock);
+            fresh.set(en.id + e.kind, clock);
             const at = mid(en, 0.6);
             shared.star(at, 0xff8a2a, 0.8, { time: 0.16 });
             burst(at, 7, 5, 0xffb066, 0.3);
@@ -189,7 +201,7 @@ export function createFoeFx(scene, shared) {
         const at = mid(hook, 0.5), s = (hook.height || 1.6) * (0.5 + 0.03 * Math.sin(clock * 9));
         marker.position.set(at.x, at.y, at.z); marker.quaternion.copy(cam.quaternion); marker.scale.setScalar(s);
       }
-      if (cam) drawCuts(world, cam);
+      if (cam) drawMarks(world, cam);
       const t = p.tow ? findEnemy(world, p.tow.id) : null;
       if (t && !p.tow.anchor && t.grounded && Math.hypot(t.vel.x, t.vel.z) > 2) {
         scrape += dt;
@@ -211,7 +223,7 @@ export function createFoeFx(scene, shared) {
     reset() {
       for (const d of down.values()) scene.remove(d.mesh);
       down.clear(); fresh.clear();
-      cuts.count = 0;
+      for (const { mesh } of marks) mesh.count = 0;
       marker.visible = false;
     }
   };

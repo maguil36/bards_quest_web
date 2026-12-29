@@ -1,6 +1,7 @@
 // confused.js: a confused enemy (a player blast set e.confusedUntil) staggers about and swings at the living enemies
 // next to it. It never hurts her. Its brain does not run while it lasts (enemies/index.js calls confusedStep in place
 // of the brain). Numbers: CONFUSED in data/ranged.js.
+import { statusFactor } from '../statusEffects.js';
 import { CONFUSED } from '../../data/ranged.js';
 import { damageEnemy } from '../combat.js';
 import { v, copy } from '../vec.js';
@@ -68,7 +69,7 @@ export function confusedStep(world, e, dt, brain, free) {
     ai.stepT = r.range(CONFUSED.stepMin, CONFUSED.stepMax);
     ai.walking = r.next() >= CONFUSED.stopChance;
   }
-  const sp = ai.walking ? (e.speed || 4) * CONFUSED.walk : 0;
+  const sp = ai.walking ? (e.speed || 4) * CONFUSED.walk * statusFactor(e, 'speed') : 0;
   const hx = Math.cos(ai.heading || 0) * sp, hz = Math.sin(ai.heading || 0) * sp;
   const k = Math.min(1, 6 * dt);   // eases into the new velocity; gravity stays in integrate
   e.vel.x += (hx - e.vel.x) * k;

@@ -281,7 +281,8 @@ export function updatePlayer(world, input, dt) {
   // Touching the floor ends flight.
   if (p.flying && p.grounded) endFlight(p);
   if (landSpeed > 0) {
-    const soft = p.softLand > 0 || !!p.safeFall || !!p.gliding;
+    const slam = !!p.attack && p.attack.air && p.attack.def.lift < 0;   // her own blow brought her down
+    const soft = p.softLand > 0 || !!p.safeFall || !!p.gliding || slam;
     emit(world, 'land', { speed: landSpeed, soft });
     const over = landSpeed - TUNING.player.fallDamageSpeed;
     if (!soft && over > 0) damagePlayer(world, over * TUNING.player.fallDamagePerSpeed);

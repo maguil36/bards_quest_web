@@ -267,10 +267,10 @@ test('firing the RPG pushes her back opposite the shot', () => {
   ok(runUntil(w, 0.6, {}, isShot('rocket')), 'rocket fired');
   ok(dot(w.player.vel, v(0, 0, -1)) < -5, `recoil velocity ${JSON.stringify(w.player.vel)}`);
 });
-test('the RPG rocket jump (back plus heavy) fires its hop: she goes up', () => {
+test('the RPG rocket jump (back, and light held) fires its hop: she goes up', () => {
   const w = fresh('rpg');
   foe(w, v(0, 0, -30));
-  run(w, 0.02, { pressed: { heavy: true }, move: { x: 0, y: -1 } });
+  run(w, 0.6, { pressed: { light: true }, held: { light: true }, move: { x: 0, y: -1 } });
   let up = 0;
   for (let i = 0; i < 90 && up === 0; i++) { step(w, { ...emptyInput(), move: { x: 0, y: 0 } }); if (w.player.vel.y > 5) up = w.player.vel.y; }
   ok(swings(w.events).length === 0, 'no swing left in the last step');
@@ -337,10 +337,11 @@ test('the morale table is optional: hurting an enemy without one does not throw'
 });
 
 test('every ranged move has a clip and the abuse pairs match data/abuses.js', () => {
-  // Move counts follow data/weapons: bow 18 keys, rpg 13.
-  for (const [id, count] of [['bow', 18], ['rpg', 13]]) {
+  // Move counts follow data/weapons. All but the two bashes (H1, and the swap's SW) are shots, or a rocket in its hands.
+  for (const [id, count] of [['bow', 13], ['rpg', 11]]) {
     const moves = WEAPONS[id].moves;
     eq(Object.keys(moves).length, count, `${id} move count`);
+    eq(Object.keys(moves).filter((k) => !moves[k].shot && !moves[k].fuse).sort().join(), 'H1,SW', `${id}: no blows but these`);
     for (const m of Object.values(moves)) ok(CLIPS[m.clip], `${id} missing clip ${m.clip}`);
     const pool = ABUSES[id];
         for (const a of pool) {
@@ -353,15 +354,18 @@ test('every ranged move has a clip and the abuse pairs match data/abuses.js', ()
   ok(BOW_CLIPS.bow_H1 && RPG_CLIPS.rpg_H1, 'named clips exist');
 });
 
-test('Skeet: the follow-up shot hits the pawn she tossed while it is still in the air, wherever the view points', () => {
-  for (const look of [v(0, -0.27, -0.96), v(-0.96, -0.27, 0)]) {
+test('Clay Pigeon: the follow-up arrow hits the pawn that Upshot sent up while it is still in the air, wherever the view points by then', () => {
+  for (const then of [v(0, -0.27, -0.96), v(-0.96, -0.27, 0)]) {
+    let look = v(0, -0.27, -0.96);
     const w = fresh('bow');
     w.player.facing = v(0, 0, -1);
     const e = foe(w, v(0, 0, -1.8));
     const events = [];
     const tick = (input) => { step(w, { ...emptyInput(), look, ...input }); for (const x of w.events) events.push({ ...x, air: e.pos.y }); };
-    tick({ pressed: { heavy: true }, held: { heavy: true }, move: { x: 0, y: -1 } });
+    tick({ pressed: { light: true }, held: { light: true }, move: { x: 0, y: -1 } });
+    for (let i = 0; i < 90 && !w.player.attack?.ready; i++) tick({ held: { light: true } });
     for (let i = 0; i < 90 && !events.some((x) => x.type === 'hit'); i++) tick({});
+    look = then;
     tick({ pressed: { light: true }, held: { light: true } });
     for (let i = 0; i < 90 && !w.player.attack?.ready; i++) tick({ held: { light: true } });
     for (let i = 0; i < 40; i++) tick({});

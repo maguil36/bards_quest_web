@@ -84,6 +84,17 @@ const OWN = {
     cane: { keys: [[0.18, { az: -44, el: -34, ext: 0.48, wz: 0, we: -52, side: -11, hx: -0.04, lean: 4, feet: 'crossR', ...NAILS }], [0.34, { ext2: 0.3, head: 24 }], [0.46, { az2: 10, el2: 16, ext2: 0.38 }], [0.6, { ext2: 0.3 }], [0.72, { az2: 60, el2: 10, ext2: 0.56, head: -14 }], [0.86, { side: 0, hx: 0, feet: 'square' }]] },
     // Fore! Two small swings to line it up, one big one, and she watches it go.
     golf: { two: true, keys: [[0.12, { az: 0, el: -46, ext: 0.5, wz: 0, we: -14, lean: 26, head: 22, hy: 0.84, feet: 'wide', yaw: 0 }], [0.2, { az: -26 }], [0.27, { az: 4 }], [0.34, { az: -26 }], [0.41, { az: 2, head: 22 }], [0.53, { az: -110, el: 46, ext: 0.5, we: 20, yaw: -30, lean: 4, head: 18 }], [0.6, { az: 0, el: -46, ext: 0.56, we: -14, yaw: 0, lean: 24 }], [0.68, { az: 100, el: 50, ext: 0.5, we: 30, yaw: 40, lean: -10, head: -20, hy: 0.93, feet: [[0.2, 0.07, 0.04], [-0.2, 0.16, -0.1]] }], [0.86, { head: -34, headYaw: -20, side: 5 }]] }
+  },
+  hand: {
+    // Bobbing from foot to foot, two jabs, an uppercut at nobody, and a thumb across her nose.
+    shadowbox: { keys: [[0.1, { hy: 0.78, feet: 'ready' }], [0.18, { hy: 0.86, feet: 'readyR', az2: 30, el2: 16, ext2: 0.34, we2: 60 }], [0.25, { az2: -2, el2: 4, ext2: 0.6, we2: 0, hy: 0.8 }],
+      [0.32, { az2: 16, el2: 10, ext2: 0.42, we2: 46, hy: 0.86, feet: 'ready' }], [0.39, { az: -30, el: 20, ext: 0.32, we: 70, hy: 0.8, feet: 'readyR' }], [0.46, { az: -2, el: 4, ext: 0.6, we: 0, hy: 0.84 }],
+      [0.53, { az: -16, el: 6, ext: 0.32, we: 52, hy: 0.8, feet: 'ready' }], [0.6, { az: -14, el: -30, ext: 0.34, we: 0, hy: 0.7, feet: 'lungeL' }], [0.68, { az: -6, el: 80, ext: 0.5, we: 20, hy: 0.94, lean: -4 }],
+      [0.76, { az: -14, el: 40, ext: 0.4, we: 60, hy: 0.8, lean: 4, feet: 'ready' }], [0.8, { az: -12, el: 32, ext: 0.3, we: 40, wz: -30 }]] },
+    // Cracks them left, right, then rolls her neck and grins.
+    knuckles: { keys: [[0.14, { az2: 30, el2: 40, ext2: 0.4, we2: 40, wz2: 20 }], [0.22, { az2: 30, el2: 8, ext2: 0.48, we2: 130, wz2: -24 }], [0.3, { az2: 30, el2: 30, ext2: 0.42, we2: 60, wz2: 0 }],
+      [0.42, { az: -30, el: 40, ext: 0.4, we: 40, wz: -20 }], [0.5, { az: -30, el: 8, ext: 0.48, we: 130, wz: 24 }], [0.58, { az: -30, el: 30, ext: 0.42, we: 60, wz: 0 }],
+      [0.7, { head: 10, headYaw: 40, lean: 4 }], [0.8, { head: -14, headYaw: -40, side: 4 }], [0.84, { head: -10, headYaw: -10, side: 6, lean: -2 }]] }
   }
 };
 

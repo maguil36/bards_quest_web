@@ -3,6 +3,7 @@
 // `life` seconds of world time (frozen in hit-stop and pause). Two ribbons: the right hand, and the left for the knives.
 import * as THREE from '../vendor/three.module.js';
 import { WEAPON_VISUALS, EFFECTS } from '../data/visuals.js';
+import { HAND } from '../data/weapons.js';
 import { createRibbon } from './ribbon.js';
 
 const tmpM = new THREE.Matrix4();
@@ -38,7 +39,14 @@ const _p = new THREE.Vector3(), _q = new THREE.Vector3(), _d = new THREE.Vector3
 const _b = new THREE.Vector3(), _t = new THREE.Vector3();
 
 // Writes the base and tip of one weapon (world space) into b and t. False when the rig has no such weapon.
-function weaponPoints(rig, side, cfg, b, t) {
+function weaponPoints(rig, side, cfg, b, t, key = null) {
+  if (cfg.style === 'limb') {   // from the middle of the forearm or shin to just past the fist or boot
+    const kick = cfg.kicks.includes(key), from = rig.bones?.[`${kick ? 'shin' : 'foreArm'}.${side}`], to = rig.bones?.[`${kick ? 'foot' : 'hand'}.${side}`];
+    if (!from || !to) return false;
+    from.getWorldPosition(_p); to.getWorldPosition(_q);
+    b.lerpVectors(_p, _q, 0.5); t.lerpVectors(_p, _q, 1.3);
+    return true;
+  }
   const bone = rig.bones && rig.bones[`weapon.${side}`];
   const mesh = rig.weaponMeshes && rig.weaponMeshes[side];
   if (!bone) return false;
@@ -127,11 +135,11 @@ export function createTrails(scene, actors = null) {
       if (rig && rig.root && hasRibbon && world.hitstop <= 0 && inContact(a)) {
         // Frozen during hit-stop: nothing is sampled then, and time does not move in the sim either.
         rig.root.updateMatrixWorld(true);
-        const count = a.weapon === 'dualKnife' ? 2 : 1;
+        const count = a.weapon === 'dualKnife' || a.weapon === HAND ? 2 : 1;
         for (let i = 0; i < count; i++) {
           const side = i === 0 ? 'R' : 'L';
           const slot = slots[i];
-          if (!weaponPoints(rig, side, cfg.ribbon, tmpB, tmpT)) continue;
+          if (!weaponPoints(rig, side, cfg.ribbon, tmpB, tmpT, a.key)) continue;
           if (slot.owner !== a) { slot.r.clear(); slot.owner = a; }
           slot.cfg = cfg;
           slot.r.push(world.time, tmpB, tmpT);

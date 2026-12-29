@@ -3,6 +3,7 @@
 // else, in an Abuse or hurt) it creeps in. It takes an attack token at an opening, under a rush order, or after it
 // has waited past its patience. Orders from the lead pawn (leadPawn.js) change where they stand: hold, surround,
 // cover.
+import { statusFactor } from '../statusEffects.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { NERVE, PAWN_AI, LEAD_AI } from '../../data/enemyAI.js';
 import { approach } from './pawnMoves.js';
@@ -86,7 +87,7 @@ function ring(world, e, dt, R, factor) {
 
 // Accelerates toward (tx, tz) at `factor` of its walking speed, always facing her.
 function moveTo(world, e, tx, tz, factor, dt) {
-  approach(e, tx, tz, ENEMIES[e.type].speed * e.ai.trait * factor, dt);
+  approach(e, tx, tz, ENEMIES[e.type].speed * e.ai.trait * statusFactor(e, 'speed') * factor, dt);
   faceHer(world, e);
 }
 

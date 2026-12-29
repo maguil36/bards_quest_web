@@ -1,5 +1,6 @@
 // waves.js: the demo's pawn waves. A wave spawns in a ring around her, is cleared, then a break, then the next. After
 // her death the current wave restarts with full health. After the last wave: gameWon.
+import { HAND, WEAPON_ORDER } from '../data/weapons.js';
 import { WAVES, WAVE_TIMING } from '../data/waves.js';
 import { TUNING } from '../data/tuning.js';
 import { spawnEnemy } from './enemies/index.js';
@@ -36,6 +37,9 @@ function restartWave(world) {
   p.buffer = null;
   p.abuse = null;
   p.invuln = 0;
+  world.axe = null;   // the axe she threw is hers again (sim/hands.js)
+  if (p.weapon === HAND) p.weapon = p.handFor || WEAPON_ORDER[0];
+  p.handFor = null;
   for (const s of p.status || []) emit(world, 'status', { actorId: p.id, id: s.id, on: false });
   p.status = [];
   startWave(world, w.n);

@@ -78,7 +78,7 @@ export function strifeOptions() {
     { id: 'aggrieve', name: 'Aggrieve', keys: '{light} and {heavy}',
       text: 'Light and heavy attack. They chain into combos, different for every weapon: see the Strife Portfolio. Press the next one as the blow lands, not before.' },
     { id: 'alternate', name: 'Alternate', keys: '1 to 7, or the wheel', pad: 'LT',
-      text: `Swap weapon, also in the middle of a combo. Hit an enemy that another weapon left open within ${LINK.time} s and it is a Link: x${LINK.damage} damage, and Rage.` },
+      text: `Swap weapon, also in the middle of a combo. One with no ammo is locked, and so is a thrown axe: until it is back she has her bare hands. Hit an enemy that another weapon left open within ${LINK.time} s and it is a Link: x${LINK.damage} damage, and Rage.` },
     { id: 'antagonize', name: 'Antagonize', keys: '{antagonize}',
       text: `Taunt one enemy until it loses its temper. It hits x${t.damage} as hard, but fighting it fills Rage ${Math.round(1 / TUNING.rage.calm)} times as fast.` },
     { id: 'abuse', name: 'Abuse', keys: '{abuse}',
@@ -121,11 +121,12 @@ export function ammoItems(world) {
 }
 // What each weapon does to a raised shield (sim/shield.js).
 export const SHIELD_TEXT = {
-  whip: 'Lashes do nothing. Any grab tears it off',
+  whip: 'Lashes do nothing. Six combos tear it off, Come Here first',
   polearm: '12 light hits or 6 heavy. Pole Vault breaks it',
   dualKnife: 'Nothing, except Fan Dance, which breaks it',
-  rpg: '2 rockets',
-  bow: '12 arrows',
-  ballAndChain: 'Any throw breaks it',
-  axe: 'One blow splits it and goes on into the body'
+  rpg: '2 rockets, or one Danger Close',
+  bow: '12 arrows, or one Point Blank',
+  ballAndChain: '2 throws',
+  axe: 'One blow splits it and goes on into the body',
+  hand: 'Blows do nothing. Give Me That tears it off'
 };

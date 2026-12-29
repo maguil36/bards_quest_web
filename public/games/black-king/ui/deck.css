@@ -71,6 +71,15 @@
 @keyframes bk-deck-slide { from { translate: -45% 0; } to { translate: 0 0; } }
 /* A weapon the running fraymotif has finished: a stripe along the top edge of its card. */
 .bk-deck-frame .bk-folio-card.bk-done::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9%; background: var(--rage); }
+/* A weapon she has not got (no ammo, or the axe is in someone): grey, and crossed out. */
+.bk-deck-frame .bk-folio-card.bk-gone, .bk-deck-frame .bk-folio-slot.bk-gone { filter: none; }
+.bk-deck-frame .bk-gone > * { filter: grayscale(1) brightness(0.4); }
+.bk-deck-frame .bk-folio-card.bk-gone::before, .bk-deck-frame .bk-folio-slot.bk-gone::before {
+  content: ''; position: absolute; inset: 0; z-index: 3;
+  background:
+    linear-gradient(to top right, transparent 45%, #ff5a3c 45%, #ff5a3c 55%, transparent 55%),
+    linear-gradient(to bottom right, transparent 45%, #ff5a3c 45%, #ff5a3c 55%, transparent 55%);
+}
 /* Key number on a card: in its visible corner, 13 px on screen whatever the scale. */
 .bk-deck-frame .bk-card-key {
   position: absolute; left: 0; top: 0; z-index: 4; padding: 0 0.22em; line-height: 1.2;

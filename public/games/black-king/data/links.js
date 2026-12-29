@@ -15,5 +15,6 @@ export const LINKS = {
   rpg: { flung: 'Special Delivery', dazed: 'Sitting Duck' },
   bow: { launched: 'Skeet Season', flung: 'Long Goodbye' },
   ballAndChain: { dazed: 'Lights Out', pulled: 'Meet the Anchor' },
-  axe: { pulled: 'Chopping Block', dazed: 'Tree Surgeon' }
+  axe: { pulled: 'Chopping Block', dazed: 'Tree Surgeon' },
+  hand: { flung: 'Not Done Yet', dazed: 'Sucker Punch' }
 };

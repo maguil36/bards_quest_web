@@ -7,7 +7,7 @@ export const TAUNTS = {
   air: { air: 1.2 },
   own: {
     whip: { crack: 1.3, lasso: 1.6 }, polearm: { lean: 1.6, rotor: 1.4 }, dualKnife: { sharpen: 1.4, mirror: 1.6 }, rpg: { guitar: 1.7, telescope: 1.5 },
-    bow: { fiddle: 1.6, pew: 1.4 }, ballAndChain: { rest: 1.5, keepy: 1.8 }, axe: { cane: 1.6, golf: 1.8 }
+    bow: { fiddle: 1.6, pew: 1.4 }, ballAndChain: { rest: 1.5, keepy: 1.8 }, axe: { cane: 1.6, golf: 1.8 }, hand: { shadowbox: 1.4, knuckles: 1.3 }
   }
 };
 // fierceAt: Rage. noRepeat: picks before one may return. wait: s a press waits until she is free. turn: rad/s she turns to its target.

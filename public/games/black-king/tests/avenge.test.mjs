@@ -24,7 +24,7 @@ const PARRY = TUNING.avenge.parryTime + TUNING.avenge.parryStop + 0.05;
 test('a blow on the stance that empties the meter breaks the guard: she reels, and the meter comes back before the guard does', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' }), e = foe(w, { pos: v(0, 0, -1) });
   inStance(w, 5);
-  w.player.blockTime = TUNING.avenge.parryWindow;   // too late to parry
+  w.player.blockTime = WEAPONS[w.player.weapon].guard.window;   // too late to parry
   w.player.guard = TUNING.parry.block / 2;
   eq(hurtPlayer(w, { amount: 12, from: e.pos, sourceId: e.id }), 'blocked');
   ok(w.events.some((x) => x.type === 'guardBreak'), 'guard broke');
@@ -195,7 +195,7 @@ for (const weapon of Object.keys(WEAPONS)) {
 test('a shot on the stance does no damage and is deflected', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   inStance(w, 2);
-  w.player.blockTime = TUNING.avenge.parryWindow;   // too late to parry
+  w.player.blockTime = WEAPONS[w.player.weapon].guard.window;   // too late to parry
   const shot = { owner: 2, pos: v(0, 0, -6), vel: v(0, 0, 20), radius: 0.3, damage: 8, life: 2, weapon: 'bow' };
   const verdict = hurtPlayer(w, { amount: 8, from: shot.pos, projectile: shot });
   eq(verdict, 'blocked');
@@ -210,7 +210,7 @@ test('an early melee block pushes her back at 3 m/s and reports the blow', () =>
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w, { pos: v(0, 0, -3) });
   inStance(w, 2);
-  w.player.blockTime = TUNING.avenge.parryWindow;   // too late to parry
+  w.player.blockTime = WEAPONS[w.player.weapon].guard.window;   // too late to parry
   w.player.vel = v(0, 0, 0);
   eq(hurtPlayer(w, { amount: 50, from: e.pos, sourceId: e.id }), 'blocked');
   near(w.player.vel.z, 3, 1e-6, 'pushed back');

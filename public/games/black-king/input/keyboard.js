@@ -9,10 +9,10 @@ const MENU_BUTTONS = ['pause', 'deck'];   // the only buttons a key presses in m
 const MENU_KEYS = /^(Enter|Space|Tab|Arrow\w+|Bracket\w+|Numpad[1-7])$/;
 const CAPTURE_SWALLOW = 0.1;             // seconds after a captured mouse button is let go in which its click is eaten
 
-// Which buttons a key code triggers. Digits 1-7 are weapons; with the anthem held, 1-5 are fraymotifs instead.
+// Which buttons a key code triggers. Digits 1-7 are weapons, 8 is her bare hands (while a weapon is missing); with the anthem held, 1-5 are fraymotifs instead.
 // Returns [] for keys we do not bind.
 export function keyButtons(code, anthemHeld = false) {
-  const m = /^Digit([1-7])$/.exec(code);
+  const m = /^Digit([1-8])$/.exec(code);
   if (m) {
     const n = Number(m[1]);
     if (anthemHeld) return n <= 5 ? [`motif${n}`] : [];

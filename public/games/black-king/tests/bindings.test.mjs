@@ -170,10 +170,10 @@ test('fill puts the labels into a text, for the keys or the controller', () => b
   eq(fill('{abuse}'), 'Z', 'a changed key shows');
 }));
 test('only the codes the table allows may be bound', () => {
-  for (const code of ['KeyA', 'KeyZ', 'Space', 'Tab', 'Enter', 'ShiftLeft', 'ArrowUp', 'Digit8', 'Digit0', 'Numpad5', 'Backquote', 'Slash', 'Mouse0', 'Mouse4']) {
+  for (const code of ['KeyA', 'KeyZ', 'Space', 'Tab', 'Enter', 'ShiftLeft', 'ArrowUp', 'Digit9', 'Digit0', 'Numpad5', 'Backquote', 'Slash', 'Mouse0', 'Mouse4']) {
     ok(isBindableCode(code), code);
   }
-  for (const code of ['Escape', 'Digit1', 'Digit7', 'F5', 'ControlLeft', 'MetaLeft', 'AltLeft', 'CapsLock', 'ShiftRight', 'Mouse5', undefined]) {
+  for (const code of ['Escape', 'Digit1', 'Digit8', 'F5', 'ControlLeft', 'MetaLeft', 'AltLeft', 'CapsLock', 'ShiftRight', 'Mouse5', undefined]) {
     ok(!isBindableCode(code), code);
   }
 });

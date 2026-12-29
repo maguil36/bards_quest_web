@@ -1,8 +1,9 @@
 // scenarios.js: named starting situations for tests, the debug panel and ?scene=<name>. applyScenario(world, name)
 // sets up the world in place. Unknown names throw an Error that lists them all.
 import { TUNING } from '../data/tuning.js';
-import { WEAPON_ORDER } from '../data/weapons.js';
-import { SCENARIO_ABUSE_CLIPS, SCENARIO_GROUP, WAVES } from '../data/waves.js';
+import { WEAPON_ORDER, HAND } from '../data/weapons.js';
+import { ABUSES } from '../data/abuses.js';
+import { SCENARIO_GROUP, WAVES } from '../data/waves.js';
 import { QUIRKS } from '../data/quirks.js';
 import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
@@ -203,12 +204,12 @@ SCENARIOS.mixed = plain('Three pawns, one shield pawn and one ranged pawn, all a
   }
 });
 
-for (const id of WEAPON_ORDER) {
+for (const id of [...WEAPON_ORDER, HAND]) {
   SCENARIOS[`weapon-${id}`] = plain(`Three pawns, held weapon ${id}.`, (w) => {
     w.player.weapon = id;
     ring(w, SCENARIO_GROUP.weapon, SCENARIO_GROUP.distance);
   });
-  for (let n = 1; n <= SCENARIO_ABUSE_CLIPS; n++) {
+  for (let n = 1; n <= ABUSES[id].length; n++) {
     SCENARIOS[`abuse-${id}-${n}`] = plain(`One broken pawn in reach, held weapon ${id}, Abuse clip ${n} forced.`, (w) => {
       w.player.weapon = id;
       w.debug.forceAbuse = n;

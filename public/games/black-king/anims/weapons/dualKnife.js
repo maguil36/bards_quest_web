@@ -94,6 +94,34 @@ const AS = k([
 const SW = k([[0.18, { turn: -60, az: 60, el: 0, az2: 70, el2: 10, hy: 0.7, feet: 'crossL' }], [0.36, { turn: -240, az: -40, az2: 80, feet: 'crossR' }],
   [0.5, { turn: -350, az: 10, el: 0, ext: 0.54, we: 0, az2: -10, el2: 8, ext2: 0.52, we2: 0, lean: 26, hy: 0.68, feet: 'lungeR' }], [0.7, { turn: -360, az: 60, az2: -40 }]]);
 
-export const DUAL_KNIFE_CLIPS = { dualKnife_L1: L1, dualKnife_L2: L2, dualKnife_L3: L3, dualKnife_L4: L4, dualKnife_L5: L5, dualKnife_L6: L6, dualKnife_X1: X1, dualKnife_X2: X2,
+// Tall Order: she runs up a big enemy, three quick stabs each one higher, her feet climbing its front; then she pushes off.
+const CLIMB = (y) => [[0.12, y, 0.92], [-0.12, y * 0.7, 0.8]];
+const R1 = k([
+  [0.2, { az: -100, el: 30, ext: 0.4, wz: -20, we: 10, az2: 60, el2: 10, ext2: 0.4, lean: 22, hy: 0.84, feet: 'deepL' }],
+  [0.36, { az: 4, el: 4, ext: 0.56, wz: 6, we: 0, az2: 20, el2: 26, ext2: 0.4, lean: 30, hy: 0.9, feet: CLIMB(0.2) }],
+  [0.39, { ext: 0.38, lean: 26, feet: CLIMB(0.3) }],
+  [0.42, { az: 0, el: 40, ext: 0.56, lean: 34, hy: 1.02, feet: CLIMB(0.55) }],
+  [0.45, { ext: 0.38, lean: 30, feet: CLIMB(0.65) }],
+  [0.48, { az: -2, el: 70, ext: 0.56, lean: 36, hy: 1.18, feet: CLIMB(0.9) }],
+  [0.52, { ext: 0.4, lean: 30, hy: 1.22, feet: CLIMB(1.0) }],
+  [0.66, { az: 30, el: 60, ext: 0.4, lean: 6, hy: 1.25, feet: [[0.15, 1.1, 0.5], [-0.15, 0.95, 0.2]] }]], { end: AIR });
+// Cutting In Line: down on both knees with her head back, both blades out to the sides, then up behind it in a spin.
+const S1 = k([
+  [0.1, { az: -30, el: 60, ext: 0.44, az2: 30, el2: 60, ext2: 0.44, lean: 10, hy: 0.9, feet: 'ready' }],
+  [0.15, { az: 0, el: -30, ext: 0.4, az2: 0, el2: -30, ext2: 0.4, lean: -40, hy: 0.36, head: -20, feet: 'kneelR' }],
+  [0.25, { az: -100, el: -6, ext: 0.56, az2: 100, el2: -6, ext2: 0.56, lean: -40, hy: 0.42, head: -20, feet: 'kneelR' }],
+  [0.35, { az: -100, el: 0, ext: 0.56, az2: 100, el2: 0, ext2: 0.56, lean: -30, hy: 0.5, head: -20, feet: 'kneelR' }],
+  [0.5, { turn: 180, az: -40, el: 0, ext: 0.5, az2: 40, el2: 0, ext2: 0.5, lean: 6, hy: 0.84, head: 0, feet: 'lungeL' }],
+  [0.7, { turn: 360, az: -22, el: -20, az2: 22, el2: -20, lean: 14, hy: 0.84, feet: 'ready' }],
+  [0.86, { turn: 360, lean: 6 }]]);
+// Hitchhiker: both legs round the enemy, sitting on it, six quick stabs right and left, then a push off.
+const Y1 = k([
+  [0.2, { az: -60, el: 40, ext: 0.4, az2: 60, el2: 40, ext2: 0.4, lean: -10, hy: 0.98, feet: 'tuck' }],
+  [0.3, { lean: 8, hy: 0.84, feet: [[0.28, 0.75, 0.5], [-0.28, 0.75, 0.5]] }],
+  stab(0.35, true, 0), stab(0.38, false, 10), stab(0.41, true, -10), stab(0.44, false, 6), stab(0.47, true, 4), stab(0.5, false, -4),
+  [0.6, { lean: -20, hy: 0.9, hz: -0.3, feet: 'kickR' }],
+  [0.8, { hy: 0.98, lean: 14, feet: 'tuck' }]], { from: AIR, end: AIR });
+
+export const DUAL_KNIFE_CLIPS = { dualKnife_R1: R1, dualKnife_S1: S1, dualKnife_Y1: Y1, dualKnife_L1: L1, dualKnife_L2: L2, dualKnife_L3: L3, dualKnife_L4: L4, dualKnife_L5: L5, dualKnife_L6: L6, dualKnife_X1: X1, dualKnife_X2: X2,
   dualKnife_X3: X3, dualKnife_Q1: Q1, dualKnife_X4: X4, dualKnife_X5: X5, dualKnife_Z1: Z1, dualKnife_H1: H1, dualKnife_H2: H2, dualKnife_LA: LA, dualKnife_A1: A1, dualKnife_A2: A2, dualKnife_A3: A3,
   dualKnife_AS: AS, dualKnife_SW: SW };

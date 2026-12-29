@@ -34,10 +34,10 @@ const whip_AD = W([
   [0.12, { az: 0, el: 12, ext: 0.6, lean: 66, hy: 0.9, feet: 'dive' }],
   [0.25, { az: 0, el: 8, ext: 0.62, lean: 72, hy: 0.92, feet: 'dive' }],
   [0.35, { az: -20, el: -10, ext: 0.6, lean: 70, hy: 0.9, feet: 'dive' }],
-  [0.45, { az: 0, el: -40, ext: 0.56, lean: -30, hy: 0.82, feet: 'dropkick' }],
-  [0.5, { flip: -60, lean: -30, feet: 'dropkick' }],
-  [0.6, { az: -8, el: 20, ext: 0.5, lean: -30, hy: 0.98, flip: -150, feet: 'dropkick' }],
-  [0.7, { flip: -240, lean: -16, hy: 1.0, feet: 'tuck' }],
+  [0.42, { az: -30, el: 30, ext: 0.5, lean: -24, hy: 0.98, feet: 'dropkick' }],
+  [0.52, { az: -40, el: 40, ext: 0.5, flip: -10, lean: -34, hy: 1.0, feet: 'dropkick' }],   // both boots in its chest, then off it
+  [0.64, { az: -8, el: 20, ext: 0.5, lean: -30, hy: 1.04, flip: -130, feet: 'tuck' }],
+  [0.76, { flip: -250, lean: -16, hy: 1.0, feet: 'tuck' }],
   [0.9, { az: -4, el: 60, ext: 0.5, lean: -8, hy: 1.0, flip: -340, feet: 'tuck' }]],
 [[0.05, 0, 1.0, 2.2], [0.2, 0, 1.1, 2.4], [0.35, 0, 0.9, 2.3], [0.45, 0, 0.7, 2.6], [0.55, 40, 1.3, 2.2], [0.68, 120, 2.2, 1.8], [0.8, 200, 2.4, 1.4], [0.9, 280, 1.6, 1.8], [0.97, 350, 1.0, 2.2], [1.0, 360, 0.9, 2.2]],
 { end: { ...AIR, lean: 4, flip: -360 } });
@@ -46,9 +46,9 @@ const whip_AD = W([
 const whip_FL = W([
   [0.1, { az: -150, el: -30, ext: 0.5, lean: 20, hy: 0.8, feet: 'lungeL' }],
   [0.25, { az: -170, el: 20, ext: 0.5, lean: 26, hy: 1.15, feet: 'split' }],
-  [0.36, { az: -120, el: 30, ext: 0.56, lean: 14, hy: 1.1, feet: 'kickR' }],
-  [0.45, { az: 0, el: 20, ext: 0.62, lean: -12, hy: 1.0, feet: 'kickR' }],
-  [0.6, { az: 20, el: 0, ext: 0.56, lean: -20, hy: 0.8, feet: 'kickR' }],
+  [0.35, { az: -120, el: 30, ext: 0.56, lean: -22, hy: 1.05, feet: 'dropkick' }],   // both boots, then the lash on the way down
+  [0.46, { az: -20, el: 30, ext: 0.62, lean: -30, hy: 1.02, feet: 'dropkick' }],
+  [0.62, { az: 20, el: 0, ext: 0.56, lean: -6, hy: 0.8, feet: 'ready' }],
   [0.8, { az: 30, el: -10, ext: 0.5, lean: 20, hy: 0.62, feet: 'deepL' }]],
 [[0.12, -150, 0.6, 2.0], [0.25, -170, 1.0, 2.6], [0.36, -120, 1.4, 2.6], [0.45, 0, 1.2, 2.8], [0.52, 10, 1.0, 2.6], [0.7, 20, 0.6, 2.0]],
 { end: { az: 30, el: -10, ext: 0.5, lean: 22, hy: 0.62, feet: 'deepL' } });

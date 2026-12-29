@@ -3,7 +3,7 @@
 // are ui/pages/*.js; this file knows nothing else about them. Scaled by the menu (--fit). Pointer events pass through
 // its empty space.
 import { PAGES } from './pageData.js';
-import { WEAPON_ORDER } from '../data/weapons.js';
+import { CARDS } from './deckData.js';
 import { createNav } from './nav.js';
 import { el, img } from './strifeCard.js';
 import * as stats from './pages/stats.js';
@@ -67,7 +67,7 @@ export function createWindow(parent, { getWorld, quests, onBack = () => {}, onPa
 
   const nav = createNav(() => root);
   let pageId = 'stats';
-  let picked = WEAPON_ORDER[0];
+  let picked = CARDS[0];
   let fromSettings = false;
   let gamepad = false;
   let isOpen = false;
@@ -80,7 +80,7 @@ export function createWindow(parent, { getWorld, quests, onBack = () => {}, onPa
       weapon: picked,
       held: getWorld().player.weapon,
       pad: gamepad,
-      pick(w) { if (!WEAPON_ORDER.includes(w)) return; picked = w; render(true); },
+      pick(w) { if (!CARDS.includes(w)) return; picked = w; render(true); },
       redraw() { render(true); }
     };
   }
@@ -117,7 +117,7 @@ export function createWindow(parent, { getWorld, quests, onBack = () => {}, onPa
     open(id = pageId, o = {}) {
       fromSettings = !!o.fromSettings;
       gamepad = !!o.gamepad;
-      picked = WEAPON_ORDER.includes(o.weapon) ? o.weapon : getWorld().player.weapon;
+      picked = CARDS.includes(o.weapon) ? o.weapon : getWorld().player.weapon;
       back.title = fromSettings ? 'Back to settings' : 'Back to the fight';
       back.setAttribute('aria-label', back.title);
       isOpen = true;

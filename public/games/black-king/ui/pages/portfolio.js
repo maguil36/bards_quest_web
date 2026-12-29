@@ -36,6 +36,8 @@ export function draw(ctx) {
   box.append(
     row('Speed', speedOf(w).text),
     row('Reach', `${reachOf(w).toFixed(1)} m`),
+    row('Parry', `press at most ${WEAPONS[w].guard.window.toFixed(2)} s before the blow`),
+    row('Block', `costs ${Math.round(WEAPONS[w].guard.cost * 100)}% of the guard`),
     row('Shields', fill(SHIELD_TEXT[w] || 'Nothing', pad)),
   );
   if (ammo) box.append(row(ammo.name, fill(ammo.text, pad)));

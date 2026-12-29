@@ -1,7 +1,8 @@
 // deckFolio.js: the strife portfolio of the deck window, a copy of the Switch game's map/mapStrifeFolio.js (same
 // frame image, same geometry constants, same diagonal card layout and stepped clipping, drawn at 1:1 inside the
-// window). Only the data differs: seven cards, one weapon each. Classes are bk-folio-* (the Switch file uses sf-*).
-import { WEAPON_ORDER } from '../data/weapons.js';
+// window). Only the data differs: one card per weapon, seven, and her bare hands as an eighth when they are needed. Classes are bk-folio-* (the Switch file uses sf-*).
+import { HAND } from '../data/weapons.js';
+import { CARDS } from './deckData.js';
 import { cardNode, el, img, RAGE, weaponImg } from './strifeCard.js';
 
 // Frame geometry, in pixels of StrifeportfolioFrame.webp (474 x 328), as in mapStrifeFolio.js.
@@ -75,11 +76,12 @@ const STAGE_CLIP = (() => {
   return `polygon(${pts.join(', ')})`;
 })();
 
-// The key (1 to 7) that picks a weapon: its place in the deck order.
-export const keyOf = (weapon) => String(WEAPON_ORDER.indexOf(weapon) + 1);
+// The key (1 to 8) that picks a weapon: its place in the deck order.
+export const keyOf = (weapon) => String(CARDS.indexOf(weapon) + 1);
 
-// The open portfolio. onPick(weapon) on a click. refresh(held, picked) marks the held weapon (gold) and the picked
-// one (white). opts.keys: put the key number (1 to 7) on each card and chip (the HUD uses this).
+// The open portfolio, with all eight cards. onPick(weapon) on a click. refresh(held, picked) marks the held weapon (gold) and
+// the picked one (white). deal(hand): with the card of her bare hands or without it. opts.keys: put the key number on each
+// card and chip (the HUD uses this).
 export function createFolio(onPick, opts = {}) {
   const folio = el('div', 'bk-folio');
   folio.setAttribute('role', 'group');
@@ -88,25 +90,18 @@ export function createFolio(onPick, opts = {}) {
   const stage = el('div', 'bk-folio-stage');
   px(stage, STAGE.x, STAGE.y, STAGE.w, STAGE.h);
   stage.style.clipPath = STAGE_CLIP;
-  const spots = cardLayout(WEAPON_ORDER.length);
+  const strip = el('div', 'bk-folio-strip');
   const cards = {}, chips = {};
-  WEAPON_ORDER.forEach((w, i) => {
-    const spot = spots[i];
-    const node = cardNode(w);
+  CARDS.forEach((w, slot) => {
+    const node = cards[w] = cardNode(w);
     node.classList.add('bk-folio-card');
-    px(node, spot.x - STAGE.x, spot.y - STAGE.y, spot.w);
-    node.style.clipPath = pocketClip(spot);
     node.dataset.weapon = w;
     if (opts.keys) node.append(el('span', 'bk-card-key', keyOf(w)));
     node.addEventListener('click', (e) => { e.stopPropagation(); onPick(w); });
-    cards[w] = node;
     stage.append(node);
-  });
 
-  const strip = el('div', 'bk-folio-strip');
-  WEAPON_ORDER.forEach((w, slot) => {
     if (slot >= STRIP.slots) return;
-    const chip = el('button', 'bk-folio-slot');
+    const chip = chips[w] = el('button', 'bk-folio-slot');
     chip.type = 'button';
     chip.tabIndex = -1;
     chip.dataset.weapon = w;
@@ -116,15 +111,26 @@ export function createFolio(onPick, opts = {}) {
     chip.append(weaponImg(w));
     if (opts.keys) chip.append(el('span', 'bk-slot-key', keyOf(w)));
     chip.addEventListener('click', (e) => { e.stopPropagation(); onPick(w); });
-    chips[w] = chip;
     strip.append(chip);
   });
   folio.append(stage, strip);
 
+  // Seven cards or eight: the others make room.
+  function deal(hand) {
+    const shown = CARDS.filter((w) => hand || w !== HAND), spots = cardLayout(shown.length);
+    shown.forEach((w, i) => {
+      px(cards[w], spots[i].x - STAGE.x, spots[i].y - STAGE.y, spots[i].w);
+      cards[w].style.clipPath = pocketClip(spots[i]);
+    });
+    for (const n of [cards[HAND], chips[HAND]]) n.style.display = hand ? '' : 'none';
+  }
+  deal(true);
+
   return {
     node: folio,
+    deal,
     refresh(held, picked) {
-      for (const w of WEAPON_ORDER) {
+      for (const w of CARDS) {
         for (const n of [cards[w], chips[w]]) {
           n.classList.toggle('is-held', w === held);
           n.classList.toggle('is-focus', w === picked);

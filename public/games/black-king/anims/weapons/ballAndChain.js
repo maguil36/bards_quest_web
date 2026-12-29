@@ -80,5 +80,31 @@ const AS = b([
   [0.5, { az: 0, el: -50, ext: 0.4, we: -10, lean: 40, hy: 0.66, feet: 'wide' }], [0.64, { hy: 0.5, lean: 48 }], [0.84, { hy: 0.56, lean: 36, feet: 'wide' }]],
 path([[0, 0, 1.05, 2], [0.18, 0, 2.9, 0.6], [0.35, 0, 2.6, 1.6], [0.5, 0, 0.32, 2.4], [0.57, 0, 0.5, 2.4], [0.64, 0, 0.32, 2.4], [0.8, 0, 0.32, 2.4]]), { from: AIR });
 
-export const BALL_AND_CHAIN_CLIPS = { ballAndChain_L1: L1, ballAndChain_L2: L2, ballAndChain_L3: L3, ballAndChain_H1: rise(false), ballAndChain_H2: H2, ballAndChain_H3: H3, ballAndChain_D1: D1, ballAndChain_LA: rise(true), ballAndChain_A1: A1, ballAndChain_AS: AS,
+// Swing By: the ball goes out ahead of her, low, and she is pulled after it on straight arms, stretched out behind it; then it comes round.
+const TRAIL = [[0.12, 0.7, -0.9], [-0.12, 0.6, -0.8]];   // legs trailing behind, off the floor
+const AD = b([
+  [0.14, { az: 0, el: -10, ext: 0.56, lean: -10, hy: 1.1, feet: 'tuck' }], [0.3, { lean: 50, hy: 1.14, feet: TRAIL }],
+  [0.45, { az: 0, el: -4, ext: 0.58, lean: 72, hy: 1.2, feet: TRAIL }], [0.62, { lean: 40, hy: 1.02, feet: 'tuck' }], [0.8, { el: 10, lean: 18, hy: 0.98 }]],
+path([[0, 0, 1.0, 0.8], [0.2, -0.6, 0.5, 1.6], [0.32, 0, 0.4, 2.6], [0.45, 0, 1.0, 3.8], [0.5, 0, 1.0, 4.0], [0.6, 1.2, 1.4, 2.2], [0.8, 0.6, 1.0, 0.6], [1, 0, 1.0, 0.8]]), { from: AIR, end: AIR });
+// Short Leash: the charge swings the ball low round her on a short chain; the move throws it flat ahead and hauls it home, sitting back.
+const PC = choreo(K, 0.7, [
+  [0.25, { wz: 90, lean: 4 }], [0.5, { wz: 180, lean: 8 }], [0.75, { wz: 270, lean: 4 }]],
+{ loop: true, from: { az: 0, el: -24, ext: 0.42, wz: 0, we: 0, lean: 4, hy: 0.8, feet: 'wide' }, end: { wz: 360 },
+  balls: ring(36, (u) => [Math.sin(u * 360 * D) * 1.0, 0.6, Math.cos(u * 360 * D) * 1.0]).path });
+const P1 = b([
+  [0.14, { az: -20, el: 10, ext: 0.42, wz: -20, lean: -10, hy: 0.8, feet: 'wide' }], [0.3, { az: 10, el: -10, ext: 0.44, lean: 6, hy: 0.76, feet: 'lungeL' }],
+  [0.36, { az: 0, el: -4, ext: 0.58, wz: 0, lean: 14, hy: 0.84 }], [0.44, { az: 0, el: -4, ext: 0.58, lean: 14, hy: 0.84 }],
+  [0.56, { az: 0, el: -8, ext: 0.56, lean: -30, hy: 0.6, feet: 'wide' }], [0.7, { az: -10, el: -6, ext: 0.4, lean: -30, hy: 0.6 }],
+  [0.8, { az: -20, el: -20, ext: 0.36, lean: -10, hy: 0.8, feet: 'wide' }]],
+path([[0, 0, 0.6, 0.8], [0.14, 0, 0.5, -0.9], [0.3, 0, 0.8, -1.0], [0.36, 0, 0.9, 1.2], [0.44, 0, 0.9, 6.5], [0.5, 0, 0.9, 7.5], [0.56, 0, 0.9, 7.2], [0.7, 0, 0.6, 2.5], [0.8, 0, 0.34, 0.9], [1, 0, 0.34, 0.8]]), { from: { az: 0, el: -24, ext: 0.42, wz: 0, lean: 4, hy: 0.8, feet: 'wide' } });
+// Gutter Ball: a bowler's release. The ball swings back, one long low lunge and it rolls the length of the lane; then she yanks it home.
+const X1 = b([
+  [0.08, { az: 40, el: -20, ext: 0.44, lean: 4, hy: 0.8, feet: 'lungeR' }], [0.15, { az: 120, el: -12, ext: 0.5, lean: -6, hy: 0.76, feet: 'lungeL' }],
+  [0.22, { az: 170, el: -10, ext: 0.56, lean: -10, hy: 0.7, feet: 'lungeR' }],
+  [0.35, { az: -20, el: -70, ext: 0.56, lean: 40, hy: 0.6, feet: 'deepL' }], [0.5, { az: -30, el: -54, ext: 0.58, lean: 48, hy: 0.6, feet: 'deepL' }],
+  [0.66, { az: 0, el: 60, ext: 0.52, lean: 10, hy: 0.8, feet: [[0.12, 0.07, 0], [-0.1, 0.6, -0.3]] }], [0.8, { az: 0, el: 80, ext: 0.5, lean: -4, hy: 0.9, feet: [[0.12, 0.07, 0], [-0.1, 0.6, -0.3]] }],
+  [0.9, { az: -10, el: -20, ext: 0.4, lean: 4, hy: 0.84, feet: 'wide' }]],
+path([[0, 0, 0.9, 0.6], [0.22, 0, 0.6, -2.0], [0.35, 0, 0.34, 1.6], [0.5, 0, 0.34, 9], [0.7, 0, 0.34, 6], [0.9, 0, 0.9, 1.0], [1, 0, 0.9, 0.9]]));
+
+export const BALL_AND_CHAIN_CLIPS = { ballAndChain_AD: AD, ballAndChain_P1: P1, ballAndChain_P1_charge: PC, ballAndChain_X1: X1, ballAndChain_L1: L1, ballAndChain_L2: L2, ballAndChain_L3: L3, ballAndChain_H1: rise(false), ballAndChain_H2: H2, ballAndChain_H3: H3, ballAndChain_D1: D1, ballAndChain_LA: rise(true), ballAndChain_A1: A1, ballAndChain_AS: AS,
   ballAndChain_charge: C1, ballAndChain_H1_charge: C2, ballAndChain_H2_charge: C2, ballAndChain_H3_charge: C2, ballAndChain_D1_charge: C2, ballAndChain_LA_charge: C2, ballAndChain_A1_charge: C3, ballAndChain_AS_charge: C3 };

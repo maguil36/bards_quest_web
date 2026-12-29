@@ -180,9 +180,9 @@ test('a dead enemy cannot be abused', () => {
 
 // ----- data table -----
 
-test('the Abuse table has 7 weapons with 10 clips each, 70 in all, and every one is drawn', () => {
-  eq(Object.keys(ABUSES).length, 7);
-  for (const [weapon, list] of Object.entries(ABUSES)) eq(list.length, 10, `${weapon} count`);
+test('the Abuse table has 10 clips for each of the 7 weapons and 5 for her hands, and every one is drawn', () => {
+  eq(Object.keys(ABUSES).length, 8);
+  for (const [weapon, list] of Object.entries(ABUSES)) eq(list.length, weapon === 'hand' ? 5 : 10, `${weapon} count`);
   eq(new Set(ALL.map((c) => c.clip)).size, ALL.length);
   for (const c of ALL) ok(CLIPS[c.clip], `${c.clip} is ready to be picked, so it has a clip`);
 });

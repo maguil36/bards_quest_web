@@ -140,5 +140,24 @@ export function blockClips(guards) {
     [0.26, { az: -56, el: -48, ext: 0.48, wz: 20, we: 14, lean: 30, yaw: -26, side: -8, hy: 0.62, az2: 90, el2: 10, ext2: 0.5, feet: 'lungeL' }],
     [0.42, { az: -90, el: -6, ext: 0.5, wz: -20, we: 50, lean: 6, yaw: -20, side: 0, hy: 0.8 }],
     [0.6, { az: -46, el: 2, ext: 0.32, wz: -92, we: 46, lean: -4, yaw: -8, side: -5, hy: 0.89, head: -8, feet: 'readyR', ...HIP }], [0.88, { hy: 0.88 }]], { end: { az2: 40, el2: -10, ext2: 0.4 } }, { mode: 'one' });
+
+  // Hand. Forearms together in front of her face: the blow shoves her back, and she shakes the hand after it.
+  put('hand', 'block', BLOCK, [
+    [0.12, { az: -10, el: 30, ext: 0.36, we: 60, az2: 10, el2: 30, ext2: 0.36, we2: 60, lean: 6, hy: 0.82 }],
+    [0.34, { az: -8, el: 26, ext: 0.3, az2: 8, el2: 26, ext2: 0.3, lean: -12, hy: 0.62, hz: -0.22, head: -6 }],
+    [0.6, { az: -8, el: 22, ext: 0.38, az2: 8, el2: 22, ext2: 0.38, lean: -12, hy: 0.7, hz: -0.1, feet: [[0.15, 0.07, -0.22], [-0.17, 0.07, -0.42]] }],
+    [0.72, { we: 110, wz: 30, lean: -8 }], [0.82, { we: 70, wz: -10 }], [0.92, { we: 110, wz: 30, lean: -4, hy: 0.78 }]]);
+  // Ducks behind crossed arms, one knee nearly on the floor.
+  put('hand', 'block2', BLOCK, [
+    [0.12, { az: -6, el: 40, ext: 0.44, we: 40, az2: 6, el2: 40, ext2: 0.44, we2: 40, lean: 6, hy: 0.78 }],
+    [0.34, { az: 22, el: 36, ext: 0.36, we: 60, az2: -22, el2: 36, ext2: 0.36, we2: 60, lean: 20, hy: 0.6, hz: 0.04, yaw: 20, feet: 'deepL' }],
+    [0.6, { az: 22, el: 36, ext: 0.38, we: 60, az2: -22, el2: 36, ext2: 0.38, we2: 60, lean: 22, hy: 0.56, hz: 0.04, feet: 'kneelR' }]]);
+  // The palm of the left hand slaps the blow aside, she turns once, and beckons while the other hand goes behind her back.
+  put('hand', 'parry', PARRY, [
+    [0.1, { az2: 30, el2: 10, ext2: 0.44, we2: 50, az: -20, el: 20, ext: 0.4, we: 40, lean: 12, yaw: 10, hy: 0.8, feet: 'lungeL' }],
+    [0.36, { az2: -26, el2: 10, ext2: 0.58, we2: 0, lean: 22, yaw: -14, hy: 0.76 }],
+    [0.5, { turn: 180, az2: -10, el2: 16, ext2: 0.5, lean: 4, yaw: 0, hy: 0.8, feet: 'ready' }],
+    [0.72, { turn: 300, az: -160, el: -52, ext: 0.3, we: 0, az2: 40, el2: 30, ext2: 0.5, we2: 30, lean: 0, hy: 0.84 }],
+    [0.86, { turn: 360, az: -160, el: -52, ext: 0.3, az2: 40, el2: 36, ext2: 0.46, we2: 40, lean: 2 }]]);
   return out;
 }

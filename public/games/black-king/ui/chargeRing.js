@@ -1,6 +1,6 @@
 // chargeRing.js: a ring under the crosshair while she charges an attack (p.attack.charging, p.attack.charge 0..1). It
-// fills as the charge builds, and a tick shows at full. The bow's aim ring is the crosshair's own, so this stays off
-// for ranged weapons. Reads the world, never changes it.
+// fills as the charge builds, and a tick shows at full. An aimed shot has the crosshair's own ring (ui/crosshair.js), so this
+// stays off then. Reads the world, never changes it.
 import { WEAPONS } from '../data/weapons.js';
 
 const R = 16;
@@ -23,8 +23,8 @@ export function createChargeRing(parent, doc = globalThis.document) {
     update(world) {
       const p = world.player;
       const a = p.attack;
-      const ranged = !!(WEAPONS[p.weapon] && WEAPONS[p.weapon].ranged);
-      const show = !!(a && a.charging) && !ranged && p.state !== 'dead';
+      const aimed = !!(a && a.aiming && WEAPONS[p.weapon] && WEAPONS[p.weapon].ranged);
+      const show = !!(a && a.charging) && !aimed && p.state !== 'dead';
       if (show !== on) { on = show; root.classList.toggle('on', show); }
       if (!show) { lastFrac = -1; ready = false; return; }
       const frac = Math.max(0, Math.min(1, Number(a.charge) || 0));

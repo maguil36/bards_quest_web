@@ -20,6 +20,15 @@ export function applyStatus(world, actor, { id, duration, ...numbers }) {
   return s;
 }
 
+export const hasStatus = (actor, id) => !!find(actor, id);
+
+export function clearStatus(world, actor, id) {
+  const s = find(actor, id);
+  if (!s) return;
+  actor.status.splice(actor.status.indexOf(s), 1);
+  emit(world, 'status', { actorId: actor.id, id, on: false });
+}
+
 // Counts down every active effect on her and on the enemies. Expired effects are removed with an off event.
 export function updateStatus(world, dt) {
   const actors = [world.player, ...world.enemies];

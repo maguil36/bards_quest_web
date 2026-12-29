@@ -113,14 +113,27 @@ const X2 = a([
   [0.58, { az: 100, el: 22, ext: 0.46, wz: 40, we: 20, yaw: 50, lean: -4, side: 8 }],
   [0.7, { az: 150, el: 56, ext: 0.4, wz: 60, we: 70, yaw: 64, lean: -12, head: -16, hy: 0.86, feet: 'lungeL' }],
   [0.88, { az: 150, el: 56, yaw: 56, lean: -10, head: -18 }]], { from: { az: 0, el: -46, wz: 0, we: -12, lean: 52, hy: 0.47, feet: 'deepL' } });
-// Hatchet Job: over the head with both hands, let go, arms still out, and the catch rocks her back.
-const X3 = a([
-  [0.14, { az: -10, el: 80, ext: 0.46, wz: 0, we: 60, yaw: 0, lean: -14, hy: 0.86, feet: 'square' }],
-  [0.3, { az: 0, el: 112, ext: 0.46, we: 120, lean: -32, hy: 0.84, hz: -0.1, feet: 'lungeR' }],
-  [0.36, { az: 0, el: 20, ext: 0.62, we: 10, lean: 26, hy: 0.76, hz: 0.1, feet: 'lungeR' }],
-  [0.4, { az: 0, el: 0, ext: 0.6, we: 0, lean: 30 }], [0.46, { az: -4, el: 8, ext: 0.62, lean: 12, hy: 0.82 }],
-  [0.5, { az: -10, el: 14, ext: 0.5, we: 30, lean: -6, hz: -0.08, hy: 0.78 }],
-  [0.66, { az: -60, el: 10, ext: 0.4, wz: -40, we: 50, yaw: -30, lean: -6, feet: 'lungeR' }]], { from: { az: -70, el: -14, ext: 0.28, yaw: 10, feet: 'lungeR' } });
+// Axe Me Anything: the axe up over the right shoulder in both hands, chest open; the throw is a step and an overarm, then
+// the hands are empty (the axe is no longer in them) and she watches it go with a hand over her eyes.
+const TH = KITS.hand;
+const hold2 = (f) => ({ ...f, az2: f.az + 8, el2: f.el - 6, ext2: f.ext + 0.06, wz2: f.wz, we2: f.we });   // both hands on the haft
+const CHG = hold2({ az: -110, el: 10, ext: 0.44, wz: -40, we: 30, yaw: -40, lean: -6, side: -4, hy: 0.8, head: 16, hx: -0.04, feet: 'lungeL' });
+const X3c = choreo(TH, 1, [[0.22, hold2({ az: -70, el: 40, ext: 0.44, wz: -20, we: 20, yaw: -20, hy: 0.84 })], [0.6, CHG], [0.8, CHG], [0.97, CHG]], { end: CHG, samples: 32 });
+const X3 = choreo(TH, 1, [
+  [0.3, CHG],
+  [0.42, hold2({ az: 4, el: 8, ext: 0.56, wz: 0, we: 0, yaw: 34, lean: 26, hy: 0.9, head: 4, hx: 0.04, feet: 'lungeR' })],
+  [0.56, hold2({ az: 30, el: 26, ext: 0.56, yaw: 60, lean: 18, hy: 0.84, feet: 'lungeR' })],
+  [0.7, { az: -10, el: 74, ext: 0.3, wz: 0, we: 0, az2: 70, el2: -20, ext2: 0.42, wz2: 0, we2: 0, yaw: 40, lean: 6, hy: 0.84, head: -8, feet: [[0.12, 0.07, 0.1], [-0.1, 0.9, -0.5]] }]],
+{ from: CHG, end: { ...TH.guard } });
+// Give It Back: one boot on its chest, she tears the axe out backwards over her head, spins once with it and puts it on her shoulder.
+const X5 = a([
+  [0.12, { az: 0, el: 5, ext: 0.56, wz: 0, we: 0, lean: -6, hy: 0.84, feet: 'kickR' }],
+  [0.3, { lean: -14, hy: 0.8, feet: 'kickR' }],
+  [0.4, { az: 0, el: 60, ext: 0.56, lean: -30, hy: 0.76, feet: 'kickR' }],
+  [0.5, { az: 0, el: 80, ext: 0.56, lean: -40, hy: 0.7, feet: 'ready' }],
+  [0.6, { az: -30, el: 60, ext: 0.56, turn: 180, lean: -10, hy: 0.84, feet: 'crossR' }],
+  [0.78, { az: -40, el: 20, ext: 0.5, turn: 340, lean: 0, hy: 0.84, feet: 'lungeL' }],
+  [0.9, { turn: 360, lean: 0 }]]);
 // Undercut: a slide on her hip, the axe level just over the floor, and up again out of the turn.
 const X4 = a([
   [0.14, { az: -100, el: -26, ext: 0.48, wz: -20, we: 14, lean: -8, side: -8, hy: 0.54, feet: 'lungeL' }],
@@ -130,4 +143,4 @@ const X4 = a([
   [0.6, { az: 100, el: -22, ext: 0.52, wz: 40, we: 20, lean: -10, side: 12, hy: 0.44, yaw: 40 }],
   [0.76, { az: 120, el: 0, wz: 50, we: 10, lean: 14, side: 6, hy: 0.6, yaw: 60, feet: 'lungeL' }]]);
 
-export const AXE_CLIPS = { axe_L1: L1, axe_L2: L2, axe_L3: L3, axe_E1: E1, axe_E2: E2, axe_E3: E3, axe_H1: H1, axe_H2: H2, axe_H3: H3, axe_B1: B1, axe_LA: LA, axe_A1: A1, axe_A2: A2, axe_AS: AS, axe_SW: SW, axe_X1: X1, axe_X2: X2, axe_X3: X3, axe_X4: X4 };
+export const AXE_CLIPS = { axe_L1: L1, axe_L2: L2, axe_L3: L3, axe_E1: E1, axe_E2: E2, axe_E3: E3, axe_H1: H1, axe_H2: H2, axe_H3: H3, axe_B1: B1, axe_LA: LA, axe_A1: A1, axe_A2: A2, axe_AS: AS, axe_SW: SW, axe_X1: X1, axe_X2: X2, axe_X3: X3, axe_X3_charge: X3c, axe_X4: X4, axe_X5: X5 };

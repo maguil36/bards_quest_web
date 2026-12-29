@@ -14,7 +14,7 @@ All numbers here are starting values. They live in `data/`, and the user tunes t
 | Location | `public/games/black-king/`, plain ES modules, no build step |
 | Engine | Three.js (WebGL2), vendored into `vendor/`. Its addons import three by relative path, so no import map is needed |
 | Characters | Stick figures for now. The user makes the models; we make the animations |
-| Weapons | Always all 7: whip, polearm, dual knife, RPG, bow, ball and chain, axe. The Switch game is linear, so nothing is read from its save |
+| Weapons | Always all 7: whip, polearm, dual knife, RPG, bow, ball and chain, axe. An 8th, her bare hands, only while one of them is missing (axe thrown, no shots left). The Switch game is linear, so nothing is read from its save |
 | Music and sound | Dummy files at final paths; the user replaces them |
 | Input | Keyboard and mouse, and controller. No touch controls |
 | Dodge | Only during Tempest Tonic |
@@ -25,7 +25,7 @@ All numbers here are starting values. They live in `data/`, and the user tunes t
 
 ## 2. Controls
 
-These are the default keys. `data/controls.js` is the one table that names them, and the player can change most of them in Settings, Controls. Fixed: Esc, 1 to 7, LT and Start.
+These are the default keys. `data/controls.js` is the one table that names them, and the player can change most of them in Settings, Controls. Fixed: Esc, 1 to 8, LT and Start.
 
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
@@ -36,9 +36,9 @@ These are the default keys. `data/controls.js` is the one table that names them,
 | Zero gravity | Double-tap Space and hold; the same double tap again stops her | Double-tap A and hold |
 | Avenge: parry | Move toward the attacker and left click on the red glint | Left stick toward the attacker and X |
 | Dodge in Tempest Tonic; in the air: stop falling | Shift | RB |
-| Abuse (annihilate in Raucous Ritardando) | F, then mash light and heavy | B, then mash X and Y |
+| Abuse; take arrows or the thrown axe back (annihilate in Raucous Ritardando) | F, then mash light and heavy | B, then mash X and Y |
 | Antagonize | R | D-pad up |
-| Alternate | 1-7, or wheel | Hold LT + right stick; tap LT for next |
+| Alternate | 1-7 (8: bare hands, while a weapon is missing), or wheel | Hold LT + right stick; tap LT for next |
 | Open the stats window (pauses) | E | Back |
 | Anthem | Hold Q, then 1-5 | D-pad left, then pick |
 | Extend fraymotif (costs Rage) | X | D-pad right |
@@ -88,11 +88,11 @@ Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. Th
 
 **Alternate.** Swapping mid-combo carries the string on: after two hits with the whip, the axe goes on with its third (`sim/strings.js`). Past the end of a string it plays the weapon's swap attack. Swapping can cancel the recovery of any attack.
 
-**Avenge.** As in Metal Gear Rising, there is no block button: move toward an attacker and click light once it glints red. Just before the blow that is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a rook kneels and is open to 2x damage for a moment, and a click then is that weapon's own counter (`CO`). Any earlier click only blocks: no damage and no counter, and it wears the guard meter; an empty meter breaks the guard. Before the glint, or with the stick elsewhere, the click is an attack. Every weapon has its own block, and its own way to turn a shot aside. Details: `game-black-king-feel.md` section 6.
+**Avenge.** As in Metal Gear Rising, there is no block button: move toward an attacker and click light once it glints red. Just before the blow that is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a rook kneels and is open to 2x damage for a moment, and a click then is that weapon's own counter (`CO`). Any earlier click only blocks: no damage and no counter, and it wears the guard meter; an empty meter breaks the guard. Before the glint, or with the stick elsewhere, the click is an attack. Every weapon has its own block, its own window and cost, and its own way to turn a shot aside. Details: `game-black-king-feel.md` section 6.
 
 **Antagonize.** She plays a taunt, also on the run, in the air and in zero gravity; when it is over, the locked or nearest enemy loses its temper: 1.3x speed, 1.5x damage, no fear, attacks more often. It is the way to fill the Rage bar: a calm enemy gives very little (section 6).
 
-**Abuse.** Works on a **broken** enemy (20% health or less, shown by a purple outline). A normal hit still kills a broken enemy but gives no Rage. When an enemy breaks it reels, confused, for 5 s, then fights on. It keeps the purple outline and can be Abused at any time, even in the middle of an attack. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 10 per weapon, 70 in total, none again within five. Nobody attacks during it: the others look on. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
+**Abuse.** Works on a **broken** enemy (20% health or less, shown by a purple outline). A normal hit still kills a broken enemy but gives no Rage. When an enemy breaks it reels, confused, for 5 s, then fights on. It keeps the purple outline and can be Abused at any time, even in the middle of an attack. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 10 per weapon and 5 for her bare hands, 75 in total, none again within five. Nobody attacks during it: the others look on. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
 
 **Anthem.** Charges from damage dealt (1,500 fills it). When full, she can play any fraymotif.
 
@@ -105,12 +105,13 @@ Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. Th
 | Whip | Controls one enemy at long range, and breaks it early | Clicks. Lashes pressed on the beat hit harder; hooks pull it in, drag it about, take its weapon or boot it away |
 | Polearm | Crowds | Clicks. Wide sweeps through everyone in reach |
 | Dual knife | Close and fast | Clicks, the fastest. Sticks to one target |
-| Axe | Strong and solid | Clicks, as quick as the polearm. The biggest clicked hits. Splits a shield and hits whoever is behind it in one blow; each kill speeds up the next swing |
+| Axe | Breaks anyone down | Clicks, as quick as the polearm. The biggest clicked hits. Splits a shield and hits whoever is behind it in one blow; its combos wound the legs, the arms or the armour for 10 s. Bad at closing in, so it can be thrown, and stays where it stuck until she pulls it out |
 | Ball and chain | One huge blow | Only by holding: swing it round, let go. A tap does nothing. In zero gravity it takes her along, forward and down |
-| Bow | Precise | Hold to draw, let go to shoot. Weak spots take 3x |
-| RPG | Large targets | Hold to aim, let go to fire. Rockets wander off course. The blast hurts one and knocks the others down. In zero gravity it is her engine |
+| Bow | Precise | Hold to draw, let go to shoot. Weak spots take 3x. Heavy is only a quick bash |
+| RPG | Large targets | Hold to aim, let go to fire. Rockets wander off course. The blast hurts one and knocks the others down. In zero gravity it is her engine. Heavy is only a quick bash |
+| Bare hands | The stand-in | Only while the axe is thrown or a weapon has no shots left. Quick, short and weak, and hard to parry with |
 
-Every blow's damage is the move's number x 0.5 (`TUNING.weapon.base`) x the weapon's `power` x Rage. `power` in each weapon file: whip 1, polearm 1, dual knife 1, axe 1.2, ball and chain 0.85, bow 0.8, RPG 1.2. Full Rage is x4; at no Rage the blow is the table's number times 0.5 and the power.
+Every blow's damage is the move's number x 0.5 (`TUNING.weapon.base`) x the weapon's `power` x Rage. `power` in each weapon file: whip 1, polearm 1, dual knife 1, axe 1.5, ball and chain 0.85, bow 0.8, RPG 1.2, bare hands 0.5. Full Rage is x4; at no Rage the blow is the table's number times 0.5 and the power.
 
 ## 6. Rage (0 to 100)
 

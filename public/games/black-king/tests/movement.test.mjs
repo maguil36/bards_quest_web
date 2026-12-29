@@ -48,6 +48,36 @@ test('a ground jump rises, lands, and does no damage at a normal landing', () =>
   eq(w.player.hp, w.player.maxHp, 'hp');
 });
 
+// Every weapon with a blow from the air downward.
+const SLAMS = Object.values(WEAPONS).filter((x) => x.start.airHeavy && x.moves[x.start.airHeavy].lift < 0);
+test('a slam hits the one below her out of a normal jump and from 10 m up, and never hurts her', () => {
+  for (const { id, start } of SLAMS) for (const height of [1.4, 10]) {
+    const w = fresh();
+    w.debug.freezeAI = true;
+    w.player.weapon = id;
+    w.player.pos.y = height; w.player.grounded = false;
+    const e = spawnEnemy(w, 'pawn', { x: 0, y: 0, z: -1.2 });
+    e.hp = e.maxHp = 1e6;
+    ok(startMove(w, start.airHeavy, id, { heavy: true }), `${id} slams`);
+    const ev = run(w, 2);
+    ok(ev.some((x) => x.type === 'hit' && x.amount > 0), `${id} from ${height} m hits`);
+    eq(w.player.hp, w.player.maxHp, `${id} from ${height} m: her health`);
+  }
+});
+
+test('light goes on with the ground string after a slam has landed', () => {
+  for (const { id, start, chargeOnly, ranged } of SLAMS) {
+    if (chargeOnly || ranged) continue;
+    const w = fresh();
+    w.player.weapon = id;
+    w.player.pos.y = 3; w.player.grounded = false;
+    startMove(w, start.airHeavy, id, { heavy: true });
+    const ev = run(w, 1.5, (i) => (i === 10 ? { pressed: { light: true } } : {}));
+    eq(ev.filter((x) => x.type === 'swing').at(-1).move, 'L2', `${id}: second light`);
+    ok(w.player.grounded, 'on her feet');
+  }
+});
+
 test('tapping jump five times in the air never raises her', () => {
   const w = fresh();
   onWall(w, { x: 0, y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
@@ -193,7 +223,7 @@ test('in zero gravity no attack but the ball moves her: she turns to her target 
   for (const [id, weapon] of Object.entries(WEAPONS)) {
     if (weapon.haul) { eq(id, 'ballAndChain', 'the only weapon that takes her along'); continue; }
     for (const [key, def] of Object.entries(weapon.moves)) {
-      if (!(def.reach > 0) || def.hop || def.shot || def.hook || def.sling || def.tow || def.lift < 0) continue;   // these move her on purpose
+      if (!(def.reach > 0) || def.hop || def.shot || def.hook || def.sling || def.tow || def.lift < 0 || def.drive || def.cling || def.climb) continue;   // these move her on purpose
       const w = fresh(), p = w.player;
       Object.assign(p, { weapon: id, grounded: false, drifting: true, jumpWas: true, vel: v(1, 0, 0), pos: v(0, 6, 0) });
       const e = spawnEnemy(w, 'pawn', v(0, 7, -4));

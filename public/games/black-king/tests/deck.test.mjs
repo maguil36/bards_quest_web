@@ -1,29 +1,30 @@
 import { test, eq, ok, near } from './kit.mjs';
-import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
+import { WEAPONS, WEAPON_ORDER, HAND } from '../data/weapons.js';
 import { COMBOS } from '../data/combos.js';
 import { fill } from '../input/bindings.js';
 import { LINKS, OPENINGS, LINK } from '../data/links.js';
 import { TUNING } from '../data/tuning.js';
 import {
-  PURPOSE, KIND_LABEL, KIND_ICON, WEAPON_NAMES, comboRows, comboDamage, openingCauses,
+  CARDS, PURPOSE, KIND_LABEL, KIND_ICON, WEAPON_NAMES, comboRows, comboDamage, openingCauses,
   LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, linksFrom
 } from '../ui/deckData.js';
 
-const TOKENS = new Set(['L', 'H', '(L)', '(H)', '~', 'vH', '^', '0', 'B']);
+import { iconsFor } from '../ui/comboIcons.js';
 
 test('every weapon has a name, a purpose, a kind label and a kind picture', () => {
-  for (const w of WEAPON_ORDER) {
+  for (const w of CARDS) {
     ok(WEAPON_NAMES[w], `name ${w}`);
     ok(PURPOSE[w] && PURPOSE[w].endsWith('.'), `purpose ${w}`);
     ok(KIND_LABEL[w], `kind ${w}`);
     ok(KIND_ICON[w] && KIND_ICON[w].endsWith('.webp'), `icon ${w}`);
   }
   eq(WEAPON_ORDER.length, 7);
+  eq(CARDS.join(), [...WEAPON_ORDER, HAND].join(), 'her hands are the eighth card');
 });
 
-test('reach is the longest move reach of the weapon', () => {
+test('reach is the longest move reach of the weapon, the throw of the axe left out', () => {
   for (const w of WEAPON_ORDER) {
-    const max = Math.max(...Object.values(WEAPONS[w].moves).map((m) => m.reach));
+    const max = Math.max(...Object.values(WEAPONS[w].moves).filter((m) => !m.throw).map((m) => m.reach));
     near(reachOf(w), max, 1e-9, w);
   }
 });
@@ -42,14 +43,14 @@ test('Links from lists the openings a weapon cashes, with the Link name', () => 
   ok(whip.some((l) => l.name === 'Leash Law' && l.opening === OPENINGS.flung.label));
 });
 
-test('COMBOS: every combo of the weapon, with known input tokens and a damage line', () => {
-  for (const w of WEAPON_ORDER) {
+test('COMBOS: every combo of the weapon, with an icon for each input on both devices, and a damage line', () => {
+  for (const w of CARDS) {
     const rows = comboRows(w);
     eq(rows.length, COMBOS.filter((c) => c.weapon === w).length, w);
     for (const r of rows) {
       ok(r.name && r.text, `text ${r.name}`);
       ok(r.damage.length > 0, `damage ${r.name}`);
-      for (const t of r.inputs) ok(TOKENS.has(t) || /^\(.\)$/.test(t) || ['vH', '^^', '^J', '>>', '>L', '>H'].includes(t), `token ${t} in ${r.name}`);
+      for (const t of r.inputs) ok(iconsFor(false)[t] && iconsFor(true)[t], `token ${t} in ${r.name}`);
     }
   }
 });
@@ -64,14 +65,14 @@ test('damage of a combo is its last move: hits times damage, and the charge top 
   eq(comboDamage({ weapon: 'axe', move: 'H3' }), `${Math.round(125 * pw('axe'))}`);
 });
 
-test('LINKS: 14 swaps, each opening caused and cashed', () => {
+test('LINKS: 16 swaps, each opening caused and cashed', () => {
   const all = Object.values(LINKS).reduce((n, o) => n + Object.keys(o).length, 0);
-  eq(all, 14);
+  eq(all, 16);
   for (const o of Object.keys(OPENINGS)) {
     ok(openingCauses(o).length > 0, `causes ${o}`);
     ok(Object.values(LINKS).some((l) => l[o]), `cashers ${o}`);
   }
-  eq(Object.values(LINKS).filter((l) => l.dazed).length, 4);
+  eq(Object.values(LINKS).filter((l) => l.dazed).length, 5);
 });
 
 test('the Link explanation names the 1.6 second swap window from data', () => {
@@ -86,13 +87,15 @@ test('combo names resolve for the HUD callout', () => {
 
 import { ammoView, flowCount, deckScale, cardStates } from '../ui/strifeDeck.js';
 import { keyOf } from '../ui/deckFolio.js';
-test('key numbers: each weapon has its place in the deck order, 1 to 7', () => {
+test('key numbers: each weapon has its place in the deck order, 1 to 7, and her hands are 8', () => {
   WEAPON_ORDER.forEach((w, i) => eq(keyOf(w), String(i + 1), w));
   eq(keyOf('rpg'), '4');
   eq(keyOf('axe'), '7');
+  eq(keyOf(HAND), '8');
 });
-test('the held weapon is marked, and only it; finished weapons are marked too', () => {
-  const s = cardStates('bow', ['rpg']);
+test('the held weapon is marked, and only it; finished weapons are marked too, and those she has not got', () => {
+  const s = cardStates('bow', ['rpg'], ['axe']);
+  eq(s.axe.gone, true); eq(s.bow.gone, false);
   eq(Object.values(s).filter((v) => v.held).length, 1);
   eq(s.bow.held, true);
   eq(s.rpg.done, true);
@@ -122,23 +125,11 @@ test('the portfolio scale: about 0.42 at 680 px, about 0.62 at 1500 px, always b
   ok(deckScale(200) >= 0.34 && deckScale(5000) <= 0.7);
 });
 
-test('a toss that hits a second enemy behind shows both: the same factor on each, after a plus', () => {
-  const pw = (id) => TUNING.weapon.base * (WEAPONS[id].power ?? 1);
-  const m = WEAPONS.axe.moves.H3;
-  const was = m.toss;
-  m.toss = { back: 20 };
-  try {
-    eq(comboDamage({ weapon: 'axe', move: 'H3' }), `${Math.round(125 * pw('axe'))} + ${Math.round(20 * pw('axe'))}`);
-  } finally {
-    if (was === undefined) delete m.toss; else m.toss = was;
-  }
-  eq(comboDamage({ weapon: 'axe', move: 'H3' }), `${Math.round(125 * pw('axe'))}`, 'no toss, no plus');
-});
-
 test('the bow and the axe say what the pick-up and the shield changes mean', () => {
   ok(/twelve of them, and no more/.test(PURPOSE.bow), 'bow count');
   ok(/\{abuse\} picks them up again/.test(PURPOSE.bow), 'bow pick-up names the Abuse control');
   ok(/F picks them up again/.test(fill(PURPOSE.bow)), 'bow pick-up reads the Abuse key');
   ok(/Splits a shield and whoever is behind it in one blow/.test(PURPOSE.axe), 'axe shield');
-  ok(/speeds up the next swing/.test(PURPOSE.axe), 'axe speed-up');
+  ok(/legs.*arms.*armour/.test(PURPOSE.axe), 'the three wounds');
+  ok(/Hold right click to throw it, F to take it back/i.test(fill(PURPOSE.axe)), 'the throw, with the player\'s keys');
 });

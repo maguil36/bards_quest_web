@@ -15,7 +15,7 @@ const KEY_NAMES = {
   Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\'
 };
 const MOUSE_NAMES = { Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5' };
-const BINDABLE_KEYS = new Set(['Space', 'Tab', 'Enter', 'ShiftLeft', 'Digit8', 'Digit9', 'Digit0', 'ArrowUp', 'ArrowDown',
+const BINDABLE_KEYS = new Set(['Space', 'Tab', 'Enter', 'ShiftLeft', 'Digit9', 'Digit0', 'ArrowUp', 'ArrowDown',
   'ArrowLeft', 'ArrowRight', 'Backquote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight', 'Semicolon', 'Quote', 'Comma',
   'Period', 'Slash', 'Backslash']);
 
@@ -36,7 +36,7 @@ const fixedPad = (c) => c.fixed === true || c.fixed === 'pad';
 const normal = (code) => (code === 'ShiftRight' ? 'ShiftLeft' : code);
 const presses = (c) => (c.press ? c.press.slice() : [c.id]);
 
-// Which key codes may be bound to a control. Escape, F-keys, Digits 1-7, Ctrl, Meta, Alt and CapsLock may not.
+// Which key codes may be bound to a control. Escape, F-keys, Digits 1-8, Ctrl, Meta, Alt and CapsLock may not.
 export function isBindableCode(code) {
   if (typeof code !== 'string') return false;
   return /^Key[A-Z]$/.test(code) || /^Numpad[0-9]$/.test(code) || /^Mouse[0-4]$/.test(code) || BINDABLE_KEYS.has(code);

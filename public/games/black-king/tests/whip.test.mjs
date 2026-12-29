@@ -183,17 +183,20 @@ test('every type survives being hooked, dragged, slung and robbed in a row with 
   }
 });
 
-test('a whip pull takes a raised shield first: the first H1 tears it off, the next one pulls the enemy in', () => {
+test('a raised shield stops the pull of a heavy; light into heavy tears it off, and then the pull brings the enemy in', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.debug.freezeAI = true;
   const e = spawnEnemy(w, 'shieldPawn', v(0, 0, -6));
-  const first = run(w, 1.2, { pressed: { heavy: true } });
-  ok(first.some((x) => x.type === 'shieldTaken' && x.enemyId === e.id), 'the shield is taken');
+  run(w, 1.2, { pressed: { heavy: true } });
+  eq(e.shield, 6, 'a heavy alone does nothing to it');
+  ok(Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z) > 3.5, `and does not pull it (${-e.pos.z} m)`);
+  run(w, 1);
+  e.pos = v(0, 0, w.player.pos.z - 4); e.vel = v(); e.facing = v(0, 0, 1);
+  const ev = run(w, 1.6, (i) => (i === 0 ? { pressed: { light: true } } : i === 20 ? { pressed: { heavy: true } } : {}));
+  ok(ev.some((x) => x.type === 'shieldTaken' && x.enemyId === e.id), 'Come Here takes it');
   eq(e.shield, 0, 'no shield left');
-  ok(Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z) > 4, `the first H1 does not pull it (${-e.pos.z} m)`);
-  // The first blow knocked it back: put it at 5 m again for the second H1.
-  e.pos = v(0, 0, -5); e.vel = v(); e.facing = v(0, 0, 1);
+  e.pos = v(0, 0, w.player.pos.z - 5); e.vel = v(); e.facing = v(0, 0, 1);
   startMove(w, 'H1', 'whip', { heavy: true });
   run(w, 1.2);
-  ok(Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z) < 2, `the second H1 pulls it in (${-e.pos.z} m)`);
+  ok(Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z) < 2, `the next H1 pulls it in (${-e.pos.z} m)`);
 });
