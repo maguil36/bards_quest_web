@@ -30,6 +30,7 @@ export const PLAYER_ACCENT = 0xffd34d;
 export const COLORS = {
   inkOutline: 0x1a1224,
   brokenOutline: 0xb35cff,
+  brokenPale: 0xf3d9ff,
   antagonized: 0xff3b3b,
   invincible: 0xffd34d,
   skyTop: 0x4aaef0,

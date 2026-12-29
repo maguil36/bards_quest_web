@@ -13,7 +13,7 @@ const TOKEN_STATES = new Set(['advance', 'windup', 'strike', 'recover']);
 // States of a pawn that is frightened (scared, fleeing, cowering, walking back, rallying).
 export const FEAR_STATES = new Set(['scared', 'flee', 'cower', 'regroup', 'rally']);
 // A lead pawn in one of these states cannot keep an order going.
-const ORDER_STOP = new Set([...FEAR_STATES, 'launched', 'broken', 'abused', 'dead']);
+const ORDER_STOP = new Set([...FEAR_STATES, 'launched', 'confused', 'abused', 'dead']);
 
 export function isSquadMember(e) {
   return e.kind === 'enemy' && e.state !== 'dead' && !!ENEMIES[e.type]?.squad;
@@ -53,7 +53,7 @@ function updateReach(world, sq, dt) {
 }
 
 // A leader died (a rook, a bishop or a lead pawn): every squad member near it may be scared. Each one a little apart,
-// so they do not all hop on the same frame. Antagonized, broken, abused and launched pawns keep their nerve.
+// so they do not all hop on the same frame. Antagonized, confused, abused and launched pawns keep their nerve.
 // A lead pawn's death also ends its order.
 export function noteDeath(world, dead) {
   if (!ENEMIES[dead.type]?.leader) return;
@@ -62,7 +62,7 @@ export function noteDeath(world, dead) {
   const r2 = PAWN_AI.frightRadius ** 2;
   for (const o of world.enemies) {
     if (o === dead || !isSquadMember(o) || ENEMIES[o.type].leader) continue;
-    if (o.antagonized || o.broken || o.state === 'abused' || o.state === 'launched') continue;
+    if (o.antagonized || o.state === 'confused' || o.state === 'abused' || o.state === 'launched') continue;
     if (planar2(o, dead) > r2) continue;
     o.ai.frightAt = world.time + world.rng.range(0, PAWN_AI.frightSpread);
   }
@@ -83,7 +83,7 @@ function updateOrder(world, sq) {
   const o = sq.order;
   if (!o) return;
   const L = world.enemies.find((e) => e.id === o.by);
-  if (!L || world.time >= o.until || L.broken || ORDER_STOP.has(L.state)) {
+  if (!L || world.time >= o.until || ORDER_STOP.has(L.state)) {
     if (o.name === 'rush') for (const id of o.rushIds) { const e = world.enemies.find((x) => x.id === id); if (e && e.state === 'circle') e.ai.slot = null; }
     sq.order = null;
     return;

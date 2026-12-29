@@ -46,7 +46,9 @@ function breakShield(world, e) {
   ai.shieldUp = false;
   ai.shieldBroken = true;
   e.shield = 0;
-  world.events.push({ type: 'shieldBroken', time: world.time, enemyId: e.id, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z } });
+  // Torn off (shield.js 'take') is no shield breaking: the stagger still comes, the event does not.
+  if (!ai.shieldTaken) world.events.push({ type: 'shieldBroken', time: world.time, enemyId: e.id, pos: { x: e.pos.x, y: e.pos.y, z: e.pos.z } });
+  ai.shieldTaken = false;
   enter(world, e, 'stagger');
 }
 

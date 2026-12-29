@@ -1,0 +1,116 @@
+/* vials.css: the health vials over heads (ui/vials.js), ported from the Switch game's switch-battle-vial.css.
+   Geometry is in reference pixels of the 160 px capsule, each times --vu: one CSS length per reference pixel, 0.42px at 650 px
+   wide and 0.6px at 1440 px (linear in between, clamped). The box is the capsule's width and 35 px high (no caption). */
+
+.bk-vials { --vu: clamp(0.42px, calc(0.42px + (100vw - 650px) * 0.000228), 0.6px); position: absolute; inset: 0; }
+
+.bk-vial {
+  position: absolute; left: 0; top: 0;
+  width: calc(160 * var(--vu)); height: calc(35 * var(--vu));
+  pointer-events: none;
+}
+/* The site stylesheet gives every element a 2 s colour transition; the gel flicker and the rod slide must be exact. */
+.bk-vial * { transition: none; }
+.bk-vial.bk-vial-off, .bk-vial.bk-vial-unseen { display: none; }
+.bk-vial.bk-vial-gone { visibility: hidden; }
+/* Hers lies over the enemy she fights: see-through, so the enemy's wind-up stays readable. */
+.bk-vial { transition: opacity 0.15s; }
+.bk-vial.bk-vial-over { opacity: 0.45; }
+
+/* The grey glass capsule, at y 2. Heroes get it tinted (below). */
+.bk-vial-capsule {
+  position: absolute; left: 0; top: calc(2 * var(--vu));
+  width: calc(160 * var(--vu)); height: calc(33 * var(--vu));
+  background: url('../images/ui/vial-capsule.png') no-repeat 0 0 / calc(160 * var(--vu)) calc(33 * var(--vu));
+  image-rendering: pixelated;
+  transform-origin: 50% 50%;
+}
+/* The rod slides; this box (the capsule's inside) cuts the white rod off at the capsule's left wall. */
+.bk-vial-rodclip {
+  position: absolute; left: calc(2 * var(--vu)); top: calc(11 * var(--vu));
+  width: calc(156 * var(--vu)); height: calc(14 * var(--vu));
+  overflow: hidden;
+}
+.bk-vial .bk-vial-rod {
+  position: absolute; left: 0; top: 0;
+  width: calc(156 * var(--vu)); height: calc(14 * var(--vu));
+  box-sizing: border-box;
+  border: calc(3 * var(--vu)) solid #000; border-radius: calc(7 * var(--vu));
+  background: #fff;
+  transition: transform 120ms steps(3, end);
+}
+/* The slid-off part: the same rod, grey, from the rod's furthest-out position to the capsule's left wall. */
+.bk-vial-rodclip.bk-vial-rodclip-out { left: calc(-158 * var(--vu)); width: calc(160 * var(--vu)); }
+.bk-vial .bk-vial-rod.bk-vial-rod-out {
+  left: calc(160 * var(--vu));
+  background: #8c8c8c;
+  box-shadow: inset 0 calc(2 * var(--vu)) 0 #a9a9a9, inset 0 calc(-2 * var(--vu)) 0 #6e6e6e;
+}
+/* The gel: from the capsule's left wall (x 5) to two white pixels before the rod's end. Its width is set by ui/vials.js. */
+.bk-vial .bk-vial-gel {
+  position: absolute; left: calc(5 * var(--vu)); top: calc(15 * var(--vu));
+  height: calc(6 * var(--vu)); width: calc(148 * var(--vu));
+  transition: width 120ms steps(3, end);
+  background-color: var(--gel);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0.1));
+  box-shadow: inset calc(1 * var(--vu)) 0 0 rgba(255, 255, 255, 0.45);
+}
+/* A new target jumps with no slide. */
+.bk-vial.bk-vial-snap .bk-vial-rod,
+.bk-vial.bk-vial-snap .bk-vial-gel { transition: none; }
+
+/* Hero: pink-violet gel #6600ff, pulsing toward white and back (the Switch gel pulse, 440 ms a cycle). The capsule is tinted
+   with the same colour (a masked layer in colour blend mode, the glass's lightness kept). */
+.bk-vial-hero { --gel: #6600ff; }
+.bk-vial-hero .bk-vial-gel { animation: bk-vial-pulse 440ms step-end infinite; }
+.bk-vial-hero .bk-vial-capsule { isolation: isolate; }
+.bk-vial-hero .bk-vial-capsule::after {
+  content: '';
+  position: absolute; inset: 0;
+  background: var(--gel);
+  -webkit-mask: url('../images/ui/vial-capsule.png') no-repeat 0 0 / calc(160 * var(--vu)) calc(33 * var(--vu));
+  mask: url('../images/ui/vial-capsule.png') no-repeat 0 0 / calc(160 * var(--vu)) calc(33 * var(--vu));
+  mix-blend-mode: color;
+  opacity: 0.65;
+  pointer-events: none;
+}
+@keyframes bk-vial-pulse {
+  0%   { background-color: var(--gel); }
+  10%  { background-color: color-mix(in srgb, var(--gel), #fff 6%); }
+  20%  { background-color: color-mix(in srgb, var(--gel), #fff 12%); }
+  30%  { background-color: color-mix(in srgb, var(--gel), #fff 18%); }
+  40%  { background-color: color-mix(in srgb, var(--gel), #fff 24%); }
+  50%  { background-color: color-mix(in srgb, var(--gel), #fff 30%); }
+  60%  { background-color: color-mix(in srgb, var(--gel), #fff 24%); }
+  70%  { background-color: color-mix(in srgb, var(--gel), #fff 18%); }
+  80%  { background-color: color-mix(in srgb, var(--gel), #fff 12%); }
+  90%  { background-color: color-mix(in srgb, var(--gel), #fff 6%); }
+}
+
+/* Enemy: plain black gel, no pulse. */
+.bk-vial-enemy { --gel: #000; }
+
+/* No health: the rod is out, then the capsule pops (8 steps of 48 ms) and is gone. */
+.bk-vial.bk-vial-pop .bk-vial-rod,
+.bk-vial.bk-vial-pop .bk-vial-gel { visibility: hidden; }
+.bk-vial.bk-vial-pop .bk-vial-capsule { animation: bk-vial-popfx 384ms step-end forwards; }
+@keyframes bk-vial-popfx {
+  0%     { transform: scale(1, 1); opacity: 1; }
+  12.5%  { transform: scale(0.89, 1.2); }
+  25%    { transform: scale(0.8, 1.48); opacity: 0.55; }
+  37.5%  { transform: scale(0.71, 1.73); opacity: 1; }
+  50%    { transform: scale(1.26, 0.73); }
+  62.5%  { transform: scale(0.73, 1.5); }
+  75%    { transform: scale(0.18, 2.1); }
+  87.5%  { transform: scale(0.36, 1.12); }
+  100%   { transform: scale(0.36, 1.12); opacity: 0; }
+}
+
+/* Reduced motion: no slide, no pulse, no pop movement (the capsule only fades). */
+@media (prefers-reduced-motion: reduce) {
+  .bk-vial-hero .bk-vial-gel { animation: none; }
+  .bk-vial .bk-vial-rod,
+  .bk-vial .bk-vial-gel { transition: none; }
+  .bk-vial.bk-vial-pop .bk-vial-capsule { animation: bk-vial-fade 200ms linear forwards; }
+}
+@keyframes bk-vial-fade { from { opacity: 1; } to { opacity: 0; } }

@@ -23,9 +23,9 @@ function nearestNeighbour(world, e) {
 
 // Runs one step of the confused state. Returns true while it is on: the brain must not run this step.
 // brain: the type's brain (enemies/index.js BRAINS), for its interrupt hook. free(e): puts e in its free state when
-// the confusion ends (freeFromHold in index.js).
+// the confusion ends (freeFromHold in index.js). A broken enemy reels this way for abuse.reel s, then fights on.
 export function confusedStep(world, e, dt, brain, free) {
-  const on = world.time < (e.confusedUntil ?? 0) && !e.broken && onFeet(e);
+  const on = world.time < (e.confusedUntil ?? 0) && onFeet(e);
   if (!on) {
     if (e.state === 'confused') free(e);
     return false;

@@ -64,7 +64,7 @@ function release(world, c, e, damageEnemy) {
   const throwIt = add(scale(c.dir, C.knock), scale(p.up, C.lift));
   e.vel = throwIt;
   if (!alive(e)) return;
-  if (e.state !== 'broken') { e.state = 'launched'; e.stateTime = 0; }
+  e.state = 'launched'; e.stateTime = 0;
   openEnemy(world, e, def, c.attack.weapon);
 }
 

@@ -17,7 +17,7 @@ import { v } from '../sim/vec.js';
 const fresh = (seed = 11) => {
   const w = createWorld({ seed, scenario: 'empty' });
   w.player.pos = v(0, 0, 0);
-  w.player.hp = 100;
+  w.player.hp = w.player.maxHp;
   return w;
 };
 const ofType = (evs, type) => evs.filter((e) => e.type === type);
@@ -96,7 +96,7 @@ test('a pawn on the ground cannot hit her when she is 3.5 m up', () => {
   const w = fresh();
   onlyPawn(w, 'thrust');
   run(w, 2.5, () => { w.player.pos.y = 3.5; return {}; });
-  eq(w.player.hp, 100, 'no damage high above');
+  eq(w.player.hp, w.player.maxHp, 'no damage high above');
 });
 
 test('the picker never gives the same move three times in a row', () => {
@@ -273,13 +273,14 @@ test('a dazed pawn stands still for its daze, then gets up to circle', () => {
   ok(e.state === 'circle' || e.state === 'advance', `up again: ${e.state}`);
 });
 
-test('a dazed broken pawn ends its daze as broken', () => {
+test('a dazed broken pawn ends its daze and fights on, still broken', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -2));
   e.broken = true;
   e.state = 'dazed'; e.stateTime = 0; e.dazeTime = 0.5;
   run(w, 0.8);
-  eq(e.state, 'broken', 'broken after the daze');
+  eq(e.state, 'circle', 'back in its brain after the daze');
+  ok(e.broken, 'still broken');
 });
 
 test('an antagonized pawn dazed in the meantime enrages after the daze', () => {

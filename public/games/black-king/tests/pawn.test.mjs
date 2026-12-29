@@ -5,6 +5,8 @@ import { spawnEnemy } from '../sim/enemies/index.js';
 import { updateSquad, noteDeath } from '../sim/squad.js';
 import { v } from '../sim/vec.js';
 import { damageEnemy } from '../sim/combat.js';
+import { startAbuse } from '../sim/abuse.js';
+import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
 import { PAWN_MOVES } from '../data/enemyAI.js';
 import { QUIRKS } from '../data/quirks.js';
@@ -96,7 +98,7 @@ test('one swing hits her once for its move damage', () => {
   const events = run(w, 1.0);
   const swings = events.filter((x) => x.type === 'enemySwing');
   eq(swings.length, 1, 'swings');
-  eq(w.player.hp, 100 - PAWN_MOVES[swings[0].attack].damage * PAWN_MOVES[swings[0].attack].hits, 'hp after one swing');
+  eq(w.player.hp, w.player.maxHp - PAWN_MOVES[swings[0].attack].damage * PAWN_MOVES[swings[0].attack].hits, 'hp after one swing');
 });
 
 test('a normal pawn dying next to a pawn does not scare it', () => {
@@ -153,7 +155,7 @@ test('antagonized pawns hit for the antagonize damage factor', () => {
   const swings = events.filter((x) => x.type === 'enemySwing');
   ok(swings.length >= 1, 'an antagonized pawn swung');
   const want = swings.reduce((sum, sw) => sum + PAWN_MOVES[sw.attack].damage * 1.5 * PAWN_MOVES[sw.attack].hits, 0);
-  near(100 - w.player.hp, want, 0.01, 'antagonized damage');
+  near(w.player.maxHp - w.player.hp, want, 0.01, 'antagonized damage');
 });
 
 test('a lone pawn never flees: it keeps attacking', () => {
@@ -173,6 +175,7 @@ test('a lone pawn never flees: it keeps attacking', () => {
 test('pawns scatter and regroup far away when she stands on a wall', () => {
   const w = fresh();
   const pawns = ringOf(w, 4, 6);
+  w.player.pos = v(0, 10, 0);   // high on the wall: low on it, normal gravity brings her down (movement.test.mjs)
   const events = run(w, 7, (i, world) => { world.player.up = v(0, 0, 1); return {}; });
   const late = events.filter((x) => x.type === 'windup' && x.time > 2.5);
   eq(late.length, 0, 'no new windups while she is out of reach');
@@ -254,15 +257,37 @@ test('a launched pawn stays down 0.4 s after landing', () => {
   near(((up - land) / 60), 0.4, 0.03, 'time down after landing');
 });
 
-test('a broken pawn staggers in place and never attacks', () => {
+test('a broken pawn reels confused for abuse.reel s, hurts her in no part of it, then attacks again while still broken', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'pawn', v(0, 0, -2));
-  e.hp = 20; e.broken = true;
-  const start = { x: e.pos.x, z: e.pos.z };
-  const events = run(w, 5);
-  eq(e.state, 'broken', 'state');
-  ok(Math.hypot(e.pos.x - start.x, e.pos.z - start.z) < 0.2, 'stayed in place');
-  eq(events.filter((x) => x.type === 'enemySwing').length, 0, 'no swings');
+  e.hp = 20;   // the tick breaks it at once
+  const reel = run(w, TUNING.abuse.reel - 0.5);
+  eq(e.state, 'confused', 'reels');
+  ok(e.broken, 'broken');
+  eq(reel.filter((x) => x.type === 'playerHurt' || x.type === 'windup' || x.type === 'enemySwing').length, 0, 'no blow, no attack');
+  const after = run(w, 15);   // a pawn with no token waits some seconds before it comes in (as a fresh one does)
+  ok(e.state !== 'confused', `free after the reel: ${e.state}`);
+  ok(e.broken, 'still broken, so the purple outline and an Abuse stay');
+  ok(after.some((x) => x.type === 'windup' || x.type === 'enemySwing'), 'it attacks her again');
+});
+
+test('a broken pawn can be Abused in the middle of its wind-up, and its attack does not come back', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -2));
+  e.hp = 20;
+  run(w, TUNING.abuse.reel + 0.5);
+  for (let i = 0; i < 600 && e.state !== 'windup'; i++) run(w, 1 / 60);
+  eq(e.state, 'windup', 'in its wind-up');
+  ok(startAbuse(w, e), 'the Abuse starts');
+  eq(e.state, 'abused', 'the Abuse owns it');
+  eq(e.hasToken, false, 'the token is given up');
+  const ev = run(w, 0.5);
+  eq(ev.filter((x) => x.type === 'enemySwing').length, 0, 'the swing is not finished');
+  // Her Abuse ends early (she is no longer in it): the pawn is freed at once, and its old swing does not come back.
+  w.player.state = 'free';
+  const back = run(w, 0.2);
+  ok(e.state === 'flinch' || e.state === 'idle' || e.state === 'circle', `freed after the abort: ${e.state}`);
+  eq(back.filter((x) => x.type === 'enemySwing').length, 0, 'no swing from the old wind-up');
 });
 
 test('a dead pawn is removed after 2 s', () => {

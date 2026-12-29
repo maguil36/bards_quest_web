@@ -7,7 +7,7 @@ const arrow = (o = {}) => ({ type: 'arrow', speed: 60, damage: 16, spread: 0, bl
 const draw = (min, full, mult = 3) => ({ min, full, mult, aim: true });
 const shoot = (rec, charge, shot, extras = {}) => [0.03, 0.06, rec, 0, 0, 360, 0, 0, 0, 0.03, { charge, shot, ...extras }];
 export const bow = {
-  id: 'bow', name: 'Bow', ranged: true, cancel: 0, beat: 0.3, chargeWalk: 0.5,
+  id: 'bow', name: 'Bow', power: 0.8, ranged: true, cancel: 0, beat: 0.3, chargeWalk: 0.5, shield: 0.5,
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', sprint: 'FL', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('bow', {
     L1: shoot(0.4, draw(0.45, 1), arrow(), { combo: 'bow-clean-shot', next: { light: 'L2', heavy: 'H1' } }),

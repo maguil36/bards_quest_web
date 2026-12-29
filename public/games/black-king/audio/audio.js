@@ -42,7 +42,8 @@ const SYNTH = {
 // Event type -> sound name (or a function of the event). The one place sounds are chosen.
 export const EVENT_SFX = {
   swing: (e) => (e.heavy != null ? e.heavy : HEAVY_MOVE.test(e.move || '')) ? 'swing-heavy' : 'swing-light',
-  hit: (e) => (e.heavy ? 'hit-heavy' : 'hit-light'),
+  // A shielded blow that the shield takes sounds like a blocked blow (the same sound for dull and wear).
+  hit: (e) => (e.shielded && (e.shield === 'dull' || e.shield === 'wear') ? 'block' : e.heavy ? 'hit-heavy' : 'hit-light'),
   parry: () => 'parry',
   blocked: () => 'block',
   abuseStart: () => 'abuse',
@@ -79,7 +80,14 @@ export const EVENT_SFX = {
   confused: () => 'confused',
   notch: () => 'notch',
   felled: () => 'felled',
-  order: () => 'order'
+  order: () => 'order',
+  // The axe: the throw, the catch, the quake, the clean cut, and a shield taken off a blocker (the shield breaking sound).
+  toss: () => 'swing-heavy',
+  tossCatch: () => 'pickup',
+  quake: () => 'felled',
+  cleanCut: () => 'notch',
+  shieldBroken: () => 'guardBreak',
+  shieldTaken: () => 'guardBreak'
 };
 
 // One synthesized cue: short oscillator notes with a quick attack and an exponential tail.
@@ -107,11 +115,21 @@ const MOTIF_MUSIC = {
   'raucous-ritardando': 'raucous-ritardando', 'discordant-crescendo': 'discordant-crescendo'
 };
 
+// Level of each music track, 0 to 1. Tracks not listed play at 1. Mastered songs are far louder than the sfx, so they sit lower.
+const MUSIC_GAIN = { battle: 0.5 };
+const musicGain = (name) => MUSIC_GAIN[name] ?? 1;
+
 const trySources = (base, name) => [`${base}${name}.mp3`, `${base}${name}.wav`];
+const nowMs = () => (globalThis.performance ? globalThis.performance.now() : Date.now());
+const SFX_PREVIEW_MS = 140;   // the least time between two sound previews
+const SFX_HOLD_MS = 600;      // a paused sound preview keeps the context running this long after its last call
 
 export function createAudio(win = globalThis.window, makeAudio = (src) => new globalThis.Audio(src)) {
-  let ctx = null, master = null, sfxGain = null;
-  let volume = 1;
+  let ctx = null, sfxGain = null;
+  let musicVolume = 1, sfxVolume = 1;
+  let sfxLast = -Infinity;  // when the last sound preview started
+  let sfxTimer = null;      // suspends the context after a paused sound preview
+  let sfxToken = 0;         // a pending sound preview only plays while its token is the newest
   const buffers = new Map(); // sfx name -> Promise<AudioBuffer | null>
   const voices = []; // playing sources, oldest first
   const durations = new Map(); // music name -> seconds
@@ -119,6 +137,7 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
   let musicName = null;
   let unlocked = false;
   let paused = false; // while paused nothing sounds; music asked for in a pause starts on resume
+  let preview = null; // a volume preview in progress: { t0: where the music was, timer }
 
   // Unlock on the first gesture. Browsers refuse audio before that.
   const unlock = () => {
@@ -138,12 +157,9 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     if (!AC) return null;
     try {
       ctx = new AC();
-      master = ctx.createGain();
-      master.gain.value = volume;
-      master.connect(ctx.destination);
       sfxGain = ctx.createGain();
-      sfxGain.gain.value = 1;
-      sfxGain.connect(master);
+      sfxGain.gain.value = sfxVolume;
+      sfxGain.connect(ctx.destination);
     } catch (e) { ctx = null; }
     return ctx;
   }
@@ -173,19 +189,23 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     if (!c || paused || c.state === 'suspended') return;   // a suspended context would play them all at once later
     if (SYNTH[name]) { playSynth(c, sfxGain, name); return; }
     loadBuffer(name).then((buf) => {
-      if (!buf || c.state === 'closed') return;
-      if (voices.length >= MAX_VOICES) {
-        const old = voices.shift();
-        try { old.stop(); } catch (e) { /* already ended */ }
-      }
-      const src = c.createBufferSource();
-      src.buffer = buf;
-      src.playbackRate.value = 1 + (Math.random() * 2 - 1) * PITCH_SPREAD;
-      src.connect(sfxGain);
-      src.onended = () => { const i = voices.indexOf(src); if (i >= 0) voices.splice(i, 1); };
-      voices.push(src);
-      src.start();
+      if (buf && c.state !== 'closed') startVoice(c, buf);
     });
+  }
+
+  // Starts one loaded buffer through the sfx gain, stopping the oldest voice when the limit is reached.
+  function startVoice(c, buf) {
+    if (voices.length >= MAX_VOICES) {
+      const old = voices.shift();
+      try { old.stop(); } catch (e) { /* already ended */ }
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = 1 + (Math.random() * 2 - 1) * PITCH_SPREAD;
+    src.connect(sfxGain);
+    src.onended = () => { const i = voices.indexOf(src); if (i >= 0) voices.splice(i, 1); };
+    voices.push(src);
+    src.start();
   }
 
   // Plays the sound for each event that has one. world is accepted for future use (positions, mixing).
@@ -201,10 +221,14 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     void world;
   }
 
-  function setVolume(v) {
-    volume = Math.max(0, Math.min(1, v));
-    if (master) master.gain.value = volume;
-    if (music) music.volume = volume;
+  // The two volumes, 0 to 1: music (the <audio> element) and sound effects (the sfx gain). Each one leaves the other alone.
+  function setMusicVolume(v) {
+    musicVolume = Math.max(0, Math.min(1, v));
+    if (music) music.volume = musicVolume * musicGain(musicName);
+  }
+  function setSfxVolume(v) {
+    sfxVolume = Math.max(0, Math.min(1, v));
+    if (sfxGain) sfxGain.gain.value = sfxVolume;
   }
 
   // Music: an <audio> element. Tries mp3, then wav, if the first fails to load.
@@ -214,7 +238,7 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     const el = makeAudio(`${musicUrl()}${name}.mp3`);
     if (!el || typeof el.addEventListener !== 'function') return null; // no audio element here (Node)
     el.loop = loop;
-    el.volume = volume;
+    el.volume = musicVolume * musicGain(name);
     el.preload = 'auto';
     let fell = false;
     el.addEventListener('error', () => {
@@ -241,6 +265,62 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
 
   function stopMotif() { stopMusic(); }
 
+  // A preview lets the paused music play for a moment, so a moving volume slider can be heard. 0.9 s after the last call
+  // it pauses again and goes back to where it was at the first call (a fraymotif's track must not run ahead of its countdown).
+  const timers = () => (win && win.setTimeout ? win : globalThis);
+  function endPreview() {
+    if (!preview) return;
+    const p = preview;
+    preview = null;
+    timers().clearTimeout(p.timer);
+    if (music) {
+      try { music.currentTime = p.t0; } catch (e) { /* not loaded */ }
+      try { music.pause(); } catch (e) { /* not loaded */ }
+    }
+  }
+  // A sound effect heard while paused (the context is suspended then). Calls come at most every 140 ms; each one stops the
+  // sounds still held from the pause, and runs the context for 600 ms after the last call, if the game is still paused.
+  function previewSfx() {
+    const c = ensureContext();
+    if (!c || c.state === 'closed') return;
+    if (!paused) {
+      if (nowMs() - sfxLast >= SFX_PREVIEW_MS) { sfxLast = nowMs(); playSfx('hit-light'); }
+      return;
+    }
+    if (sfxTimer) timers().clearTimeout(sfxTimer);
+    sfxTimer = timers().setTimeout(suspendSfx, SFX_HOLD_MS);
+    if (nowMs() - sfxLast < SFX_PREVIEW_MS) return;
+    sfxLast = nowMs();
+    const token = ++sfxToken;
+    for (const v of voices.splice(0)) { try { v.stop(); } catch (e) { /* ended */ } }
+    c.resume().catch(() => {});
+    loadBuffer('hit-light').then((buf) => {
+      // A buffer that arrives after the game went on is not played; nothing suspends then.
+      if (!buf || !paused || token !== sfxToken || c.state === 'closed') return;
+      startVoice(c, buf);
+    });
+  }
+  function suspendSfx() {
+    sfxTimer = null;
+    if (paused && ctx && ctx.state !== 'closed') ctx.suspend().catch(() => {});
+  }
+  // Ends a sound preview at once: its suspend timer goes, and a sound still loading will not play.
+  function endSfxPreview() {
+    if (sfxTimer) timers().clearTimeout(sfxTimer);
+    sfxTimer = null;
+    sfxToken++;
+  }
+
+  function previewVolume() {
+    if (!music || !paused) return;
+    if (!preview) {
+      preview = { t0: music.currentTime || 0, timer: null };
+      tryPlay(music);
+    }
+    timers().clearTimeout(preview.timer);
+    preview.timer = timers().setTimeout(endPreview, 900);
+  }
+
   // Length of a fraymotif track in seconds. Starts a metadata-only load the first time.
   function motifDuration(id) {
     const name = MOTIF_MUSIC[id] || id;
@@ -261,7 +341,6 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
 
   return {
     handle,
-    setVolume,
     playMotif,
     stopMotif,
     motifDuration,
@@ -272,14 +351,25 @@ export function createAudio(win = globalThis.window, makeAudio = (src) => new gl
     // Holds all sound while the game is paused.
     setPaused(on) {
       paused = !!on;
+      endPreview();
+      endSfxPreview();
       if (ctx && ctx.state !== 'closed') (on ? ctx.suspend() : ctx.resume()).catch(() => {});
       if (music) { if (on) music.pause(); else Promise.resolve(music.play()).catch(() => {}); }
     },
+    // Lets the paused music play for a moment so a volume change can be heard (see previewVolume).
+    previewMusic() { previewVolume(); },
+    previewSfx,
+    setMusicVolume,
+    setSfxVolume,
+    get musicVolume() { return musicVolume; },
+    get sfxVolume() { return sfxVolume; },
     preload() { for (const n of SFX_NAMES) loadBuffer(n); },
     get unlocked() { return unlocked; },
     get voices() { return voices.length; },
     dispose() {
       stopMusic();
+      endSfxPreview();
+      if (preview) { timers().clearTimeout(preview.timer); preview = null; }
       for (const v of voices) { try { v.stop(); } catch (e) { /* ended */ } }
       voices.length = 0;
       if (ctx) ctx.close().catch(() => {});

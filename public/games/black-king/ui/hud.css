@@ -8,7 +8,6 @@
   --gold: #f2c14e;
   --gold-dk: #b07d12;
   --hp: #d9364a;
-  --hp-ghost: #ffd0d6;
   --u: clamp(0.8px, 0.16vw, 1.4px);
   position: absolute; inset: 0; pointer-events: none; overflow: hidden;
   font-family: Impact, "Arial Narrow", "Trebuchet MS", sans-serif;
@@ -19,30 +18,26 @@
 .bk-hud > * { position: absolute; }
 .bk-hud [class*="bk-"] { box-sizing: border-box; }
 
-/* Top left: health, rage, anthem */
-.bk-top-left { left: 1.2em; top: 1em; width: min(34vw, 300px); display: flex; flex-direction: column; gap: 0.45em; }
-.bk-health, .bk-rage, .bk-anthem {
-  position: relative; height: 1.5em; background: var(--ink); border: 0.2em solid var(--ink);
-  box-shadow: 0.2em 0.2em 0 var(--gold-dk); transform: skewX(-12deg);
+/* Top left: Rage, then Anthem. Her health is the vial over her head (ui/vials.js), so no health bar here. */
+.bk-top-left { left: 1.2em; top: 1em; width: min(17vw, 150px); display: flex; flex-direction: column; gap: 0.3em; }
+.bk-rage, .bk-anthem {
+  position: relative; height: 1em; background: var(--ink); border: 0.12em solid var(--ink);
+  box-shadow: 0.1em 0.1em 0 var(--gold-dk); transform: skewX(-12deg);
 }
-.bk-health { height: 1.7em; }
-.bk-health-fill, .bk-health-ghost, .bk-rage-fill, .bk-anthem-fill, .bk-motif-fill, .bk-motif-cond-fill {
+.bk-rage-fill, .bk-anthem-fill, .bk-motif-fill, .bk-motif-cond-fill {
   position: absolute; left: 0; top: 0; bottom: 0; width: 0;
 }
-.bk-health-fill { background: linear-gradient(var(--hp), #8a1020); }
-.bk-health-ghost { background: var(--hp-ghost); }
-.bk-health-text, .bk-rage-label, .bk-anthem-label {
+.bk-rage-label, .bk-anthem-label {
   position: absolute; inset: 0; display: flex; align-items: center; justify-content: flex-start; padding-left: 0.6em;
   font-size: 0.95em; line-height: 1;
 }
-.bk-health-text { justify-content: flex-end; padding: 0 0.6em 0 0; }
-/* Guard meter: a thin bar in the gap under the health bar (absolute, so nothing below moves). Shown while it is not full. */
-.bk-guard { position: absolute; left: 0; right: 0; top: calc(100% + 0.24em); height: 0.16em; display: none; background: var(--ink); }
+/* Guard meter: a thin bar in the gap under the Anthem bar (absolute, so nothing below moves). Shown while it is not full. */
+.bk-guard { position: absolute; left: 0; right: 0; top: calc(100% + 0.4em); height: 0.35em; display: none; background: var(--ink); transform: skewX(-12deg); }
 .bk-guard.bk-show { display: block; }
 .bk-guard-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: linear-gradient(#ffffff, #8fd3ff); }
 .bk-guard.bk-low .bk-guard-fill { background: linear-gradient(#ff8a96, var(--hp)); }
 .bk-guard.bk-down .bk-guard-fill { animation: bk-flicker 0.2s steps(2) infinite; }
-.bk-rage { height: 1.2em; }
+.bk-rage { height: 1.05em; }   /* the star of the top left: a bit bigger than the Anthem bar */
 .bk-rage-fill { background: linear-gradient(var(--rage-hi), var(--rage)); box-shadow: inset 0 0.15em 0 rgba(255,255,255,0.35); }
 .bk-rage-label { font-size: 0.8em; color: var(--rage-hi); }
 .bk-rage.bk-flames { animation: bk-flicker 0.14s steps(2) infinite; }
@@ -54,11 +49,21 @@
 .bk-rage.bk-invincible { border-color: var(--gold); box-shadow: 0 0 0 0.15em var(--gold), 0.2em 0.2em 0 var(--gold-dk); }
 .bk-invuln {
   position: absolute; right: 1.1em; top: 50%; transform: translateY(-50%) skewX(12deg);
-  font-size: 0.62em; color: var(--ink); background: var(--gold); padding: 0 0.3em; display: none;
+  font-size: max(8px, 0.75em); color: var(--ink); background: var(--gold); padding: 0 0.3em; display: none;
   text-shadow: none;
 }
 .bk-rage.bk-invincible .bk-invuln { display: block; }
-.bk-anthem { height: 0.9em; background: var(--ink); }
+/* What Rage adds, right of the bar (centred on it). Small while it fills; at full it jumps out and keeps pulsing. */
+.bk-boost {
+  position: absolute; left: calc(100% + 1.4em); top: 0.53em;   /* the middle of the Rage bar (it is the first bar) */ display: none; transform: translateY(-50%) skewX(-12deg);
+  transform-origin: left top;   /* it is lifted by half its height, so this keeps its middle in place while it grows */ white-space: nowrap; line-height: 1; text-transform: none; color: var(--paper);
+}
+.bk-boost.bk-show { display: block; }
+.bk-boost-damage { font-size: 1.4em; }
+.bk-boost-speed { font-size: 1.35em; color: var(--paper); }
+.bk-boost.bk-full { top: 1.1em; animation: bk-boost-pop 0.4s ease-out, bk-pulse 0.45s ease-in-out 0.4s infinite alternate; }
+.bk-boost.bk-full .bk-boost-damage { font-size: 2.1em; color: var(--gold); }
+.bk-anthem { height: 0.7em; background: var(--ink); }
 .bk-anthem-fill { background: linear-gradient(#fff3a0, var(--gold)); }
 .bk-anthem-label { display: none; }
 .bk-anthem.bk-full { box-shadow: 0 0 0 0.12em var(--gold), 0.2em 0.2em 0 var(--gold-dk); animation: bk-pulse 0.6s ease-in-out infinite alternate; }
@@ -73,7 +78,7 @@
 
 /* Fraymotif panel: right side, below the wave count */
 .bk-motif {
-  right: 1.2em; top: 8.6em; width: min(34vw, 320px); display: none;
+  right: 1.4em; top: 10.1em; width: min(26vw, 220px); font-size: 0.85em; display: none;
   background: var(--rage); border: 0.2em solid var(--ink); padding: 0.4em 0.6em 0.5em;
   box-shadow: 0.25em 0.25em 0 var(--ink); text-align: center;
 }
@@ -99,7 +104,7 @@
 
 /* Fraymotifs ready to start (Anthem full). Under the top-left bars, as an overlay. */
 .bk-ready {
-  left: 1.2em; top: 6.6em; display: none; white-space: pre-line; text-align: left; line-height: 1.4;
+  left: 1.2em; top: 4.7em; display: none; white-space: pre-line;   /* under the two bars and the guard meter */ text-align: left; line-height: 1.4;
   background: var(--ink); color: var(--paper); border: 0.16em solid var(--gold); padding: 0.35em 0.6em;
   font-size: 0.9em; text-shadow: none;
 }
@@ -114,6 +119,9 @@
 .bk-abuse { background: var(--rage-hi); color: var(--ink); }
 .bk-heal { bottom: 30%; background: var(--gold); }
 .bk-counter { bottom: 30%; background: var(--ink); color: var(--gold); }
+
+/* Arrows she can take: gold, the same place as the Abuse prompt (only one shows). */
+.bk-arrows { background: var(--gold); color: var(--ink); }
 
 /* Lock-on marker: a diamond with ink edges, purple when the target is broken */
 .bk-lock {
@@ -136,28 +144,12 @@
 }
 .bk-toast:empty { display: none; }
 
-/* Pause screen: full cover, controls for both devices */
-.bk-pause {
-  inset: 0; z-index: 5; background: rgba(18, 10, 28, 0.82); pointer-events: auto; display: flex; align-items: center; justify-content: center;
-}
-.bk-pause-box {
-  background: var(--paper); color: var(--ink); text-shadow: none; border: 0.25em solid var(--ink);
-  box-shadow: 0.4em 0.4em 0 var(--rage); padding: 0.8em 1em; max-width: 92vw; max-height: 92vh; overflow: auto;
-  font-family: "Trebuchet MS", Arial, sans-serif; font-size: clamp(10px, 1.5vmin, 15px);
-}
-.bk-pause-title { font-family: Impact, sans-serif; font-size: 2.2em; line-height: 1; color: var(--rage); text-align: center; }
-.bk-pause-table { border-collapse: collapse; margin: 0.6em auto 0.4em; }
-.bk-pause-table th, .bk-pause-table td { padding: 0.2em 0.6em; border-bottom: 1px solid #d8c8a0; text-align: left; }
-.bk-pause-table th { color: var(--rage); font-family: Impact, sans-serif; font-weight: normal; font-size: 1.1em; }
-.bk-pause-table td:first-child { font-weight: bold; }
-.bk-pause-hint { text-align: center; margin-top: 0.4em; color: var(--rage); font-weight: bold; }
-
 @keyframes bk-flicker { 0% { filter: brightness(1); } 50% { filter: brightness(1.35); } 100% { filter: brightness(1); } }
 @keyframes bk-pulse { from { scale: 1; } to { scale: 1.06; } }
+@keyframes bk-boost-pop { 0% { scale: 0.4; } 50% { scale: 1.6; } 100% { scale: 1; } }
 
 @media (max-width: 700px) {
-  .bk-top-left { width: 46vw; }
-  .bk-motif { width: 44vw; }
+  .bk-motif { width: 32vw; }
   .bk-banner { top: 51%; }          /* below the fraymotif panel */
   .bk-toast { top: 62%; }
 }
@@ -165,9 +157,46 @@
 /* Combo and Link callouts: right side, under the wave count; the Link is bigger and gold. Pushed under the fraymotif panel. */
 .bk-callout { right: 1.2em; top: 7.9em; text-align: right; display: none; pointer-events: none; white-space: nowrap; }
 .bk-callout.bk-show { display: block; animation: bk-callout-in 0.2s ease-out; }
-.bk-callout.bk-low { top: 16.4em; }
+.bk-callout.bk-low { top: 17em; }
 .bk-callout-tag { font-size: 0.7em; color: var(--paper); letter-spacing: 0.12em; }
 .bk-callout-name { font-size: 1.3em; line-height: 1.1; color: var(--paper); -webkit-text-stroke: 0.03em var(--ink); }
 .bk-callout.is-link .bk-callout-tag { color: var(--gold); }
 .bk-callout.is-link .bk-callout-name { font-size: 1.9em; color: var(--gold); }
 @keyframes bk-callout-in { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+
+/* Rage fading (no hit for 10 s): the fill loses its glow and goes ashen purple, pulsing slowly between dull and very dull.
+   Dark diagonal stripes run left through it, and small embers of its purple fall off the right end. Only the ashen colour and
+   the FADING tag remain under reduced motion. Nothing here changes the layout. */
+.bk-rage.bk-fading .bk-rage-fill {
+  background-color: #6f6280;
+  background-image:
+    repeating-linear-gradient(-45deg, rgba(18, 10, 28, 0.5) 0 0.22em, transparent 0.22em 0.8em),
+    linear-gradient(#8f7fa6, #4a3c5e);
+  box-shadow: none;
+  animation: bk-fade-stripes 1s linear infinite, bk-fade-dull 2.6s ease-in-out infinite alternate;
+}
+@keyframes bk-fade-stripes { from { background-position: 0 0, 0 0; } to { background-position: -0.8em 0, 0 0; } }
+@keyframes bk-fade-dull { from { filter: brightness(0.95); } to { filter: brightness(0.5); } }
+.bk-rage.bk-fading .bk-rage-fill::before,
+.bk-rage.bk-fading .bk-rage-fill::after {
+  content: ""; position: absolute; right: 0; top: 40%; width: 0.22em; height: 0.22em; opacity: 0;
+  background: #b48ad8; animation: bk-fade-ember 1.6s linear infinite;
+}
+.bk-rage.bk-fading .bk-rage-fill::before { animation-delay: 0.8s; right: 0.5em; }
+@keyframes bk-fade-ember {
+  0% { transform: translate(0, 0); opacity: 0.9; }
+  100% { transform: translate(0.4em, 1.1em); opacity: 0; }
+}
+/* The FADING tag: built like INVINCIBLE, ink on pale violet, shown only while the bar is fading and not invincible. */
+.bk-fade-tag {
+  position: absolute; right: 1.1em; top: 50%; transform: translateY(-50%) skewX(12deg);
+  font-size: max(8px, 0.75em); color: var(--ink); background: #d6c6ee; padding: 0 0.3em; display: none;
+  text-shadow: none;
+}
+.bk-rage.bk-fading:not(.bk-invincible) .bk-fade-tag { display: block; }
+.bk-boost.bk-fading { opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) {
+  .bk-rage.bk-fading .bk-rage-fill { animation: none; background-image: linear-gradient(#8f7fa6, #4a3c5e); }
+  .bk-rage.bk-fading .bk-rage-fill::before,
+  .bk-rage.bk-fading .bk-rage-fill::after { display: none; }
+}

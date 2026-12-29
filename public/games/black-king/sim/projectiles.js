@@ -176,15 +176,16 @@ function playerBlast(world, pr, at, b) {
     const amount = e === target ? falloff(b, d) * large : 0;
     // The one that takes the damage is thrown harder than the ones only knocked.
     const hard = e === target;
-    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: hard ? BLAST.knock : BLAST.nearKnock, lift: hard ? BLAST.lift : BLAST.nearLift, from: pr.held && e === direct ? null : copy(v(), at), hitstop: 0.06, canKill: true });
-    if (e.state !== 'dead' && e.hp > 0 && !e.broken) confuse(world, e);
+    callDamage(world, e, { amount, kind: 'blast', weapon: pr.weapon || undefined, knock: hard ? BLAST.knock : BLAST.nearKnock, lift: hard ? BLAST.lift : BLAST.nearLift, from: pr.held && e === direct ? null : copy(v(), at), hitstop: 0.06, canKill: true, shield: hard ? 3 : 1 });
+    if (e.state !== 'dead' && e.hp > 0) confuse(world, e);
   }
 }
 
 // A blast leaves the enemy staggering about for a while (sim/enemies/confused.js runs it).
 function confuse(world, e) {
   const big = e.type === 'rook' || e.type === 'bishop';
-  e.confusedUntil = world.time + (big ? BLAST.confuseBig : BLAST.confuse);
+  // A blow that lands during a reel does not shorten it.
+  e.confusedUntil = Math.max(e.confusedUntil ?? 0, world.time + (big ? BLAST.confuseBig : BLAST.confuse));
   world.events.push({ type: 'confused', time: world.time, enemyId: e.id });
 }
 

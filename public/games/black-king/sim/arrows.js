@@ -1,6 +1,6 @@
 // arrows.js: bow arrows that stay where they hit. One in an enemy moves with it; one in a wall or the ceiling stays;
-// one on the floor lies there. An enemy that dies (or goes) drops its arrows on the floor. Walk within reach to take
-// one back: it is one arrow of ammo again.
+// one on the floor lies there. An enemy that dies (or goes) drops its arrows on the floor. Walking over one does nothing:
+// the Abuse button (F) takes back every arrow in reach (takeArrows), each one arrow of ammo again.
 import { AMMO, PICKUP } from '../data/ranged.js';
 import { ammoOf, addAmmo } from './ammo.js';
 import { v, copy, add, sub, scale, dot, cross, len, norm } from './vec.js';
@@ -40,7 +40,8 @@ function toFloor(world, a) {
 // Called by projectiles.js when a player arrow ends. `at` is where. why: 'hit' (enemy, wall, floor or ceiling) or
 // 'life' (its life ran out in the air: it drops to the floor below). `direct`: the enemy it hit, if any.
 export function stickArrow(world, pr, at, why, direct) {
-  if (world.motif) return;   // during a fraymotif nothing is left behind
+  // A fraymotif's arrows cost no ammo, so nothing is left behind for them. A paid arrow (pr.paid) stays even then.
+  if (world.motif && !pr.paid) return;
   const stuck = world.stuck || (world.stuck = []);
   // Arrows + ammo never pass the maximum: the oldest arrow goes first. With none to drop, this one is lost.
   while (stuck.length && stuck.length + ammoOf(world.player, 'bow') + 1 > AMMO.bow) stuck.shift();
@@ -77,23 +78,43 @@ function inReach(p, pos) {
   return Math.min(dc, df) <= PICKUP.reach;
 }
 
-// Moves the stuck arrows, drops those whose enemy is dead or gone, and lets her take back any within reach.
+// Moves the stuck arrows and drops those whose enemy is dead or gone.
 export function updateArrows(world, dt) {
   const list = world.stuck;
   if (!list || !list.length) return;
+  for (const a of list) {
+    if (a.enemyId == null) continue;
+    const e = world.enemies.find((x) => x.id === a.enemyId);
+    if (!e || e.state === 'dead') toFloor(world, a);
+    else follow(a, e);
+  }
+}
+
+// The arrows she can take back now: within reach, past the wait, and not in a living enemy. Returns how many.
+export function arrowsNear(world) {
+  return nearArrows(world).length;
+}
+
+function nearArrows(world) {
+  const list = world.stuck || [];
   const p = world.player;
-  for (let i = list.length - 1; i >= 0; i--) {
-    const a = list[i];
-    if (a.enemyId != null) {
-      const e = world.enemies.find((x) => x.id === a.enemyId);
-      if (!e || e.state === 'dead') toFloor(world, a);
-      else follow(a, e);
-    }
-    if (world.time - a.stuckAt < WAIT || !inReach(p, a.pos)) continue;
-    list.splice(i, 1);
+  return list.filter((a) => {
+    if (world.time - a.stuckAt < WAIT || !inReach(p, a.pos)) return false;
+    if (a.enemyId == null) return true;
+    const e = world.enemies.find((x) => x.id === a.enemyId);
+    return !e || e.state === 'dead';
+  });
+}
+
+// Takes back every arrow arrowsNear finds: one arrow of ammo each. Returns how many it took.
+export function takeArrows(world) {
+  const near = nearArrows(world);
+  for (const a of near) {
+    world.stuck.splice(world.stuck.indexOf(a), 1);
     addAmmo(world, 'bow', 1);
     world.events.push({ type: 'arrowPickup', time: world.time, pos: copy(v(), a.pos) });
   }
+  return near.length;
 }
 
 // Removes every stuck arrow (a new world, or a refill of the ammo).

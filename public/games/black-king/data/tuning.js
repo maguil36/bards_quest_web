@@ -1,10 +1,12 @@
 // tuning.js: every global number. Metres, seconds, health points. The debug panel edits this object live.
 export const TUNING = {
   player: {
-    hp: 100, radius: 0.4, height: 1.7, runSpeed: 7.5, accel: 60, airAccel: 25, turnRate: 14,
+    hp: 358,   // her health in the Switch game (CHARACTER_STATS.alexis in switch/battle/battleCombatData.js)
+    radius: 0.4, height: 1.7, runSpeed: 7.5, accel: 60, airAccel: 25, turnRate: 14,
     jumpSpeed: 9, gravity: 24, maxFall: 40, fallDamageSpeed: 20, fallDamagePerSpeed: 2.5, softLandWindow: 0.25,
     surfaceTouch: 0.35, surfaceTurnTime: 0.28, wallTowards: 0.3, wallPushTime: 0.25, wallPush: 5,
     cornerTouch: 0.06, cornerWait: 0.12,   // m from a wall at which she walks up it; s before she can turn the next corner
+    homeReach: 1.1, homeWait: 0.3, homeRise: 0.5,   // normal gravity comes back near the floor: m of her feet over it, s after a turn, m/s up at most
     glideSpeed: 2,
     blockWalk: 0.35, flySpeed: 11, hurtTime: 0.35, hurtInvuln: 0.5
   },
@@ -21,6 +23,7 @@ export const TUNING = {
   },
   disarm: { toss: 9, up: 8, stare: 0.55, pick: 0.45, speed: 1.35 },
   avenge: {
+    hold: false,   // true: the old guard, held on Shift. false: no held guard at all, only the parry below (`parry`)
     parryWindow: 0.22, blockPush: 3, recoil: 4,
     parryTime: 0.3, parryStop: 0.05,   // s the parry move plays before the Abuse of a small enemy starts; s of hit-stop on a parry
     aimRange: 6, shotAimRange: 15, counterFactor: 2, counterTime: 1.2,
@@ -34,6 +37,11 @@ export const TUNING = {
   // `wait` s after the last. Empty, it breaks: she reels for `reel` s, and it stays down until the meter is at `back`.
   // whiffLock: s without a parry window after a press that parried nothing. counter: what a counter gives back; a parry fills it.
   guard: { block: 0.15, big: 0.32, shot: 0.06, press: 0.05, regen: 0.3, wait: 0.7, reel: 0.9, back: 0.45, whiffLock: 0.55, counter: 0.25 },
+  // The guard while avenge.hold is false, as in Metal Gear Rising: push toward the attacker and click light once it glints. She stands
+  // ready until the blow is due (`slack` s more). Clicked within avenge.parryWindow of the blow it is a parry. Earlier it only blocks,
+  // which takes block, big (a rook's or bishop's blow) or shot off the guard meter. cone: degrees either side of the stick an attacker
+  // may be. arc: degrees she covers. range: m. recover: s she stands there after the blow. shotLead: s before it arrives a shot can be answered.
+  parry: { cone: 70, arc: 200, range: 9, slack: 0.15, recover: 0.22, shotLead: 0.4, block: 0.3, big: 0.5, shot: 0.1 },
   ninja: { speed: 1.9, accel: 1.5, turnRate: 30, arc: 240, rage: 2.5 },   // rage: what a second of it costs
   // Whom an attack goes for (sim/targeting.js) and how it closes in (sim/attackMotion.js). stick: how far the stick must be
   // pushed to point at someone, cone: degrees round it. extra: m past a move's reach it still finds one. keep: m past the
@@ -48,13 +56,21 @@ export const TUNING = {
   air: { float: 0.55, floatGravity: 0.3, juggle: 1.4 },
   // The axe (sim/feller.js). notches: how many fell someone. time: s a big one lies, taking `open` times the damage. knock, lift: a small one flies.
   feller: { notches: 3, time: 3, open: 1.5, knock: 15, lift: 8 },
+  // The axe's clean cut (sim/feller.js): a blow that kills, fells or splits a shield carries the swing on. For time s after
+  // it, the next swing starts in startup x its own, reaches reach m further, and chases reach m further.
+  cleanCut: { time: 1.2, startup: 0.5, reach: 3 },
+  // Every weapon's damage: a move's number (data/weapons/<id>.js) x base x the weapon's own `power` x Rage.
+  weapon: { base: 0.5 },
   dodge: { time: 0.35, speed: 16, perfectWindow: 0.18, counterTime: 1, recover: 0.15 },
+  // reel: s a freshly broken enemy staggers about, confused. Then it fights on, still broken, so it can be Abused at any time.
   // loops: how often mashing may repeat the middle of an Abuse. loopRage: Rage for each repeat. motifRate: how much faster
   // an Abuse plays while a fraymotif counts down. overkill: the number on the screen, for show.
-  abuse: { brokenAt: 0.2, range: 3, heal: 3, rage: 12, antagonizedFactor: 2, loops: 4, loopRage: 1, motifRate: 1.6, lastHitstop: 0.12,
+  abuse: { brokenAt: 0.2, reel: 5, range: 3, heal: 3, rage: 4, antagonizedFactor: 2, loops: 4, loopRage: 1.5, motifRate: 1.6, lastHitstop: 0.12,
     overkill: { hit: 180, grow: 0.35, mash: 37, last: 2400, lastPerLoop: 0.6 } },
+  // calm: the share of any Rage gain that an enemy gives while she has not enraged it. idleBefore: s without hitting an enemy until
+  // the bar fades, by idleDrain a second.
   rage: {
-    max: 100, damageMax: 1.5, attackSpeedMax: 1.3, swapSpeedMax: 2, idleBefore: 6, idleDrain: 1,
+    max: 100, damageMax: 4, attackSpeedMax: 1.5, swapSpeedMax: 2, calm: 0.25, idleBefore: 10, idleDrain: 2,
     invincibleDrain: 15, healPerSecond: 50, healPerRage: 0.5
   },
   anthem: { full: 1500 },

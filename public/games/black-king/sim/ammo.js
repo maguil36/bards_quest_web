@@ -46,14 +46,16 @@ export function addAmmo(world, weapon, n) {
   emitAmmo(world, weapon, next);
 }
 
-// Everything full again: the arrows lying in the arena are taken away. Announces each weapon that changed.
-export function refillAmmo(world) {
+// Everything full again. With arrows false (a break between waves) the bow stays as it is, and the arrows in the arena stay
+// where they are. Announces each weapon that changed.
+export function refillAmmo(world, { arrows = true } = {}) {
   const t = table(world.player);
   for (const weapon of Object.keys(AMMO)) {
+    if (weapon === 'bow' && !arrows) continue;
     if (t[weapon] !== AMMO[weapon]) {
       t[weapon] = AMMO[weapon];
       emitAmmo(world, weapon, t[weapon]);
     }
   }
-  world.stuck = [];
+  if (arrows) world.stuck = [];
 }

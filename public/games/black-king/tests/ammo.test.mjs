@@ -4,7 +4,7 @@ import { createWorld, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { spawnProjectile } from '../sim/projectiles.js';
 import { ammoOf, hasAmmo, spendAmmo, addAmmo, refillAmmo } from '../sim/ammo.js';
-import { stickArrow, clearArrows } from '../sim/arrows.js';
+import { stickArrow, clearArrows, takeArrows, arrowsNear } from '../sim/arrows.js';
 import { startWave } from '../sim/waves.js';
 import { fireOnActive } from '../sim/ranged.js';
 import { AMMO, BLAST, PICKUP } from '../data/ranged.js';
@@ -82,46 +82,6 @@ test('a new wave refills the ammo', () => {
   spendAmmo(w, 'rpg', AMMO.rpg);
   startWave(w, 1);
   eq(ammoOf(w.player, 'rpg'), AMMO.rpg, 'rpg full after startWave');
-});
-
-test('twelve arrows into a wall, walked over, give twelve back', () => {
-  const w = fresh();
-  for (let i = 0; i < 12; i++) fire(w, v(30, 1.2, i - 6), v(60, 0, 0));
-  run(w, 0.5);
-  eq(ammoOf(w.player, 'bow'), 0, 'no ammo while they lie in the wall');
-  eq(w.stuck.length, 12, 'twelve arrows stuck');
-  for (const a of [...w.stuck]) {
-    w.player.pos = v(a.pos.x, a.pos.y, a.pos.z);
-    run(w, DT);
-  }
-  eq(w.stuck.length, 0, 'every arrow taken back');
-  eq(ammoOf(w.player, 'bow'), AMMO.bow, 'twelve arrows back');
-});
-
-test('an arrow cannot be taken back in the first 0.35 s', () => {
-  const w = fresh();
-  fire(w, v(30, 1.2, 0), v(60, 0, 0));
-  run(w, 0.3);
-  eq(w.stuck.length, 1, 'stuck');
-  w.player.pos = v(w.stuck[0].pos.x, w.stuck[0].pos.y, w.stuck[0].pos.z);
-  run(w, DT);
-  eq(w.stuck.length, 1, 'too soon to take it');
-  run(w, 0.4);
-  eq(w.stuck.length, 0, 'taken after the wait');
-});
-
-test('pickup is only within reach of her chest or her feet', () => {
-  const w = fresh();
-  fire(w, v(30, 1.2, 0), v(60, 0, 0));
-  run(w, 0.5);
-  const a = w.stuck[0];
-  w.player.pos = v(a.pos.x - (PICKUP.reach + 1), 0, a.pos.z);
-  run(w, DT);
-  eq(w.stuck.length, 1, 'too far away');
-  w.player.pos = v(a.pos.x - (PICKUP.reach - 0.3), 0, a.pos.z);
-  run(w, DT);
-  eq(w.stuck.length, 0, 'in reach');
-  eq(events(w, 'arrowPickup').length, 1, 'pickup event');
 });
 
 test('an arrow in an enemy moves with it and keeps its distance from the enemy centre', () => {
@@ -206,9 +166,9 @@ test('a confused pawn hits its neighbour and never her', () => {
   const b = spawnEnemy(w, 'pawn', v(-19.1, 0, -20));
   a.confusedUntil = w.time + 5;
   const evs = run(w, 2);
-  ok(b.hp < 100, `neighbour hit, hp ${b.hp}`);
+  ok(b.hp < b.maxHp, `neighbour hit, hp ${b.hp}`);
   ok(evs.some((e) => e.type === 'confusedSwing' && e.enemyId === a.id && e.targetId === b.id), 'swing event');
-  eq(w.player.hp, 100, 'she is never hurt');
+  eq(w.player.hp, w.player.maxHp, 'she is never hurt');
   ok(a.state === 'confused', `state ${a.state}`);
 });
 
@@ -234,6 +194,140 @@ test('the same seed gives the same result', () => {
     return JSON.stringify({ en: w.enemies.map((e) => [e.pos, e.hp, e.state]), stuck: w.stuck, ammo: w.player.ammo });
   };
   eq(play(), play(), 'two runs');
+});
+
+// Arrows are taken back by the Abuse button (F) in reach, not by walking over them. The wall is at x = 40; she stands at 38.5.
+const PRESS_F = (i) => (i === 0 ? { pressed: { abuse: true } } : {});
+const stand = (w, x = 38.5) => { w.player.pos = v(x, 0, 0); };
+const shootWall = (w, n) => { for (let i = 0; i < n; i++) fire(w, v(30, 1.2, (i - (n - 1) / 2) * 0.1), v(60, 0, 0)); };
+// An enemy she can break and Abuse: standing, frozen, in front of her.
+function foe(w, o = {}) {
+  w.debug.freezeAI = true;
+  const e = {
+    kind: 'enemy', id: w.nextId++, type: 'pawn', pos: v(0, 0, -1), vel: v(), up: v(0, 1, 0), facing: v(0, 0, 1),
+    hp: 10, maxHp: 100, state: 'flinch', stateTime: 0, grounded: true, morale: 70, antagonized: false, broken: true,
+    cooldown: 0, hasToken: false, shield: 0, targetId: 0, radius: 0.4, height: 1.6, speed: 4.5, prevState: 'idle', wantsToken: false,
+    deathNoted: false, wobble: 0, ai: { lastHp: 10 }, ...o
+  };
+  w.enemies.push(e);
+  return e;
+}
+
+test('walking over an arrow does nothing: it stays stuck and no ammo comes back', () => {
+  const w = fresh();
+  fire(w, v(30, 1.2, 0), v(60, 0, 0));
+  run(w, 0.8);
+  const a = w.stuck[0];
+  w.player.pos = v(a.pos.x, a.pos.y, a.pos.z);
+  run(w, 1);
+  eq(w.stuck.length, 1, 'still stuck');
+  eq(ammoOf(w.player, 'bow'), AMMO.bow - 1, 'no ammo back');
+});
+
+test('the Abuse button takes back every arrow in reach, one ammo each', () => {
+  const w = fresh();
+  shootWall(w, 3);
+  run(w, 0.8);
+  stand(w);
+  eq(arrowsNear(w), 3, 'three in reach');
+  const ev = run(w, 0.1, PRESS_F);
+  eq(w.stuck.length, 0, 'all taken');
+  eq(ammoOf(w.player, 'bow'), AMMO.bow, 'three back');
+  eq(ev.filter((x) => x.type === 'arrowPickup').length, 3, 'a pickup event each');
+});
+
+test('the Abuse button takes nothing from out of reach', () => {
+  const w = fresh();
+  fire(w, v(30, 1.2, 0), v(60, 0, 0));
+  run(w, 0.8);
+  stand(w, 30);
+  run(w, 0.1, PRESS_F);
+  eq(w.stuck.length, 1, 'still stuck');
+});
+
+test('the Abuse button with a broken enemy in reach starts the Abuse and leaves the arrows', () => {
+  const w = fresh();
+  shootWall(w, 3);
+  run(w, 0.8);
+  stand(w);
+  const e = foe(w, { pos: v(38.5, 0, -1) });
+  const ev = run(w, 0.1, PRESS_F);
+  ok(ev.some((x) => x.type === 'abuseStart' && x.enemyId === e.id), 'the Abuse starts');
+  eq(w.stuck.length, 3, 'arrows left where they are');
+  eq(ammoOf(w.player, 'bow'), AMMO.bow - 3, 'no ammo back');
+});
+
+test('an arrow in a living enemy cannot be taken back; the arrow of a dead one can', () => {
+  const w = fresh();
+  const e = foe(w, { pos: v(38.5, 0, -1), broken: false, hp: 100, ai: { lastHp: 100 }, state: 'idle' });
+  spendAmmo(w, 'bow', 1);   // the arrow needs ammo room (arrows.js stickArrow)
+  stickArrow(w, { vel: v(60, 0, 0) }, v(38.5, 1, -1), 'hit', e.id);
+  run(w, 0.4);
+  stand(w);
+  eq(w.stuck.length, 1, 'stuck in the enemy');
+  eq(takeArrows(w), 0, 'not from a living enemy');
+  e.state = 'dead';
+  run(w, DT);
+  eq(takeArrows(w), 1, 'from the floor, after its enemy died');
+  eq(w.stuck.length, 0, 'taken');
+});
+
+test('a break between waves keeps the arrows spent and refills the rockets; a fresh wave takes the arrows back', () => {
+  const w = fresh();
+  spendAmmo(w, 'rpg', AMMO.rpg);
+  fire(w, v(30, 1.2, 0), v(60, 0, 0));
+  run(w, 0.8);
+  eq(ammoOf(w.player, 'bow'), AMMO.bow - 1, 'one arrow out');
+  startWave(w, 1, { fresh: false });
+  eq(ammoOf(w.player, 'rpg'), AMMO.rpg, 'rockets refilled');
+  eq(ammoOf(w.player, 'bow'), AMMO.bow - 1, 'bow still spent');
+  eq(w.stuck.length, 1, 'arrow still in the arena');
+  startWave(w, 1);
+  eq(ammoOf(w.player, 'bow'), AMMO.bow, 'a fresh wave refills the bow');
+  eq(w.stuck.length, 0, 'and clears the arena');
+});
+
+test('twelve shot, twelve back', () => {
+  const w = fresh();
+  shootWall(w, 12);
+  run(w, 0.8);
+  eq(ammoOf(w.player, 'bow'), 0, 'no ammo while they lie in the wall');
+  eq(w.stuck.length, 12, 'twelve arrows stuck');
+  stand(w);
+  run(w, 0.1, PRESS_F);
+  eq(w.stuck.length, 0, 'every arrow taken back');
+  eq(ammoOf(w.player, 'bow'), AMMO.bow, 'twelve arrows back');
+});
+
+test('an arrow waits 0.35 s before it can be taken back', () => {
+  const w = fresh();
+  shootWall(w, 1);
+  run(w, 0.3);
+  stand(w);
+  eq(takeArrows(w), 0, 'too soon');
+  run(w, 0.4);
+  eq(takeArrows(w), 1, 'after the wait');
+});
+
+test('an arrow is taken back only within 2.4 m of her chest or her feet', () => {
+  const w = fresh();
+  fire(w, v(30, 1.2, 0), v(60, 0, 0));
+  run(w, 0.8);
+  const a = w.stuck[0];
+  w.player.pos = v(a.pos.x - (PICKUP.reach + 1), 0, a.pos.z);
+  eq(takeArrows(w), 0, 'too far away');
+  w.player.pos = v(a.pos.x - (PICKUP.reach - 0.3), 0, a.pos.z);
+  eq(takeArrows(w), 1, 'in reach');
+  eq(events(w, 'arrowPickup').length, 1, 'pickup event');
+});
+
+test('a paid arrow stays behind even when a fraymotif is running when it lands', () => {
+  const w = fresh();
+  spendAmmo(w, 'bow', 1);   // paid before the fraymotif starts
+  w.motif = { id: 'test' };
+  stickArrow(w, { vel: v(60, 0, 0), paid: true }, v(39, 1, 0), 'hit', undefined);
+  eq((w.stuck || []).length, 1, 'stuck');
+  w.motif = null;
 });
 
 test('no shot leaves an arrow during a fraymotif', () => {

@@ -144,7 +144,7 @@ test('touching the floor while descending ends flight, with no fall damage', () 
   const events = run(w, 3, { held: { avenge: true } });
   eq(w.player.flying, false, 'flight ended on landing');
   eq(w.player.grounded, true, 'on the floor');
-  eq(w.player.hp, 100, 'no damage');
+  eq(w.player.hp, w.player.maxHp, 'no damage');
   ok(count(events, 'land') >= 1, 'a landing');
 });
 
@@ -158,12 +158,12 @@ test('the motif ending high in the air: she falls with no fall damage, then the 
   eq(w.player.safeFall, true, 'the fall is safe');
   const events = run(w, 4);
   eq(w.player.grounded, true, 'landed');
-  eq(w.player.hp, 100, 'no fall damage from 20 m');
+  eq(w.player.hp, w.player.maxHp, 'no fall damage from 20 m');
   eq(events.find((e) => e.type === 'land').soft, true, 'the landing was soft');
   eq(w.player.safeFall, false, 'the safe fall is over');
   airborne(w, 30);
   run(w, 3);
-  ok(w.player.hp < 100, 'a fall after that does hurt');
+  ok(w.player.hp < w.player.maxHp, 'a fall after that does hurt');
 });
 
 test('the motif expiring in flight ends flight safely (unarmed countdown)', () => {
@@ -173,7 +173,7 @@ test('the motif expiring in flight ends flight safely (unarmed countdown)', () =
   eq(w.motif, null, 'expired');
   eq(events.find((e) => e.type === 'motifEnd').success, false, 'failed');
   eq(w.player.flying, false, 'no flight');
-  eq(w.player.hp, 100, 'no damage');
+  eq(w.player.hp, w.player.maxHp, 'no damage');
 });
 
 test('a death in flight ends flight and the dead body falls without damage', () => {
@@ -482,18 +482,18 @@ test('Rage Mode deals double damage and takes half', () => {
   doneAll(w);
   run(w, 30.1);
   const before = playerDamageFactor(w);
-  eq(before, 2, 'damage factor 2 (rage bar empty)');
+  near(before, 2 * TUNING.weapon.base * WEAPONS[w.player.weapon].power, 1e-9, 'damage factor 2 times the base and weapon power (rage bar empty)');
   w.player.invincible = false;
-  w.player.hp = 100;
+  w.player.hp = w.player.maxHp;
   hurtPlayer(w, { amount: 20, from: v(0, 0, -3), sourceId: 99 });
-  near(w.player.hp, 90, 1e-9, 'half of 20 taken');
+  near(w.player.hp, w.player.maxHp - 10, 1e-9, 'half of 20 taken');
 });
 
 test('damage factors are 1 outside Rage Mode', () => {
   const w = crescendo();
   eq(w.player.motifDamage ?? 1, 1, 'damage 1 in the countdown');
   eq(w.player.motifTaken ?? 1, 1, 'taken 1 in the countdown');
-  eq(playerDamageFactor(w), 1, 'factor 1');
+  near(playerDamageFactor(w), TUNING.weapon.base * WEAPONS[w.player.weapon].power, 1e-9, 'factor is the weapon base and power alone');
 });
 
 test('Rage Mode keeps flight and instant swaps', () => {

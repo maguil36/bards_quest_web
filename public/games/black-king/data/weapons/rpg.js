@@ -6,7 +6,7 @@ const rocket = (o = {}) => ({ type: 'rocket', speed: 24, damage: 25, spread: 7, 
 const aim = (min, full) => ({ min, full, mult: 1, aim: true });
 const fire = (rec, charge, shot, extras = {}) => [0.05, 0.06, rec, 0, 0, 360, 0, 0, 0, 0.06, { charge, shot, ...extras }];
 export const rpg = {
-  id: 'rpg', name: 'RPG', ranged: true, cancel: 0.12, beat: 0.3, chargeWalk: 0.4,
+  id: 'rpg', name: 'RPG', power: 1.2, rage: false, ranged: true, cancel: 0.12, beat: 0.3, chargeWalk: 0.4, shield: 1,
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', sprint: 'FL', airDash: 'AD' },
   moves: makeMoves('rpg', {
     L1: fire(1, aim(0.4, 0.8), rocket(), { combo: 'rpg-return-postage', next: {} }),

@@ -114,6 +114,7 @@ The folio copies the reference `public/images/rage/strifeportfolio.jpg` at its s
 The primary weapon's card is always first (top left) and the primary weapon is always the first strip slot; those two are PRIMARY. Dragging a weapon from the strip, or a card that holds one weapon, onto either makes it primary; Enter on a strip slot does the same. The drag uses pointer events, so it works with a mouse and on touch.
 
 - **Pages with the Switch game:** the portfolio is the game's live one (`window.__switchGameStrife`, kept by `GameStrifeBridge.astro`), for the character being played. A drop asks the game to change that character's start weapon. During a strife the folio says "locked: a strife is on", and a drop shows "can't switch weapons mid-strife!".
+- **The Black King page (1-15):** the same messages, spoken by `public/games/black-king/ui/pageStrife.js`: all seven weapons, and the primary card is the one Alexis holds. Swapping in the game changes the card; a drop swaps her weapon and is remembered as the one she starts with (`mspa:strife-primary:alexis`, default whip).
 - **Other pages:** `config.cards` or `characterStrife[pov]`. A drop is remembered per character in `localStorage` (`mspa:strife-primary:<character>`).
 
 Styles: `.strife-sprite` and below in `public/styles/02-base-layout.css`.

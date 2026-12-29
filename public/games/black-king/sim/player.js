@@ -4,7 +4,7 @@ import * as combat from './combat.js';
 import { TUNING } from '../data/tuning.js';
 import { v, dot, flat, norm } from './vec.js';
 import { statusFactor } from './statusEffects.js';
-import { integrate, touchingSurface, attachSurface, pushOffSurface, cornerAhead, turnCorner, setUp, reprojectFacing, setPerpendicular, setUpSpeed } from './gravity.js';
+import { integrate, touchingSurface, attachSurface, pushOffSurface, cornerAhead, turnCorner, setUp, reprojectFacing, setPerpendicular, setUpSpeed, homeGravity } from './gravity.js';
 import { updateDrift, endDrift, driftsInto } from './drift.js';
 import { updateNinja, ninjaSpeed, ninjaAccel, ninjaTurnRate } from './ninja.js';
 
@@ -255,6 +255,8 @@ export function updatePlayer(world, input, dt) {
 
   updateDrift(world, input);
   updateJump(world, input, dir, dt);
+  // Near the floor on a wall, normal gravity comes back (gravity.js homeGravity). Not in these: they own her body.
+  if (p.state !== 'abuse' && p.state !== 'dead' && !p.flying && !p.drifting && !p.motifHold) homeGravity(world, p, dir);
   updateNinja(world, input, mag > 0.1, dt);
   updateGlide(world, input);
 

@@ -48,6 +48,8 @@ export function createCrosshair(doc = globalThis.document) {
     handle(events) {
       for (const e of events) if (e.type === 'weakspot') flash = FLASH_TIME;
     },
+    // A new fight: no flash left over, and the ring is drawn again.
+    reset() { flash = 0; lastFrac = -1; },
     // Call once per rendered frame.
     update(world, dt) {
       const p = world.player;

@@ -1,5 +1,5 @@
 // Ninja run: start rules, speed, the attack and Avenge ends, and shots from the front deflected for free.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, heldTest, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer } from '../sim/combat.js';
@@ -65,7 +65,7 @@ test('an attack press ends the run, and it must be let go before it starts again
   ok(w.player.ninja, 'a fresh press starts it again');
 });
 
-test('holding Avenge ends the run', () => {
+heldTest('holding Avenge ends the run', () => {
   const w = fresh();
   run(w, 0.3, run1);
   run(w, 0.05, { held: { ninja: true, avenge: true }, move: { x: 0, y: 1 } });
@@ -78,7 +78,7 @@ test('a shot from the front is deflected for free while running', () => {
   run(w, 0.3, run1);
   const shot = { owner: 2, pos: v(0, 1, -6), vel: v(0, 0, 20), radius: 0.3, damage: 8, life: 2 };
   eq(hurtPlayer(w, { amount: 8, from: shot.pos, projectile: shot, sourceId: 2 }), 'immune');
-  eq(w.player.hp, 100, 'no damage');
+  eq(w.player.hp, w.player.maxHp, 'no damage');
   const d = find(w.events, 'deflect');
   ok(d && d.mode === 'run' && d.pos, 'deflect {mode: run, pos}');
   eq(d.weapon, 'whip', 'her weapon');
@@ -89,7 +89,7 @@ test('a shot from behind is not deflected while running', () => {
   run(w, 0.3, run1);
   const shot = { owner: 2, pos: v(0, 1, 6), vel: v(0, 0, -20), radius: 0.3, damage: 8, life: 2 };
   eq(hurtPlayer(w, { amount: 8, from: shot.pos, projectile: shot, sourceId: 2 }), 'hit');
-  eq(w.player.hp, 92);
+  eq(w.player.hp, w.player.maxHp - 8);
 });
 
 test('the front arc is 240 degrees: 110 degrees off the facing is in, 130 is out', () => {
@@ -110,5 +110,5 @@ test('melee is not blocked while running', () => {
   const w = fresh();
   run(w, 0.3, run1);
   eq(hurtPlayer(w, { amount: 50, from: v(0, 0, -3), sourceId: 5 }), 'hit');
-  eq(w.player.hp, 50);
+  eq(w.player.hp, w.player.maxHp - 50);
 });

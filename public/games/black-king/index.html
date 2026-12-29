@@ -6,9 +6,18 @@
   <title>Fight the Black King</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="ui/hud.css">
+  <link rel="stylesheet" href="ui/vials.css">
   <link rel="stylesheet" href="ui/overkill.css">
   <link rel="stylesheet" href="ui/deck.css">
-  <link rel="stylesheet" href="ui/deckWindow.css">
+  <link rel="stylesheet" href="../switch/css/switch-stats.css">
+  <link rel="stylesheet" href="../switch/css/switch-stats-fray.css">
+  <link rel="stylesheet" href="../switch/css/switch-sylladex-kit.css">
+  <link rel="stylesheet" href="../switch/css/switch-sylladex-binary.css">
+  <link rel="stylesheet" href="../switch/css/switch-torrent.css">
+  <link rel="stylesheet" href="../switch/css/switch-fraymotif-hover.css">
+  <link rel="stylesheet" href="ui/window.css">
+  <link rel="stylesheet" href="ui/switchPages.css">
+  <link rel="stylesheet" href="ui/menu.css">
   <link rel="stylesheet" href="ui/debug.css">
 </head>
 <body>
@@ -17,13 +26,18 @@
   <div id="fx-layer" class="fx-layer"></div>
 
   <div id="controls" class="controls">
-    <button type="button" id="pause-btn" title="Pause (Esc)">Pause</button>
-    <button type="button" id="fullscreen-btn" title="Fullscreen and mouse lock">Fullscreen</button>
+    <button type="button" id="settings-btn" aria-label="Settings (Esc)" title="Settings (Esc)">
+      <svg class="gear" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+        <path d="M6 1h4v1h-4zM2 2h2v1h-2zM5 2h6v1h-6zM12 2h2v1h-2zM2 3h12v1h-12zM3 4h10v1h-10zM2 5h12v1h-12zM1 6h5v1h-5zM10 6h5v1h-5zM1 7h5v1h-5zM10 7h5v1h-5zM1 8h5v1h-5zM10 8h5v1h-5zM1 9h5v1h-5zM10 9h5v1h-5zM2 10h12v1h-12zM3 11h10v1h-10zM2 12h12v1h-12zM2 13h2v1h-2zM5 13h6v1h-6zM12 13h2v1h-2zM6 14h4v1h-4z"/>
+      </svg>
+    </button>
   </div>
+
+  <div id="menu" class="menu"></div>
 
   <button type="button" id="start-btn" class="overlay start" hidden>
     <strong>Click to fight</strong>
-    <span>WASD move, mouse look, left and right click attack, Shift block, Space jump, F abuse, 1 to 7 weapons. Esc shows every control.</span>
+    <span></span>
   </button>
 
   <div id="victory" class="overlay" hidden>
@@ -33,6 +47,7 @@
 
   <div id="error" class="overlay error" hidden></div>
 
+  <script src="../switch/bitmapFont.js" defer></script>
   <script type="module" src="main.js"></script>
 </body>
 </html>

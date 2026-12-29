@@ -1,6 +1,6 @@
 // enemyAI.js: timings and steering numbers for enemy brains and projectiles. Metres, seconds, m/s, m/s².
 // Read at use time, so the debug panel can edit these objects live.
-export const ENEMY_STUN = { flinch: 0.35, launchedLanding: 0.4, deadRemove: 2, wobbleSpeed: 10, enraged: 0.9 };
+export const ENEMY_STUN = { flinch: 0.35, launchedLanding: 0.4, deadRemove: 2, enraged: 0.9 };
 
 export const PAWN_AI = {
   accel: 30,               // m/s² toward the wanted velocity

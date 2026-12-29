@@ -1,6 +1,6 @@
 // shield-ranged.test.mjs: shield pawn (frontal shield, breaks, lowered windup, charge) and ranged pawn (spacing,
 // burst, token pool, walls, reflect, enraged). Also the mixed scenarios and the long soak.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, heldTest, eq, ok, near, run } from './kit.mjs';
 import { createWorld, step, emptyInput } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy, hurtPlayer } from '../sim/combat.js';
@@ -246,7 +246,7 @@ test('shots do damage in 8-point steps when she stands in their path', () => {
   const w = fresh();
   spawnEnemy(w, 'rangedPawn', v(0, 0, -13));
   run(w, 8);
-  const lost = 100 - w.player.hp;
+  const lost = w.player.maxHp - w.player.hp;
   ok(lost >= 8, `lost ${lost}`);
   eq(lost % 8, 0, 'lost in whole shots');
 });
@@ -306,7 +306,7 @@ test('a ranged pawn shoots her while she stands on a wall, and does not scatter'
   ok(events.some((x) => x.type === 'windup' && x.enemyId === e.id), 'a windup while on the wall');
 });
 
-test('a parried shot flies back at the pawn that fired it', () => {
+heldTest('a parried shot flies back at the pawn that fired it', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'rangedPawn', v(0, 0, -13));
   e.cooldown = 100;

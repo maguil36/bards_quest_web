@@ -103,6 +103,8 @@ export function createFolio(onPick, opts = {}) {
     chip.type = 'button';
     chip.tabIndex = -1;
     chip.dataset.weapon = w;
+    chip.dataset.nav = `folio-${w}`;   // ui/nav.js: the arrows and the controller walk the slots, and each one picks
+    chip.dataset.pick = '';
     px(chip, STRIP.x + STRIP.every * slot, STRIP.y, STRIP.size, STRIP.size);
     chip.append(weaponImg(w));
     if (opts.keys) chip.append(el('span', 'bk-slot-key', keyOf(w)));
@@ -120,6 +122,7 @@ export function createFolio(onPick, opts = {}) {
           n.classList.toggle('is-held', w === held);
           n.classList.toggle('is-focus', w === picked);
         }
+        chips[w].toggleAttribute('data-on', w === picked);   // ui/nav.js lands here
       }
     }
   };

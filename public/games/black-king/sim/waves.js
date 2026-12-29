@@ -9,12 +9,13 @@ import { refillAmmo } from './ammo.js';
 import { v, copy } from './vec.js';
 
 // world.wave = { n, active, queue, breakTime, restartIn, spawnTimer, won }. n is the wave being fought (or just cleared).
-export function startWave(world, n) {
+// fresh: a full refill (the bow and the arrows in the arena too). A break between waves passes fresh false.
+export function startWave(world, n, { fresh = true } = {}) {
   if (!Number.isInteger(n) || n < 1 || n > WAVES.length) throw new Error(`No wave ${n}. Waves: 1-${WAVES.length}`);
   const queue = [];
   for (const group of WAVES[n - 1]) for (let i = 0; i < group.count; i++) queue.push(group.type);
   world.wave = { n, active: true, queue, breakTime: 0, restartIn: 0, spawnTimer: 0, won: false };
-  refillAmmo(world);   // shots and arrows refill at the start of every wave
+  refillAmmo(world, { arrows: fresh });   // a new wave refills the rockets; the bow and arrows only when fresh
   world.events.push({ type: 'waveStart', time: world.time, n });
 }
 
@@ -56,7 +57,7 @@ export function updateWaves(world, dt) {
 
   if (w.breakTime > 0) {
     w.breakTime -= dt;
-    if (w.breakTime <= 0) startWave(world, w.n + 1);
+    if (w.breakTime <= 0) startWave(world, w.n + 1, { fresh: false });
     return;
   }
 

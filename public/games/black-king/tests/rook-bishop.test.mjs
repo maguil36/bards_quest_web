@@ -1,9 +1,10 @@
 // rook-bishop.test.mjs: the rook and bishop brains, the status effects they use, and the heavy clips (spec section 8).
 // Registers both types itself when enemies/index.js and data/enemies.js do not yet list them.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, heldTest, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { BRAINS, spawnEnemy } from '../sim/enemies/index.js';
 import { ENEMIES } from '../data/enemies.js';
+import { TUNING } from '../data/tuning.js';
 import { HEAVY_ENEMIES, ROOK_AI } from '../data/enemies-heavy.js';
 import { rookBrain, startRookAttack, inArc } from '../sim/enemies/rook.js';
 import { bishopBrain, startSpell } from '../sim/enemies/bishop.js';
@@ -11,6 +12,7 @@ import { applyStatus, updateStatus, statusFactor } from '../sim/statusEffects.js
 
 const ticking = (fn) => fn || (() => ({}));
 import { damageEnemy } from '../sim/combat.js';
+import { startAbuse } from '../sim/abuse.js';
 import { isSquadMember } from '../sim/squad.js';
 import { CLIPS } from '../anims/index.js';
 import { v } from '../sim/vec.js';
@@ -22,7 +24,7 @@ if (!ENEMIES.rook) Object.assign(ENEMIES, HEAVY_ENEMIES);
 const fresh = (seed = 7) => {
   const w = createWorld({ seed, scenario: 'empty' });
   w.player.pos = v(0, 0, 0);
-  w.player.hp = 100;
+  w.player.hp = w.player.maxHp;
   return w;
 };
 const dist = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
@@ -154,7 +156,7 @@ test('a light hit leaves a kneeling rook kneeling', () => {
   eq(state, 'stagger', 'still kneeling');
 });
 
-test('a parried slam staggers the rook and does no damage', () => {
+heldTest('a parried slam staggers the rook and does no damage', () => {
   const w = fresh();
   const rook = spawnEnemy(w, 'rook', walk(0, -2));
   pl(w).facing = v(0, 0, -1);
@@ -372,7 +374,7 @@ test('hex orb that really hits her slows her', () => {
   const w = fresh();
   const b = spawnEnemy(w, 'bishop', walk(0, -8));
   run(w, 6, ticking((i, world) => { if (i === 0) startSpell(world, b, 'hex'); return {}; }));
-  ok(pl(w).hp < 100, 'the orb hit her');
+  ok(pl(w).hp < pl(w).maxHp, 'the orb hit her');
   near(statusFactor(pl(w), 'speed'), 0.65, 1e-9, 'slowed by the hit');
 });
 
@@ -497,15 +499,55 @@ test('a slam does not reach her high above it', () => {
   const e = spawnEnemy(w, 'rook', v(0, 0, -2));
   startRookAttack(w, e, 'slam');
   run(w, 1.5, (i, x) => { x.player.pos = v(0, 8, 0); x.player.vel = v(); return {}; });
-  eq(w.player.hp, 100);
+  eq(w.player.hp, w.player.maxHp);
 });
-test('a nearly dead rook stops shrugging off hits and can be Abused', () => {
+test('a nearly dead rook reels confused for abuse.reel s, then gets up and attacks again, still broken', () => {
   const w = fresh();
   const e = spawnEnemy(w, 'rook', v(0, 0, -6));
   e.hp = 5;
-  run(w, 0.1);
-  eq(e.state, 'broken');
-  e.state = 'flinch'; e.stateTime = 0;
-  run(w, 1);
-  eq(e.state, 'broken');
+  const reel = run(w, 0.1);
+  eq(e.state, 'confused', 'reels');
+  ok(e.broken, 'broken');
+  ok(reel.some((x) => x.type === 'enemyBroken'), 'one break');
+  const more = run(w, TUNING.abuse.reel - 1.5);
+  eq(e.state, 'confused', 'still reeling');
+  eq(more.filter((x) => x.type === 'playerHurt' || x.type === 'windup' || x.type === 'enemySwing').length, 0, 'no blow, no attack');
+  e.state = 'flinch'; e.stateTime = 0;   // a hit while it reels only flinches it, and the reel goes on
+  run(w, 0.5);
+  eq(e.state, 'confused', 'confusion holds after a flinch');
+  const after = run(w, 15);
+  ok(e.state !== 'confused', `free after the reel: ${e.state}`);
+  ok(e.broken, 'still broken');
+  ok(after.some((x) => x.type === 'windup' || x.type === 'enemySwing'), 'it attacks her again');
+});
+
+test('an Abuse that ends early does not put a rook\'s wind-up back', () => {
+  const w = fresh();
+  const e = spawnEnemy(w, 'rook', v(0, 0, -2.5));
+  e.hp = 5;
+  run(w, TUNING.abuse.reel + 0.5);
+  for (let i = 0; i < 600 && e.state !== 'windup'; i++) run(w, 1 / 60);
+  eq(e.state, 'windup', 'in its wind-up');
+  ok(startAbuse(w, e), 'the Abuse starts');
+  eq(e.state, 'abused', 'held');
+  run(w, 1 / 60);   // the Abuse runs a frame: the rook's brain stops for it
+  w.player.state = 'free';   // the Abuse is over without a finish
+  run(w, 1 / 60);
+  // Its old wind-up is not resumed where it was (the saved state comes back at 0): any new attack starts from the top.
+  ok(e.stateTime < 0.1, `a new wind-up at 0, not at the old time: ${e.stateTime}`);
+});
+
+test('a flying bishop that breaks comes down: its flight ends and it falls to the floor', () => {
+  const w = fresh();
+  const b = spawnEnemy(w, 'bishop', walk(0, -6));
+  b.hp = b.maxHp;
+  b.ai.flying = true;
+  b.pos.y = 4; b.grounded = false;
+  run(w, 0.05);
+  damageEnemy(w, b, { amount: b.maxHp * 0.85 });   // a break in flight
+  run(w, 0.05);
+  eq(b.ai.flying, false, 'the flight is ended');
+  run(w, 4);
+  ok(b.grounded && b.pos.y < 0.01, `on the floor: y ${b.pos.y}`);
+  ok(b.state === 'confused' || b.state === 'float' || b.state === 'fly', `state ${b.state}`);
 });

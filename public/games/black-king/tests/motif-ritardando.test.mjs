@@ -218,7 +218,7 @@ test('a cut deals 40 times the rage factor (1 at no Rage) and emits origin, norm
   eq(c.final, false, 'not final');
 });
 
-test('at full Rage a cut deals 40 times the 1.5 rage factor', () => {
+test('at full Rage a cut deals its damage times the full rage factor', () => {
   const w = ritard();
   const e = foe(w, { x: 0, y: 0, z: -3 });
   w.player.rage = TUNING.rage.max;
@@ -230,7 +230,7 @@ test('at full Rage a cut deals 40 times the 1.5 rage factor', () => {
 test('a cut that kills an enemy lists it in killed', () => {
   const w = ritard();
   const e = foe(w, { x: 0, y: 0, z: -3 });
-  e.hp = 30;
+  e.hp = R.cutDamage / 2;   // one cut kills it
   pressAbuse(w);
   const c = cuts(pulse(w, { light: true }))[0];
   eq(c.killed.length, 1, 'killed');
@@ -314,17 +314,19 @@ test('damage dealt while the motif runs counts to progress; reaching 600 arms on
   const e = foe(w, { x: 0, y: 0, z: -3 });
   e.hp = 1e6;   // long enough to take every cut
   e.maxHp = 1e6;
+  // Half a bar of Rage, so one blade session is enough (on an empty bar it takes two). Each cut waits out the 0.12 s rate limit.
+  w.player.rage = TUNING.rage.max / 2;
+  const cut = R.cutDamage * (1 + (TUNING.rage.damageMax - 1) / 2);
   pressAbuse(w);
   let armed = 0;
   let cutsMade = 0;
-  // 40 damage a cut, so 15 cuts reach 600. Each cut waits out the 0.12 s rate limit.
   while (!w.motif.armed && cutsMade < 40) {
     armed += count(pulse(w, { light: true }), 'motifArmed');
     cutsMade++;
     run(w, R.cutInterval, { held: { abuse: true } });
   }
   ok(w.motif.armed, 'armed once damage reached the goal');
-  eq(cutsMade, FRAYMOTIFS['raucous-ritardando'].goal / R.cutDamage, '15 cuts at 40 damage');
+  eq(cutsMade, Math.ceil(FRAYMOTIFS['raucous-ritardando'].goal / cut), `cuts at ${cut} damage to reach the goal`);
   ok(w.motif.progress >= FRAYMOTIFS['raucous-ritardando'].goal, `progress ${w.motif.progress}`);
   // Still in the blade, so keep holding; a second arm does not fire again.
   armed += count(run(w, 0.5, { held: { abuse: true } }), 'motifArmed');

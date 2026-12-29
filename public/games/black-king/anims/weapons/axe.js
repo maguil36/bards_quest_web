@@ -96,4 +96,38 @@ const SW = a([
   [0.35, { az: -90, el: 20, ext: 0.46, wz: -30, we: 10, turn: 140, feet: 'crossR' }],
   [0.49, { az: 0, el: -10, ext: 0.54, wz: 0, we: 0, turn: 356, lean: 22, hy: 0.7, feet: 'lungeL' }], [0.66, { az: 90, el: -10, wz: 36, turn: 376 }], [0.84, { turn: 360 }]]);
 
-export const AXE_CLIPS = { axe_L1: L1, axe_L2: L2, axe_L3: L3, axe_E1: E1, axe_E2: E2, axe_E3: E3, axe_H1: H1, axe_H2: H2, axe_H3: H3, axe_B1: B1, axe_LA: LA, axe_A1: A1, axe_A2: A2, axe_AS: AS, axe_SW: SW };
+// Clear Cut: rides the spin of the last swing up into the air, and comes down on one knee behind the blade.
+const X1 = a([
+  [0.1, { az: 130, el: -20, ext: 0.46, wz: 40, we: -10, lean: 22, side: 10, hy: 0.6, turn: -30, feet: 'deepL' }],
+  [0.22, { az: 60, el: 70, ext: 0.5, wz: 10, we: 50, lean: -18, side: 0, hy: 1.5, turn: 120, feet: 'split' }],
+  [0.35, { az: 0, el: 106, ext: 0.52, wz: 0, we: 96, lean: -36, hy: 1.7, turn: 360, feet: 'tuck' }],
+  [0.46, { az: 0, el: -34, ext: 0.56, we: -20, lean: 56, hy: 0.5, feet: 'wide' }],
+  [0.54, { el: -44, lean: 58, hy: 0.46 }], [0.68, { el: -42, lean: 48, hy: 0.48, feet: 'kneelR' }],
+  [0.86, { el: -44, lean: 44, hy: 0.48, feet: 'kneelR' }]], { from: { az: 124, el: 0, ext: 0.48, wz: 46, we: 0, lean: 18, hy: 0.66, feet: 'deepL' } });
+// Home Run: a batter's stance, the front leg up, a level swing, and she stays to watch it go.
+const X2 = a([
+  [0.14, { az: -110, el: 40, ext: 0.4, wz: -20, we: 60, yaw: -30, lean: -4, side: -6, hy: 0.84, feet: 'square' }],
+  [0.26, { az: -126, el: 48, ext: 0.4, wz: -30, we: 70, yaw: -44, lean: -8, hy: 0.87, hz: -0.12, feet: 'kickL' }],
+  [0.37, { az: -112, el: 18, ext: 0.46, wz: -24, we: 24, yaw: -38, hy: 0.8, hz: -0.04, feet: 'lungeL' }],
+  [0.495, { az: 2, el: 0, ext: 0.58, wz: 0, we: 2, yaw: 0, lean: 10, hy: 0.74, hz: 0.08, feet: 'lungeL' }],
+  [0.58, { az: 100, el: 22, ext: 0.46, wz: 40, we: 20, yaw: 50, lean: -4, side: 8 }],
+  [0.7, { az: 150, el: 56, ext: 0.4, wz: 60, we: 70, yaw: 64, lean: -12, head: -16, hy: 0.86, feet: 'lungeL' }],
+  [0.88, { az: 150, el: 56, yaw: 56, lean: -10, head: -18 }]], { from: { az: 0, el: -46, wz: 0, we: -12, lean: 52, hy: 0.47, feet: 'deepL' } });
+// Hatchet Job: over the head with both hands, let go, arms still out, and the catch rocks her back.
+const X3 = a([
+  [0.14, { az: -10, el: 80, ext: 0.46, wz: 0, we: 60, yaw: 0, lean: -14, hy: 0.86, feet: 'square' }],
+  [0.3, { az: 0, el: 112, ext: 0.46, we: 120, lean: -32, hy: 0.84, hz: -0.1, feet: 'lungeR' }],
+  [0.36, { az: 0, el: 20, ext: 0.62, we: 10, lean: 26, hy: 0.76, hz: 0.1, feet: 'lungeR' }],
+  [0.4, { az: 0, el: 0, ext: 0.6, we: 0, lean: 30 }], [0.46, { az: -4, el: 8, ext: 0.62, lean: 12, hy: 0.82 }],
+  [0.5, { az: -10, el: 14, ext: 0.5, we: 30, lean: -6, hz: -0.08, hy: 0.78 }],
+  [0.66, { az: -60, el: 10, ext: 0.4, wz: -40, we: 50, yaw: -30, lean: -6, feet: 'lungeR' }]], { from: { az: -70, el: -14, ext: 0.28, yaw: 10, feet: 'lungeR' } });
+// Undercut: a slide on her hip, the axe level just over the floor, and up again out of the turn.
+const X4 = a([
+  [0.14, { az: -100, el: -26, ext: 0.48, wz: -20, we: 14, lean: -8, side: -8, hy: 0.54, feet: 'lungeL' }],
+  [0.34, { az: -112, el: -30, ext: 0.52, wz: -28, we: 24, lean: -38, side: -14, hy: 0.43, hz: -0.14, feet: 'deepL' }],
+  [0.42, { az: -64, el: -30, ext: 0.58, wz: -14, we: 26, lean: -36, side: -6, hy: 0.41, hz: -0.12 }],
+  [0.495, { az: 2, el: -28, ext: 0.62, wz: 0, we: 24, lean: -26, side: 0, hy: 0.41, hz: 0, feet: 'deepL' }],
+  [0.6, { az: 100, el: -22, ext: 0.52, wz: 40, we: 20, lean: -10, side: 12, hy: 0.44, yaw: 40 }],
+  [0.76, { az: 120, el: 0, wz: 50, we: 10, lean: 14, side: 6, hy: 0.6, yaw: 60, feet: 'lungeL' }]]);
+
+export const AXE_CLIPS = { axe_L1: L1, axe_L2: L2, axe_L3: L3, axe_E1: E1, axe_E2: E2, axe_E3: E3, axe_H1: H1, axe_H2: H2, axe_H3: H3, axe_B1: B1, axe_LA: LA, axe_A1: A1, axe_A2: A2, axe_AS: AS, axe_SW: SW, axe_X1: X1, axe_X2: X2, axe_X3: X3, axe_X4: X4 };

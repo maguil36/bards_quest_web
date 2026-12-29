@@ -18,7 +18,7 @@ const INTERRUPTED = new Set(['confused', 'flinch', 'launched', 'stagger', 'broke
 
 const EYE_CLEAR = 0.9; // m from the camera to an enemy's surface before it is hidden
 const INK = new THREE.Color(COLORS.inkOutline);
-const PURPLE = new THREE.Color(COLORS.brokenOutline);
+const PURPLE = new THREE.Color(COLORS.brokenOutline), PALE = new THREE.Color(COLORS.brokenPale);
 const RED = new THREE.Color(COLORS.antagonized);
 const GOLD = new THREE.Color(COLORS.invincible);
 const tmpV = new THREE.Vector3();
@@ -448,8 +448,9 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       vis.lastGold = gold;
     }
     if (broken || vis.wasBroken) {
-      const k = broken ? 0.5 + 0.5 * Math.sin(now * 8) : 0;
-      tmpC.copy(INK).lerp(PURPLE, k);
+      // It fights on, so the outline never goes back to ink: it pulses between purple and a pale one. A bishop is purple itself: pale only.
+      if (broken) tmpC.copy(PURPLE).lerp(PALE, (ent.type === 'bishop' ? 0.75 : 0.25) + 0.25 * Math.sin(now * 8));
+      else tmpC.copy(INK);
       for (const om of vis.outlineMats) om.color.copy(tmpC);
       vis.wasBroken = broken;
     }
@@ -550,7 +551,8 @@ export function createActors({ scene, rig: rigApi = null, animator: makeAnimator
       }
       if (vis.animator) walkLegs(vis, ent, clips[name], animDt);
     }
-    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? ent.weapon : unarmed(ent) ? null : ENEMY_LOOK[vis.type]?.weapon || null);
+    // Her hand is empty while the axe is out (attack.toss): the axe flies in render/axeFx.js.
+    if (vis.rig && vis.rig.setWeapon) vis.rig.setWeapon(vis.kind === 'player' ? (ent.attack?.toss ? null : ent.weapon) : unarmed(ent) ? null : ENEMY_LOOK[vis.type]?.weapon || null);
     if (vis.kind === 'enemy') dress(vis, ent.quirk, ent.state === 'act' ? ent.ai?.act?.clip : null);
     if (vis.rig && vis.rig.setOffhand) vis.rig.setOffhand(vis.kind === 'enemy' && !ent.ai?.shieldBroken ? ENEMY_LOOK[vis.type]?.offhand || null : null);
     if (vis.animator && vis.animator.update) {

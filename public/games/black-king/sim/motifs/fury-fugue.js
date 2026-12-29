@@ -27,7 +27,7 @@ function inRadius(world) {
 // The rewards of a killed enemy, as a normal Abuse gives them.
 function reward(world, e) {
   const p = world.player;
-  addRage(world, TUNING.abuse.rage * (e.antagonized ? TUNING.abuse.antagonizedFactor : 1));
+  addRage(world, TUNING.abuse.rage * (e.antagonized ? TUNING.abuse.antagonizedFactor : 1), e);
   const before = p.hp;
   p.hp = Math.min(p.maxHp, p.hp + TUNING.abuse.heal);
   if (p.hp > before) emit(world, 'heal', { amount: p.hp - before });

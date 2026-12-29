@@ -1,5 +1,6 @@
 // rage.js: Rage (0 to 100). What it scales, how it drains, invincibility, enraged enemies and the heal.
 import { TUNING } from '../data/tuning.js';
+import { WEAPONS } from '../data/weapons.js';
 
 const HEAL_TICK = 10;
 
@@ -11,10 +12,15 @@ export function rageFactor(p, max) {
   return 1 + (max - 1) * clamp(p.rage / TUNING.rage.max, 0, 1);
 }
 
-export function addRage(world, n) {
+// The same for the weapon in her hand: one with `rage: false` (the RPG) gets nothing from it.
+export const rageFor = (p, max, weapon = p.weapon) => ((WEAPONS[weapon] || {}).rage === false ? 1 : rageFactor(p, max));
+
+// `enemy`: where the Rage comes from. A calm one (not enraged by her) gives only TUNING.rage.calm of it; an enraged one, all of it.
+export function addRage(world, n, enemy = null) {
   const p = world.player;
   const before = p.rage;
-  p.rage = clamp(p.rage + n, 0, TUNING.rage.max);
+  const gain = enemy && !enemy.antagonized ? n * TUNING.rage.calm : n;
+  p.rage = clamp(p.rage + gain, 0, TUNING.rage.max);
   if (before < TUNING.rage.max && p.rage >= TUNING.rage.max) emit(world, 'rageFull', {});
 }
 
@@ -49,9 +55,10 @@ export function updateRage(world, input, dt) {
   const p = world.player;
   const rage = TUNING.rage;
 
-  // Idle drain: after a quiet spell the bar slowly empties.
+  // Idle drain: once she has gone idleBefore s without hitting an enemy, the bar slowly empties. The HUD shows it (rageFading).
   p.idleTime += dt;
-  if (p.idleTime >= rage.idleBefore && p.rage > 0) p.rage = Math.max(0, p.rage - rage.idleDrain * dt);
+  p.rageFading = p.idleTime >= rage.idleBefore && p.rage > 0;
+  if (p.rageFading) p.rage = Math.max(0, p.rage - rage.idleDrain * dt);
 
   // Invincibility: a toggle that drains Rage while on. It turns off itself at 0.
   if (input.pressed.invincible) {

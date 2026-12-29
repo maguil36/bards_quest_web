@@ -125,7 +125,9 @@ export function moveWindup(world, e, dt) {
 }
 
 // The red glint, once per blow, a fixed time before it lands: the moment to tap the guard for a parry.
+// blowAt is the world time the blow is due. The parry reads it, but only once `told` is set.
 export function tellWhenDue(world, e, timeLeft) {
+  e.ai.blowAt = world.time + Math.max(0, timeLeft);
   if (e.ai.told || timeLeft > TUNING.avenge.tell) return;
   e.ai.told = true;
   emit(world, 'tell', { enemyId: e.id });

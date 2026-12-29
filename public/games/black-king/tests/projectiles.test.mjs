@@ -11,7 +11,7 @@ test('a straight enemy shot hits her', () => {
   const w = fresh();
   spawnProjectile(w, { owner: 1, pos: v(0, 1, -5), vel: v(0, 0, 10), damage: 8 });
   run(w, 1);
-  eq(w.player.hp, 92, 'hp after the shot');
+  eq(w.player.hp, w.player.maxHp - 8, 'hp after the shot');
   eq(w.projectiles.length, 0, 'shot removed');
 });
 
@@ -19,7 +19,7 @@ test('a fast shot does not tunnel through her', () => {
   const w = fresh();
   spawnProjectile(w, { owner: 1, pos: v(0, 0.9, -6), vel: v(0, 0, 200), damage: 8 });
   run(w, 0.2);
-  eq(w.player.hp, 92, 'hit at 200 m/s');
+  eq(w.player.hp, w.player.maxHp - 8, 'hit at 200 m/s');
 });
 
 test('a player shot damages the enemy it crosses', () => {
@@ -61,7 +61,7 @@ test('a blast does less damage farther from its centre (falloff)', () => {
   spawnProjectile(w, { owner: 1, pos: v(0, 0.9, -2), vel: v(0, 0, 0), damage: 0, life: 0.02, blast: { radius: 4, damage: 20 } });
   const events = run(w, 0.1);
   ok(events.some((x) => x.type === 'explosion' && x.radius === 4), 'explosion event');
-  near(w.player.hp, 100 - 15, 0.6, 'hp after a blast 2 m away');
+  near(w.player.hp, w.player.maxHp - 15, 0.6, 'hp after a blast 2 m away');
 });
 
 test('a player blast hurts an enemy in its radius and not one outside', () => {

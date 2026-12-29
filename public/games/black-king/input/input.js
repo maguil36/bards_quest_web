@@ -1,7 +1,8 @@
 // input.js: turns keyboard, mouse and controller into one input object per sim step.
 // Contract: docs/game-black-king-contracts.md ("Input"). Call sample() once per sim step, not once per frame.
 import { attachKeyboard } from './keyboard.js';
-import { readPad, createPadMemory, readFirstPad } from './gamepad.js';
+import { readPad, readPadMenu, createPadMemory, createPadMenuMemory, readFirstPad, padDown, markPadDown } from './gamepad.js';
+import { onBindings, isBindablePad } from './bindings.js';
 
 export const MOUSE_SENSITIVITY = 0.0025; // radians per pixel of mouse movement
 export const PAD_LOOK_SPEED = 2.8; // radians per second at full right stick
@@ -17,6 +18,8 @@ export function createActionState() {
   let move = { x: 0, y: 0 };
   return {
     press(name) { pending[name] = true; },
+    // Drops the presses not yet sampled (the menu mode changed).
+    dropPressed() { pending = {}; },
     setHeld(name, source, down) {
       const set = sources[name] || (sources[name] = new Set());
       if (down) set.add(source); else set.delete(source);
@@ -52,9 +55,33 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
   let lastLookTime = nowSec();
   const padHeldNames = new Set();
   const padClock = { t: 0 };
+  let menuOn = false;
+  let menuJustEnded = false;
+  let menuMem = createPadMenuMemory();
+  let current = null;   // the capture waiting now: { finish }
+  let padCap = null;    // while a capture waits for a controller button: { check(snap) }
   const onDevice = (kind) => { usingGamepad = kind === 'pad'; };
 
   const kb = attachKeyboard(win, doc, canvas, actions, onDevice);
+
+  // A binding changed: a button held now may mean something else, so nothing stays held.
+  const offBindings = onBindings(() => {
+    for (const n of padHeldNames) actions.setHeld(n, 'pad', false);
+    padHeldNames.clear();
+    for (const k of Object.keys(pad.heldBy)) pad.heldBy[k] = [];
+  });
+
+  // True when a controller button that may be bound went down (since the capture began) and the capture took it.
+  function padCaptureCheck(snap, seen) {
+    const down = padDown(snap);
+    for (let i = 0; i < 16; i++) {
+      if (!down[i]) { seen.delete(i); continue; }
+      if (seen.has(i) || !isBindablePad(i)) continue;
+      padCap.take(i);
+      return true;
+    }
+    return false;
+  }
 
   function pollPad() {
     const snap = readFirstPad(nav);
@@ -67,7 +94,17 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
       return;
     }
     padClock.t = nowSec();
+    if (menuOn) {
+      const r = readPadMenu(snap, menuMem, padClock.t);
+      if (padCap && padCaptureCheck(snap, padCap.seen)) return;
+      for (const n of r.pressed) actions.press(n);
+      padLook = { x: 0, y: 0 }; padMove = { x: 0, y: 0 };
+      if (r.active) usingGamepad = true;
+      return;
+    }
+    if (menuJustEnded) { menuJustEnded = false; markPadDown(snap, pad); }
     const r = readPad(snap, pad, padClock.t);
+    if (padCap && padCaptureCheck(snap, padCap.seen)) return;
     for (const n of r.pressed) actions.press(n);
     const nowHeld = new Set(r.held);
     for (const n of padHeldNames) if (!nowHeld.has(n)) { actions.setHeld(n, 'pad', false); padHeldNames.delete(n); }
@@ -99,7 +136,53 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
     // The browser may refuse (the page is not in front): then the next click asks again.
     requestLock() { canvas.requestPointerLock?.()?.catch?.(() => {}); },
     pointerLocked() { return !!doc && doc.pointerLockElement === canvas; },
+    // Menu mode (the settings menu): only pause, deck and the menu buttons respond. Pending presses are dropped both ways.
+    setUi(on) {
+      on = !!on;
+      if (on === menuOn) return;
+      menuOn = on;
+      kb.setUi(on);
+      actions.dropPressed();
+      if (on) {
+        menuMem = createPadMenuMemory(readFirstPad(nav));
+        padLook = { x: 0, y: 0 }; padMove = { x: 0, y: 0 };
+      } else {
+        menuJustEnded = true;
+      }
+    },
+    // The next key, mouse button or controller button goes to fn({ code }) or fn({ pad }) and does nothing else.
+    // Escape gives fn(null), and so does a mouse button pressed outside `box` (an element; none: anywhere counts).
+    // A second capture cancels the first with fn(null). Returns a silent cancel.
+    capture(fn, box = null) {
+      if (current) current.finish(null);
+      let done = false;
+      let cancelKb = () => {};
+      const finish = (result) => {
+        if (done) return;
+        done = true;
+        cancelKb();
+        padCap = null;
+        if (current === rec) current = null;
+        fn(result);
+      };
+      const rec = { finish };
+      current = rec;
+      cancelKb = kb.capture((r) => finish(r), box);
+      // A button already down does not count: only one that goes down after the capture began.
+      const seen = new Set();
+      const snap = readFirstPad(nav);
+      if (snap) padDown(snap).forEach((d, i) => { if (d) seen.add(i); });
+      padCap = { seen, take: (index) => finish({ pad: index }) };
+      return () => {
+        if (done) return;
+        done = true;
+        cancelKb();
+        padCap = null;
+        if (current === rec) current = null;
+      };
+    },
     dispose() {
+      offBindings();
       kb.dispose();
       actions.clearHeld();
     }

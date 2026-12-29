@@ -27,8 +27,8 @@ export function pickTarget(world, reach, stick = true) {
     if (d > reach + A.extra + radiusOf(e) || h > (p.grounded ? A.height : A.airHeight)) continue;
     near.push({ e, d, h, dir: d > 1e-6 ? scale(side, 1 / d) : null });
   }
-  // The whip cannot finish anyone, so it leaves the broken ones to her Abuse while someone else is still up.
-  const up = p.weapon === 'whip' ? near.filter((n) => !n.e.broken) : near, list = up.length ? up : near;
+  // The whip cannot finish anyone, so it leaves the ones that reel, freshly broken, to her Abuse while someone else is up.
+  const up = p.weapon === 'whip' ? near.filter((n) => !(n.e.broken && world.time < (n.e.confusedUntil ?? 0))) : near, list = up.length ? up : near;
   const cos = (n, dir) => (n.dir ? dot(n.dir, dir) : 1);
   const best = (from, score) => from.reduce((b, n) => { const s = score(n); return s < b.s ? { s, n } : b; }, { s: Infinity, n: null }).n;
   // In the air, someone at her height comes before someone below.

@@ -36,7 +36,7 @@ export const MOVES = {
 export const AMMO = { rpg: 6, bow: 12 };
 
 // Picking up an arrow: m from her chest or her feet.
-export const PICKUP = { reach: 1.6 };
+export const PICKUP = { reach: 2.4 };
 
 // The player's blast: the one that takes the damage is knocked hard, the others in radius less. Every enemy in the blast
 // that is still standing and not broken staggers about (confused) for `confuse` s, or `confuseBig` s for rooks and bishops.

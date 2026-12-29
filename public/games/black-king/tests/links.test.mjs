@@ -6,6 +6,7 @@ import { damageEnemy, startMove } from '../sim/combat.js';
 import { LINK, LINKS, OPENINGS } from '../data/links.js';
 import { MOVES } from '../data/ranged.js';
 import { WEAPONS } from '../data/weapons.js';
+import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
 
 const pawnAt = (w, z = -1.6) => { w.debug.freezeAI = true; const e = spawnEnemy(w, 'pawn', v(0, 0, z)); e.hp = e.maxHp = 1000; return e; };
@@ -39,7 +40,7 @@ test('a hit from another weapon with a link cashes it: x LINK.damage, Rage, the 
   const dealt = damageEnemy(w, e, { amount: 10, kind: 'light', weapon: 'rpg' });
   near(dealt, 10 * LINK.damage, 1e-9, 'damage');
   eq(e.opening, null, 'opening cleared');
-  near(w.player.rage - before, LINK.rage, 1e-9, 'rage gained');
+  near(w.player.rage - before, LINK.rage * TUNING.rage.calm, 1e-9, 'rage gained: a calm enemy gives a quarter');
   const ev = w.events.find((x) => x.type === 'link');
   ok(ev, 'link event');
   eq(ev.name, LINKS.rpg.flung, 'link name');
@@ -136,4 +137,15 @@ test('an air slam dazes the pawn it lands on for its daze time', () => {
   run(w, 0.6);
   eq(e.state, 'dazed', 'dazed');
   near(e.dazeTime, WEAPONS.axe.moves.AS.daze, 1e-9, 'daze time');
+});
+
+test('a Link gives a calm enemy a quarter of its Rage, and an enraged one all of it', () => {
+  for (const antagonized of [false, true]) {
+    const w = createWorld({ seed: 2, scenario: 'empty' });
+    const e = pawnAt(w);
+    e.antagonized = antagonized;
+    e.opening = { kind: 'flung', weapon: 'whip', until: w.time + LINK.time };
+    damageEnemy(w, e, { amount: 10, kind: 'light', weapon: 'rpg' });
+    near(w.player.rage, LINK.rage * (antagonized ? 1 : TUNING.rage.calm), 1e-9, antagonized ? 'enraged' : 'calm');
+  }
 });

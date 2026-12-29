@@ -1,5 +1,6 @@
 // Checks across modules that one module's own suite cannot see.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, heldTest, eq, ok, near, run } from './kit.mjs';
+import { TUNING } from '../data/tuning.js';
 import { createWorld } from '../sim/world.js';
 import { SCENARIOS } from '../sim/scenarios.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
@@ -7,7 +8,7 @@ import { spawnProjectile } from '../sim/projectiles.js';
 import { hurtPlayer } from '../sim/combat.js';
 import { WEAPONS } from '../data/weapons.js';
 
-test('a parried shot flies back and hurts the shooter', () => {
+heldTest('a parried shot flies back and hurts the shooter', () => {
   const w = createWorld({ scenario: 'empty' });
   w.debug.freezeAI = true;
   const e = spawnEnemy(w, 'pawn', { x: 0, y: 0, z: -8 });
@@ -15,7 +16,7 @@ test('a parried shot flies back and hurts the shooter', () => {
   spawnProjectile(w, { owner: e.id, pos: { x: 0, y: 0.9, z: -2 }, vel: { x: 0, y: 0, z: -(-20) }, damage: 8 });
   const ev = run(w, 1, { held: { avenge: true } });
   ok(ev.some((x) => x.type === 'parry'), 'no parry');
-  eq(w.player.hp, 100);
+  eq(w.player.hp, w.player.maxHp);
   ok(e.hp < 100, 'the shooter took no damage');
 });
 test('the first waveStart reaches the listeners', () => ok(run(createWorld({ scenario: 'demo' }), 0.1).some((e) => e.type === 'waveStart')));
@@ -34,7 +35,10 @@ test('healing sends a few events, not one per step', () => {
   const w = createWorld({ scenario: 'empty' });
   w.player.hp = 10; w.player.rage = 100;
   const n = run(w, 3, { held: { heal: true } }).filter((e) => e.type === 'heal').length;
-  near(w.player.hp, 60, 1); ok(n >= 2 && n <= 8, `${n} heal events`);
+  // 100 Rage heals healPerRage (a percent of max health) a point: half of max, as the rule in data/tuning.js.
+  const healed = w.player.hp - 10;
+  near(w.player.hp, 10 + TUNING.rage.healPerRage / 100 * w.player.maxHp * TUNING.rage.max, 1);
+  ok(n >= 2 && n <= healed / 10 + 1, `${n} heal events for ${healed} health: one per 10`);
 });
 test('the whip drags an enemy in over several steps', () => {
   const w = createWorld({ scenario: 'empty' });

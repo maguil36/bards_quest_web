@@ -1,5 +1,5 @@
 // Fury Fugue and Vengeful Vibrato: the rules in docs/game-black-king.md section 7 and the module files.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, heldTest, eq, ok, near, run } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer, damageEnemy } from '../sim/combat.js';
@@ -196,8 +196,8 @@ test('fury: the mass Abuse kills every pawn at the end and rewards each kill lik
   eq(events.filter((x) => x.type === 'enemyDied' && x.abused).length, 4, 'all four are abused kills');
   eq(w.motif, null, 'the motif is over');
   eq(events.find((e) => e.type === 'motifEnd').success, true, 'success');
-  // The four were antagonized in the step they were held (rage gain doubles), so each kill gives 24 Rage and 3 HP.
-  ok(w.player.rage >= 4 * 24 - 0.5, `rage per kill ${w.player.rage}`);
+  // The four were antagonized in the step they were held (rage gain doubles), so each kill gives 2 x abuse.rage and 3 HP.
+  ok(w.player.rage >= 4 * 2 * TUNING.abuse.rage - 0.5, `rage per kill ${w.player.rage}`);
   eq(w.player.hp, 50 + 4 * TUNING.abuse.heal, 'heal per kill');
 });
 
@@ -431,7 +431,7 @@ test('vibrato: a blocked hit from the front while armed is the special: victim t
     ok(launched.has(o.id), 'launched');
   }
   eq(events.filter((e) => e.type === 'hit' && e.enemyId === a.id).length, 1, 'one hit on each touched enemy');
-  ok(w.player.rage >= 12 - 0.5, 'the victim kill gives Rage');
+  ok(w.player.rage >= TUNING.abuse.rage * (victim.antagonized ? 1 : TUNING.rage.calm) - 0.5, 'the victim kill gives Rage (a calm one, a quarter)');
 });
 
 test('vibrato: a victim that survives its 300 takes it and is let go', () => {
@@ -515,7 +515,7 @@ test('vibrato: a death mid-special ends the motif and releases the victim', () =
   ok(victim.state !== 'abused', 'released');
 });
 
-test('vibrato: a parry-window pawn attack on a blocking Alexis does no damage and gets Abused', () => {
+heldTest('vibrato: a parry-window pawn attack on a blocking Alexis does no damage and gets Abused', () => {
   const w = createWorld({ seed: 4, scenario: 'empty' });
   w.player.anthem = 100;
   startMotif(w, 'vengeful-vibrato');

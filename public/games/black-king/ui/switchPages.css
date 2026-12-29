@@ -1,0 +1,54 @@
+/* switchPages.css: the Switch game's pages inside the window (ui/switchPages.js). Their own sheets (../switch/css/switch-stats.css,
+   switch-stats-fray.css, switch-sylladex-*.css, switch-torrent.css, switch-fraymotif-hover.css) are scoped to #characterStatsModal
+   and carry the look. This file only sizes that root, sets the two Switch theme variables they read (switch-theme.css is not
+   loaded here), and changes the fraymotif bar's text to the window's own type. */
+
+#characterStatsModal.bk-host {
+  position: relative;
+  inset: auto;
+  display: block;
+  z-index: 0;
+  width: 597px;
+  height: 357px;
+  background: none;
+  --sw-font: 'Press Start 2P', 'Courier New', monospace;
+  --sw-gold: #e8b64c;
+  --sw-purple-dark: #2a1646;
+}
+
+.bk-switch-wait { width: 597px; height: 357px; }
+
+/* The bar holds four lines of text at 11px Verdana; the buttons share the rest of the panel. */
+#characterStatsModal.bk-host .stats-area-fraymotifs .fraymotif-desc {
+  height: 92px;
+  font: 11px/14px Verdana, 'Trebuchet MS', Arial, sans-serif;
+}
+
+#characterStatsModal.bk-host .stats-area-fraymotifs .fraymotif-desc-side {
+  display: flex;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Keys or a controller move the focus: the resting pointer lights nothing. */
+#characterStatsModal.bk-host .fraymotif-list.is-keys .fraymotif-ability-button { pointer-events: none; }
+
+/* The slot and its charge bar (the battle's rules in switch-battle.css, which this window does not load). */
+#characterStatsModal.bk-host .stats-area-fraymotifs .fraymotif-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+#characterStatsModal.bk-host .stats-area-fraymotifs .fraymotif-charge {
+  display: flex;
+  flex: none;
+  height: 3px;
+  background: #2a2a2a;
+  overflow: hidden;
+}
+
+#characterStatsModal.bk-host .stats-area-fraymotifs .fraymotif-charge-part {
+  height: 100%;
+  flex: none;
+}

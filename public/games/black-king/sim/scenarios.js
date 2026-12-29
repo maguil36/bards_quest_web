@@ -100,7 +100,8 @@ export const SCENARIOS = {
   }),
   'motif-fury-fugue': plain('Anthem full, Fury Fugue starts at once, five pawns in its radius, two of them broken.', (w) => {
     w.player.anthem = 100;
-    for (const e of ring(w, 5, 6).slice(0, 2)) { e.hp = e.maxHp * TUNING.abuse.brokenAt; e.broken = true; }
+    // Confused for good, so they stay put for the clips (a broken enemy would fight on after abuse.reel).
+    for (const e of ring(w, 5, 6).slice(0, 2)) { e.hp = e.maxHp * TUNING.abuse.brokenAt; e.broken = true; e.confusedUntil = 1e9; }
     startMotif(w, 'fury-fugue');
   }),
   'motif-fury-armed': plain('Fury Fugue at 5 of 5 Abuses, so it is armed. Five pawns and a rook, all in its radius.', (w) => {
@@ -122,6 +123,7 @@ export const SCENARIOS = {
     const broken = spawnEnemy(w, 'pawn', v(0, 0, -2));
     broken.hp = broken.maxHp * TUNING.abuse.brokenAt;
     broken.broken = true;
+    broken.confusedUntil = 1e9;   // stays put for the clips
     startMotif(w, 'vengeful-vibrato');
     w.motif.progress = 150;
     arm(w);
@@ -206,6 +208,7 @@ for (const id of WEAPON_ORDER) {
       const e = spawnEnemy(w, 'pawn', v(0, 0, -2));
       e.hp = e.maxHp * TUNING.abuse.brokenAt;
       e.broken = true;
+      e.confusedUntil = 1e9;   // stays put for the clip
     });
   }
 }

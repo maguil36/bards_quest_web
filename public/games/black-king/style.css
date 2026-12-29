@@ -43,11 +43,35 @@ html, body {
 
 .controls {
   position: fixed;
-  top: 10px;
-  right: 10px;
+  top: 8px;
+  right: 8px;
   display: flex;
+  align-items: flex-start;
   gap: 6px;
-  z-index: 5;
+  z-index: 11;   /* over the start and victory screens, under the menu */
+}
+
+/* The settings gear: the Switch game's look (dark, gold border). */
+#settings-btn {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e8b64c;
+  background: #0b0914;
+  border: 2px solid #e8b64c;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px #0b0914;
+  cursor: pointer;
+}
+#settings-btn .gear { width: 16px; height: 16px; fill: currentColor; shape-rendering: crispEdges; }
+#settings-btn:hover,
+#settings-btn:focus-visible {
+  background: #e8b64c;
+  color: #0b0914;
+  outline: none;
 }
 
 .controls button,

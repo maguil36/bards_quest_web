@@ -1,6 +1,6 @@
 // combos.test.mjs: every named combo in data/combos.js is played through step(), plus the rules of the rework that
 // the combo list cannot show (polearm crowds, charges, the bow tap, light swing rhythm).
-import { test, eq, ok, run } from './kit.mjs';
+import { test, heldTest, eq, ok, run } from './kit.mjs';
 import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, hurtPlayer } from '../sim/combat.js';
@@ -85,8 +85,10 @@ function play(w, e, tokens) {
   return events;
 }
 
+// The counters that begin with a guard (B) need the held guard; the others are plain combos.
 for (const c of COMBOS) {
-  test(`combo ${c.weapon} ${c.name}: ${c.inputs.join(' ')} -> ${c.move}, fires ${c.id}`, () => {
+  const run_ = c.inputs.includes('B') ? heldTest : test;
+  run_(`combo ${c.weapon} ${c.name}: ${c.inputs.join(' ')} -> ${c.move}, fires ${c.id}`, () => {
     const w = createWorld({ seed: 11, scenario: 'empty' });
     w.player.weapon = c.weapon;
     const e = dummy(w);
@@ -99,7 +101,9 @@ for (const c of COMBOS) {
   });
 }
 
-test('no move of any weapon but the polearm damages two enemies standing together', () => {
+// Only the polearm hits everyone in reach. The axe's own multi-hits are declared in its data: a toss hits up to `targets`,
+// and a bowl (Home Run) hurts the one it throws into a second enemy.
+test('no move of any weapon but the polearm damages two enemies standing together, except a declared toss or bowl', () => {
   for (const [id, w0] of Object.entries(WEAPONS)) {
     if (id === 'polearm') continue;
     for (const key of Object.keys(w0.moves)) {
@@ -111,7 +115,8 @@ test('no move of any weapon but the polearm damages two enemies standing togethe
       if (!startMove(w, key, id)) continue;
       const def = w0.moves[key];
       const hit = new Set(run(w, (def.startup + def.active + def.recovery) * 3 + 0.5).filter((x) => x.type === 'hit' && x.amount > 0).map((x) => x.enemyId));
-      ok(hit.size <= 1, `${id} ${key} damaged ${hit.size} enemies`);
+      const allowed = def.toss ? (def.targets || 1) : def.bowl ? 2 : 1;
+      ok(hit.size <= allowed, `${id} ${key} damaged ${hit.size} enemies (allowed ${allowed})`);
     }
   }
 });

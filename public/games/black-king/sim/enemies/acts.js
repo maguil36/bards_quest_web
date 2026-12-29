@@ -98,7 +98,7 @@ export function farAct(world, e, dt, def, name) {
 
 // While she Abuses someone nobody attacks: everyone on their feet drops what they were doing, also in mid wind-up, and
 // looks on. Those who are stunned, frightened or in the air carry on with that. Called every step (sim/squad.js).
-const NOT_WATCHING = new Set(['dead', 'abused', 'flinch', 'launched', 'broken', 'dazed', 'enraged', 'towed', 'disarmed', 'confused',
+const NOT_WATCHING = new Set(['dead', 'abused', 'flinch', 'launched', 'dazed', 'enraged', 'towed', 'disarmed', 'confused',
   'scared', 'flee', 'regroup', 'stagger']);
 export function startWatchers(world) {
   if (world.player.state !== 'abuse') return;

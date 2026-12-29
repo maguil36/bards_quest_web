@@ -32,7 +32,7 @@ export const RITARDANDO = {
   cutHeight: 1.2,       // height above her feet of the cut plane's origin
   cutRange: 5,          // a cut reaches enemies this near her
   cutCone: 60,          // half-angle of the cut's reach around the look direction
-  cutDamage: 40,        // times the rage damage factor
+  cutDamage: 20,        // times the rage damage factor
   cutInterval: 0.12,    // least time between two cuts
   slashRange: 40,       // the final slash reaches this far on any surface
   slashBossDamage: 250, // rook and bishop take this from the final slash, pawns die

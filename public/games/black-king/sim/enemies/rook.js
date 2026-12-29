@@ -127,6 +127,7 @@ function windup(world, e, dt) {
     return;
   }
   e.state = 'strike';
+  ai.hitDone = true;   // these blows land in this very step
   emit(world, 'enemySwing', { enemyId: e.id, attack: ai.attack });
   if (isSlam(ai.attack)) slamHit(world, e);
   else if (ai.attack === 'backhand') backhandHit(world, e);
@@ -136,7 +137,9 @@ function windup(world, e, dt) {
 function slamHit(world, e) {
   const def = ROOK_AI[e.ai.attack];
   const p = world.player;
-  if (inHeight(e, p.pos) && inArc(e, p.pos, def.reach + e.radius + TUNING.player.radius, def.arc)) hurt(world, e, def.damage, e.pos);
+  if (inHeight(e, p.pos) && inArc(e, p.pos, def.reach + e.radius + TUNING.player.radius, def.arc)) {
+    if (hurt(world, e, def.damage, e.pos) === 'parried') return;   // a parried slam sends out no ring
+  }
   startShock(world, e, def.shock);
 }
 
@@ -244,12 +247,14 @@ function hurt(world, e, base, from) {
   return verdict;
 }
 
-// Called when she dazes the rook or it is antagonized (enemies/index.js). A daze lasts half as long for a rook and
-// stops its attack at once. Enraged, the attack stops too.
+// Called when she dazes the rook, it is antagonized, confused by its break or Abused (enemies/index.js). A daze lasts half as
+// long for a rook and stops its attack at once. Enraged, confused or Abused, the attack stops too.
 function interrupt(world, e, why) {
   const ai = e.ai;
   ai.attack = null; ai.hitDone = false; ai.chargeDir = null; ai.shock = null;
   if (why === 'daze' && e.dazeTime != null) e.dazeTime *= 0.5;
+  // An Abuse ends the blow for good: a flinch after it must not put the saved wind-up back.
+  if (why === 'abuse') ai.saved = { state: 'walk', time: 0 };
 }
 
 // Moves toward (tx, tz) with an acceleration limit, turning the facing toward the way it moves.

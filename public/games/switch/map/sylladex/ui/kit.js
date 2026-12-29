@@ -3,8 +3,8 @@
 // Classes use the syl-kit- prefix (css/switch-sylladex-kit.css). Colours reach the DOM only as CSS variables set with
 // style.setProperty (no style attributes, so the game runs under the CSP). SVG is built with createElementNS.
 
-// Art paths are relative to the page, like images/sburb/ (map/mapAlchemy.js PIC_DIR).
-const ART = 'images/sylladex/';
+// Art paths are relative to this file, so they resolve on any page that loads it.
+const ART = new URL('../../../images/sylladex/', import.meta.url).href;
 const cardArt = (name) => `${ART}cards/card-${name}.png`;
 
 // The stepped white face alone (bare and white cards): the face box of a card, no frame.

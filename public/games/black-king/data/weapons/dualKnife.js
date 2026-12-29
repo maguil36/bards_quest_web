@@ -1,7 +1,7 @@
 // Dual knife: the fastest weapon and the longest strings, on ONE enemy at arm's length. Fields: build.js.
 import { makeMoves } from './build.js';
 export const dualKnife = {
-  id: 'dualKnife', name: 'Dual Knife', cancel: 0, beat: 0.12,
+  id: 'dualKnife', name: 'Dual Knife', power: 1, cancel: 0, beat: 0.12, shield: 0,
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', sprint: 'FL', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('dualKnife', {
     L1: [0.06, 0.07, 0.24, 6, 1.7, 90, 0.2, 0, 1.4, 0.015, { next: { light: 'L2', heavy: 'X1' } }],
@@ -15,7 +15,7 @@ export const dualKnife = {
     X3: [0.1, 0.42, 0.42, 5, 1.9, 100, 0.2, 0, 0.5, 0.02, { hits: 6, opens: 'dazed', daze: 1.6, combo: 'dualKnife-pincushion', next: { heavy: 'Q1' } }],
     Q1: [0.62, 0.2, 0.5, 9, 5, 360, 11, 3.5, 0, 0.03, { hits: 6, paced: true, opens: 'flung', combo: 'dualKnife-already-dead' }],
     X4: [0.07, 0.14, 0.3, 8, 1.9, 140, 0.3, 0, 0.8, 0.03, { hits: 2, next: { heavy: 'X5' } }],
-    X5: [0.09, 0.2, 0.42, 9, 2, 160, 6, 2, 1, 0.06, { hits: 3, opens: 'flung', combo: 'dualKnife-fan-dance' }],
+    X5: [0.09, 0.2, 0.42, 9, 2, 160, 6, 2, 1, 0.06, { hits: 3, shield: 'break', opens: 'flung', combo: 'dualKnife-fan-dance' }],
     Z1: [0.16, 0.1, 0.36, 28, 2.2, 70, 3, 0, 3.4, 0.1, { opens: 'dazed', daze: 1, combo: 'dualKnife-held-breath' }],
     H1: [0.1, 0.12, 0.3, 9, 2, 100, 0.5, 0, 2.6, 0.04, { hits: 2, next: { heavy: 'H2', light: 'L3' } }],
     H2: [0.1, 0.12, 0.38, 13, 2, 100, 1, 0, 1.6, 0.07, { hits: 2, combo: 'dualKnife-crossed-out', next: { heavy: 'LA' } }],

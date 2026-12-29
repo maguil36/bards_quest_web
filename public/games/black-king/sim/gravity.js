@@ -210,6 +210,20 @@ export function turnCorner(world, hit) {
   emit(world, 'surface', { up: { ...p.up }, corner: true });
 }
 
+// Normal gravity comes back by itself: low on a wall or the ceiling, slow, not pushing up the surface, and `homeWait` s after
+// the last turn, her down turns to the floor. Gravity then sets her down. Without this she would hang on a wall for good.
+export function homeGravity(world, p, dir) {
+  const T = TUNING.player;
+  const low = p.up.y < 0.5 && p.pos.y <= T.homeReach && p.vel.y <= T.homeRise;
+  if (!low || dir.y > 0.2 || world.time - (p.turnedAt ?? -1) < T.homeWait) return false;
+  setUp(p, v(0, 1, 0));
+  p.grounded = false;
+  p.turnedAt = world.time;
+  p.holdJump = null;
+  emit(world, 'surface', { up: { ...p.up } });
+  return true;
+}
+
 // Pushes her off her surface: wallPush m/s along the old up, then normal gravity again.
 export function pushOffSurface(world) {
   const p = world.player;

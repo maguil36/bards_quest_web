@@ -20,10 +20,12 @@ All numbers here are starting values. They live in `data/`, and the user tunes t
 | Dodge | Only during Tempest Tonic |
 | Invincibility | The Rage perk makes her invincible (cannot be damaged). She is not invisible and enemies still see her |
 | Losing | Restart the current wave (default) |
-| Healing | Outside waves only, by spending Rage: a full bar restores half her health. No free heal between waves. Each Abuse also heals 3 (default) |
+| Healing | Outside waves only, by spending Rage: a full bar restores half her health (358, as in the Switch game). No free heal between waves. Each Abuse also heals 3 (default) |
 | Winning | After the last wave, post `gameComplete` to the comic page |
 
 ## 2. Controls
+
+These are the default keys. `data/controls.js` is the one table that names them, and the player can change most of them in Settings, Controls. Fixed: Esc, 1 to 7, LT and Start.
 
 | Action | Keyboard and mouse | Controller |
 |---|---|---|
@@ -32,19 +34,37 @@ All numbers here are starting values. They live in `data/`, and the user tunes t
 | Light / heavy (Aggrieve); hold to charge or aim | Left click / right click | X / Y |
 | Jump | Space | A |
 | Zero gravity | Double-tap Space and hold; the same double tap again stops her | Double-tap A and hold |
-| Avenge (dodge in Tempest Tonic); in the air: stop falling | Hold Shift; attack after a block to counter | Hold RB |
+| Avenge: parry | Move toward the attacker and left click on the red glint | Left stick toward the attacker and X |
+| Dodge in Tempest Tonic; in the air: stop falling | Shift | RB |
 | Abuse (annihilate in Raucous Ritardando) | F, then mash light and heavy | B, then mash X and Y |
 | Antagonize | E | D-pad up |
 | Alternate | 1-7, or wheel | Hold LT + right stick; tap LT for next |
-| Strife deck, combos and links (pauses) | I | Back |
+| Open the stats window (pauses) | I | Back |
 | Anthem | Hold R, then 1-5 | D-pad left, then pick |
 | Extend fraymotif (costs Rage) | X | D-pad right |
 | Invincibility (costs Rage) | V | D-pad down |
 | Lock on | Middle click or Tab | Right stick click |
 | Heal (between waves, costs Rage) | Hold F | Hold B |
-| Pause | Esc | Start |
+| Settings (pauses) | Esc, or the gear at the top right | Start |
 
 Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
+
+**Settings** (`ui/menu.js`) is the Switch game's panel: Resume, Controls, Stats, a slider for the music and one for the sound effects, fullscreen (only here, not on the main screen), and Reset game (asks first, then a new fight at wave 1; keys and volumes stay).
+
+**Controls** (`ui/controlsPanel.js`) is a panel of its own, reached from Settings only: every key and controller button. Click one and press the new one; a key in use swaps. Reset controls puts the defaults back.
+
+**Stats** (`ui/window.js`, also I in the fight) is the Switch character window with the Switch game's six pages:
+
+| Page | Holds |
+|---|---|
+| Stats | health, Rage, damage and speed now, and what each number means |
+| Strife Options | the six options and what their controls do |
+| Fraymotifs | the five, with the Switch game's lightning on hover, and what each does |
+| Sylladex | the Switch game's own page for Alexis; does nothing in this fight |
+| Strife Portfolio | the combo page: pick a weapon, see its facts, combos and Links |
+| Grist | the Switch game's own page; does nothing in this fight |
+
+Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. The game is silent while paused, so a moving slider lets its own sound through: the music for a moment (then back to where it was), or a hit.
 
 ## 3. Movement and gravity
 
@@ -64,11 +84,11 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 
 **Alternate.** Swapping mid-combo carries the string on: after two hits with the whip, the axe goes on with its third (`sim/strings.js`). Past the end of a string it plays the weapon's swap attack. Swapping can cancel the recovery of any attack.
 
-**Avenge.** Hold to guard: she turns to the nearest threat and takes no damage, but every blow wears the guard meter down, and an empty meter breaks the guard. A tap just before the blow lands (the red glint) is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a big enemy is open to 2x damage. It also breaks out of a held charge. Tapping without a blow to parry shuts the window for a moment, so mashing does not work. **Counter:** a click right after the block is that weapon's own counter (`CO`), aimed at whoever struck. Every weapon has its own block, and its own way to turn a shot aside.
+**Avenge.** As in Metal Gear Rising, there is no block button: move toward an attacker and click light once it glints red. Just before the blow that is a parry: a pawn goes straight into an Abuse, a shot goes back to its shooter, a rook kneels and is open to 2x damage for a moment, and a click then is that weapon's own counter (`CO`). Any earlier click only blocks: no damage and no counter, and it wears the guard meter; an empty meter breaks the guard. Before the glint, or with the stick elsewhere, the click is an attack. Every weapon has its own block, and its own way to turn a shot aside. The old guard, held on Shift, is still in the code behind `TUNING.avenge.hold` (off). Details of both: `game-black-king-feel.md` section 6.
 
-**Antagonize.** She plays a taunt; when it is over, the locked or nearest enemy loses its temper: 1.3x speed, 1.5x damage, no fear, attacks more often. Abusing an antagonized enemy gives double Rage.
+**Antagonize.** She plays a taunt; when it is over, the locked or nearest enemy loses its temper: 1.3x speed, 1.5x damage, no fear, attacks more often. It is the way to fill the Rage bar: a calm enemy gives very little (section 6).
 
-**Abuse.** Works on a **broken** enemy (20% health or less, shown by a stagger and a purple outline). A normal hit still kills a broken enemy but gives no Rage. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 10 per weapon, 70 in total, none again within five. Nobody attacks during it: the others look on. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
+**Abuse.** Works on a **broken** enemy (20% health or less, shown by a purple outline). A normal hit still kills a broken enemy but gives no Rage. When an enemy breaks it reels, confused, for 5 s, then fights on. It keeps the purple outline and can be Abused at any time, even in the middle of an attack. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 10 per weapon, 70 in total, none again within five. Nobody attacks during it: the others look on. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
 
 **Anthem.** Charges from damage dealt (1,500 fills it). When full, she can play any fraymotif.
 
@@ -81,16 +101,20 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 | Whip | Controls one enemy at long range | Clicks. Lashes pressed on the beat hit harder; hooks pull it in, drag it about, take its weapon or boot it away |
 | Polearm | Crowds | Clicks. Wide sweeps through everyone in reach |
 | Dual knife | Close and fast | Clicks, the fastest. Sticks to one target |
-| Axe | Strong and solid | Clicks, as quick as the polearm. The biggest clicked hits, breaks blocks |
+| Axe | Strong and solid | Clicks, as quick as the polearm. The biggest clicked hits. Splits a shield and hits whoever is behind it in one blow; each kill speeds up the next swing |
 | Ball and chain | One huge blow | Only by holding: swing it round, let go. A tap does nothing |
 | Bow | Precise | Hold to draw, let go to shoot. Weak spots take 3x |
 | RPG | Large targets | Hold to aim, let go to fire. Rockets wander off course. The blast hurts one and knocks the others down |
 
+Every blow's damage is the move's number x 0.5 (`TUNING.weapon.base`) x the weapon's `power` x Rage. `power` in each weapon file: whip 1, polearm 1, dual knife 1, axe 1.2, ball and chain 0.85, bow 0.8, RPG 1.2. Full Rage is x4; at no Rage the blow is the table's number times 0.5 and the power.
+
 ## 6. Rage (0 to 100)
 
-- Abuse gives 12, or 24 on an antagonized enemy.
-- As it fills, she scales up to 1.5x damage, 1.3x attack speed and 2x swap speed.
-- After 6 s without fighting it drains 1 per second.
+- An antagonized enemy gives Rage at the full rate: 8 for an Abuse, 1.5 for each round mashed (up to 4), 4 for a Link.
+- A calm one gives very little (`TUNING.rage.calm`, a quarter): 1 for an Abuse, 0.375 for a mashed round, 1 for a Link.
+- As it fills, she scales up to 4x damage, 1.5x attack speed and 2x swap speed. The RPG gets no damage and no attack speed from Rage.
+- A badge right of the Rage bar shows the damage factor as it fills. At full Rage it jumps out, big and gold, with the attack speed under it (`rageBoost` in `ui/hud.js`). It hides while she holds the RPG.
+- After 10 s without hitting an enemy it drains 2 per second (`TUNING.rage.idleDrain`). A swing at the air, or a hit on her, does not stop the count. While it drains, `player.rageFading` is true and the HUD shows the fade.
 - **Extend (25 Rage):** adds 5 s to a fraymotif countdown, or 3 s to its ending ability.
 - **Heal:** only when no wave or encounter is active. Hold to convert Rage to health: 100 Rage restores 50% of max health, over 2 s for a full bar. Release to stop.
 - **Invincibility:** drains 15 Rage per second while on. She can still attack.
@@ -113,7 +137,7 @@ Shared flow: music starts, the countdown runs, a condition is tracked on screen,
 
 One sword, 100 health. Six attacks (`slash, thrust, combo, spin, leap, feint`), each with its own wind-up to read. At most 2 attack at once; the rest take places around her, and one tries to get behind.
 
-States: `idle, advance, circle, windup, strike, recover, flinch, launched, dazed, enraged, scared, flee, regroup, rally, act, towed, disarmed, broken, abused, dead`.
+States: `idle, advance, circle, windup, strike, recover, flinch, launched, dazed, enraged, confused, scared, flee, regroup, rally, act, towed, disarmed, abused, dead`. A broken enemy has no state of its own: `enemy.broken` is true for good, and `confusedUntil` runs its 5 s reel.
 
 **Fear:** pawns hold their nerve until a leader dies near them: a rook, a bishop or a **lead pawn** (crown, more health, gives orders). Then some of the squad panic, flee, regroup and come back together. Antagonized pawns are never scared. The rules are in `sim/squad.js`.
 
@@ -130,7 +154,7 @@ Demo waves start with sword pawns and, from wave 2, a lead pawn, then mix in the
 | Enemy | Health | Behavior | Countering it | Enraged (antagonized) |
 |---|---|---|---|---|
 | Ranged pawn | 70 | Blaster, 8 damage. Keeps 10-16 m away, repositions, can be scared like a pawn. Can shoot her on walls and ceilings | A parry sends the shot back | Closes in and fires faster |
-| Shield pawn | 100 | Sword pawn that blocks from the front. Shield breaks after 6 hits (a heavy counts as 2, ball and chain 3) | A parry gets around the shield: instant Abuse | Charges behind the shield |
+| Shield pawn | 100 | Sword pawn that blocks from the front. What opens the shield depends on the weapon: `game-black-king-feel.md` section 7 | A parry gets around the shield: instant Abuse | Charges behind the shield |
 | Rook | 400 | Large and slow. Slams, sweeps, stomps, a backhand and a charge. No panic, no flinch from lights | A parry staggers it and opens a 2x counter | Loses its slowness: runs and chains slams |
 | Bishop | 120 | A little smaller than the rook. Walks in the backfield, blinks away, and now and then flies circles over her head. Buffs allies (damage), weakens her (slow, less damage), fires spell bolts | A parry sends the bolt back | Stops buffing and spams shots |
 
@@ -159,12 +183,12 @@ The simulation never imports rendering, audio or the page, so it runs in Node. I
 ```
 black-king/
   index.html  main.js   start-up and frame loop
-  data/       tuning, weapons/<id>, combos, links, abuses, fraymotifs, enemies, enemyAI, enemyLook, waves, visuals
+  data/       tuning, controls (every key), weapons/<id>, combos, links, abuses, fraymotifs, enemies, enemyAI, enemyLook, waves, visuals
   sim/        world, player, gravity, ninja, combat, ranged, links, avenge, abuse, rage, motifs/<id>, squad, projectiles, enemies/<type>
   anims/      choreo and fk (the tools), weapons/<id>, weapons/carry, abuses/<id>, foes, foesBody, locomotion, flight
   render/     scene, camera, rig, props, animator, poser, actors, trails, ribbon, effects, fireball, guardFx, <motif>Fx, slicer, skaia/
-  input/      keyboard and mouse, gamepad
-  ui/         hud, strifeDeck (the seven cards), deckWindow (I), crosshair, debug panel
+  input/      bindings (the keys as they are now), keyboard and mouse, gamepad
+  ui/         hud, strifeDeck (the seven cards), menu (Esc), controlsPanel, window and pages/<id>, pageData (their texts), switchPages (the Switch game's own pages), nav, settings, crosshair, debug panel
   audio/      audio.js, music/<fraymotif>.mp3, sfx/
   models/     user models
   tools/      sheet, strip, checkClips, preview, skaia (see the animation doc)

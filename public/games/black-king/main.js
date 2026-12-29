@@ -2,6 +2,7 @@
 // Optional modules (ui, audio, input, rig, animator, anims) load with a guarded import. A missing one falls back to a
 // no-op, and the page logs one warning that lists them.
 import { createWorld, step, emptyInput, DT } from './sim/world.js';
+import { swapWeapon } from './sim/combat.js';
 import { createScene } from './render/scene.js';
 import { createCamera } from './render/camera.js';
 import { createSkaia } from './render/skaia.js';
@@ -19,6 +20,7 @@ import { createStuckArrows } from './render/stuckArrows.js';
 import { abortMotif } from './sim/motifs/index.js';
 import { FRAYMOTIFS } from './data/fraymotifs.js';
 import { BUDGET } from './data/visuals.js';
+import { TUNING } from './data/tuning.js';
 
 // The enemy spawner is loaded lazily, so the page still starts while the sim's enemy module is incomplete.
 let enemySim = null;
@@ -27,7 +29,11 @@ import('./sim/enemies/index.js').then((m) => { enemySim = m; }, (err) => console
 const OPTIONAL = [
   ['input', './input/input.js'],
   ['hud', './ui/hud.js'],
-  ['deckWindow', './ui/deckWindow.js'],
+  ['pageStrife', './ui/pageStrife.js'],
+  ['settings', './ui/settings.js'],
+  ['bindings', './input/bindings.js'],
+  ['menu', './ui/menu.js'],
+  ['switchPages', './ui/switchPages.js'],
   ['chargeRing', './ui/chargeRing.js'],
   ['overkill', './ui/overkill.js'],
   ['crosshair', './ui/crosshair.js'],
@@ -93,10 +99,15 @@ async function boot() {
   const crescendoFx = createCrescendoFx(view.scene);
   const input = mods.input && mods.input.createInput ? mods.input.createInput(canvas) : null;
   const hud = mods.hud && mods.hud.createHud ? mods.hud.createHud(document.getElementById('hud')) : null;
+  const pageStrife = mods.pageStrife && mods.pageStrife.createPageStrife
+    ? mods.pageStrife.createPageStrife({ getWorld: () => world, swap: swapWeapon, paused: () => paused }) : null;
   const crosshair = mods.crosshair && mods.crosshair.createCrosshair ? mods.crosshair.createCrosshair() : null;
   const audio = mods.audio && mods.audio.createAudio ? mods.audio.createAudio() : null;
+  // The saved settings: the volume and the keys, before anything is drawn with them.
+  const settings = mods.settings && mods.settings.loadSettings ? mods.settings.loadSettings(localStorage) : null;
+  if (settings && mods.bindings) mods.bindings.loadBindings(settings.bindings);
+  if (settings && audio) { audio.setMusicVolume(settings.music); audio.setSfxVolume(settings.sfx); }
   const hudRoot = document.getElementById('hud');
-  const deckWin = mods.deckWindow && mods.deckWindow.createDeckWindow ? mods.deckWindow.createDeckWindow(hudRoot, { onClose: (byClick) => closeDeck(byClick) }) : null;
   const overkill = mods.overkill && mods.overkill.createOverkill ? mods.overkill.createOverkill(hudRoot) : null;
   const chargeRing = mods.chargeRing && mods.chargeRing.createChargeRing ? mods.chargeRing.createChargeRing(hudRoot) : null;
 
@@ -107,59 +118,72 @@ async function boot() {
     return out;
   }
 
-  let world = createWorld({ seed, scenario: sceneName, motifDurations: motifLengths() });
+  // Her weapon at the start: the one the page's sprite holds (ui/pageStrife.js). A scene starts with its own.
+  const sceneMode = !!new URLSearchParams(location.search).get('scene');
+  const worldOptions = (name) => ({ seed, scenario: name, motifDurations: motifLengths(), ...(sceneMode || !mods.pageStrife ? {} : { weapon: mods.pageStrife.startWeapon(localStorage) }) });
+  let world = createWorld(worldOptions(sceneName));
   let acc = 0;
   let speed = 1;
   let paused = false;
+  let switchPreloaded = false;   // the Switch pages load the first time the menu opens
   let pausedByHidden = false;
   let lockLostAt = -Infinity;
   let wasLocked = false;
   let victoryShown = false;
-  let deckOpen = false;   // the I window: the game is frozen while it shows, and no pause overlay
   let motifActive = false;
   let audioStarted = false;
   let lastDevice = null;
   const debugFlags = { hitboxes: false };
 
-  const pauseBtn = document.getElementById('pause-btn');
+  const settingsBtn = document.getElementById('settings-btn');
   const startBtn = document.getElementById('start-btn');
 
-  function setPaused(flag) {
+  // The settings menu (ui/menu.js) is the pause: it opens on pause, on I (with the page) and on the gear.
+  function setPaused(flag, page = false) {
     paused = !!flag;
-    pauseBtn.textContent = paused ? 'Resume' : 'Pause';
-    if (hud) hud.setPaused(paused);
-    if (!paused) { last = performance.now(); startBtn.hidden = true; }
+    startBtn.hidden = true;
+    if (!paused) { last = performance.now(); if (menu) menu.close(); }
+    else if (menu && !menu.isOpen) {
+      if (mods.switchPages && !switchPreloaded) { switchPreloaded = true; mods.switchPages.loadSwitch().catch(() => {}); }
+      if (page) menu.openWindow(); else menu.openSettings();
+    }
+    if (input && input.setUi) input.setUi(paused && !!menu && menu.isOpen);
     if (audio && audio.setPaused) audio.setPaused(paused);
   }
+  const menu = mods.menu && mods.menu.createMenu ? mods.menu.createMenu(document.getElementById('menu'), {
+    getWorld: () => world,
+    input,
+    audio,
+    storage: localStorage,
+    fullscreen: {
+      on: () => !!document.fullscreenElement,
+      toggle: () => {
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        else document.documentElement.requestFullscreen().catch(() => {});
+      }
+    },
+    onResume: (byClick) => { setPaused(false); if (byClick && input) input.requestLock(); },
+    // RESET GAME: the new fight runs at once. setPaused(false) ends the menu's input the way a resume does.
+    onReset: () => { restart(); setPaused(false); if (input) input.requestLock(); }
+  }) : null;
+  const frozen = () => paused;
 
-  // The I window: opens during play, closes on I, Esc or Back, or on a click (which also takes the pointer back).
-  const frozen = () => paused || deckOpen;
-  function openDeck() {
-    if (!deckWin || paused || deckOpen || victoryShown) return;
-    deckOpen = true;
-    if (document.pointerLockElement) document.exitPointerLock();
-    deckWin.open(world.player.weapon, !!(input && input.usingGamepad));
-    if (audio && audio.setPaused) audio.setPaused(true);
+  // The start screen's line, in the player's keys (input/bindings.js).
+  function writeStart() {
+    if (!mods.bindings) return;
+    const B = mods.bindings;
+    const moves = ['forward', 'left', 'back', 'right'].map((id) => B.label(id));
+    const moveText = moves.every((s) => s.length === 1) ? moves.join('') : moves.join(', ');
+    startBtn.querySelector('span').textContent = B.fill(`${moveText} move, mouse look, {light} and {heavy} attack, {light} toward an attacker on its red glint parries, {jump} jumps, {abuse} abuses, 1 to 7 weapons. {pause}: settings. {deck}: stats, and the combos in the Strife Portfolio.`);
   }
-  function closeDeck(byClick) {
-    if (!deckOpen) return;
-    deckOpen = false;
-    deckWin.close();
-    if (audio && audio.setPaused) audio.setPaused(paused);
-    last = performance.now();
-    if (byClick && input) input.requestLock();
-  }
-  // While the window is open, only its keys count: weapon steps and numbers pick (never swap), I and Esc close.
-  function deckPress(pressed) {
-    if (pressed.deck || pressed.pause) { closeDeck(false); return; }
-    if (pressed.weaponNext) deckWin.press('weaponNext');
-    if (pressed.weaponPrev) deckWin.press('weaponPrev');
-    for (let i = 1; i <= 7; i++) if (pressed[`weapon${i}`]) deckWin.press(`weapon${i}`);
-  }
+  writeStart();
+  if (mods.bindings) mods.bindings.onBindings(writeStart);
 
-  // Pause press: pause during play, resume when paused (except a late press from a lost pointer lock).
+  const startWaits = () => !startBtn.hidden;
+  // Pause press: pause during play, resume when paused (except a late press from a lost pointer lock). On the start screen Esc
+  // opens the settings, as its text says, and a controller's Start begins the fight.
   function onPausePress() {
-    if (!paused) { setPaused(true); return; }
+    if (!paused || (startWaits() && menu && !input.usingGamepad)) { setPaused(true); return; }
     if (performance.now() - lockLostAt < LOCK_PRESS_WINDOW_MS) return;
     setPaused(false);
   }
@@ -177,18 +201,41 @@ async function boot() {
       if (d < bestD) { bestD = d; best = e; }
     }
     if (best) v.addScaledVector(best.up, 1.1); else v.y += 1.1;
+    return toHud(v);
+  }
+  const projVec = new (view.camera.position.constructor)();
+  // A world point (already in v) to HUD pixels, with visible false when it is off screen.
+  function toHud(v) {
     v.project(view.camera);
     const { width: w, height: h } = view.size;
     return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, visible: v.z < 1 && Math.abs(v.x) <= 1.2 && Math.abs(v.y) <= 1.2 };
   }
-  const projVec = new (view.camera.position.constructor)();
+  // Where the health vial over an entity goes: the top of the drawn head. The head's height over the body is smoothed, so the vial
+  // follows a crouch but not every step. `foot`: the y of its feet, to tell whether the other vial lies over the body.
+  const headAt = new WeakMap(), headVec = new (view.camera.position.constructor)();
+  function projectHead(ent, dt) {
+    const isHero = ent === world.player, height = isHero ? TUNING.player.height : ent.height;
+    const vis = actors.visual(isHero ? 'player' : ent.id), bone = vis && vis.rig && vis.rig.bones && vis.rig.bones.head;
+    const at = vis ? vis.root.position : ent.pos;
+    let off = headAt.get(ent);
+    if (!off) headAt.set(ent, off = headVec.clone().copy(ent.up).multiplyScalar(height * 0.87));
+    if (bone) off.lerp(bone.getWorldPosition(headVec).sub(at), Math.min(1, dt * 5));
+    // Above the bone: the head itself, and on a pawn its plume or crown.
+    const hat = isHero ? 0.02 : ent.type === 'rook' ? 0.17 : ent.type === 'bishop' ? 0.03 : 0.38;
+    const pt = toHud(projVec.copy(at).add(off).addScaledVector(ent.up, height * 0.14 + hat));
+    pt.foot = toHud(projVec.set(at.x, at.y, at.z)).y;
+    return pt;
+  }
 
   // One sim step: sample input, step, then every listener gets this step's events before the next step clears them.
   function simStep() {
     const sampled = input ? input.sample(camera.forward()) : null;
     const inp = sampled || emptyInput();
     inp.moveLook = camera.heading(world.player.up);   // the stick follows the view as it will be once it has rolled over
-    if (inp.pressed && inp.pressed.deck) { openDeck(); return; }
+    if (inp.pressed && inp.pressed.deck) {
+      if (!victoryShown) { setPaused(true, true); if (document.pointerLockElement) document.exitPointerLock(); }
+      return;
+    }
     if (inp.pressed && inp.pressed.pause) { onPausePress(); return; }
     // Track lengths are read while no motif runs, so each countdown is fixed when it starts.
     if (audio && !world.motif) Object.assign(world.motifDurations, motifLengths());
@@ -221,11 +268,19 @@ async function boot() {
     }
   }
 
-  // Paused: sample once per frame so the pause (or controller Start) button still works. Every other press is discarded.
+  // Paused: sample once per frame. With the menu open, every pressed name goes to it; a pause press just after a lost pointer
+  // lock is the same Esc arriving late, so it is dropped. Without the menu (the start screen), only pause counts.
   function pausedPoll() {
     const sampled = input ? input.sample(camera.forward()) : null;
     if (!sampled || !sampled.pressed) return;
-    if (deckOpen) { deckPress(sampled.pressed); return; }
+    if (menu && menu.isOpen) {
+      for (const name of Object.keys(sampled.pressed)) {
+        if (!sampled.pressed[name]) continue;
+        if (name === 'pause' && performance.now() - lockLostAt < LOCK_PRESS_WINDOW_MS) continue;
+        menu.press(name);
+      }
+      return;
+    }
     if (sampled.pressed.pause) onPausePress();
   }
 
@@ -285,7 +340,7 @@ async function boot() {
     if (hud && input && input.usingGamepad !== lastDevice) {
       lastDevice = input.usingGamepad;
       hud.setDevice(lastDevice);
-      if (deckWin) deckWin.setDevice(lastDevice);
+      if (menu) menu.setDevice(lastDevice);
     }
     const alpha = frozen() ? 1 : Math.min(1, acc / DT);
     camera.setBody(world.player.abuse ? actors.bodyPos(world.player.abuse.enemyId) : null);
@@ -293,10 +348,11 @@ async function boot() {
     if (crosshair) crosshair.update(world, realDt);
     if (chargeRing) chargeRing.update(world);
     if (overkill) overkill.update(realDt, world);
-    if (deckOpen) deckWin.setHeld(world.player.weapon);
     skaia.update(realDt, view.camera.position);
     const animDt = frozen() || world.hitstop > 0 ? 0 : realDt * speed * world.timeScale;
     actors.render(alpha, realDt, now / 1000, animDt, view.camera.position);
+    if (hud) hud.place(world, realDt);   // after the actors, so the vials follow the drawn bodies; also while paused
+    if (pageStrife) pageStrife.update();   // the page's sprite and the held weapon; also while paused
     effects.update(realDt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
     stuckArrows.update(world);
     trails.update(realDt, world);
@@ -308,19 +364,19 @@ async function boot() {
     view.render();
   }
 
+  // A new fight at wave 1: everything that outlives a world is cleared, and the battle song starts again.
   function restart(name = sceneName) {
-    // The old world's motif ends first, so its finish runs. The music then goes back to the battle loop.
-    const wasMotif = motifActive;
+    // The old world's motif ends first, so its finish runs.
     if (world.motif) abortMotif(world);
     motifActive = false;
-    if (wasMotif && audio) { audio.stopMotif(); resumeMusic(); }
-    if (deckOpen) { deckOpen = false; deckWin.close(); }
-    world = createWorld({ seed, scenario: name, motifDurations: motifLengths() });
+    world = createWorld(worldOptions(name));
     acc = 0;
     victoryShown = false;
     document.getElementById('victory').hidden = true;
     actors.reset();
     if (overkill) overkill.reset();
+    if (crosshair) crosshair.reset();
+    if (pageStrife) pageStrife.reset();
     effects.reset();
     stuckArrows.reset();
     trails.reset();
@@ -331,6 +387,7 @@ async function boot() {
     crescendoFx.reset();
     camera.reset();
     if (hud) hud.reset();
+    resumeMusic();
     return world;
   }
 
@@ -373,20 +430,15 @@ async function boot() {
   window.BlackKing = game;
 
   // Controls.
-  pauseBtn.addEventListener('click', () => setPaused(!paused));
+  settingsBtn.addEventListener('click', () => setPaused(true));
   canvas.addEventListener('click', () => { if (input) input.requestLock(); });
-  document.getElementById('fullscreen-btn').addEventListener('click', () => {
-    const root = document.documentElement;
-    if (root.requestFullscreen && !document.fullscreenElement) root.requestFullscreen().catch(() => {});
-    if (input) input.requestLock();
-  });
   document.getElementById('victory-btn').addEventListener('click', () => {
     if (window.parent && window.parent !== window) window.parent.postMessage('gameComplete', window.location.origin);
   });
   // Esc with the pointer locked releases the lock and sends no keydown: pause on the lost lock during play.
   document.addEventListener('pointerlockchange', () => {
     const locked = input ? input.pointerLocked() : false;
-    if (wasLocked && !locked && !paused && !deckOpen && !victoryShown) {
+    if (wasLocked && !locked && !paused && !victoryShown) {
       lockLostAt = performance.now();
       setPaused(true);
     }
@@ -396,10 +448,8 @@ async function boot() {
   // all. Pause then, so she is not beaten up while the keys go nowhere. A click on the pause screen goes on.
   const embedded = window.parent !== window && !params.get('scene');
   if (embedded) window.addEventListener('blur', () => {
-    if (!paused && !deckOpen && !victoryShown && !(input && input.usingGamepad)) setPaused(true);
+    if (!paused && !victoryShown && !(input && input.usingGamepad)) setPaused(true);
   });
-  // Resuming by a click also takes the mouse back, which Esc cannot do.
-  if (hud) hud.onPauseClick(() => { setPaused(false); if (input) input.requestLock(); });
   // First gesture: preload sounds and start the battle music.
   const firstGesture = () => {
     if (audioStarted) return;
@@ -414,7 +464,7 @@ async function boot() {
   });
   window.addEventListener('resize', () => view.resize(window.innerWidth, window.innerHeight));
   view.resize(window.innerWidth, window.innerHeight);
-  if (hud) { hud.setProjector(projectPoint); hud.update(world, [], 0); }   // filled in before the first step too
+  if (hud) { hud.setProjector(projectPoint); hud.setHeadProjector(projectHead); hud.update(world, [], 0); }   // filled in before the first step too
   // Inside the comic page the fight waits for a click, so nothing hits her while the reader is still reading.
   if (embedded) {
     paused = true;

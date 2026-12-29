@@ -6,7 +6,8 @@ Rules added after the rework (`game-black-king-rework.md`). Where the two disagr
 
 The strife portfolio (frame art, seven cards in their pockets, the strip of chips) is the weapon display, bottom left. It
 shows the keys 1 to 7, the held weapon in gold, its name, and shots left for the bow and the RPG. It must read in the comic's
-680 x 425 frame. Under the health bar: a thin guard meter (`p.guard`, 0 to 1), and the flow pips (`p.flow`, 0 to 5) by the weapon's name.
+680 x 425 frame. Top left, small (at most 150 px wide): Rage, then Anthem (her health is the vial over her head); under them a thin guard meter (`p.guard`, 0 to 1), and the flow pips (`p.flow`, 0 to 5) by the weapon's name.
+Top right: the gear (settings), then the wave, then a small panel while a fraymotif plays.
 
 ## 2. How she carries herself
 
@@ -25,6 +26,8 @@ Sprinting costs `TUNING.ninja.rage` a second. At 0 Rage she can still sprint.
 - Sprint into a wall: she runs up it. Without sprinting: push toward it and press Space, or hold Space in the air.
 - On a wall or ceiling she walks round every inside corner by herself: wall to ceiling, wall to wall, wall to floor.
 - Space jumps off and comes back. Space held pushes off and drops her upright.
+- **Normal gravity comes back by itself** once her feet are within 1.1 m of the floor and she is not on her way up (`homeGravity`, `sim/gravity.js`):
+  walking along a wall just over the floor, or standing there, sets her down. No jump needed.
 - Steering uses the view as it will be once it has rolled over, so "forward" keeps carrying her the way she was going.
 
 ## 4. Zero gravity
@@ -40,9 +43,22 @@ the one she is already on; the nearest. She keeps turning to it during the start
 
 ## 6. Timing
 
+**The guard, as in Metal Gear Rising** (`TUNING.avenge.hold` false, numbers in `TUNING.parry`). Push the stick toward an attacker and
+click light once it has glinted red. She stops what she is doing, turns to it and stands ready until the blow is due.
+
+- Clicked within `avenge.parryWindow` of the blow: a parry. It fills the meter. A pawn goes into its Abuse, a rook kneels (and its
+  slam sends out no ring), a shot flies back.
+- Clicked earlier: only a block. No damage, but no counter either, and it wears the meter (`block`, `big`, `shot`). Empty, the guard
+  breaks and she reels.
+- One click answers one blow, and she covers only the front (`arc`). Before the glint, or with the stick elsewhere, a click attacks.
+- Shift does nothing on the ground. In the air it still stops a fall, and in Tempest Tonic it still dodges.
+
 - **Flow.** One press as the blow lands or after it is clean: `p.flow` +1 (at most 5), more damage for each, and the next move
   comes at once. A press before the blow lands, or two presses for one blow, is mashing: flow drops to 0, the next move waits
   longer and does `TUNING.flow.sloppy` of its damage. Event `flow { n, clean }`.
+
+The old held guard, off while `TUNING.avenge.hold` is false:
+
 - **Guard.** Holding Shift stops everything, but each blow stopped wears the meter, and so does every press. Empty: the guard
   breaks (event `guardBreak`), she reels, and it stays down until the meter is back to `TUNING.guard.back`.
 - **Counter.** Click after the block, inside `riposteTime`. A click before the blow lands is too early (event `tooEarly`): that
@@ -59,11 +75,23 @@ the one she is already on; the nearest. She keeps turning to it during the start
 |---|---|
 | Whip | Never kills. It breaks small enemies at 45% health (big ones at 30%) and holds them there. Abuse reaches 7 m with it: the lash drags them in. |
 | Polearm | The crowd weapon. 0.55 damage against rooks and bishops. |
-| Axe | The feller. Swings are not stopped by small enemies (she takes half damage). Every heavy, late or finishing chop cuts a notch (`e.notches`). The third fells: a small one is thrown, a rook or bishop comes down for 3 s and takes 1.5 damage. 1.35 damage against big enemies. |
+| Axe | The feller. Swings are not stopped by small enemies (she takes half damage). Splits shields. **Clean Cut:** when a blow kills, fells or splits a shield, a press goes off at once, the next swing starts in half the time and reaches 3 m further (`TUNING.cleanCut`). Every heavy, late or finishing chop cuts a notch (`e.notches`). The third fells: a small one is thrown, a rook or bishop comes down for 3 s and takes 1.5 damage. 1.35 damage against big enemies. Moves no other weapon has: Clear Cut (`L L L H`, knocks over everyone round the blow), Home Run (`H H L`, bats a small one through its friends), Hatchet Job (`H L H`, throws the axe out and back, `sim/toss.js`), Undercut (sprint, then `H`). |
 | RPG | Six rockets. A blast throws hard; who lives is confused: it staggers about and swings at its own side. |
-| Bow | Twelve arrows. Each stays where it hit, in the enemy or the wall. Walk over it to take it back. |
+| Bow | Twelve arrows. Each stays where it hit, in the enemy or the wall; the dead drop theirs. F takes all within 2.4 m (`takeArrows`); an Abuse on the same button goes first. |
 
-Shots refill at the start of a wave. Fraymotifs do not use them up.
+Rockets refill at the start of a wave. Arrows do not: she has twelve and must fetch them (a restart after her death refills both).
+Fraymotifs do not use shots up.
+
+**Shields** (`sim/shield.js`, 6 points, front only, down during its own attacks):
+
+| Weapon | Against a raised shield |
+|---|---|
+| Axe | Any blow splits it and goes on into the body at full damage |
+| Ball and chain | Any throw breaks it; the blow is spent |
+| Whip | Lashes do nothing. Any grab (come here, hogtie, disarm, grapple) tears it off; the next one grabs the enemy |
+| Dual knife | Nothing does anything, except Fan Dance (`L H L H`), which breaks it |
+| Polearm | Half a point a blow, one for a heavy. Pole Vault breaks it |
+| Bow, RPG | Half a point an arrow, 3 points a rocket |
 
 **Air.** Hold heavy on a launcher and she goes up with it (`RS`). Light in the air with the stick forward is a flying attack
 (`AD`): straight at the target, up or down. An attack out of a sprint leaps (`FL`). Every weapon has all three.

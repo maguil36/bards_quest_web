@@ -14,6 +14,8 @@ import { bishopBrain } from './bishop.js';
 import { assignQuirk } from './acts.js';
 import { confusedStep } from './confused.js';
 import { flyDropped, updateDisarmed, updateTowed } from './disarmed.js';
+import { breakEnemy } from '../combat.js';
+import { isAnchor } from '../tow.js';
 import { v, norm } from '../vec.js';
 
 // type -> { init?(world, enemy), update(world, enemy, dt) }. Add a type here and in data/enemies.js.
@@ -21,7 +23,7 @@ export const BRAINS = {
   pawn: pawnBrain, shieldPawn: shieldBrain, rangedPawn: rangedBrain, leadPawn: leadPawnBrain, rook: rookBrain, bishop: bishopBrain
 };
 
-const STUN = new Set(['flinch', 'launched', 'broken']);
+const STUN = new Set(['flinch', 'launched']);
 // States in which an antagonized enemy is caught in an attack, so it does not enrage until the attack ends.
 const IN_ATTACK = new Set(['windup', 'strike', 'recover', 'charge', 'blink']);
 // The state an enemy goes back to when a daze or an enrage ends.
@@ -39,7 +41,7 @@ export function spawnEnemy(world, type, pos) {
     antagonized: false, broken: false,
     cooldown: 0, hasToken: false, wantsToken: false, shield: data.shield ?? 0, targetId: 0,
     radius: data.radius, height: data.height, speed: data.speed,
-    deathNoted: false, wobble: 0, ai: {}, quirk: null
+    deathNoted: false, ai: {}, quirk: null
   };
   if (e.facing.x === 0 && e.facing.z === 0) e.facing = v(0, 0, 1);
   if (PAWN_CORE_TYPES.has(type)) assignQuirk(world, e);
@@ -73,7 +75,12 @@ function tick(world, e, dt) {
     if (e.state !== 'dead') killed(world, e);
   }
   flyDropped(e, dt);
-  if (e.state === 'abused') return;   // the Abuse owns this enemy until it ends
+  if (e.state === 'abused') {
+    // The Abuse owns this enemy until it ends. Its brain stops at once (a rook's blow, a bishop's flight), so nothing it was
+    // doing comes back when the Abuse ends early.
+    if (e.prevState !== 'abused') BRAINS[e.type]?.interrupt?.(world, e, 'abuse');
+    return;
+  }
   if (e.hp <= 0 && e.state !== 'dead') e.state = 'dead';
   if (e.state === 'dead') {
     integrate(world, e, dt);
@@ -87,16 +94,18 @@ function tick(world, e, dt) {
     clampArena(e);
     return;
   }
-  if (!e.broken && e.hp <= e.maxHp * TUNING.abuse.brokenAt) {
-    e.broken = true;
-    world.events.push({ type: 'enemyBroken', time: world.time, enemyId: e.id });
+  if (!e.broken && e.hp <= e.maxHp * TUNING.abuse.brokenAt) breakEnemy(world, e);
+  // Once, when it is first seen broken (however it broke): a bishop in flight comes down, a rook's blow stops.
+  if (e.broken && !e.ai.brokeSeen) {
+    e.ai.brokeSeen = true;
+    BRAINS[e.type]?.interrupt?.(world, e, 'confuse');
   }
-  // Heavies shrug off a flinch, until they are nearly dead: then they stagger open for an Abuse like the rest.
+  // Heavies shrug off a flinch, until they are nearly dead: then they reel, confused, like the rest (reeling below).
   // A flinch never breaks a daze or an enrage: the state goes on (the damage has already counted).
   if (e.state === 'flinch' && !e.broken && (e.prevState === 'dazed' || e.prevState === 'enraged')) e.state = e.prevState;
   enrageCheck(world, e);
   if (e.state === 'dazed' || e.state === 'enraged') { holdTimed(world, e, dt); return; }
-  if (e.state === 'flinch' && !e.broken) BRAINS[e.type]?.absorbFlinch?.(world, e);
+  if (e.state === 'flinch' && !reeling(world, e)) BRAINS[e.type]?.absorbFlinch?.(world, e);
   settleStun(world, e, dt);
   if (STUN.has(e.state) || world.debug.freezeAI) {
     // Stunned or frozen: no thinking, and friction stops her sliding.
@@ -111,7 +120,6 @@ function tick(world, e, dt) {
   } else {
     BRAINS[e.type]?.update(world, e, dt);
   }
-  if (e.state === 'broken') e.wobble += dt * ENEMY_STUN.wobbleSpeed;
   integrate(world, e, dt);
   clampArena(e);
 }
@@ -146,14 +154,17 @@ function holdTimed(world, e, dt) {
 }
 
 function freeFromHold(e) {
-  e.state = e.broken ? 'broken' : (FREE_STATE[e.type] || 'circle');
+  e.state = FREE_STATE[e.type] || 'circle';
 }
 
-// Flinch and launch timers, and the broken state (a broken enemy staggers in place until it dies or is abused).
+// A broken enemy that is still confused from its break: a flinch on it is not absorbed (the brain stays off).
+const reeling = (world, e) => !!e.broken && world.time < (e.confusedUntil ?? 0);
+
+// Flinch and launch timers. Afterwards the enemy is free again.
 function settleStun(world, e, dt) {
   const s = e.state;
   if (s === 'flinch') {
-    if (e.stateTime >= ENEMY_STUN.flinch) e.state = e.broken ? 'broken' : 'idle';
+    if (e.stateTime >= ENEMY_STUN.flinch) e.state = 'idle';
     return;
   }
   if (s === 'launched') {
@@ -162,13 +173,12 @@ function settleStun(world, e, dt) {
       e.ai.landTimer = (e.ai.landTimer || 0) + dt;
       if (e.ai.landTimer >= ENEMY_STUN.launchedLanding) {
         e.ai.airborne = false; e.ai.landTimer = 0;
-        e.state = e.broken ? 'broken' : 'idle';
+        e.state = 'idle';
       }
     }
     return;
   }
   e.ai.airborne = false;
-  if (e.broken && s !== 'broken') e.state = 'broken';
 }
 
 function killed(world, e) {
@@ -210,6 +220,7 @@ function separate(world) {
     for (let j = i + 1; j < list.length; j++) {
       const b = list[j];
       if (b.state === 'dead' || b.state === 'abused') continue;
+      if ((a.thrownHits && isAnchor(b)) || (b.thrownHits && isAnchor(a))) continue;   // a thrown body does not carry a rook along
       push(a, b.pos.x, b.pos.y, b.pos.z, a.radius + b.radius, Math.max(a.height, b.height), b);
     }
   }

@@ -111,6 +111,14 @@ export function quickDir(world, p, look) {
     const rel = sub(enemyCentre(lock), from);
     if (len(rel) <= AIM.reach) return norm(rel);
   }
+  const best = coneEnemy(world, p, look);
+  if (best) return norm(sub(enemyCentre(best), from));
+  return norm(look);
+}
+
+// The enemy nearest the look inside the small cone, or null.
+function coneEnemy(world, p, look) {
+  const from = muzzle(p);
   let best = null;
   let bestCos = COS_CONE;
   for (const e of world.enemies) {
@@ -121,8 +129,15 @@ export function quickDir(world, p, look) {
     const c = dot(scale(rel, 1 / d), look);
     if (c >= bestCos) { bestCos = c; best = e; }
   }
-  if (best) return norm(sub(enemyCentre(best), from));
-  return norm(look);
+  return best;
+}
+
+// Whom a shot now would go for: while she aims, the enemy under the crosshair or the one the draw follows; else the one in the cone.
+export function aimedEnemy(world) {
+  const p = world.player, look = p.look || p.facing, a = p.attack;
+  if (!a || !a.aiming) return coneEnemy(world, p, look);
+  const hit = rayEnemy(world, cameraOrigin(p, look), look, AIM.maxRange);
+  return hit ? hit.e : findEnemy(world, a.focusId);
 }
 
 // Turns a direction by a random angle inside a cone of `deg` degrees. Uses the seeded rng.
@@ -150,18 +165,19 @@ function fireShots(world, a, aim) {
   const p = world.player;
   const s = a.def.shot;
   const from = muzzle(p);
-  const mult = playerDamageFactor(world) * a.chargeMult;
+  const mult = playerDamageFactor(world, a.weapon) * a.chargeMult;
   let first = null;
   for (let i = 0; i < (s.count || 1); i++) {
     const d = spread(world, shotDir(world, p, s, aim), s.spread || 0);
     if (!first) first = d;
-    spawnProjectile(world, {
+    const pr = spawnProjectile(world, {
       owner: 'player', weapon: a.weapon, pos: from, vel: scale(d, s.speed), radius: s.radius, damage: s.damage * mult,
       blast: s.blast ? { radius: s.blast.radius, damage: s.blast.damage * mult } : null,
       life: s.life, type: s.type, gravity: s.gravity || 0,
       headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock, lift: s.lift
     });
     spendAmmo(world, a.weapon, 1);   // one shot of ammo per shot spawned
+    if (!world.motif) pr.paid = true;   // a paid arrow stays behind even if a fraymotif starts before it lands (arrows.js)
   }
   if (s.recoil && first) {
     p.vel = add(p.vel, scale(first, -s.recoil));

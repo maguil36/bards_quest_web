@@ -5,6 +5,7 @@ import { TUNING } from '../data/tuning.js';
 import { ABUSES } from '../data/abuses.js';
 import { WEAPONS } from '../data/weapons.js';
 import { setState } from './player.js';
+import { takeArrows } from './arrows.js';
 import { addRage } from './rage.js';
 import { killEnemy, startMove } from './combat.js';
 import { motifHook } from './motifs/index.js';
@@ -77,6 +78,7 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   enemy.state = 'abused';
   enemy.stateTime = 0;
   enemy.hasToken = false;
+  enemy.wantsToken = false;
 
   // A fraymotif is running against the clock: everything goes faster.
   const k = world.motif && !world.motif.ending ? 1 / TUNING.abuse.motifRate : 1;
@@ -126,7 +128,7 @@ function finishAbuse(world, enemy) {
   p.abuse = null;
   setState(p, 'free');
   killEnemy(world, enemy, true);
-  addRage(world, gain);
+  addRage(world, gain, enemy);
   const before = p.hp;
   p.hp = Math.min(p.maxHp, p.hp + TUNING.abuse.heal);
   if (p.hp > before) emit(world, 'heal', { amount: p.hp - before });
@@ -136,7 +138,7 @@ function finishAbuse(world, enemy) {
 }
 
 // Presses during the first half raise the number, and one press in each round of the loop buys another round.
-function mash(world, a, input) {
+function mash(world, a, input, enemy) {
   if (!a.loop) return;
   const pr = input.pressed;
   if ((pr.abuse || pr.light || pr.heavy) && a.time <= a.loop[1]) {
@@ -149,7 +151,7 @@ function mash(world, a, input) {
   a.loops++;
   a.mashed = false;
   a.next = a.hits.findIndex((t) => t > a.time);
-  addRage(world, TUNING.abuse.loopRage);
+  addRage(world, TUNING.abuse.loopRage, enemy);
   emit(world, 'abuseLoop', { enemyId: a.enemyId, time: a.time, back: a.loop[1] - a.loop[0] });
 }
 
@@ -170,6 +172,8 @@ export function updateAbuse(world, input, dt) {
       if (target && dist(target.pos, p.pos) > TUNING.abuse.range) lasso(world, target);
       else if (target) startAbuse(world, target);
       if (target) p.buffer = null;
+      // No one broken in reach: the press takes back the arrows in reach instead (arrows.js).
+      else if (takeArrows(world)) p.buffer = null;
     }
     if (p.lasso) reel(world, p);
     return;
@@ -181,11 +185,13 @@ export function updateAbuse(world, input, dt) {
     return;
   }
   a.time += dt;
+  // An Abuse is fighting, so Rage does not drain during a long mashed one.
+  p.idleTime = 0;
   // She holds the pose; the enemy is pinned in front of her.
   const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
   enemy.pos = add(p.pos, scale(fwd, FACE_DIST));
   enemy.vel = v();
-  mash(world, a, input);
+  mash(world, a, input, enemy);
   while (a.next < a.hits.length && a.hits[a.next] <= a.time) {
     const last = a.next === a.hits.length - 1, O = TUNING.abuse.overkill;
     a.hitCount++;

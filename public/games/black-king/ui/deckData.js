@@ -1,8 +1,9 @@
 // deckData.js: the strife deck's facts, all derived from data/weapons, data/links.js and data/combos.js. Pure: no DOM,
 // so Node tests read it. Nothing here is a number typed by hand, except the one-line purposes and the speed cut-offs.
-import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
+import { WEAPONS, WEAPON_ORDER, weaponPower } from '../data/weapons.js';
 import { LINKS, OPENINGS, LINK } from '../data/links.js';
 import { COMBOS, combosFor } from '../data/combos.js';
+import { fill } from '../input/bindings.js';
 
 export const WEAPON_NAMES = {
   whip: 'Whip', polearm: 'Polearm', dualKnife: 'Dual Knife', rpg: 'RPG', bow: 'Bow', ballAndChain: 'Ball & Chain', axe: 'Axe'
@@ -25,9 +26,9 @@ export const PURPOSE = {
   polearm: 'Long sweeps through everything in reach. The only weapon that hits a crowd, and no use against a rook or a bishop.',
   dualKnife: 'The fastest weapon, with the longest strings of cuts, on one enemy at arm\u2019s length.',
   rpg: 'Loud and wild, six rockets. The blast hurts the nearest enemy and throws the rest; whoever lives is confused and hits its own side.',
-  bow: 'Precise arrows at one small target, twelve of them. They stay where they hit: walk over them to take them back.',
+  bow: 'Precise arrows at one small target, twelve of them, and no more. They stay where they hit, or drop from the dead: {abuse} picks them up again.',
   ballAndChain: 'Works only by charging. Spin the ball, release to throw it, and let the momentum carry into the next.',
-  axe: 'The feller. Big chops cut notches, and the third brings down anything, rooks and bishops too. Small enemies cannot stop a swing.'
+  axe: 'The feller. Splits a shield and whoever is behind it in one blow. Every enemy or shield it cuts down speeds up the next swing, and the third notch brings down anything.'
 };
 
 // Speed cut-offs for the first light attack's length, in seconds.
@@ -71,7 +72,8 @@ export function reachOf(weapon) {
   return Math.max(...moveList(weapon).map(([, m]) => m.reach));
 }
 
-export const targetsOf = (weapon) => (moveList(weapon).some(([, m]) => (m.targets || 1) > 1) ? 'Everyone in reach' : 'One');
+// A thrown axe (toss) goes through a few, but the weapon still fights one at a time.
+export const targetsOf = (weapon) => (moveList(weapon).some(([, m]) => (m.targets || 1) > 1 && !m.toss) ? 'Everyone in reach' : 'One');
 
 // How the weapon's attacks are made: Click, or Hold and release when a light or heavy attack charges.
 export function attackOf(weapon) {
@@ -99,7 +101,7 @@ export function weaponFacts(weapon) {
     id: weapon,
     name: WEAPON_NAMES[weapon],
     kind: KIND_LABEL[weapon],
-    purpose: PURPOSE[weapon],
+    purpose: fill(PURPOSE[weapon]),
     speed: speed.text,
     reach: `${reachOf(weapon).toFixed(1)} m`,
     targets: targetsOf(weapon),
@@ -111,19 +113,29 @@ export function weaponFacts(weapon) {
 
 // Damage of a combo's last move: the hits times the damage, or the shot's damage (with the blast noted), and the
 // range up to the charge's top factor when it charges. A string such as "25 (blast 60)", "16 to 48".
+// Every number shown is times the weapon's base and `power` first (weaponPower), then the charge factor, and rounded once when shown.
 export function comboDamage(combo) {
-  const m = WEAPONS[combo.weapon].moves[combo.move];
+  const w = WEAPONS[combo.weapon];
+  const m = w.moves[combo.move];
+  const power = weaponPower(combo.weapon);
   const mult = m.charge ? m.charge.mult : 1;
   if (m.shot) {
     const s = m.shot;
-    const top = Math.round(s.damage * mult);
-    const base = top !== s.damage ? `${s.damage} to ${top}` : `${s.damage}`;
-    return s.blast ? `${base} (blast ${s.blast.damage})` : base;
+    const low = Math.round(s.damage * power);
+    const top = Math.round(s.damage * power * mult);
+    const base = top !== low ? `${low} to ${top}` : `${low}`;
+    return s.blast ? `${base} (blast ${Math.round(s.blast.damage * power)})` : base;
   }
   const hits = m.hits || 1;
-  const low = m.damage * hits;
-  const high = Math.round(low * mult);
-  return high !== low ? `${low} to ${high}` : `${low}`;
+  const exact = m.damage * hits * power;
+  const low = Math.round(exact);
+  const high = Math.round(exact * mult);
+  const main = high !== low ? `${low} to ${high}` : `${low}`;
+  // A thrown axe hits again on its way back (toss.back): that damage, at the same factor, after a plus.
+  if (!m.toss || !m.toss.back) return main;
+  const back = m.toss.back * power;
+  const backLow = Math.round(back), backHigh = Math.round(back * mult);
+  return `${main} + ${backHigh !== backLow ? `${backLow} to ${backHigh}` : backLow}`;
 }
 
 // Combos of a weapon, ready to draw: name, input tokens, text, damage.
@@ -141,10 +153,6 @@ export function openingCauses(opening) {
   }
   return out;
 }
-export function openingCashers(opening) {
-  return WEAPON_ORDER.filter((w) => LINKS[w] && LINKS[w][opening]).map((w) => ({ weapon: w, name: LINKS[w][opening] }));
-}
-export const LINK_OPENINGS = Object.keys(OPENINGS);
 export const LINK_TIME = LINK.time;
 export const LINK_EXPLAINER = `A Link: leave an opening with one weapon, swap within ${LINK.time} seconds, and hit with another.`;
 

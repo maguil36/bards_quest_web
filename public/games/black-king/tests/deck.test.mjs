@@ -1,10 +1,12 @@
 import { test, eq, ok, near } from './kit.mjs';
 import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { COMBOS } from '../data/combos.js';
+import { fill } from '../input/bindings.js';
 import { LINKS, OPENINGS, LINK } from '../data/links.js';
+import { TUNING } from '../data/tuning.js';
 import {
-  PURPOSE, KIND_LABEL, KIND_ICON, WEAPON_NAMES, weaponFacts, comboRows, comboDamage, openingCauses, openingCashers,
-  LINK_OPENINGS, LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, targetsOf, attackOf, linksFrom
+  PURPOSE, KIND_LABEL, KIND_ICON, WEAPON_NAMES, weaponFacts, comboRows, comboDamage, openingCauses,
+  LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, targetsOf, attackOf, linksFrom
 } from '../ui/deckData.js';
 
 const TOKENS = new Set(['L', 'H', '(L)', '(H)', '~', 'vH', '^', '0', 'B']);
@@ -72,20 +74,23 @@ test('COMBOS: every combo of the weapon, with known input tokens and a damage li
 });
 
 test('damage of a combo is its last move: hits times damage, and the charge top for a charge', () => {
-  eq(comboDamage({ weapon: 'bow', move: 'L1' }), '16 to 48');       // shot 16, charge mult 3
-  eq(comboDamage({ weapon: 'rpg', move: 'L1' }), '25 (blast 60)');  // shot 25 with blast 60
-  eq(comboDamage({ weapon: 'dualKnife', move: 'X3' }), '30');       // 6 hits of 5
-  eq(comboDamage({ weapon: 'axe', move: 'H3' }), '125');
+  // Each expected number is the base times TUNING.weapon.base and the weapon's power, rounded once; the charge top is the unrounded product times the charge mult.
+  const pw = (id) => TUNING.weapon.base * (WEAPONS[id].power ?? 1);
+  const bowTop = Math.round(16 * pw('bow') * 3), bowLow = Math.round(16 * pw('bow'));
+  eq(comboDamage({ weapon: 'bow', move: 'L1' }), `${bowLow} to ${bowTop}`);  // shot 16, charge mult 3
+  eq(comboDamage({ weapon: 'rpg', move: 'L1' }), `${Math.round(25 * pw('rpg'))} (blast ${Math.round(60 * pw('rpg'))})`);  // shot 25 with blast 60
+  eq(comboDamage({ weapon: 'dualKnife', move: 'X3' }), `${Math.round(30 * pw('dualKnife'))}`);  // 6 hits of 5
+  eq(comboDamage({ weapon: 'axe', move: 'H3' }), `${Math.round(125 * pw('axe'))}`);
 });
 
 test('LINKS: 14 swaps, each opening caused and cashed', () => {
   const all = Object.values(LINKS).reduce((n, o) => n + Object.keys(o).length, 0);
   eq(all, 14);
-  for (const o of LINK_OPENINGS) {
+  for (const o of Object.keys(OPENINGS)) {
     ok(openingCauses(o).length > 0, `causes ${o}`);
-    ok(openingCashers(o).length > 0, `cashers ${o}`);
+    ok(Object.values(LINKS).some((l) => l[o]), `cashers ${o}`);
   }
-  eq(openingCashers('dazed').length, 4);
+  eq(Object.values(LINKS).filter((l) => l.dazed).length, 4);
 });
 
 test('the Link explanation names the 1.6 second swap window from data', () => {
@@ -134,4 +139,25 @@ test('the portfolio scale: about 0.42 at 680 px, about 0.62 at 1500 px, always b
   near(deckScale(680), 0.42, 0.005);
   near(deckScale(1500), 0.62, 0.01);
   ok(deckScale(200) >= 0.34 && deckScale(5000) <= 0.7);
+});
+
+test('a toss that hits a second enemy behind shows both: the same factor on each, after a plus', () => {
+  const pw = (id) => TUNING.weapon.base * (WEAPONS[id].power ?? 1);
+  const m = WEAPONS.axe.moves.H3;
+  const was = m.toss;
+  m.toss = { back: 20 };
+  try {
+    eq(comboDamage({ weapon: 'axe', move: 'H3' }), `${Math.round(125 * pw('axe'))} + ${Math.round(20 * pw('axe'))}`);
+  } finally {
+    if (was === undefined) delete m.toss; else m.toss = was;
+  }
+  eq(comboDamage({ weapon: 'axe', move: 'H3' }), `${Math.round(125 * pw('axe'))}`, 'no toss, no plus');
+});
+
+test('the bow and the axe say what the pick-up and the shield changes mean', () => {
+  ok(/twelve of them, and no more/.test(PURPOSE.bow), 'bow count');
+  ok(/\{abuse\} picks them up again/.test(PURPOSE.bow), 'bow pick-up names the Abuse control');
+  ok(/F picks them up again/.test(fill(PURPOSE.bow)), 'bow pick-up reads the Abuse key');
+  ok(/Splits a shield and whoever is behind it in one blow/.test(PURPOSE.axe), 'axe shield');
+  ok(/speeds up the next swing/.test(PURPOSE.axe), 'axe speed-up');
 });

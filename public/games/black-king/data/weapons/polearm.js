@@ -3,7 +3,7 @@
 import { makeMoves } from './build.js';
 const ALL = { targets: 99 };
 export const polearm = {
-  id: 'polearm', name: 'Polearm', cancel: 0.08, beat: 0.18, vsBig: 0.55,
+  id: 'polearm', name: 'Polearm', power: 1, cancel: 0.08, beat: 0.18, vsBig: 0.55, shield: [0.5, 1],
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', sprint: 'FL', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('polearm', {
     L1: [0.18, 0.14, 0.34, 7, 3.6, 170, 2.5, 0, 0.3, 0.03, { ...ALL, next: { light: 'L2', heavy: 'S1' } }],

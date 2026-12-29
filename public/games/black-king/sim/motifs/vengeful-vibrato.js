@@ -116,7 +116,7 @@ function resolve(world, m) {
     damageEnemy(world, victim, { amount: F.victimDamage, kind: 'abuse', canKill: false, hitstop: 0 });
     if (lethal) {
       killEnemy(world, victim, true);
-      addRage(world, TUNING.abuse.rage * (victim.antagonized ? TUNING.abuse.antagonizedFactor : 1));
+      addRage(world, TUNING.abuse.rage * (victim.antagonized ? TUNING.abuse.antagonizedFactor : 1), victim);
     }
   }
   release(world, m);

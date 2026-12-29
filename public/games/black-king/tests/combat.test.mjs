@@ -19,6 +19,8 @@ function foe(world, o = {}) {
   return e;
 }
 const swings = (ev) => ev.filter((e) => e.type === 'swing');
+// A weapon's damage factor before its move's number and Rage: TUNING.weapon.base times its power.
+const pw = (id) => TUNING.weapon.base * (WEAPONS[id].power ?? 1);
 
 test('a light press on the ground starts the whip light string', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
@@ -70,16 +72,16 @@ test('a press on a move with no next waits for the end, then starts fresh', () =
 test('rage speeds up attacks: startup is divided by the attack speed factor', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.rage = 100;
-  near(attackSpeed(w), 1.3, 1e-9, 'attack speed at full rage');
+  near(attackSpeed(w), TUNING.rage.attackSpeedMax, 1e-9, 'attack speed at full rage');
   ok(startMove(w, 'L1'));
-  near(w.player.attack.startup, WEAPONS.whip.moves.L1.startup / 1.3, 1e-9, 'scaled startup');
+  near(w.player.attack.startup, WEAPONS.whip.moves.L1.startup / TUNING.rage.attackSpeedMax, 1e-9, 'scaled startup');
 });
 
 test('an enemy in front inside reach takes the light damage', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w, { pos: v(0, 0, -3) });
   const ev = run(w, 0.4, { pressed: { light: true } });
-  eq(e.hp, 92, 'L1 deals 8');
+  near(e.hp, 100 - 8 * pw('whip'), 1e-9, 'L1 deals 8 times the whip base and power');
   ok(ev.some((x) => x.type === 'hit' && x.enemyId === e.id), 'hit event');
 });
 
@@ -119,7 +121,7 @@ test('a move hits each enemy once across its whole active phase', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w, { pos: v(0, 0, -3) });
   run(w, 1.0, { pressed: { light: true } });
-  eq(e.hp, 92, 'one hit only');
+  near(e.hp, 100 - 8 * pw('whip'), 1e-9, 'one hit only');
 });
 
 test('a hit applies its hit-stop to the world', () => {
@@ -266,16 +268,41 @@ test('lethal damage kills the enemy, emits enemyDied, and counts a kill', () => 
   eq(d.abused, false);
 });
 
-test('an enemy at 20 percent health becomes broken, and a normal hit still kills it without rage', () => {
+test('an enemy at 20 percent health breaks: it reels confused for abuse.reel, and a normal hit still kills it without rage', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   const e = foe(w);
   damageEnemy(w, e, { amount: 80 });
   eq(e.broken, true);
-  eq(e.state, 'broken');
-  ok(w.events.some((x) => x.type === 'enemyBroken'), 'enemyBroken event');
+  eq(e.state, 'flinch', 'the hit flinches it; no broken state any more');
+  near(e.confusedUntil, w.time + TUNING.abuse.reel, 1e-9, 'confused for the reel');
+  eq(w.events.filter((x) => x.type === 'enemyBroken').length, 1, 'enemyBroken event, once');
   damageEnemy(w, e, { amount: 20 });
   eq(e.state, 'dead');
   eq(w.player.rage, 0, 'a normal kill gives no rage');
+});
+
+test('a second hit on a broken enemy does not restart its reel or break it again', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  const e = foe(w, { hp: 5000, maxHp: 5000 });
+  damageEnemy(w, e, { amount: 4500 });
+  const first = e.confusedUntil;
+  w.time += 2;
+  damageEnemy(w, e, { amount: 100 });
+  eq(e.confusedUntil, first, 'the 5 s is not restarted');
+  eq(w.events.filter((x) => x.type === 'enemyBroken').length, 1, 'one break');
+});
+
+test('damage at no Rage and at full Rage is the move x base x power, and four times that', () => {
+  const dealt = (rage) => {
+    const w = createWorld({ seed: 1, scenario: 'empty' });
+    w.player.rage = rage;
+    const e = foe(w, { pos: v(0, 0, -3), hp: 5000, maxHp: 5000 });
+    run(w, 0.4, { pressed: { light: true } });
+    return 5000 - e.hp;
+  };
+  const table = WEAPONS.whip.moves.L1.damage * pw('whip');
+  near(dealt(0), table, 1e-9, 'no Rage: table x base x power');
+  near(dealt(100), table * TUNING.rage.damageMax, 1e-9, 'full Rage: four times that');
 });
 
 test('a shield takes frontal hits instead of health, and a heavy costs two shield hits', () => {
@@ -302,12 +329,13 @@ test('a shield does not stop hits from behind, nor counter hits', () => {
 
 test('a hit on her takes health and starts the hurt state with a short invulnerability', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
+  const hp = w.player.hp;
   eq(hurtPlayer(w, { amount: 10, from: v(0, 0, -3) }), 'hit');
-  eq(w.player.hp, 90);
+  eq(w.player.hp, hp - 10);
   eq(w.player.state, 'hurt');
   ok(w.player.invuln > 0, 'invulnerable for a moment');
   eq(hurtPlayer(w, { amount: 10, from: v(0, 0, -3) }), 'immune');
-  eq(w.player.hp, 90);
+  eq(w.player.hp, hp - 10);
 });
 
 test('god mode, invincibility and the abuse state all make her immune', () => {
@@ -317,11 +345,11 @@ test('god mode, invincibility and the abuse state all make her immune', () => {
   const inv = createWorld({ seed: 1, scenario: 'empty' });
   inv.player.invincible = true;
   eq(hurtPlayer(inv, { amount: 10, from: v(0, 0, -3) }), 'immune');
-  eq(inv.player.hp, 100);
+  eq(inv.player.hp, inv.player.maxHp);
   const abuse = createWorld({ seed: 1, scenario: 'empty' });
   abuse.player.state = 'abuse';
   eq(hurtPlayer(abuse, { amount: 10, from: v(0, 0, -3) }), 'immune');
-  eq(abuse.player.hp, 100);
+  eq(abuse.player.hp, abuse.player.maxHp);
 });
 
 test('lethal damage on her sets the dead state and emits playerDied', () => {
@@ -336,12 +364,13 @@ test('lethal damage on her sets the dead state and emits playerDied', () => {
 
 test('damage she deals is scaled by Rage, and doubled inside a counter window', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
-  near(playerDamageFactor(w), 1, 1e-9);
+  const P = pw(w.player.weapon);
+  near(playerDamageFactor(w), P, 1e-9, 'the weapon base and power alone');
   w.player.rage = 100;
-  near(playerDamageFactor(w), 1.5, 1e-9, 'full Rage');
+  near(playerDamageFactor(w), P * TUNING.rage.damageMax, 1e-9, 'full Rage');
   w.player.rage = 0;
   w.player.counter = 1;
-  near(playerDamageFactor(w), 2, 1e-9, 'counter window');
+  near(playerDamageFactor(w), P * TUNING.avenge.counterFactor, 1e-9, 'counter window');
 });
 
 test('dealing damage charges anthem, and anthemFull fires once when it reaches 100', () => {
@@ -391,7 +420,7 @@ test('a heavy press starts H1 and one enemy in front takes its damage', () => {
   ok(w.player.attack, 'attack running');
   eq(w.player.attack.key, 'H1');
   run(w, 0.6, {});
-  eq(e.hp, 90, 'H1 deals 10');
+  near(e.hp, 100 - 10 * pw('whip'), 1e-9, 'H1 deals 10 times the whip base and power');
 });
 
 test('the attack damage scales with the Rage factor', () => {
@@ -399,5 +428,5 @@ test('the attack damage scales with the Rage factor', () => {
   w.player.rage = 100;
   const e = foe(w, { pos: v(0, 0, -3) });
   run(w, 0.4, { pressed: { light: true } });
-  eq(e.hp, 100 - 8 * 1.5, 'L1 at full Rage');
+  near(e.hp, 100 - 8 * pw('whip') * TUNING.rage.damageMax, 1e-9, 'L1 at full Rage');
 });

@@ -1,5 +1,6 @@
 // movement.test.mjs: player movement, jumps, zero gravity, wall and ceiling attach, glide, flight, fall damage and respawn.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { TUNING } from '../data/tuning.js';
+import { test, heldTest, eq, ok, near, run } from './kit.mjs';
 import { createWorld, step, emptyInput } from '../sim/world.js';
 import { setState, moveBasis } from '../sim/player.js';
 import { v } from '../sim/vec.js';
@@ -25,7 +26,7 @@ test('walking on the floor reaches runSpeed', () => {
   ok(w.player.pos.z < -5, 'moved forward');
 });
 
-test('block walks at 35 percent speed', () => {
+heldTest('block walks at 35 percent speed', () => {
   const w = fresh();
   run(w, 1.5, { move: { x: 0, y: 1 }, held: { avenge: true } });
   near(speedXZ(w.player), 7.5 * 0.35, 0.05, 'block speed');
@@ -38,7 +39,7 @@ test('a ground jump rises, lands, and does no damage at a normal landing', () =>
   ok(jump && jump.air === false, 'ground jump event');
   const land = find(events, 'land');
   ok(land && land.speed > 8 && land.speed < 10, 'landing speed near jumpSpeed');
-  eq(w.player.hp, 100, 'hp');
+  eq(w.player.hp, w.player.maxHp, 'hp');
 });
 
 test('tapping jump five times in the air never raises her', () => {
@@ -264,7 +265,7 @@ test('a fall without a Shift does damage from 20 m/s', () => {
   const events = run(w, 2, {});
   const land = find(events, 'land');
   ok(land && land.speed > 20 && !land.soft, 'hard landing');
-  near(w.player.hp, 100 - (land.speed - 20) * 2.5, 0.01, 'hp after the fall');
+  near(w.player.hp, w.player.maxHp - (land.speed - 20) * 2.5, 0.01, 'hp after the fall');
 });
 
 test('holding Shift in the air glides: the fall eases to glideSpeed at once, fallCancel, and she lands with no damage', () => {
@@ -282,7 +283,7 @@ test('holding Shift in the air glides: the fall eases to glideSpeed at once, fal
   ok(speedAfterFirst > -2.5 && speedAfterFirst < -1.5, `fall eased at once (${speedAfterFirst})`);
   const land = find(events, 'land');
   ok(land && land.soft, 'landing is soft');
-  eq(w.player.hp, 100, 'no damage from 20 m');
+  eq(w.player.hp, w.player.maxHp, 'no damage from 20 m');
 });
 
 test('a Shift press just before landing also saves her', () => {
@@ -295,7 +296,7 @@ test('a Shift press just before landing also saves her', () => {
   });
   const land = find(events, 'land');
   ok(land && land.soft, 'landing is soft');
-  eq(w.player.hp, 100, 'no damage');
+  eq(w.player.hp, w.player.maxHp, 'no damage');
 });
 
 test('in flight, jump rises and Shift descends, and Shift does not guard', () => {
@@ -389,7 +390,8 @@ test('a sprint into a wall runs up it, over the ceiling, down the far wall and b
   run(w, 22, (i, world) => {
     const u = world.player.up, name = `${Math.round(u.x)},${Math.round(u.y)},${Math.round(u.z)}`;
     if (seen[seen.length - 1] !== name) seen.push(name);
-    ok(world.player.grounded, `on a surface at step ${i}`);
+    // The last steps of the far wall: homeGravity turns her upright low down, so she drops the last metre onto the floor.
+    ok(world.player.grounded || world.player.pos.y <= TUNING.player.homeReach, `on a surface at step ${i}`);
     return ahead(SPRINT)(i, world);
   });
   eq(seen.slice(0, 5).join(' '), '0,1,0 0,0,1 0,-1,0 0,0,-1 0,1,0', 'floor, wall, ceiling, wall, floor');
@@ -449,7 +451,7 @@ test('an edge fall returns to the last safe ground for 10 damage', () => {
   near(p.pos.x, safe.x, 1e-9, 'back at safePos x');
   near(p.pos.y, safe.y, 1e-9, 'back at safePos y');
   eq(p.up.y, 1, 'upright');
-  near(p.hp, 90, 1e-9, 'hp');
+  near(p.hp, p.maxHp - 10, 1e-9, 'hp');
 });
 
 test('walking off a ceiling edge releases her to normal gravity', () => {
@@ -483,4 +485,45 @@ test('walking into a wall in the air while holding jump sticks without a jump in
   });
   ok(biggest < 0.5, `moved ${biggest} m in one step`);
   ok(p.grounded && p.up.x < -0.9, 'stuck to the wall');
+});
+
+// Normal gravity comes back near the floor (gravity.js homeGravity): on a wall, low and slow, she is turned down.
+const ALONG = { move: { x: 0, y: 1 }, look: v(0, 0, -1) };   // along the wall at x = +40 (its normal is -x)
+test('low on the wall at 0.5 m, walking along it, she comes back to the floor within 0.6 s', () => {
+  const w = fresh();
+  onWall(w, { x: HALF - 0.4, y: 0.5, z: 0 }, { x: -1, y: 0, z: 0 });
+  run(w, 0.6, ALONG);
+  eq(w.player.up.y, 1, 'up is the floor');
+  ok(w.player.grounded && w.player.pos.y < 0.05, `on the floor: y ${w.player.pos.y}`);
+});
+
+test('low on the wall at 0.5 m and standing still, she comes back to the floor within 0.6 s', () => {
+  const w = fresh();
+  onWall(w, { x: HALF - 0.4, y: 0.5, z: 0 }, { x: -1, y: 0, z: 0 });
+  run(w, 0.6, {});
+  eq(w.player.up.y, 1, 'up is the floor');
+  ok(w.player.grounded && w.player.pos.y < 0.05, `on the floor: y ${w.player.pos.y}`);
+});
+
+test('sprinting up from the floor still gets above 5 m on the wall', () => {
+  const w = fresh();
+  w.player.pos = v(37, 0, 0); w.player.facing = v(1, 0, 0);
+  let top = 0;
+  run(w, 2, (i, world) => { top = Math.max(top, world.player.pos.y); return ahead(SPRINT)(i, world); });
+  ok(top > 5, `got to ${top.toFixed(2)} m`);
+});
+
+test('walking along the wall at 2 m stays on the wall', () => {
+  const w = fresh();
+  onWall(w, { x: HALF - 0.4, y: 2, z: 0 }, { x: -1, y: 0, z: 0 });
+  run(w, 1, ALONG);
+  eq(w.player.up.x, -1, 'still on the wall');
+});
+
+test('walking down the wall still ends on the floor', () => {
+  const w = fresh();
+  onWall(w, { x: HALF - 0.4, y: 10, z: 0 }, { x: -1, y: 0, z: 0 });
+  run(w, 4, { move: { x: 0, y: 1 }, look: v(0, -1, 0) });
+  eq(w.player.up.y, 1, 'on the floor');
+  ok(w.player.pos.y < 0.05, `at the bottom: y ${w.player.pos.y}`);
 });

@@ -22,16 +22,17 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 | Jump | Space, once, from the ground | A |
 | Zero gravity | double-tap Space and hold: she drifts on the way she was going, no lift, no steering. Double-tap again: she stops. Let go: gravity | double-tap and hold A |
 | Wall and ceiling | drift into one and she lands on it. On it, hold Space 0.25 s to push off, back to normal gravity | same |
-| Avenge | hold Shift | hold RB |
+| Avenge (off for now, see `game-black-king-feel.md` section 6) | hold Shift | hold RB |
 | Counter | light or heavy within 0.9 s of a block | X or Y |
 | Cancel a fall | hold Shift in the air: she sinks slowly and lands safely, guard up | hold RB |
 | Ninja run | double-tap a direction and keep holding it | hold RT |
-| Deck and combos | I | Back |
+| The stats window | I | Back |
+| Settings | Esc | Start |
 
 The C key and LB do nothing now. Flight in Discordant Crescendo is unchanged, except that Shift goes down.
 
 **Ninja run:** 1.9x run speed, fast turns, jumps carry the speed. Shots from the front are deflected for free, 0 damage, at any time (event `deflect { mode: 'run' }`). Melee is not blocked. An attack ends it. Not while charging.
-**Avenge:** can start from anything but the start-up and active part of an attack, hurt, Abuse and death; a press during those counts as soon as they end while Shift is held. On start and while held she turns to the nearest threat (an enemy winding up or striking, else a shot coming at her, else the nearest within 6 m), so the guard always faces the danger. The guard meter, the parry window and the counter: `game-black-king-feel.md` section 6. Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`). **Shift held through an attack:** the move plays to its end and she is covered in its recovery (a blow then meets the guard, never as a parry). A fresh press still cuts the recovery short.
+**Avenge:** (off for now, see `game-black-king-feel.md` section 6) can start from anything but the start-up and active part of an attack, hurt, Abuse and death; a press during those counts as soon as they end while Shift is held. On start and while held she turns to the nearest threat (an enemy winding up or striking, else a shot coming at her, else the nearest within 6 m), so the guard always faces the danger. The guard meter, the parry window and the counter: `game-black-king-feel.md` section 6. Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`). **Shift held through an attack:** the move plays to its end and she is covered in its recovery (a blow then meets the guard, never as a parry). A fresh press still cuts the recovery short.
 
 ## 3. Enemies
 Keep the flee and regroup behaviour and the bishop's blink: the user likes them. **Only a leader's death (rook, bishop, lead pawn) scares a squad.** Quirks: `data/quirks.js`.
@@ -47,8 +48,8 @@ Keep the flee and regroup behaviour and the bishop's blink: the user likes them.
 
 ## 4. Interface
 - Weapon bar replaced by her **strife deck**, looking like the Switch game's: the same card art and portfolio frame (`public/images/rage/`), seven cards, keys 1-7, the held one raised.
-- **I** opens a paused window styled as the Switch character window's portfolio page: the strife portfolio on the left, HOLDING on the right (weapon, what it is for, speed, reach, targets, what it opens and links from), tabs STRIFE DECK, COMBOS, LINKS.
-- **COMBOS**: every combo of the picked weapon from `data/combos.js`, with button icons for the active device. LINKS: the 14 swaps from `data/links.js`.
+- **Esc** opens the settings panel, **I** the stats window straight from the fight: paused, styled as the Switch character window, with its six pages (`game-black-king.md` section 2).
+- **Strife Portfolio** (the combo page): the portfolio and the picked weapon's facts on the left; on the right every combo from `data/combos.js` with button icons for the active device, then its Links from `data/links.js`.
 - Landing a combo or a Link shows its name at the side for a second. The window is an overlay inside the game; the page never moves.
 
 ## 5. Skaia

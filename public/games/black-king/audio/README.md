@@ -1,6 +1,6 @@
 # Black King audio
 
-Every sound and track is a placeholder until the user replaces it. Replace a file by dropping in an `.mp3` with the same name. `audio.js` tries `.mp3` first and falls back to `.wav`, so the `.wav` files can stay or go.
+Every sound and track is a placeholder until the user replaces it. So far only `battle` is real. Replace a file by dropping in an `.mp3` with the same name. `audio.js` tries `.mp3` first and falls back to `.wav`, so the `.wav` files can stay or go.
 
 Regenerate the placeholders with `node public/games/black-king/audio/make-dummies.mjs`. The total stays under 8 MB.
 
@@ -15,7 +15,9 @@ Streamed through an `<audio>` element. Each fraymotif track plays while its coun
 | `vengeful-vibrato` | Vengeful Vibrato (motif 3), 30 s |
 | `raucous-ritardando` | Raucous Ritardando (motif 4), 30 s |
 | `discordant-crescendo` | Discordant Crescendo (motif 5), 30 s |
-| `battle` | The battle loop during waves, 12 s, loops. Started with `playMusic('battle')` |
+| `battle` | The battle loop during waves. `battle.mp3` is "Skaian Skirmish", 2:09, loops. `battle.wav` is the old placeholder. Started with `playMusic('battle')` |
+
+A mastered song is much louder than the sound effects. Set its level in `MUSIC_GAIN` in `audio.js` (0 to 1, tracks not listed play at 1).
 
 ## Sound effects (`sfx/`)
 

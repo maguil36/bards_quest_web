@@ -20,7 +20,7 @@ export function linkFor(world, e, weapon) {
 // A Link landed: the opening is used up, she gains Rage, and the event is emitted.
 export function cashLink(world, e, to, link) {
   e.opening = null;
-  addRage(world, LINK.rage);
+  addRage(world, LINK.rage, e);
   emit(world, 'link', { name: link.name, enemyId: e.id, from: link.from, to });
 }
 

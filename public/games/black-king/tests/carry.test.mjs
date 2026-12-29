@@ -5,9 +5,12 @@ import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, hurtPlayer } from '../sim/combat.js';
 import { startAbuse } from '../sim/abuse.js';
 import { WEAPONS } from '../data/weapons.js';
+import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
 
 const CARRIES = Object.entries(WEAPONS).flatMap(([id, w]) => Object.entries(w.moves).filter(([, m]) => m.carry).map(([key, m]) => ({ id, key, m })));
+// The rocket in its own hands: the fuse's damage, times the weapon's base and power (no Rage for the RPG).
+const fuseOf = () => WEAPONS.rpg.moves.B1.fuse.damage * TUNING.weapon.base * WEAPONS.rpg.power;
 const stage = (type = 'pawn') => {
   const w = createWorld({ seed: 2, scenario: 'empty' });
   w.debug.freezeAI = true;
@@ -99,7 +102,7 @@ test('Hold This: the rocket goes off in its hands after a moment, and she is out
   const before = e.hp;
   ev = run(w, m.fuse.time, {});
   eq(ev.filter((x) => x.type === 'explosion').length, 1);
-  ok(before - e.hp > 60, `blast ${before - e.hp}`);
+  ok(before - e.hp > 0.9 * fuseOf(), `blast ${before - e.hp}`);
   ok(!e.fuse, 'gone');
   eq(w.player.hp, hp, 'she is not hurt');
 });
@@ -134,6 +137,6 @@ test('a shield does not help against a rocket in its own hands', () => {
   e.facing = v(0, 0, -1);
   startMove(w, 'B1', 'rpg');
   const hits = run(w, 3, {}).filter((x) => x.type === 'hit' && x.enemyId === e.id);
-  ok(e.maxHp - e.hp > 60, `lost ${e.maxHp - e.hp}`);
+  ok(e.maxHp - e.hp > 0.9 * fuseOf(), `lost ${e.maxHp - e.hp}`);
   ok(!hits.some((x) => x.shielded), 'not on the shield');
 });

@@ -1,5 +1,5 @@
 // ranged.test.mjs: the bow and the RPG. Shots, weak spots, aim mode, recoil, walls and ceilings, and the data links.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, heldTest, eq, ok, near, run } from './kit.mjs';
 import { createWorld, emptyInput, step, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { spawnProjectile } from '../sim/projectiles.js';
@@ -9,6 +9,7 @@ import { aimedDir } from '../sim/ranged.js';
 import { ENEMIES } from '../data/enemies.js';
 import { ABUSES } from '../data/abuses.js';
 import { WEAPONS } from '../data/weapons.js';
+import { TUNING } from '../data/tuning.js';
 import { CLIPS } from '../anims/index.js';
 import { BOW_CLIPS } from '../anims/weapons/bow.js';
 import { RPG_CLIPS } from '../anims/weapons/rpg.js';
@@ -140,7 +141,7 @@ test('a rocket never damages her, even right on top of her', () => {
   const w = fresh('rpg');
   spawnProjectile(w, { owner: 'player', pos: v(0, 0.9, 0), vel: v(0, 0, 0), damage: 0, life: 0.02, blast: { radius: 4.5, damage: 35 } });
   run(w, 0.1);
-  eq(w.player.hp, 100, 'her hp');
+  eq(w.player.hp, w.player.maxHp, 'her hp');
 });
 
 test('a rocket is less accurate than an arrow on a small target at 25 m (200 seeded shots)', () => {
@@ -201,7 +202,7 @@ test('a fully charged bow shot deals three times the base damage', () => {
   const ev = chargeShot(w, 'light', 70);
   const hit = ev.find((x) => x.type === 'hit' && x.enemyId === e.id && x.kind === 'shot');
   ok(hit, 'the arrow hit');
-  near(hit.amount, WEAPONS.bow.moves.L1.shot.damage * 3, 0.01, 'charged damage');
+  near(hit.amount, WEAPONS.bow.moves.L1.shot.damage * 3 * TUNING.weapon.base * WEAPONS.bow.power, 0.01, 'charged damage');
 });
 
 test('releasing a charged bow shot fires along the camera ray and hits what is under the crosshair', () => {
@@ -316,7 +317,7 @@ test('shooting from the ceiling: the arrow flies along the look and hits', () =>
   ok(e.hp < 100, `ceiling enemy hp ${e.hp}`);
 });
 
-test('a parried shot goes back at the shooter chest', () => {
+heldTest('a parried shot goes back at the shooter chest', () => {
   const w = createWorld({ seed: 3, scenario: 'empty' });
   w.debug.freezeAI = true;
   const e = foe(w, v(0, 0, -8));

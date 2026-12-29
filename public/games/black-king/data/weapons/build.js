@@ -11,8 +11,14 @@
 //   carry: the one it hits goes along on the weapon; fuse: it is left holding a rocket (both: sim/carry.js)
 //   fly: a flying attack: the lunge also takes her up or down to her target. rise: she goes up with a launched enemy (`hop` too)
 //   notch: how many notches the axe cuts (sim/feller.js)
+//   quake: r m: on its first active step every small enemy within r of the point 1.6 m ahead of her is shoved (feller.js)
+//   bowl: n: a thrown enemy hits each one it flies into for n x the weapon's damage factor (combat.js updateThrown)
+//   start.sprintHeavy: the move a heavy out of a sprint makes (combat.js startKey), else start.sprint
+//   toss: { radius, back }: the weapon leaves her hand and comes back. It flies out at its target (12 m at most) and hits
+//     on the way out and back; `back` is the damage on the way back (sim/toss.js)
 //   squash: 0..1, how flat the blow presses it for a moment (render only)
-//   hits, grab ('pull' | 'throw'), breaksBlock, shieldCost, shot, hop: [back m/s, up m/s] (moves her as it lands), combo: id
+//   hits, grab ('pull' | 'throw'), breaksBlock (a shield breaks), shield ('take' | 'break' | 'split' | points; sim/shield.js:
+//   the move's own value, else the weapon's `shield`), shot, hop: [back m/s, up m/s] (moves her as it lands), combo: id
 export const makeMoves = (id, rows) => Object.fromEntries(Object.entries(rows).map(([key, r]) => {
   const [startup, active, recovery, damage, reach, arc, knock, lift, lunge, hitstop, extras = {}] = r;
   return [key, { clip: `${id}_${key}`, startup, active, recovery, damage, reach, arc, knock, lift, lunge, hitstop, targets: 1, next: {}, ...extras }];

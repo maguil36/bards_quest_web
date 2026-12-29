@@ -98,7 +98,7 @@ test('the picked clip matches the held weapon', () => {
   ok(w.player.abuse.clip.startsWith('abuse_axe_'), w.player.abuse.clip);
 });
 
-test('a full Abuse kills the enemy as abused, gives 12 Rage and heals 3', () => {
+test('a full Abuse kills the enemy as abused, gives a calm enemy its share of abuse.rage and heals 3', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.hp = 50;
   const e = foe(w);
@@ -107,7 +107,7 @@ test('a full Abuse kills the enemy as abused, gives 12 Rage and heals 3', () => 
   const died = ev.find((x) => x.type === 'enemyDied');
   eq(died.abused, true);
   eq(e.state, 'dead');
-  near(w.player.rage, 12, 0.01, 'rage');
+  near(w.player.rage, TUNING.abuse.rage * TUNING.rage.calm, 0.01, 'rage');   // not enraged: a calm one gives a quarter
   eq(w.player.hp, 53, 'healed 3');
   ok(ev.some((x) => x.type === 'abuseEnd'), 'abuseEnd event');
   eq(w.player.state, 'free');
@@ -119,22 +119,22 @@ test('an antagonized enemy gives double Rage', () => {
   const e = foe(w, { antagonized: true });
   startAbuse(w, e);
   run(w, LONG, {});
-  near(w.player.rage, 24, 0.01);
+  near(w.player.rage, 2 * TUNING.abuse.rage, 0.01);
 });
 
 test('the Abuse heal never goes above max health', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
-  w.player.hp = 99;
+  w.player.hp = w.player.maxHp - 1;
   startAbuse(w, foe(w));
   run(w, LONG, {});
-  eq(w.player.hp, 100);
+  eq(w.player.hp, w.player.maxHp);
 });
 
 test('she cannot be damaged during an Abuse', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   startAbuse(w, foe(w));
   eq(hurtPlayer(w, { amount: 50, from: v(0, 0, -1) }), 'immune');
-  eq(w.player.hp, 100);
+  eq(w.player.hp, w.player.maxHp);
 });
 
 test('each hit of the clip emits abuseHit, and the count matches the clip data', () => {
@@ -271,7 +271,7 @@ test('mashing plays the loop again, up to the limit, and the number climbs with 
   for (const e of ev) if (e.type === 'abuseHit' || e.type === 'abuseMash') { ok(e.overkill > n, 'the number only goes up'); n = e.overkill; }
   ok(count(ev, 'abuseMash') > 10, 'presses count');
   eq(w.player.state, 'free', 'and it ends');
-  ok(w.player.rage > TUNING.abuse.rage + 1, 'a little Rage per round');
+  near(w.player.rage, (TUNING.abuse.rage + L * TUNING.abuse.loopRage) * TUNING.rage.calm, 0.1, 'Rage for the finish and each round, a calm enemy');
 });
 
 test('without a press the loop plays once; a press after it changes nothing', () => {
@@ -289,4 +289,19 @@ test('only the last hit is marked last, and it stops the picture for a moment', 
   eq(hits.filter(Boolean).length, 1);
   eq(hits[hits.length - 1], true);
   ok(stop > 0.05, `hit stop ${stop}`);
+});
+
+test('mashed rounds: a calm enemy gives a quarter of loopRage, an enraged one all of it, and the finish follows the same rule', () => {
+  for (const antagonized of [false, true]) {
+    const w = createWorld({ seed: 1, scenario: 'empty' });
+    w.player.weapon = 'whip';
+    w.debug.forceAbuse = 1;
+    ok(startAbuse(w, foe(w, { antagonized })), 'the Abuse starts');
+    const data = ABUSES.whip[0], L = TUNING.abuse.loops;
+    run(w, data.duration + L * (data.loop[1] - data.loop[0]) + 0.4, mashing());
+    const share = antagonized ? 1 : TUNING.rage.calm;
+    const finish = TUNING.abuse.rage * (antagonized ? TUNING.abuse.antagonizedFactor : 1) * share;
+    const rounds = L * TUNING.abuse.loopRage * share;
+    near(w.player.rage, finish + rounds, 0.1, antagonized ? 'enraged' : 'calm');
+  }
 });

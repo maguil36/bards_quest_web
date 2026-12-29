@@ -1,4 +1,9 @@
 // avenge.js: guard, counter, parry and the Tempest Tonic dodge. judgeHit decides what happens to each hit that reaches her.
+// There are two guards. TUNING.avenge.hold picks which one runs: false (the default) is the new one, as in Metal Gear Rising.
+// The new guard: push the stick toward an attacker and click light once it glints red. A click within avenge.parryWindow of
+// its blow parries; an earlier click only blocks, which wears the meter and earns no counter. One click per blow, the front
+// only, and Shift does nothing on the ground (updateRising, the parry section below).
+// The held guard (hold true, off for now):
 // Held (p.guardHeld): nothing gets through, from any side, also in the middle of a swing: the swing breaks off and the blow
 // meets the guard. With no blow the swing plays to its end. Every blow, and every press, wears the guard meter (p.guard).
 // Empty, the guard breaks: she reels, and it stays down for a while (p.guardDown).
@@ -16,6 +21,7 @@ import { startAbuse } from './abuse.js';
 import { motifHook } from './motifs/index.js';
 import { flowUp } from './flow.js';
 import { isAnchor } from './tow.js';
+import { storeStick } from './targeting.js';
 
 const DODGE_DEADZONE = 0.2;   // stick deflection below which the dodge goes straight back
 
@@ -125,6 +131,7 @@ function enterBlock(world, p, press = false) {
 
 function releaseBlock(world, p) {
   p.blocking = false;
+  p.stance = null;
   setState(p, 'free');
 }
 
@@ -161,6 +168,7 @@ export function updateAvenge(world, input, dt) {
   }
   // In Tempest Tonic, avenge is a dodge on press and never a guard.
   const dodges = !!world.motif && world.motif.id === 'tempest-tonic';
+  if (!dodges && rising()) { updateRising(world, input, dt); return; }
   // Held avenge is the guard. It comes up out of a hurt too.
   const held = !!input.held.avenge;
   p.guardHeld = held && !dodges && !p.flying && !p.guardDown;
@@ -242,6 +250,74 @@ function guardSwing(world, p, stands) {
   if (early) tooEarly(world, p);
 }
 
+// ---------- the guard of Metal Gear Rising (TUNING.avenge.hold is false) ----------
+
+const rising = () => !TUNING.avenge.hold;
+const BLOWS = new Set(['windup', 'strike', 'charge']);
+
+// What a click answers: the blow or shot that lands next among those the stick points at. A blow counts from its glint on.
+function parryTarget(world, p) {
+  if (!p.stick) return null;
+  const R = TUNING.parry, cone = Math.cos((R.cone * Math.PI) / 180);
+  const toward = (pos) => { const d = planeDir(sub(pos, p.pos), p.up); return !d || dot(d, p.stick) >= cone; };
+  let best = null;
+  const offer = (pos, left) => { if (!best || left < best.left) best = { pos: copyV(pos), left: Math.max(0, left) }; };
+  for (const e of world.enemies) {
+    const left = ((e.ai && e.ai.blowAt) ?? -Infinity) - world.time;
+    if (left < -R.slack || !BLOWS.has(e.state) || !e.ai.told || e.ai.hitDone) continue;
+    if (len(sub(e.pos, p.pos)) <= R.range && toward(e.pos)) offer(e.pos, left);
+  }
+  for (const s of world.projectiles) {
+    if (s.owner === 'player') continue;
+    const to = sub(p.pos, s.pos), speed = len(s.vel), d = len(to);
+    if (speed < 1e-6 || dot(s.vel, to) <= 0 || d / speed > R.shotLead) continue;
+    if (toward(s.pos)) offer(s.pos, d / speed);
+  }
+  return best;
+}
+
+// She turns to it and stands ready until the blow is due. It breaks off any swing.
+function takeStance(world, p, t) {
+  dropCharge(world, p);
+  p.attack = null;
+  p.buffer = null;
+  p.blockTime = 0;
+  p.blocking = true;
+  p.stance = { until: world.time + t.left + TUNING.parry.slack, spent: false };
+  setState(p, 'block');
+  const d = planeDir(sub(t.pos, p.pos), p.up);
+  if (d) { p.facing = d; reprojectFacing(p); }
+}
+
+// The blow of this stance has come: she stands a moment longer, and the next blow takes a click of its own.
+function spend(world, p) {
+  if (!p.stance) return;
+  p.stance.spent = true;
+  p.stance.until = world.time + TUNING.parry.recover;
+  p.blockTime = TUNING.avenge.parryWindow;
+}
+
+// A click with the stick toward an attacker that has glinted is the guard. Any other click is an attack (combat.js).
+function updateRising(world, input, dt) {
+  const p = world.player;
+  p.guardHeld = false;
+  if (p.parrying && throughParry(world, p)) return;
+  storeStick(p, input);
+  const click = !!p.buffer && p.buffer.button === 'light' && !p.flying && !p.guardDown;
+  const t = click ? parryTarget(world, p) : null;
+  if (p.state === 'block') {
+    if (t && (!p.stance || p.stance.spent)) { takeStance(world, p, t); return; }
+    if (isAttack(p.buffer)) {
+      if (riposteOpen(world, p)) { releaseBlock(world, p); return; }   // free this step: combat.js takes the press as the counter
+      p.buffer = null;   // more clicks do nothing
+    }
+    p.blockTime += dt;
+    if (!p.stance || world.time >= p.stance.until) releaseBlock(world, p);
+    return;
+  }
+  if (t && (p.state === 'free' || p.state === 'attack')) takeStance(world, p, t);
+}
+
 // Decides a hit on her. Mutates hit.amount when blocked. Returns 'hit' | 'blocked' | 'parried' | 'dodged' | 'immune'.
 // stands: she is in a move that this blow cannot stop (combat.js).
 export function judgeHit(world, hit, stands = false) {
@@ -277,6 +353,7 @@ export function judgeHit(world, hit, stands = false) {
     return 'blocked';
   }
   if (p.state !== 'block') return 'hit';
+  if (rising() && !inFront(p, hit.from, TUNING.parry.arc)) return 'hit';   // the stance faces one way
   if (hit.projectile) return guardShot(world, p, hit, pos);
   return guardMelee(world, p, hit, pos);
 }
@@ -290,7 +367,8 @@ function guardShot(world, p, hit, pos) {
   }
   hit.amount = 0;
   emit(world, 'deflect', { mode: 'guard', weapon: p.weapon, pos });
-  if (wear(world, p, TUNING.guard.shot)) reel(world, p);
+  spend(world, p);
+  if (wear(world, p, rising() ? TUNING.parry.shot : TUNING.guard.shot)) reel(world, p);
   return 'blocked';
 }
 
@@ -300,6 +378,7 @@ function parried(world, p) {
   p.parryShut = 0;
   p.guard = 1;
   flowUp(world);
+  spend(world, p);
 }
 
 // A melee hit on the guard: parried inside the window, else stopped dead. She turns to it, is pushed back a little, a small
@@ -316,9 +395,12 @@ function guardMelee(world, p, hit, pos) {
     p.vel = add(p.vel, scale(f, -A.blockPush));
     if (e && ENEMIES[e.type].squad) e.vel = add(scale(f, A.recoil), scale(p.up, dot(e.vel, p.up)));
   }
-  if (e && e.state !== 'dead' && world.time - (p.spoiled ?? -Infinity) > A.spoil) p.riposte = { id: e.id, until: world.time + A.riposteTime };
+  if (!rising() && e && e.state !== 'dead' && world.time - (p.spoiled ?? -Infinity) > A.spoil) p.riposte = { id: e.id, until: world.time + A.riposteTime };
   emit(world, 'blocked', { weapon: p.weapon, pos, enemyId: hit.sourceId ?? null });
-  if (wear(world, p, e && isAnchor(e) ? TUNING.guard.big : TUNING.guard.block)) reel(world, p);
+  spend(world, p);
+  const big = !!e && isAnchor(e);
+  const cost = rising() ? (big ? TUNING.parry.big : TUNING.parry.block) : (big ? TUNING.guard.big : TUNING.guard.block);
+  if (wear(world, p, cost)) reel(world, p);
   return 'blocked';
 }
 

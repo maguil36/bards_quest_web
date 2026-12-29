@@ -2,7 +2,8 @@
 import { test, eq, ok, near } from './kit.mjs';
 import { createActionState, createInput } from '../input/input.js';
 import { keyButtons, moveFromKeys, wheelSteps, attachKeyboard, isBindable, mouseButtons, WHEEL_NOTCH } from '../input/keyboard.js';
-import { readPad, createPadMemory, radialDeadzone, sectorFor, padButtons } from '../input/gamepad.js';
+import { readPad, createPadMemory, radialDeadzone, sectorFor, padButtons, readPadMenu, createPadMenuMemory } from '../input/gamepad.js';
+import { rebind, rebindPad, resetBindings } from '../input/bindings.js';
 
 // A fake event target: enough for addEventListener, dispatch and the pointer-lock check.
 function fakeTarget() {
@@ -10,7 +11,7 @@ function fakeTarget() {
   return {
     addEventListener(type, fn) { (map[type] ||= []).push(fn); },
     removeEventListener(type, fn) { map[type] = (map[type] || []).filter((f) => f !== fn); },
-    fire(type, e = {}) { for (const fn of map[type] || []) fn({ preventDefault() {}, ...e }); }
+    fire(type, e = {}) { for (const fn of map[type] || []) fn({ preventDefault() {}, stopImmediatePropagation() {}, ...e }); }
   };
 }
 function bindKeys() {
@@ -354,3 +355,219 @@ test('a normal Shift hold is not touched by mouse events', () => {
   keyUp('ShiftLeft');
   ok(!heldNow(actions));
 });
+
+// Rebinding, menu mode, the menu's pad reader and capture. Each test puts the bindings back to the table.
+const padSnap = (down = {}, axes = [0, 0, 0, 0]) => {
+  const buttons = Array.from({ length: 16 }, (_, i) => !!down[i]);
+  return { buttons, axes };
+};
+const fakeNav = (snap) => ({ getGamepads: () => [snap] });
+const bound = (fn) => { try { fn(); } finally { resetBindings(); } };
+
+test('a rebound jump works through the keyboard, and the old key does nothing', () => bound(() => {
+  const { actions, key, keyUp } = bindKeys();
+  ok(rebind('jump', 0, 'KeyQ').ok, 'rebind');
+  key('KeyQ');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.jump === true, 'Q jumps');
+  keyUp('KeyQ');
+  key('Space');
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).pressed.jump, 'Space does nothing now');
+  keyUp('Space');
+}));
+test('a rebound jump works on a mouse button, and the old key does nothing', () => bound(() => {
+  const { win, canvas, actions, key, keyUp } = bindKeys();
+  ok(rebind('jump', 0, 'Mouse3').ok, 'rebind to a side button');
+  canvas.fire('mousedown', { button: 3 });
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.jump === true, 'side button jumps');
+  canvas.fire('mousedown', { button: 0 });
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).pressed.jump, 'left click no longer jumps');
+  win.fire('mouseup', { button: 3 });
+  key('KeyA'); keyUp('KeyA');
+}));
+test('a mouse button can be a move key, and double-tap runs', () => bound(() => {
+  const { actions, canvas, win } = bindKeys();
+  let t = 0;
+  const kb = attachKeyboard(win, { pointerLockElement: null }, canvas, actions, () => {}, () => t);
+  rebind('forward', 0, 'Mouse3');
+  canvas.fire('mousedown', { button: 3 });
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).move.y === 1, 'side button moves forward');
+  win.fire('mouseup', { button: 3 });
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).move.y === 0, 'let go stops');
+  t = 0.1; canvas.fire('mousedown', { button: 3 }); win.fire('mouseup', { button: 3 });
+  t = 0.2; canvas.fire('mousedown', { button: 3 });
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).held.ninja === true, 'double-tap starts a ninja run');
+  kb.dispose();
+}));
+test('the anthem on another key turns the digits into motifs', () => bound(() => {
+  const { actions, key, keyUp } = bindKeys();
+  rebind('anthem', 0, 'KeyG');
+  key('KeyG');
+  key('Digit2');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.motif2 === true, 'Digit2 is motif2 with G held');
+  keyUp('Digit2');
+  keyUp('KeyG');
+  key('Digit2');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.weapon2 === true, 'Digit2 is weapon2 again');
+  keyUp('Digit2');
+}));
+test('rebinding while a key is held drops its button', () => bound(() => {
+  const { actions, key, keyUp } = bindKeys();
+  key('KeyF');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).held.abuse, 'F holds abuse');
+  rebind('abuse', 0, 'KeyQ');
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).held.abuse, 'the change lets go of it');
+  keyUp('KeyF');
+}));
+test('menu mode: only pause and deck respond, and the page keys are left alone', () => bound(() => {
+  const { actions, kb, key, keyUp, win } = bindKeys();
+  kb.setUi(true);
+  let prevented = false;
+  win.fire('keydown', { code: 'ArrowLeft', preventDefault() { prevented = true; } });
+  ok(!prevented, 'ArrowLeft is not prevented in menu mode');
+  win.fire('keydown', { code: 'Tab', preventDefault() { prevented = true; } });
+  ok(!prevented, 'Tab is not prevented in menu mode');
+  key('KeyW');
+  const s1 = actions.sample({ x: 0, y: 0, z: -1 });
+  ok(!s1.pressed.forward && s1.move.y === 0, 'W does not move in menu mode');
+  key('KeyI');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.deck === true, 'I presses deck');
+  key('Escape');
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.pause === true, 'Escape presses pause');
+  key('KeyF');
+  ok(!actions.sample({ x: 0, y: 0, z: -1 }).pressed.abuse, 'F does not press abuse in menu mode');
+  keyUp('KeyF'); keyUp('KeyW');
+  kb.setUi(false);
+}));
+test('W held before the menu and let go during it is not held after', () => bound(() => {
+  const { actions, kb, key, keyUp } = bindKeys();
+  key('KeyW');
+  kb.setUi(true);
+  keyUp('KeyW');
+  kb.setUi(false);
+  ok(actions.sample({ x: 0, y: 0, z: -1 }).move.y === 0, 'no forward after the menu');
+}));
+test('readPadMenu: the D-pad repeats at once, after 0.4 s, then every 0.12 s', () => {
+  const mem = createPadMenuMemory();
+  const at = (t, down) => readPadMenu(padSnap(down), mem, t).pressed;
+  eq(at(0, { 12: true }).join(), 'menuUp', 'first at once');
+  eq(at(0.39, { 12: true }).join(), '', 'not yet');
+  eq(at(0.4, { 12: true }).join(), 'menuUp', 'repeat after 0.4 s');
+  eq(at(0.51, { 12: true }).join(), '', 'not yet');
+  eq(at(0.52, { 12: true }).join(), 'menuUp', 'then every 0.12 s');
+  eq(at(0.64, { 12: true }).join(), 'menuUp', 'again');
+  eq(at(0.7, {}).join(), '', 'let go');
+  eq(at(0.8, { 12: true }).join(), 'menuUp', 'a new press is at once');
+});
+test('readPadMenu: the left stick past 0.6 moves, and A, B, LB, RB, Back and Start press their menu buttons', () => {
+  const mem = createPadMenuMemory();
+  eq(readPadMenu(padSnap({}, [0, 0.8]), mem, 0).pressed.join(), 'menuDown', 'stick down');
+  eq(readPadMenu(padSnap({}, [0.5, 0]), mem, 1).pressed.join(), '', 'under 0.6 does nothing');
+  eq(readPadMenu(padSnap({ 0: true, 1: true, 4: true, 5: true, 8: true, 9: true }), mem, 2).pressed.join(),
+    'menuOk,menuBack,menuPrev,menuNext,deck,pause', 'buttons');
+});
+test('a pad A that chose Resume does not jump when the menu ends, and a held B does not Abuse', () => bound(() => {
+  const pad = padSnap();
+  const input = createInput(fakeTarget(), fakeTarget(), { pointerLockElement: null }, fakeNav(pad));
+  input.setUi(true);
+  input.sample({ x: 0, y: 0, z: -1 });
+  pad.buttons[0] = true;
+  eq(input.sample({ x: 0, y: 0, z: -1 }).pressed.menuOk, true, 'A chooses');
+  input.setUi(false);
+  ok(!input.sample({ x: 0, y: 0, z: -1 }).pressed.jump, 'A held on leaving does not jump');
+  pad.buttons[0] = false;
+  input.sample({ x: 0, y: 0, z: -1 });
+  pad.buttons[0] = true;
+  ok(input.sample({ x: 0, y: 0, z: -1 }).pressed.jump, 'a new A jumps');
+  input.dispose();
+}));
+test('capture: a key goes to the waiting fn, its key-up is eaten, and Escape gives null', () => bound(() => {
+  const { win, canvas } = bindKeys();
+  const input = createInput(canvas, win, { pointerLockElement: null }, fakeNav(null));
+  const got = [];
+  input.capture((r) => got.push(r));
+  win.fire('keydown', { code: 'KeyQ' });
+  eq(JSON.stringify(got), '[{"code":"KeyQ"}]', 'Q is captured');
+  let eaten = false;
+  win.fire('keyup', { code: 'KeyQ', preventDefault() { eaten = true; } });
+  ok(eaten, 'its key-up is eaten');
+  input.capture((r) => got.push(r));
+  win.fire('keydown', { code: 'Escape' });
+  eq(got[1], null, 'Escape gives null');
+  input.dispose();
+}));
+test('capture: F5 is passed on and the capture keeps waiting; a second capture cancels the first', () => bound(() => {
+  const { win, canvas } = bindKeys();
+  const input = createInput(canvas, win, { pointerLockElement: null }, fakeNav(null));
+  const first = [], second = [];
+  input.capture((r) => first.push(r));
+  let prevented = false;
+  win.fire('keydown', { code: 'F5', preventDefault() { prevented = true; } });
+  eq(first.length, 0, 'F5 is not taken');
+  ok(!prevented, 'F5 is not prevented');
+  input.capture((r) => second.push(r));
+  eq(JSON.stringify(first), '[null]', 'the first is cancelled with null');
+  win.fire('keydown', { code: 'KeyZ' });
+  eq(JSON.stringify(second), '[{"code":"KeyZ"}]', 'the second gets the key');
+  input.dispose();
+}));
+test('capture: a mouse button goes to the waiting fn, and its click is eaten', () => bound(() => {
+  const { win, canvas } = bindKeys();
+  const input = createInput(canvas, win, { pointerLockElement: null }, fakeNav(null));
+  const got = [];
+  input.capture((r) => got.push(r));
+  win.fire('mousedown', { button: 2 });
+  eq(JSON.stringify(got), '[{"code":"Mouse2"}]', 'right button');
+  let eaten = false;
+  win.fire('click', { preventDefault() { eaten = true; } });
+  ok(eaten, 'the click is eaten');
+  input.dispose();
+}));
+test('capture: a repeat of a held key does not count, and a press outside the box cancels without eating the click', () => bound(() => {
+  const { win, canvas } = bindKeys();
+  const input = createInput(canvas, win, { pointerLockElement: null }, fakeNav(null));
+  const got = [], cap = {}, box = { contains: (n) => n === cap };
+  input.capture((r) => got.push(r), box);
+  win.fire('keydown', { code: 'Enter', repeat: true });
+  eq(got.length, 0, 'the held Enter that chose the cap is not taken');
+  win.fire('mousedown', { button: 0, target: {} });
+  eq(JSON.stringify(got), '[null]', 'a press elsewhere cancels');
+  let eaten = false;
+  win.fire('click', { preventDefault() { eaten = true; } });
+  ok(!eaten, 'its click goes through');
+  input.capture((r) => got.push(r), box);
+  win.fire('mousedown', { button: 0, target: cap });
+  eq(JSON.stringify(got[1]), '{"code":"Mouse0"}', 'on the box it counts');
+  input.dispose();
+}));
+test('capture: a pad button that goes down after the capture began is taken; one already down does not count', () => bound(() => {
+  const { win, canvas } = bindKeys();
+  const pad = padSnap({ 0: true });
+  const input = createInput(canvas, win, { pointerLockElement: null }, fakeNav(pad));
+  const got = [];
+  input.capture((r) => got.push(r));
+  input.sample({ x: 0, y: 0, z: -1 });
+  eq(got.length, 0, 'A already down does not count');
+  pad.buttons[0] = false;
+  input.sample({ x: 0, y: 0, z: -1 });
+  pad.buttons[6] = true;
+  input.sample({ x: 0, y: 0, z: -1 });
+  eq(got.length, 0, 'LT may not be bound, so it is passed on');
+  pad.buttons[6] = false;
+  pad.buttons[1] = true;
+  input.sample({ x: 0, y: 0, z: -1 });
+  eq(JSON.stringify(got), '[{"pad":1}]', 'B is taken');
+  input.dispose();
+}));
+test('menu mode: Enter bound to the window chooses in the menu and does not close it', () => bound(() => {
+  const { win, canvas } = bindKeys();
+  const input = createInput(canvas, win, { pointerLockElement: null }, fakeNav(null));
+  rebind('deck', 0, 'Enter');
+  input.setUi(true);
+  win.fire('keydown', { code: 'Enter' });
+  ok(!input.sample({ x: 0, y: 0, z: -1 }).pressed.deck, 'not in the menu');
+  input.setUi(false);
+  win.fire('keyup', { code: 'Enter' });
+  win.fire('keydown', { code: 'Enter' });
+  ok(input.sample({ x: 0, y: 0, z: -1 }).pressed.deck, 'in the fight it opens the window');
+  input.dispose();
+}));

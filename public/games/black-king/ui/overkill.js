@@ -193,6 +193,7 @@ export function createOverkill(parent, doc = globalThis.document) {
     },
 
     reset() {
+      mashCount = 0;
       clearTitle();
       hideCounter();
       s.active = false; s.landed = false; s.endT = -1; s.leaving = false; s.leaveT = 0;

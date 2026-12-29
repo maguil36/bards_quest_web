@@ -15,12 +15,13 @@ const radiusOf = (e) => (ENEMIES[e.type] || ENEMIES.pawn).radius;
 const targetOf = (world, a) => { const e = a.target == null ? null : world.enemies.find((o) => o.id === a.target); return alive(e) ? e : null; };
 
 // How far a move lunges: its own way, and further when its target stands out of reach.
-export function lungeOf(p, def, target) {
+// extra: m the clean cut (feller.js) lets her chase further.
+export function lungeOf(p, def, target, extra = 0) {
   const own = (def.lunge || 0) * TUNING.aim.lunge;
   if (!target || !(def.reach > 0) || def.behind || def.hook || def.sling || def.hop) return own;
   const gap = len(flat(sub(target.pos, p.pos), p.up)) - radiusOf(target) - def.reach * 0.75;
   const chase = Math.max(0, Math.min(TUNING.aim.chase, TUNING.aim.chaseTo - def.reach));   // the whip is long enough as it is
-  return Math.max(own, Math.min(gap, own + chase));
+  return Math.max(own, Math.min(gap, own + chase + extra));
 }
 
 // Start-up: she keeps turning to her target and moves in on it. She stops short of any enemy in the way.

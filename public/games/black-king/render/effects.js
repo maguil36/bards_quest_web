@@ -9,6 +9,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { orientQuat } from './trails.js';
 import { createGuardFx } from './guardFx.js';
 import { createFoeFx } from './foeFx.js';
+import { createAxeFx } from './axeFx.js';
 import { wallFocus } from './skaia.js';
 
 const PURPLE = 0xb35cff, GOLD = 0xffd34d, RED = 0xff4a4a, GREEN = 0x7dff9a, CYAN = 0x7de8ff, WHITE = 0xffffff;
@@ -414,7 +415,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     dust: (x, y, z, vx, vy, vz, t, hex) => dust.emit(x, y, z, vx, vy, vz, t, hex),
     star: starBurst, ring, shock: shockRing
   };
-  const guard = createGuardFx(scene, pools), foes = createFoeFx(scene, pools);
+  const guard = createGuardFx(scene, pools), foes = createFoeFx(scene, pools), axe = createAxeFx(scene, pools);
   const camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), hitDir = new THREE.Vector3();
 
   // Debug hitboxes: the current attack's reach and arc, and every actor's radius. One LineSegments, updated in place.
@@ -489,6 +490,18 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       for (const e of events) {
         switch (e.type) {
           case 'hit': {
+            // A blow that met an enemy's shield: a flash on the shield's side, no body burst and no number.
+            if (e.shielded) {
+              const at = chest(e, world), her = e.from || playerPos(world);
+              at.y += 0.35;   // over her shoulder, or her own body hides it
+              const from = { x: at.x + (her.x - at.x) * 0.3, y: at.y, z: at.z + (her.z - at.z) * 0.3 };
+              if (e.shield === 'dull') {
+                guard.shieldAt(at, from, 0x8a8496, 0.8);
+                for (let i = 0; i < 4; i++) sparks.emit(from.x, from.y, from.z, (Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4, 0.25, 0x8a8496);
+              } else if (e.shield === 'wear') guard.shieldAt(at, from, 0xc9e8ff, 0.95);
+              else guard.shieldAt(at, from, WHITE, 1.15);
+              break;
+            }
             // Sparks and the slash fly along the swing: from her to the enemy.
             const pos = chest(e, world);
             const hex = (WEAPON_VISUALS[e.weapon] || {}).color || WHITE;
@@ -649,7 +662,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           case 'rageFull': case 'anthemFull': ring(playerPos(world), GOLD, 3, 0.5); break;
           case 'motifStart': ring(playerPos(world), GOLD, 5, 0.8); break;
           case 'motifEnd': ring(playerPos(world), WHITE, 4, 0.5); break;
-          default: guard.handle(e, world); foes.handle(e, world); break;
+          default: guard.handle(e, world); foes.handle(e, world); axe.handle(e, world); break;
         }
       }
     },
@@ -694,7 +707,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           sparks.emit(x, y, z, 0, up * (0.8 + Math.random() * 0.8), 0, 0.5, hex);
         }
       }
-      if (world) { guard.update(dt, world, camRef); foes.update(dt, world, camRef); }
+      if (world) { guard.update(dt, world, camRef); foes.update(dt, world, camRef); axe.update(dt, world, camRef); }
       if (world && hitboxes) { hbLines.visible = true; drawHitboxes(world); }
       else hbLines.visible = false;
     },
@@ -710,6 +723,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       auras.clear();
       guard.reset();
       foes.reset();
+      axe.reset();
     }
   };
 }
