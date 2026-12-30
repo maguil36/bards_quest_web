@@ -9,6 +9,7 @@
   --gold-dk: #b07d12;
   --hp: #d9364a;
   --u: clamp(0.8px, 0.16vw, 1.4px);
+  --gear: calc(42px * var(--fit, 1));   /* the settings gear (style.css .controls) ends here; the right side starts below it */
   position: absolute; inset: 0; pointer-events: none; overflow: hidden;
   font-family: Impact, "Arial Narrow", "Trebuchet MS", sans-serif;
   color: var(--paper); text-transform: uppercase; letter-spacing: 0.02em;
@@ -70,7 +71,7 @@
 .bk-anthem.bk-full { box-shadow: 0 0 0 0.12em var(--gold), 0.2em 0.2em 0 var(--gold-dk); animation: bk-pulse 0.6s ease-in-out infinite alternate; }
 
 /* Top right: wave and enemies left */
-.bk-top-right { right: 1.2em; top: 4.2em; text-align: right; }
+.bk-top-right { right: 1.2em; top: max(4.2em, var(--gear)); text-align: right; }
 .bk-wave { font-size: 2em; line-height: 1; color: var(--gold); -webkit-text-stroke: 0.04em var(--ink); }
 .bk-left { font-size: 1.1em; margin-top: 0.2em; color: var(--paper); }
 
@@ -79,7 +80,7 @@
 
 /* Fraymotif panel: right side, below the wave count */
 .bk-motif {
-  right: 1.4em; top: 10.1em; width: min(26vw, 220px); font-size: 0.85em; display: none;
+  right: 1.4em; top: calc(max(4.94em, var(--gear)) + 5.16em); width: min(26vw, 220px); font-size: 0.85em; display: none;
   background: var(--rage); border: 0.2em solid var(--ink); padding: 0.4em 0.6em 0.5em;
   box-shadow: 0.25em 0.25em 0 var(--ink); text-align: center;
 }
@@ -167,7 +168,7 @@
 }
 
 /* Combo and Link callouts: right side, under the wave count; the Link is bigger and gold. Pushed under the fraymotif panel. */
-.bk-callout { right: 1.2em; top: 7.9em; text-align: right; display: none; pointer-events: none; white-space: nowrap; }
+.bk-callout { right: 1.2em; top: calc(max(4.2em, var(--gear)) + 3.7em); text-align: right; display: none; pointer-events: none; white-space: nowrap; }
 .bk-callout.bk-show { display: block; animation: bk-callout-in 0.2s ease-out; }
 .bk-callout.bk-low { top: 17em; }
 .bk-callout-tag { font-size: 0.7em; color: var(--paper); letter-spacing: 0.12em; }

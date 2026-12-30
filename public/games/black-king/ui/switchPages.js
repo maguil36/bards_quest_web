@@ -5,7 +5,7 @@
 // load, reset and wipe methods do nothing, and it posts nothing to the comic page. Nothing can be done with it: every
 // action answers "Not in this fight". Its only effects are what the pages show when clicked (a card's text, a modus
 // guide).
-import { el } from './strifeCard.js';
+import { el } from '../../shared/dom.js';
 
 const SW = (path) => new URL(`../../switch/${path}`, import.meta.url).href;
 const MODULES = [

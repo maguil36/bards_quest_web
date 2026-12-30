@@ -29,6 +29,7 @@ import { gameCharactersMethods } from './gameCharacters.js';
 import { gameUIMethods } from './gameUI.js';
 import { gameDialogueMethods } from './gameDialogue.js';
 import { gameMiniGamesMethods } from './gameMiniGames.js';
+import { gameMenuMethods } from './gameMenus.js';
 import { clearTrail } from './map/mapLine.js';
 import { ensureOpalReachable } from './map/mapOpalLock.js';
 import { refreshGristTorrents } from './map/mapGristTorrent.js';
@@ -79,10 +80,10 @@ class SwitchGame {
 
             this.battleAudio = new BattleAudio();
             // One volume for all music: the settings slider and mute drive the battle music and jingle too.
-            this.audioManager.onVolumeChange((v, muted) => {
-                this.battleAudio.syncVolume(v, muted);
+            this.audioManager.onVolumeChange((v, muted, sfx) => {
+                this.battleAudio.syncVolume(v, muted, sfx);
                 const tb = this.endingManager && this.endingManager.timeBreak;
-                if (tb && tb.sfx) tb.sfx.volume = muted ? 0 : v;
+                if (tb && tb.sfx) tb.sfx.volume = muted ? 0 : sfx;
             });
 
             this.renderer = new GameRenderer();
@@ -276,10 +277,7 @@ class SwitchGame {
             this.gameLoop();
 
             // A new game opens on the controls list; Esc (or the X) closes it and play starts.
-            if (newGame) {
-                const settingsModal = document.getElementById('settingsModal');
-                if (settingsModal) settingsModal.style.display = 'block';
-            }
+            if (newGame) this.showMenuPage('controls', 'play');
 
             const pc = this.gameState.pendingCombat;
             if (pc) {
@@ -395,7 +393,7 @@ class SwitchGame {
     }
 }
 
-Object.assign(SwitchGame.prototype, gameInputMethods, gameWorldMethods, gameStairsMethods, gameAgentsMethods, gameCharactersMethods, gameUIMethods, gameDialogueMethods, gameMiniGamesMethods);
+Object.assign(SwitchGame.prototype, gameInputMethods, gameMenuMethods, gameWorldMethods, gameStairsMethods, gameAgentsMethods, gameCharactersMethods, gameUIMethods, gameDialogueMethods, gameMiniGamesMethods);
 
 
 // Initialize game when page loads

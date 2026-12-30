@@ -49,8 +49,8 @@ test('every control has a label on each device it can use', () => {
   }
 });
 
-test('the pages are the seven, in tab order: the six, then the quests', () => {
-  eq(PAGES.map((p) => p.id).join(','), 'stats,strife,fraymotifs,sylladex,portfolio,grist,quests');
+test('the pages are the six, in tab order; the quests are a page of their own, not a tab', () => {
+  eq(PAGES.map((p) => p.id).join(','), 'stats,strife,fraymotifs,sylladex,portfolio,grist');
 });
 
 test('every strife option has its picture file', () => {

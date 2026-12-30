@@ -1,20 +1,18 @@
-// overkill.js: the OVERKILL counter and the title card for an Abuse finisher. Reads the events and the world, never
-// changes them. The counter sits on the right, 38% down, and grows and changes colour with each hit. The title card
+// overkill.js: the OVERKILL counter, the MASH and the title card for an Abuse finisher. Reads the events and the world, never
+// changes them. MASH stands there as long as a press counts. The counter sits on the right, 38% down, and grows and changes colour with each hit. The title card
 // slams in at the final hit. Pure helpers at the top are tested in Node (tests/overkill.test.mjs). Animates with
 // transform and opacity only.
+import { mashOpen } from '../sim/abuse.js';
 
 export const TALLY_S = 0.15;       // the shown number runs up to the real one in this time
 const PUNCH_S = 0.18;       // a hit punches the counter from HIT_PUNCH back to 1
 const HIT_PUNCH = 1.25;
-const MASH_PUNCH = 1.08;
+const MASH_PUNCH = 1.08, MASH_TEXT_PUNCH = 1.35;
 const GROW_PER_HIT = 0.05;  // the counter gets a little bigger with each hit...
 const GROW_MAX = 1.5;       // ...up to this
 const TITLE_IN_S = 0.14;    // the title slams from 1.8 to 1
 const END_HOLD_S = 0.5;     // the counter and title start to leave this long after abuseEnd
 const LEAVE_S = 0.25;       // fade and slide out
-export const MASH_HINT_LIMIT = 3;  // the MASH hint goes after this many abuseMash events, ever (no storage)
-
-let mashCount = 0;                 // module-level: the player's abuseMash events so far in this page
 
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 
@@ -49,11 +47,6 @@ export function titleFontSize(name) {
   return `min(7.5vh, ${(77 / n).toFixed(2)}vw)`;
 }
 
-// The MASH hint shows until the final hit has landed and the player has mashed MASH_HINT_LIMIT times.
-export function mashHintOn(count, landed) {
-  return !landed && count < MASH_HINT_LIMIT;
-}
-
 const reducedMotion = () => !!(globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches);
 const mk = (doc, tag, cls, text) => {
   const el = doc.createElement(tag);
@@ -69,26 +62,27 @@ export function createOverkill(parent, doc = globalThis.document) {
   const counter = mk(doc, 'div', 'bk-ok');
   const num = mk(doc, 'div', 'bk-ok-num', '0');
   counter.append(mk(doc, 'div', 'bk-ok-label', 'OVERKILL'), num);
-  const hint = mk(doc, 'div', 'bk-ok-mash', 'MASH!');
-  stack.append(counter, hint);
+  const mash = mk(doc, 'div', 'bk-ok-mash'), mashText = mk(doc, 'div', 'bk-ok-mash-text', 'MASH');
+  mash.append(mashText);
+  stack.append(counter);
   const title = mk(doc, 'div', 'bk-ok-title');
   const titleText = mk(doc, 'div', 'bk-ok-title-text');
   title.append(mk(doc, 'div', 'bk-ok-title-bar'), titleText);
-  parent.append(stack, title);
+  parent.append(stack, mash, title);
 
   const s = {
     shown: 0, from: 0, to: 0, tallyT: TALLY_S,   // the tally runs for tallyT seconds, done at TALLY_S
     hits: 0, tier: -1, scale: -1,
-    active: false, landed: false, hintOn: false,
+    mashOn: false,
     counterOn: false, titleOn: false,
     endT: -1, leaving: false, leaveT: 0           // endT counts from abuseEnd; leaving once END_HOLD_S has passed
   };
 
   const setShown = (v) => { if (v !== s.shown) { s.shown = v; num.textContent = formatThousands(v); } };
   const setTo = (v) => { s.from = s.shown; s.to = Number(v) || 0; s.tallyT = 0; };
-  const punch = (peak) => {
-    if (reducedMotion() || typeof num.animate !== 'function') return;
-    num.animate([{ transform: `scale(${peak})` }, { transform: 'scale(1)' }],
+  const punch = (peak, el = num) => {
+    if (reducedMotion() || typeof el.animate !== 'function') return;
+    el.animate([{ transform: `scale(${peak})` }, { transform: 'scale(1)' }],
       { duration: PUNCH_S * 1000, easing: 'ease-out' });
   };
   const showCounter = () => { if (!s.counterOn) { s.counterOn = true; counter.classList.add('bk-on'); } };
@@ -122,15 +116,14 @@ export function createOverkill(parent, doc = globalThis.document) {
     clearTitle();
     hideCounter();
     Object.assign(s, {
-      active: false, landed: false, endT: -1, leaving: false, leaveT: 0,
+      endT: -1, leaving: false, leaveT: 0,
       hits: 0, shown: 0, from: 0, to: 0, tallyT: TALLY_S,
     });
     num.textContent = '0';
   };
-  // Writes the MASH hint only when it changes.
-  const syncHint = () => {
-    const want = s.active && mashHintOn(mashCount, s.landed);
-    if (want !== s.hintOn) { s.hintOn = want; hint.classList.toggle('bk-on', want); }
+  const syncMash = (a) => {
+    const want = mashOpen(a);
+    if (want !== s.mashOn) { s.mashOn = want; mash.classList.toggle('bk-on', want); }
   };
   const syncTier = (hits) => {
     const tier = overkillTier(hits);
@@ -150,24 +143,22 @@ export function createOverkill(parent, doc = globalThis.document) {
       for (const e of events || []) {
         if (e.type === 'abuseStart') {
           clear();
-          s.active = true;
           s.name = String(e.name || (a && a.name) || '');
         } else if (e.type === 'abuseHit') {
           if (a && a.hitCount != null) s.hits = a.hitCount; else s.hits += 1;
           setTo(e.overkill);
           showCounter();
           punch(HIT_PUNCH);
-          if (e.last) { s.landed = true; showTitle(s.name || (a && a.name) || ''); }
+          if (e.last) showTitle(s.name || (a && a.name) || '');
         } else if (e.type === 'abuseMash') {
-          mashCount += 1;
           setTo(e.overkill);
           punch(MASH_PUNCH);
+          punch(MASH_TEXT_PUNCH, mashText);
         } else if (e.type === 'abuseEnd') {
-          s.active = false;
           s.endT = 0;
         }
       }
-      syncHint();
+      syncMash(a);
     },
 
     // Once per frame. Touches the DOM only when a value has changed.
@@ -179,7 +170,7 @@ export function createOverkill(parent, doc = globalThis.document) {
         setShown(tallyValue(s.from, s.to, s.tallyT));
       }
       syncTier(s.hits);
-      syncHint();
+      syncMash(a);
       if (s.endT >= 0) {
         s.endT += dt;
         if (!s.leaving && s.endT >= END_HOLD_S) {
@@ -201,9 +192,8 @@ export function createOverkill(parent, doc = globalThis.document) {
     },
 
     reset() {
-      mashCount = 0;
       clear();
-      syncHint();
+      syncMash(null);
     }
   };
 }

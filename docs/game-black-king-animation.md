@@ -46,7 +46,7 @@ const slash = choreo(PAWN, 1, [            // the kit, the length in seconds, th
 
 `scene(weapon, n, kit, make)` in `stage.js` makes one: `her` and `it` are the keys of both, **in seconds**. She stands at the origin facing +Z, the victim at Z 1.1; its `X Y Z` are in her space. `ride` hangs the victim on her weapon, `grab` puts her hand on the victim, `prop` puts something on it, `nock` lays an arrow on the string (third value `true`: only draws it). The two halves may each follow the other, but not at the same moment.
 
-`data/abuses.js` has the length, the `hits` (moments of contact; `boom` marks an explosion) and the `loop` that mashing repeats. Both poses at the loop's start must be the ones at its end, or it jumps.
+`data/abuses.js` has the length, the `hits` (moments of contact; `boom` marks an explosion) and the `loop` that mashing repeats. Both poses at the loop's start must be the ones at its end, or it jumps. An Abuse nobody mashes goes from the end of the loop to 0.3 s before the last hit, so that moment must read by itself.
 
 The tone: play with it first, then far too much force. Slapstick, only with her weapon and what is on the stage.
 

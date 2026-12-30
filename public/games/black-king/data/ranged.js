@@ -32,7 +32,7 @@ export const MOVES = {
   toHand: 0.22,          // s after an empty weapon's last shot (or the throw) that her hands take over
   lost: 0.5,             // s the one she runs round does not turn to her
   knockLift: 4,          // lift (m/s) that knocks an enemy down (thrown, blast or sweep)
-  dazeFactor: { rook: 0.5 }   // daze time factor by enemy type (rooks take half)
+  dazeFactor: { rook: 0.5, bishop: 0.5 }   // how much of a move's daze the big ones take
 };
 
 // Ammo: shots she carries per limited weapon (weapons not listed have no limit). Bow arrows that lie in the arena count too.

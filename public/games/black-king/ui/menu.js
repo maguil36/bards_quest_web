@@ -1,153 +1,99 @@
-// menu.js: the Esc menu, the Switch game's settings panel: RESUME, CONTROLS and STATS, the music and sound
-// effects volumes, the screen, and RESET GAME. CONTROLS opens the controls panel (ui/controlsPanel.js), STATS the
-// window (ui/window.js). RESET GAME asks first (the 'confirm' view). Each way back returns to the panel it came from.
-// Drawn at a fixed size and scaled to fit (--fit, set by fit()). main.js owns the pause; this file reports a resume
-// and a reset.
+// menu.js: the Esc menu of the Black King, the state machine over the shared panels (shared/settingsPanel.js,
+// shared/controlsPanel.js) and the game's own STATS window (ui/window.js) and QUESTS page (ui/questPanel.js).
+// Views: null (closed), 'settings', 'confirm' (the reset question), 'controls', 'window', 'quests'. A page opened from
+// SETTINGS goes back to SETTINGS (its X, Esc, or its own key again), with the focus on the button it came from; a page
+// opened from the fight goes back to the fight. Another page's key goes straight there and keeps where back leads.
+// Drawn at a fixed size and scaled to fit (--fit, set on the document). main.js owns the pause; this file reports a
+// resume and a reset.
 import { PAGES } from './pageData.js';
 import { createWindow } from './window.js';
-import { createControlsPanel } from './controlsPanel.js';
-import { createNav } from './nav.js';
-import { el } from './strifeCard.js';
-import { fill, savedBindings, onBindings } from '../input/bindings.js';
+import { createQuestPanel } from './questPanel.js';
+import { createSettingsPanel } from '../../shared/settingsPanel.js';
+import { createControlsPanel } from '../../shared/controlsPanel.js';
+import { el } from '../../shared/dom.js';
+import { CONTROLS, CONTROL_GROUPS, TRICKS } from '../data/controls.js';
+import B from '../input/bindings.js';
 import { saveSettings } from './settings.js';
 
-const FIT_W = 640, FIT_H = 480;
 const KEYS = { ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 }, ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 } };
+const PAGE_OF_KEY = { deck: 'window', quests: 'quests', controls: 'controls' };   // the press name -> the page it opens
+const CONTROL_OF = { controls: 'controls', stats: 'deck', quests: 'quests' };     // the page -> the control whose key it shows
+const RETURN_FOCUS = { controls: 'btn-controls', window: 'btn-stats', quests: 'btn-quests' };   // SETTINGS' button of a page
 
-// root: the #menu element. fullscreen: { on(), toggle() } or none. onResume(byClick): the fight goes on (byClick: a
-// click, on RESUME, X, the scrim or a back tab).
+// root: the #menu element. fullscreen: the object of shared/fullscreen.js, or null. onResume(byClick): the fight goes
+// on (byClick: a click, on RESUME, the X, the scrim or a back tab). onReset(byClick): a new fight.
 export function createMenu(root, {
   getWorld, quests, input, audio, storage, fullscreen = null, onResume = () => {}, onReset = () => {},
 } = {}) {
-  let view = null;             // null, 'settings', 'controls', 'window' or 'confirm'
-  let fromSettings = false;    // the window came from the panel (its back goes there)
-  let lastPage = 'stats';      // the page looked at last in this session
-  let returnFocus = null;      // the panel's button the view came from
+  let page = null;            // 'controls', 'window' or 'quests' while a page shows
+  let fromSettings = false;   // the page came from SETTINGS (its back goes there)
+  let lastPage = 'stats';     // the STATS page looked at last in this session
   let pad = false;
-  let statsBtn = null, fsBtn = null;
 
-  const scrim = el('div', 'bk-menu-scrim');
-  const panel = el('div', 'bk-menu-panel');
-  panel.setAttribute('role', 'dialog');
-  panel.setAttribute('aria-label', 'Settings');
-  panel.style.display = 'none';
-  root.append(scrim, panel);
+  const scrim = el('div', 'gs-scrim');
+  root.append(scrim);
 
-  const controls = createControlsPanel(root, { input, onBack: () => backOut(true) });
+  const persist = () => saveSettings(storage, {
+    music: audio ? audio.musicVolume : 1,
+    sfx: audio ? audio.sfxVolume : 1,
+    bindings: B.savedBindings()
+  });
+  B.onBindings(() => persist());
+
+  const settings = createSettingsPanel(root, {
+    keyText: (id) => B.label(CONTROL_OF[id], pad),
+    fullscreen,
+    music: {
+      get: () => (audio ? audio.musicVolume : 1),
+      set: (v) => { if (audio) audio.setMusicVolume(v); },
+      preview: () => { if (audio) audio.previewMusic(); }
+    },
+    sfx: {
+      get: () => (audio ? audio.sfxVolume : 1),
+      set: (v) => { if (audio) audio.setSfxVolume(v); },
+      preview: () => { if (audio) audio.previewSfx(); }
+    },
+    onChange: () => persist(),
+    onResume: (byClick) => resume(byClick),
+    onPage: (name) => (name === 'stats' ? mount('window', true, lastPage) : mount(name, true)),
+    resetText: 'The fight starts over at wave 1. Your quests, controls and volume stay as they are.',
+    onReset: (byClick) => reset(byClick)
+  });
+  const controls = createControlsPanel(root, {
+    controls: CONTROLS,
+    groups: CONTROL_GROUPS,
+    tricks: TRICKS,
+    bindings: B,
+    capture: (fn, box) => input.capture(fn, box),
+    pad: true,
+    useKeyboard: () => input.useKeyboard(),
+    onBack: () => backOut(true)
+  });
   const win = createWindow(root, {
     getWorld,
     quests,
     onBack: (byClick) => backOut(byClick),
     onPage: (p) => { lastPage = p; }
   });
-  const panelNav = createNav(() => panel);
+  const questPanel = createQuestPanel(root, { quests, onBack: () => backOut(true) });
 
-  // The question before a reset: CANCEL (focused) or RESET GAME.
-  const ask = el('div', 'bk-menu-panel bk-menu-ask');
-  ask.setAttribute('role', 'alertdialog');
-  ask.setAttribute('aria-label', 'Reset game?');
-  ask.style.display = 'none';
-  root.append(ask);
-  const askNav = createNav(() => ask);
+  const isOpen = () => page !== null || settings.view !== null;
+  const activeNav = () => {
+    if (page === 'controls') return controls.nav;
+    if (page === 'window') return win.nav;
+    if (page === 'quests') return questPanel.nav;
+    return settings.nav;
+  };
 
-  const persist = () => saveSettings(storage, {
-    music: audio ? audio.musicVolume : 1,
-    sfx: audio ? audio.sfxVolume : 1,
-    bindings: savedBindings()
-  });
-  onBindings(() => persist());
-
-  // A volume slider, 0 to 100 (a label above it, then the percent). set() takes 0..1; the change is heard at once
-  // (preview), and saved.
-  function volumeRow(text, nav, aria, get, set, preview) {
-    const range = el('input', 'bk-sw-range');
-    range.type = 'range';
-    range.min = '0';
-    range.max = '100';
-    range.step = '1';
-    range.value = String(Math.round(get() * 100));
-    range.dataset.nav = nav;
-    range.setAttribute('aria-label', aria);
-    const pct = el('span', 'bk-menu-vtext', `${range.value}%`);
-    range.addEventListener('input', () => {
-      const v = Math.round(Number(range.value));
-      set(v / 100);
-      preview();
-      persist();
-      pct.textContent = `${v}%`;
-    });
-    const row = el('div', 'bk-menu-volume');
-    row.append(range, pct);
-    return [el('div', 'bk-menu-label', text), row];
-  }
-  const noop = () => {};
-  const musicRow = () => volumeRow('Music', 'vol-music', 'Music volume',
-    () => (audio ? audio.musicVolume : 1), audio ? (v) => audio.setMusicVolume(v) : noop, audio ? () => audio.previewMusic() : noop);
-  const sfxRow = () => volumeRow('Sound effects', 'vol-sfx', 'Sound effects volume',
-    () => (audio ? audio.sfxVolume : 1), audio ? (v) => audio.setSfxVolume(v) : noop, audio ? () => audio.previewSfx() : noop);
-
-  function button(cls, text, navName, onClick) {
-    const b = el('button', cls, text);
-    b.type = 'button';
-    b.dataset.nav = navName;
-    b.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
-    return b;
-  }
-
-  // The FULLSCREEN button: its word follows the state; disabled where the browser has no fullscreen.
-  function refreshFs() {
-    if (!fsBtn || !fullscreen) return;
-    fsBtn.textContent = fullscreen.on() ? 'Leave fullscreen' : 'Fullscreen';
-    fsBtn.disabled = !document.fullscreenEnabled;
-  }
-  if (fullscreen) document.addEventListener('fullscreenchange', refreshFs);
-
-  // The settings panel, built fresh on each open (the same names, so the focus can be put back).
-  function buildPanel() {
-    panel.replaceChildren();
-    const head = el('div', 'bk-menu-head');
-    const x = button('bk-sw-button bk-sw-icon', 'X', 'close', () => resume(true));
-    x.setAttribute('aria-label', 'Close settings');
-    head.append(el('div', 'bk-sw-title', 'Settings'), x);
-
-    const resumeBtn = button('bk-sw-button bk-sw-block', 'Resume', 'resume', () => resume(true));
-    const pair = el('div', 'bk-menu-pair');
-    pair.append(
-      button('bk-sw-button', 'Controls', 'btn-controls', () => openControls()),
-      statsBtn = button('bk-sw-button', fill('Stats ({deck})', pad), 'btn-stats', () => showWindow(lastPage, true))
-    );
-
-    panel.append(head, resumeBtn, pair, ...musicRow(), ...sfxRow());
-
-    if (fullscreen) {
-      const scrLabel = el('div', 'bk-menu-label', 'Screen');
-      fsBtn = button('bk-sw-button bk-sw-block', '', 'fullscreen', () => { fullscreen.toggle(); });
-      panel.append(scrLabel, fsBtn);
-      refreshFs();
-    }
-    const reset = button('bk-sw-button bk-sw-block bk-sw-danger bk-menu-reset', 'Reset game', 'btn-reset', () => openAsk());
-    panel.append(reset);
-  }
-
-  // The reset question: its title and text, then CANCEL and RESET GAME on the right.
-  function buildAsk() {
-    const title = el('div', 'bk-ask-title', 'Reset game?');
-    const text = el('div', 'bk-ask-text', 'The fight starts over at wave 1. Your quests, controls and volume stay as they are.');
-    const cancel = button('bk-sw-button', 'Cancel', 'ask-cancel', () => cancelAsk());
-    const go = button('bk-sw-button bk-sw-danger', 'Reset game', 'ask-reset', () => reset(true));
-    const row = el('div', 'bk-ask-row');
-    row.append(cancel, go);
-    ask.replaceChildren(title, text, row);
-  }
-
-  const activeNav = () => (view === 'window' ? win.nav : view === 'controls' ? controls.nav : view === 'confirm' ? askNav : panelNav);
+  // The keys the menu takes itself: the arrows, Enter and Space, the page digits and the brackets. Pages' keys (C, E, Q)
+  // and Esc come as names from the input layer (press).
   const onKey = (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (controls.capturing()) return;   // a key capture waits: the input layer takes the key
     const enter = e.code === 'Space' || e.code === 'Enter';
     if (e.repeat && enter) { e.preventDefault(); return; }
     if (enter && e.defaultPrevented) return;   // a sylladex card has taken it
-    if (enter && view === 'window' && !(e.target.closest && e.target.closest('button, input'))) {
+    if (enter && !(e.target.closest && e.target.closest('button, input'))) {
       e.preventDefault();
       activeNav().ok();
       return;
@@ -160,119 +106,101 @@ export function createMenu(root, {
       activeNav().move(dir);
       return;
     }
-    if (view !== 'window') return;
-    const m = /^(?:Digit|Numpad)([1-7])$/.exec(e.code);
+    if (page !== 'window') return;
+    const m = /^(?:Digit|Numpad)([1-6])$/.exec(e.code);
     if (m) { e.preventDefault(); win.show(PAGES[Number(m[1]) - 1].id); return; }
     if (e.code === 'BracketLeft') { e.preventDefault(); win.step(-1); }
     else if (e.code === 'BracketRight') { e.preventDefault(); win.step(1); }
   };
 
-  function open(v) {
-    if (view === null) window.addEventListener('keydown', onKey);
-    view = v;
+  function show() {
+    if (!root.classList.contains('is-open')) window.addEventListener('keydown', onKey);
     root.classList.add('is-open');
   }
   function hideAll() {
-    panel.style.display = 'none';
-    ask.style.display = 'none';
-    askNav.clear();
+    settings.close();
     controls.close();
     win.close();
+    questPanel.close();
+    page = null;
   }
 
-  function openSettings() {
+  function openSettings(focus = 'resume') {
+    hideAll();
     fromSettings = false;
-    hideAll();
-    buildPanel();
-    panel.style.display = 'flex';
-    open('settings');
-    panelNav.focus('resume');
+    settings.open(focus);
+    show();
   }
 
-  function openControls() {
-    hideAll();
-    returnFocus = 'btn-controls';
-    open('controls');
-    controls.open(pad);
-  }
-
-  // The window on a page: from the panel (fromSettings), or from the fight.
-  function showWindow(page, fromPanel) {
+  // A page, from SETTINGS (fromPanel) or from the fight. winPage: the STATS page to show.
+  function mount(name, fromPanel, winPage) {
     hideAll();
     fromSettings = !!fromPanel;
-    returnFocus = 'btn-stats';
-    open('window');
-    win.open(page || lastPage, { fromSettings, gamepad: pad });
+    page = name;
+    show();
+    if (name === 'controls') controls.open(pad, fromSettings);
+    else if (name === 'quests') questPanel.open(pad, fromSettings);
+    else win.open(winPage || lastPage, { fromSettings, gamepad: pad });
   }
 
-  // RESET GAME asks first. Cancel (or Esc, B, the scrim) goes back to the settings with the focus on RESET GAME.
-  function openAsk() {
+  // One step back: a page from SETTINGS goes to SETTINGS, a page from the fight resumes; the reset question goes back
+  // to SETTINGS with the focus on RESET GAME; SETTINGS resumes.
+  function backOut(byClick) {
+    if (page) {
+      if (fromSettings) { openSettings(RETURN_FOCUS[page]); return; }
+      resume(byClick);
+      return;
+    }
+    if (settings.view === 'confirm') { settings.cancelAsk(); return; }
+    resume(byClick);
+  }
+
+  function close() {
+    if (!isOpen()) return;
     hideAll();
-    returnFocus = 'btn-reset';
-    buildAsk();
-    ask.style.display = 'flex';
-    open('confirm');
-    askNav.focus('ask-cancel');
+    root.classList.remove('is-open');
+    window.removeEventListener('keydown', onKey);
   }
-  function cancelAsk() {
-    returnFocus = 'btn-reset';
-    toSettings();
+  function resume(byClick) {
+    close();
+    onResume(byClick);
   }
-
   // The new fight: the menu closes, and main.js starts it (onReset).
   function reset(byClick) {
     close();
     onReset(byClick);
   }
 
-  function toSettings() {
-    openSettings();
-    if (returnFocus) panelNav.focus(returnFocus);
-  }
+  // One step back, but not by the click that cancels a waiting key capture.
+  let capturing = false;
+  scrim.addEventListener('pointerdown', () => { capturing = controls.capturing(); });
+  scrim.addEventListener('click', () => { if (isOpen() && !capturing) backOut(true); });
 
-  // Back one step: the controls and a window from the panel go to the panel; the panel and a window from the fight resume.
-  function backOut(byClick) {
-    if (view === 'settings') { resume(byClick); return; }
-    if (view === 'confirm') { cancelAsk(); return; }
-    if (view === 'controls' || (view === 'window' && fromSettings)) { toSettings(); return; }
-    resume(byClick);
-  }
-
-  function close() {
-    if (view === null) return;
-    view = null;
-    hideAll();
-    root.classList.remove('is-open');
-    window.removeEventListener('keydown', onKey);
-    panelNav.clear();
-  }
-
-  function resume(byClick) {
-    close();
-    onResume(byClick);
-  }
-
-  scrim.addEventListener('click', () => { if (view) backOut(true); });
-
-  // Fits the panels and the window (640 x 480) into the frame, never above 1, with the same factor.
+  // The panels, the pages (640 x 480) and the gear are drawn at the Switch game's scale (shared/stageScale.js).
   function fit() {
-    const s = Math.min(1, (root.clientWidth * 0.97) / FIT_W, (root.clientHeight * 0.94) / FIT_H) || 1;
-    root.style.setProperty('--fit', String(s));
+    document.documentElement.style.setProperty('--fit', String(window.gsStageScale(innerWidth, innerHeight)));
   }
   window.addEventListener('resize', fit);
   fit();
 
   return {
     openSettings,
-    openWindow(page) { showWindow(page, false); },
+    // A page from the fight: 'window' | 'quests' | 'controls'.
+    openPage(name) { mount(name, false); },
     close,
-    // A pressed name from the input layer (menu mode). pause and menuBack step back; deck opens the window from the panel.
+    // A pressed name from the input layer (menu mode): pause and menuBack step back; deck, quests and controls open
+    // their page (or go back from it); the menu's own moves go to the shown panel.
     press(name) {
-      if (view === null) return;
-      if (name === 'pause' || name === 'menuBack') { if (view !== 'window' || !win.back()) backOut(false); return; }
-      if (name === 'deck') {
-        if (view === 'settings') showWindow(lastPage, true);
-        else if (view === 'window') backOut(false);
+      if (!isOpen()) return;
+      if (name === 'pause' || name === 'menuBack') {
+        if (page !== 'window' || !win.back()) backOut(false);
+        return;
+      }
+      if (PAGE_OF_KEY[name]) {
+        if (settings.view === 'confirm') return;   // the reset question takes no page key
+        const to = PAGE_OF_KEY[name];
+        if (page === to) { backOut(false); return; }
+        mount(to, page ? fromSettings : true, to === 'window' ? lastPage : undefined);
         return;
       }
       if (name === 'menuUp') activeNav().move(KEYS.ArrowUp);
@@ -280,18 +208,19 @@ export function createMenu(root, {
       else if (name === 'menuLeft') activeNav().move(KEYS.ArrowLeft);
       else if (name === 'menuRight') activeNav().move(KEYS.ArrowRight);
       else if (name === 'menuOk') activeNav().ok();
-      else if (name === 'menuPrev' && view === 'window') win.step(-1);
-      else if (name === 'menuNext' && view === 'window') win.step(1);
+      else if (name === 'menuPrev' && page === 'window') win.step(-1);
+      else if (name === 'menuNext' && page === 'window') win.step(1);
     },
     setDevice(on) {
       if (!!on === pad) return;
       pad = !!on;
       win.setDevice(pad);
       controls.setDevice(pad);
-      if (statsBtn) statsBtn.textContent = fill('Stats ({deck})', pad);
+      questPanel.setDevice(pad);
+      settings.relabel();
     },
-    get isOpen() { return view !== null; },
-    get view() { return view; },
+    get isOpen() { return isOpen(); },
+    get view() { return page || settings.view; },
     get fromSettings() { return fromSettings; }
   };
 }

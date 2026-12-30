@@ -82,7 +82,7 @@ A switch puts the old weapon away and draws the new one (`render/weaponSwap.js`,
 | Polearm | 16 | The crowd weapon: Round Up drags them all in, Pogo goes up with them. 0.55 damage against rooks and bishops. |
 | Axe | 17 | The feller. The hardest hits, and every combo wounds (below). Splits shields. Poor at closing in: its lunges cover half of the usual (`lunge`), so she throws it instead. **Clean Cut:** when a blow kills, fells or splits a shield, a press goes off at once, the next swing starts in half the time and reaches 3 m further (`TUNING.cleanCut`). |
 | Dual knife | 16 | The fastest, at arm's length: long strings on one enemy, slips behind it (and round its shield), and most of what it does best is in the air. Tall Order runs up a rook, Hitchhiker holds on in zero gravity. |
-| Ball and chain | 15 | Only by charging, one enemy, the hardest single blows. Each throw in a string charges faster, and in zero gravity it takes her along, forward and down. Short Leash and Swing By bring her and the enemy together. |
+| Ball and chain | 15 | Only by charging, one enemy, the hardest single blows. At full charge the only weapon that can knock out an unbroken enemy in one. Each throw in a string charges faster, and in zero gravity it takes her along, forward and down. Short Leash and Swing By bring her and the enemy together. |
 | RPG | 10 | Six rockets, and only rockets. A blast throws hard; who lives is confused: it staggers about and swings at its own side. In zero gravity each shot is a boost. |
 | Bow | 10 | Twelve arrows, and only arrows. Each stays where it hit, in the enemy or the wall; the dead drop theirs. F takes all within 2.4 m (`takeArrows`); an Abuse on the same button goes first. |
 | Bare hands | 14 | What is left when a weapon is missing (below). The weakest of all. |
@@ -112,8 +112,14 @@ glint shows at the end of the handle.
 
 All three at once: it comes down for 3 s and takes 1.5x (`felled`).
 
-**Stuns: one move for each weapon** (`daze`). Hogtie, Pole Vault, Stump, Pincushion, Anchor, Hold This, Quick Nock and Headbutt. The other
-moves only open for a Link. **Confusion** comes from two things: breaking an enemy, and a rocket.
+**Stuns** (`daze`): four combos of the axe and one of every other weapon. A rook or a bishop is stunned half as long (`MOVES.dazeFactor`).
+
+| Weapon | Stuns |
+|---|---|
+| Axe | Stump 2.2 s, Splitting Headache 1.6 s, Deadfall 1.4 s, Shoulder Check 1.2 s |
+| Others | Hogtie 1.8, Anchor 1.8, Pincushion 1.6, Hold This 1.5, Quick Nock 1.4, Headbutt 1.2, Pole Vault 1 |
+
+The other moves only open for a Link. **Confusion** comes from two things: breaking an enemy, and a rocket.
 
 **Guard of each weapon** (`guard` in `data/weapons/<id>.js`): the parry window before the blow, and what a block takes off the meter.
 
@@ -124,6 +130,11 @@ moves only open for a Link. **Confusion** comes from two things: breaking an ene
 | Bow, RPG | 0.13 s | 40% |
 | Ball and chain | 0.10 s | 50% |
 | Bare hands | 0.08 s | 60% |
+
+**One move breaks, the next one knocks out** (`damageEnemy` in `sim/combat.js`). Whatever Rage, Timing, wounds and Links make of it, no
+single move takes an enemy from unbroken to dead: it breaks it, leaves it a tenth of its health (`TUNING.abuse.spare`) and so opens it
+for an Abuse. That holds for all blows of the move, its throw, its shots and its blast. Two exceptions: the ball and chain at
+**full** charge (`crush`), which may crush an unbroken enemy, and the fraymotifs. `tests/spare.test.mjs` tries every move on every enemy at x4.
 
 **Shields** (`sim/shield.js`, 6 points, front only, down during its own attacks):
 

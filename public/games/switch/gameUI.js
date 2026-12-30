@@ -1,4 +1,5 @@
 // gameUI.js: uI methods of SwitchGame. Mixed into SwitchGame.prototype by game.js; `this` is the game.
+import { fill } from './gameKeys.js';
 import { itemName } from './map/mapItems.js';
 
 export const gameUIMethods = {
@@ -103,7 +104,7 @@ export const gameUIMethods = {
             menuHTML += `<div data-option-idx="${idx}" data-option-id="${option.id}" data-enabled="${option.enabled}" class="${cls.join(' ')}">${option.label}</div>`;
         });
 
-        menuHTML += '<div class="menu-hint">W/S MOVE &middot; SPACE PICK</div>';
+        menuHTML += `<div class="menu-hint">${fill('{up}')}/${fill('{down}')} MOVE &middot; ${fill('{interact}')} PICK</div>`;
 
         // Rebuild only when something changed. The loop calls this every frame, and replacing the nodes under the
         // pointer would swallow real mouse clicks (mousedown and mouseup would land on different elements).

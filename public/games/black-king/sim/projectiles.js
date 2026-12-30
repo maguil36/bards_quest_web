@@ -31,7 +31,8 @@ function enemyHead(e) {
 // o: { owner, pos, vel, radius, damage, blast: { radius, damage } | null, life, type, gravity, pierce, headMult,
 // drift, knock } drift: sideways wobble in m/s^2 (0 for none). headMult: damage factor on a head hit (1 for none).
 // knock, lift: the push a hit on an enemy gives (default 3, 0). shield: what it does to a raised shield, if not the weapon's
-// own (sim/shield.js). move: the move that fired it: its opening and its stun go to the one it hits.
+// own (sim/shield.js). move: the move that fired it: its opening and its stun go to the one it hits. blow: see
+// combat.js damageEnemy.
 export function spawnProjectile(world, o) {
   const dir = len(o.vel) > 1e-9 ? norm(o.vel) : v(0, 0, 1);
   const ref = Math.abs(dir.y) < 0.9 ? v(0, 1, 0) : v(1, 0, 0);
@@ -44,7 +45,7 @@ export function spawnProjectile(world, o) {
     radius: o.radius ?? PROJECTILE.radius, damage: o.damage ?? 0,
     blast: o.blast ? { radius: o.blast.radius, damage: o.blast.damage } : null,
     life: o.life ?? PROJECTILE.life, age: 0, gravity: o.gravity ?? 0, pierce: !!o.pierce, knock: o.knock ?? 3, lift: o.lift || 0,
-    shield: o.shield ?? null, move: o.move || null,
+    shield: o.shield ?? null, move: o.move || null, blow: o.blow || null,
     passed: false, hitIds: [], dead: false, direct: null
   };
   world.projectiles.push(pr);
@@ -135,6 +136,7 @@ function hitEnemies(world, pr) {
       hitstop: 0.03,
       canKill: true,
       shield: pr.shield,
+      blow: pr.blow,
     });
     if (dealt > 0 && pr.move) openEnemy(world, h.e, pr.move, pr.weapon);
     if (!pr.pierce) { pr.direct = h.e.id; kill(world, pr, h.at); return; }
@@ -183,6 +185,7 @@ function playerBlast(world, pr, at, b) {
       hitstop: 0.06,
       canKill: true,
       shield: hard ? pr.shield ?? 3 : 1,
+      blow: pr.blow,
     });
     if (hard && dealt > 0 && pr.move) openEnemy(world, e, pr.move, pr.weapon);
     if (e.state !== 'dead' && e.hp > 0) confuse(world, e);
@@ -211,7 +214,7 @@ function falloff(blast, d) {
 }
 
 // A blast of hers that no shot carried (sim/carry.js). `direct`: who holds it, so no shield is in the way.
-export const explodeAt = (world, at, blast, weapon, direct) => explode(world, { owner: 'player', blast, weapon, direct, held: true }, at);
+export const explodeAt = (world, at, blast, weapon, direct, blow = null) => explode(world, { owner: 'player', blast, weapon, direct, blow, held: true }, at);
 
 function explode(world, pr, at) {
   const b = pr.blast;

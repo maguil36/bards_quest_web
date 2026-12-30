@@ -33,10 +33,13 @@ export const CONTROLS = [
 
   { id: 'antagonize', group: 'rage', row: 'Antagonize', keys: ['KeyR'], pad: 12 },
   { id: 'invincible', group: 'rage', row: 'Invincible', keys: ['KeyV'], pad: 13 },
-  { id: 'anthem', group: 'rage', row: 'Anthem (hold)', keys: ['KeyQ'], pad: 14, fixed: 'pad' },
+  { id: 'anthem', group: 'rage', row: 'Anthem (hold)', keys: ['KeyZ'], pad: 14, fixed: 'pad' },
   { id: 'extend', group: 'rage', row: 'Longer fraymotif', keys: ['KeyX'], pad: 15 },
 
+  // The two pages with a key of their own have no controller button: a pad reaches them from SETTINGS.
+  { id: 'controls', group: 'windows', row: 'Controls', keys: ['KeyC'] },
   { id: 'deck', group: 'windows', row: 'Stats', keys: ['KeyE'], pad: 8 },
+  { id: 'quests', group: 'windows', row: 'Quests', keys: ['KeyQ'] },
   { id: 'pause', group: 'windows', row: 'Settings', keys: ['Escape'], pad: 9, fixed: true }
 ];
 

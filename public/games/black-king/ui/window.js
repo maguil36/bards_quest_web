@@ -1,20 +1,20 @@
 // window.js: the STATS window, the Switch game's character window (640 x 480 stage, the Sburb frame): a tab with the
-// back arrow and her head, the party toolbar, her name and the page's line, and the seven pages as tabs. The pages
+// back arrow and her head, the party toolbar, her name and the page's line, and the six pages as tabs. The pages
 // are ui/pages/*.js; this file knows nothing else about them. Scaled by the menu (--fit). Pointer events pass through
 // its empty space.
 import { PAGES } from './pageData.js';
 import { CARDS } from './deckData.js';
-import { createNav } from './nav.js';
-import { el, img } from './strifeCard.js';
+import { createNav } from '../../shared/nav.js';
+import { el } from '../../shared/dom.js';
+import { img } from './strifeCard.js';
 import * as stats from './pages/stats.js';
 import * as strife from './pages/strife.js';
 import * as fraymotifs from './pages/fraymotifs.js';
 import * as sylladex from './pages/sylladex.js';
 import * as portfolio from './pages/portfolio.js';
 import * as grist from './pages/grist.js';
-import * as quests from './pages/quests.js';
 
-const MODS = { stats, strife, fraymotifs, sylladex, portfolio, grist, quests };
+const MODS = { stats, strife, fraymotifs, sylladex, portfolio, grist };
 const ARROW = new URL('../../switch/images/sburb/ui/tab-arrow.png', import.meta.url).href;
 const FACE = new URL('../../switch/images/characters/alexis/talk_1.png', import.meta.url).href;
 const TOOL = new URL('../../switch/images/sburb/ui/tool-btn.png', import.meta.url).href;

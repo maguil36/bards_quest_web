@@ -3,7 +3,7 @@
 // with it), >> (out of a sprint), >L (with the stick pushed), ^ (in the air), 0 (in zero gravity), B (the parry chip:
 // stick toward a blow, then light as it glints), F (the Abuse button). Mouse icons on keyboard and mouse, X / Y and a stick on a controller. The buttons come from
 // input/bindings.js: a mouse button draws the mouse, any other key a key cap with its name.
-import { el } from './strifeCard.js';
+import { el } from '../../shared/dom.js';
 import { keysOf, label, fill } from '../input/bindings.js';
 
 // A mouse with the pressed button in gold: side 'L' (left), 'M' (middle) or 'R' (right).

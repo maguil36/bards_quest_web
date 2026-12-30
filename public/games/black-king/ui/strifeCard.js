@@ -1,15 +1,10 @@
 // strifeCard.js: one strife card, the Switch game's card (css/switch-strife.css .sf-card, copied to deck.css as
 // .bk-card). The kind picture in the card's window, the weapon's art in the side slot, the kind word under it.
 import { KIND_LABEL, KIND_ICON, WEAPON_NAMES, artOf } from './deckData.js';
+import { el } from '../../shared/dom.js';
 
 export const RAGE = new URL('../../../images/rage/', import.meta.url).href;
 
-export const el = (tag, cls, text) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
 export const img = (src, cls) => {
   const node = el('img', cls);
   node.src = src;

@@ -1,5 +1,5 @@
 /* switch-base.css: page layout, the scaled stage, canvas, settings panel and the yes/no prompts.
-   Colours, fonts and the shared .sw-panel/.sw-button/.sw-range classes come from switch-theme.css.
+   Colours, fonts and the shared .sw-panel/.sw-button classes come from switch-theme.css.
    Layout: #gameContainer (window) > #gameFrame (sized by stageFit.js) > #gameStage (640x480, scaled with transform). */
 
 html, body { height: 100%; }
@@ -61,57 +61,12 @@ body {
 #ui { position: absolute; top: 10px; left: 10px; z-index: 50; }
 #currentCharacter { display: none; }
 
-/* ---- Settings gear (top-right of the canvas) ---- */
-#settingsButton {
-   position: absolute;
-   top: 8px;
-   right: 8px;
-   width: 28px;
-   height: 28px;
-   padding: 0;
-   display: flex;
-   align-items: center;
-   justify-content: center;
-   cursor: pointer;
-   z-index: 60;
-   color: var(--sw-gold);
-}
-#settingsButton .gear { width: 16px; height: 16px; fill: currentColor; shape-rendering: crispEdges; }
-#settingsButton:hover,
-#settingsButton:focus-visible { background: var(--sw-gold); color: var(--sw-panel-deep); outline: none; }
+/* ---- Settings gear (top-right of the canvas): its look is shared (shared/menu.css, button.gs-gear); only its place here ---- */
+#settingsButton { position: absolute; top: 8px; right: 8px; z-index: 60; }
 
-/* ---- Settings panel ---- */
-#settingsModal {
-   position: absolute;
-   top: 50%;
-   left: 50%;
-   transform: translate(-50%, -50%);
-   width: 420px;
-   max-height: 440px;
-   padding: 14px 16px;
-   z-index: 120;
-   display: none;
-   overflow-y: auto;
-}
-#settingsHeader {
-   display: flex;
-   align-items: center;
-   justify-content: space-between;
-   margin-bottom: 12px;
-   padding-bottom: 10px;
-   border-bottom: 2px solid var(--sw-purple);
-}
-.settingsRow { margin: 0 0 12px; }
-.settingsRow:last-child { margin-bottom: 0; }
-.settingsLabel { color: var(--sw-gold); font-size: var(--sw-fs-small); text-transform: uppercase; margin-bottom: 6px; }
-.settingsLabel.settingsDanger { color: var(--sw-danger); }
-.settingsValue { color: var(--sw-muted); font-size: var(--sw-fs-small); line-height: 1.9; }
-.settingsButtons { display: flex; gap: 8px; }
-.settingsButtons .sw-button { flex: 1; font-size: var(--sw-fs-small); padding: 8px 6px; }
-.volumeRow { display: flex; align-items: center; gap: 10px; }
-.volumeRow #volumeValue { min-width: 40px; text-align: right; font-size: var(--sw-fs-small); color: var(--sw-text); }
-#volumeSlider { flex: 1; }
-#restartGameBtn { margin-bottom: 8px; font-size: var(--sw-fs-small); }
+/* ---- Settings host: the full stage, shown while settings, the reset question or the Controls page is open ---- */
+#settingsModal { position: absolute; inset: 0; z-index: 120; display: none; }
+#settingsCenter { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 
 /* ---- Glitch and error overlays (covered the viewport before; now the stage) ---- */
 #glitchOverlay {

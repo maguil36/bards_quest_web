@@ -9,7 +9,7 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 - **Charge** (`move.charge`): holding the button charges, releasing plays the move. Released before `min`: nothing happens and she is free. Damage factor goes from 1 at `min` to `mult` at `full`. Holding past `full` keeps full. Ball and chain has no attack that is not a charge.
 - **Beat:** a press later than `weapon.beat` seconds after the active phase is a late press and uses `next.lightLate` / `heavyLate` if the move has it, else the normal `next`. The chain stays open for 0.35 s after the recovery. When a move with a late branch reaches its beat, emit `beat { weapon }` (a glint and a tick).
 - **Links:** a landed move with `opens` sets `enemy.opening = { kind, weapon, until: time + LINK.time }` (a daze lasts at least `daze`). A hit from another weapon with `LINKS[weapon][kind]` deals x`LINK.damage`, adds `LINK.rage`, clears the opening and emits `link { name, enemyId, from, to }`.
-- **Daze:** state `dazed` for `daze` seconds: stands and sways, does not act. Only one move of each weapon has it. Rooks take half the time.
+- **Daze:** state `dazed` for `daze` seconds: stands and sways, does not act. Four combos of the axe have it, and one of every other weapon. Rooks and bishops take half the time.
 - **Carried strings:** a swap keeps the depth of the string (`sim/strings.js`), so weapons can be mixed inside one combo.
 - **Moves that carry** (`move.carry`, `sim/carry.js`): the first one hit goes along on the weapon and is thrown at the end: axe Grindstone, polearm Flag Day, whip Carousel, and the hand's Judo (over her shoulder, thrown behind her). Its place is a path `[u, az, r, h]` measured from the clip's weapon tip, so a changed clip needs a changed path. A rook or a bishop is too heavy and just takes the hits. Whoever a carried one is swung into falls over, without damage.
 - **`fuse`:** the enemy is left holding a lit rocket (RPG Hold This). It goes off after `time`, or when the enemy dies.
@@ -26,10 +26,10 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 | Counter | light or heavy within 1.2 s of a parry | X or Y |
 | Cancel a fall | hold Shift in the air: she sinks slowly and lands safely | hold RB |
 | Ninja run (needs Rage) | double-tap a direction and keep holding it | hold RT |
-| Antagonize; the stats window; Anthem | R; E; hold Q | D-pad up; Back; D-pad left |
+| Antagonize; the stats window; Anthem | R; E; hold Z | D-pad up; Back; D-pad left |
 | Settings | Esc | Start |
 
-The C key and LB do nothing now. Flight in Discordant Crescendo is unchanged, except that Shift goes down.
+Since then, C opens the controls page and Q the quest log (both from Settings too), so Anthem moved to Z. LB does nothing. Flight in Discordant Crescendo is unchanged, except that Shift goes down. The current table is in `game-black-king.md`.
 
 **Ninja run:** 1.9x run speed, fast turns, jumps carry the speed. Shots from the front are deflected for free, 0 damage, at any time (event `deflect { mode: 'run' }`). Melee is not blocked. It needs Rage and ends when the Rage runs out. An attack ends it, and so does Avenge in the air. Not while charging.
 **Avenge:** the guard, as in Metal Gear Rising (`game-black-king-feel.md` section 6). Push the stick toward an attacker and click light once it glints red: she turns to it and stands ready until the blow is due. Clicked inside the weapon's `guard.window` of the blow it parries; earlier it only blocks. Holding Shift on the ground does nothing; in Tempest Tonic Avenge dodges on press. Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`).

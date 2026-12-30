@@ -3,7 +3,8 @@
 import { statNow, statTexts, waveNow } from '../pageData.js';
 import { stillVial } from '../vials.js';
 import { fill } from '../../input/bindings.js';
-import { el, img } from '../strifeCard.js';
+import { el } from '../../../shared/dom.js';
+import { img } from '../strifeCard.js';
 
 const PIC = new URL('../../../switch/images/characters/alexis/talk_1.png', import.meta.url).href;
 

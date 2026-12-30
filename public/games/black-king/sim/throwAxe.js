@@ -23,7 +23,7 @@ export function throwAxe(world, a, amount) {
   const p = world.player, from = add(p.pos, scale(p.up, CHEST)), t = findEnemy(world, a.target);
   let dir = alive(t) ? norm(sub(bodyOf(t), from)) : norm(flat(p.facing, p.up));
   if (len(dir) === 0) dir = v(0, 0, -1);
-  world.axe = { state: 'fly', pos: from, dir, spin: 0, flown: 0, amount, def: a.def, enemyId: null, local: null, since: world.time };
+  world.axe = { state: 'fly', pos: from, dir, spin: 0, flown: 0, amount, def: a.def, blow: a.blow, enemyId: null, local: null, since: world.time };
   emit(world, 'axeThrow', { pos: copy(v(), from) });
 }
 
@@ -52,7 +52,7 @@ function fly(world, x, dt, damageEnemy) {
   for (const e of world.enemies) {
     if (!alive(e) || e.state === 'abused' || segDist(bodyOf(e), prev, x.pos) > radiusOf(e) + T.radius) continue;
     emit(world, 'combo', { id: x.def.combo });
-    damageEnemy(world, e, { amount: x.amount, kind: 'heavy', heavy: true, weapon: 'axe', knock: x.def.knock, from: prev, hitstop: x.def.hitstop });
+    damageEnemy(world, e, { amount: x.amount, kind: 'heavy', heavy: true, weapon: 'axe', knock: x.def.knock, from: prev, hitstop: x.def.hitstop, blow: x.blow });
     if (!alive(e)) { drop(world, x); return; }
     if (x.def.wound) wound(world, e, x.def.wound);
     const f = frameOf(e);

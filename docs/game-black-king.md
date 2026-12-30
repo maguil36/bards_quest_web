@@ -40,7 +40,9 @@ These are the default keys. `data/controls.js` is the one table that names them,
 | Antagonize | R | D-pad up |
 | Alternate | 1-7 (8: bare hands, while a weapon is missing), or wheel | Hold LT + right stick; tap LT for next |
 | Open the stats window (pauses) | E | Back |
-| Anthem | Hold Q, then 1-5 | D-pad left, then pick |
+| Open the controls page (pauses) | C, from Settings or the fight | none: from Settings |
+| Open the quest log (pauses) | Q, from Settings or the fight | none: from Settings |
+| Anthem | Hold Z, then 1-5 | D-pad left, then pick |
 | Extend fraymotif (costs Rage) | X | D-pad right |
 | Invincibility (costs Rage) | V | D-pad down |
 | Lock on | Middle click or Tab | Right stick click |
@@ -49,11 +51,11 @@ These are the default keys. `data/controls.js` is the one table that names them,
 
 Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 
-**Settings** (`ui/menu.js`) is the Switch game's panel: Resume, Controls, Stats, a slider for the music and one for the sound effects, fullscreen (only here, not on the main screen), and Reset game (asks first, then a new fight at wave 1; quests, keys and volumes stay).
+**Settings** (`ui/menu.js`, panel from `shared/settingsPanel.js`) is the one menu both games use: the title and X, Resume, Fullscreen (or Exit fullscreen), then Controls (C), Stats (E) and Quests (Q) in one row, the music and sound effects sliders, and Reset game at the bottom (asks first, then a new fight at wave 1; quests, keys and volumes stay). A page opened from Settings goes back to Settings, with the focus on its button; one opened from the fight goes back to the fight.
 
-**Controls** (`ui/controlsPanel.js`) is a panel of its own, reached from Settings only: every key and controller button. Click one and press the new one; a key in use swaps. Reset controls puts the defaults back.
+**Controls** (`shared/controlsPanel.js`, the table in `data/controls.js`) is a page of its own, reached with C or from Settings: every key and controller button. Click one and press the new one; a key in use swaps. Reset controls puts the defaults back.
 
-**Stats** (`ui/window.js`, also E in the fight) is the Switch character window with the Switch game's six pages and the quest log (keys 1 to 7):
+**Stats** (`ui/window.js`, E in the fight or from Settings) is the Switch character window with the Switch game's six pages (keys 1 to 6):
 
 | Page | Holds |
 |---|---|
@@ -63,9 +65,8 @@ Never bind Ctrl: Ctrl+W closes the tab. Inputs are buffered for 0.15 s.
 | Sylladex | the Switch game's own page for Alexis; does nothing in this fight |
 | Strife Portfolio | the combo page: pick a weapon, see its facts, combos and Links |
 | Grist | the Switch game's own page; does nothing in this fight |
-| Quests | the Switch game's quest log with Alexis's own quests |
 
-**Quests** (`data/quests.js`): seven quests of five steps, for Alexis only. The steps of a quest are done in order, and only the current one counts; all seven quests run side by side. A step is a small rule that looks at the sim's events (`ui/questLog.js`), so quests never change the fight and give nothing but the tick. A notice at the top says when a step is done. Progress is kept in `localStorage` under `mspa:black-king:quests`: it outlives a lost fight, a reload and Reset game.
+**Quests** (`ui/questPanel.js`, the Switch game's quest log; Q in the fight or from Settings, X or Esc to go back) shows `data/quests.js`: seven quests of five steps, for Alexis only. The steps of a quest are done in order, and only the current one counts; all seven quests run side by side. A step is a small rule that looks at the sim's events (`ui/questLog.js`), so quests never change the fight and give nothing but the tick. A notice at the top says when a step is done. Progress is kept in `localStorage` under `mspa:black-king:quests`: it outlives a lost fight, a reload and Reset game.
 
 Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. The game is silent while paused, so a moving slider lets its own sound through: the music for a moment (then back to where it was), or a hit.
 
@@ -92,7 +93,7 @@ Volumes and keys are kept in `localStorage` under `mspa:black-king:settings`. Th
 
 **Antagonize.** She plays a taunt, also on the run, in the air and in zero gravity; when it is over, the locked or nearest enemy loses its temper: 1.3x speed, 1.5x damage, no fear, attacks more often. It is the way to fill the Rage bar: a calm enemy gives very little (section 6).
 
-**Abuse.** Works on a **broken** enemy (20% health or less, shown by a purple outline). A normal hit still kills a broken enemy but gives no Rage. When an enemy breaks it reels, confused, for 5 s, then fights on. It keeps the purple outline and can be Abused at any time, even in the middle of an attack. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 10 per weapon and 5 for her bare hands, 75 in total, none again within five. Nobody attacks during it: the others look on. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
+**Abuse.** Works on a **broken** enemy (20% health or less, shown by a purple outline). A normal hit still kills a broken enemy but gives no Rage. One move never kills an enemy that was not broken before it: only the fully charged ball and chain can, and the fraymotifs. When an enemy breaks it reels, confused, for 5 s, then fights on. It keeps the purple outline and can be Abused at any time, even in the middle of an attack. Each Abuse is a custom paired animation picked at random from a pool for the held weapon: 10 per weapon and 5 for her bare hands, 75 in total, none again within five. Nobody attacks during it: the others look on. They play with the enemy first and finish it with far too much force: slapstick, with only the weapon and what is on the stage, no magic. **Mashing light and heavy** repeats the middle up to 4 times and drives up an OVERKILL number (for show) that ends in a title card. Pools are plain lists, so adding one means adding a clip and a line of data.
 
 **Anthem.** Charges from damage dealt (1,500 fills it). When full, she can play any fraymotif.
 
@@ -117,6 +118,7 @@ Every blow's damage is the move's number x 0.5 (`TUNING.weapon.base`) x the weap
 
 - An antagonized enemy gives Rage at the full rate: 8 for an Abuse, 1.5 for each round mashed (up to 4), 4 for a Link.
 - A calm one gives very little (`TUNING.rage.calm`, a quarter): 1 for an Abuse, 0.375 for a mashed round, 1 for a Link.
+- **MASH** stands big and gold at the top of the picture in every Abuse, as long as a press counts (`mashOpen` in `sim/abuse.js`). With no press by the end of the first round (1.6 to 2.3 s, by the clip) the Abuse skips to its last blow (`TUNING.abuse.skip`): same kill, health and base Rage, only no bonus. So with a full bar she just lets it run.
 - As it fills, she scales up to 4x damage, 1.5x attack speed and 2x swap speed. The RPG gets no damage and no attack speed from Rage.
 - A badge right of the Rage bar shows the damage factor as it fills. At full Rage it jumps out, big and gold, with the attack speed under it (`rageBoost` in `ui/hud.js`). It hides while she holds the RPG.
 - After 10 s without hitting an enemy it drains 2 per second (`TUNING.rage.idleDrain`). A swing at the air, or a hit on her, does not stop the count. While it drains, `player.rageFading` is true and the HUD shows the fade.
@@ -193,7 +195,8 @@ black-king/
   anims/      choreo and fk (the tools), weapons/<id>, weapons/carry, abuses/<id>, foes, foesBody, locomotion, flight
   render/     scene, camera, hudPoints, rig, props, animator, poser, actors, trails, ribbon, effects, fireball, guardFx, <motif>Fx, slicer, skaia/
   input/      bindings (the keys as they are now), keyboard and mouse, gamepad
-  ui/         hud, strifeDeck (the seven cards), menu (Esc), controlsPanel, window and pages/<id>, pageData (their texts), questLog, switchPages (the Switch game's own pages), nav, settings, crosshair, debug panel
+  ui/         hud, strifeDeck (the seven cards), menu (Esc: the views and the way back), window and pages/<id>, pageData (their texts), questPanel (the quest log page), questLog, switchPages (the Switch game's own pages), settings, crosshair, debug panel
+  shared/     ../shared: the menus both games use (settings and controls panels, bindings factory, nav, dom, fullscreen, menu.css); see docs/game-shared-menu.md
   audio/      audio.js, music/<fraymotif>.mp3, sfx/
   models/     user models
   tools/      sheet, strip, checkClips, preview, skaia (see the animation doc)

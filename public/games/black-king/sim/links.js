@@ -4,10 +4,9 @@ import { MOVES } from '../data/ranged.js';
 import { addRage } from './rage.js';
 import { emit } from './common.js';
 
-// Rooks and bishops never enter 'launched' or 'dazed' (their brains ignore those states). A daze only sets dazeTime.
-const STUN_EXEMPT = new Set(['rook', 'bishop']);
-export const stateExempt = (e) => STUN_EXEMPT.has(e.type);
-
+// Rooks and bishops never enter 'launched': no blow lifts them.
+const UNLIFTED = new Set(['rook', 'bishop']);
+export const neverLaunched = (e) => UNLIFTED.has(e.type);
 
 // The Link a hit from `weapon` cashes on this enemy, or null. `{ name, from }`.
 export function linkFor(world, e, weapon) {
@@ -32,11 +31,11 @@ export function openEnemy(world, e, def, weapon) {
   if (daze > 0) dazeEnemy(world, e, daze);
 }
 
-// Dazes an enemy for `seconds` (a rook for half of that). The enemy's brain runs the state's update and its end.
+// Dazes an enemy for `seconds`, a rook or a bishop for half of that (MOVES.dazeFactor). enemies/index.js holds it still
+// until then.
 function dazeEnemy(world, e, seconds) {
   if (e.state === 'dead' || e.state === 'abused') return;
   e.dazeTime = seconds * (MOVES.dazeFactor[e.type] ?? 1);
-  if (stateExempt(e)) return;
   e.state = 'dazed';
   e.stateTime = 0;
 }

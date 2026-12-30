@@ -296,15 +296,14 @@ test('an antagonized pawn dazed in the meantime enrages after the daze', () => {
 
 // ---------- rook and bishop ----------
 
-test('a rook daze lasts half as long, and it stops its attack', () => {
+test('a daze stops the attack of a rook', () => {
   const w = fresh();
   const r = spawnEnemy(w, 'rook', v(0, 0, -3));
   r.ai.onlyMove = 'stomp';
   run(w, 0.3);
   eq(r.state, 'windup', 'in its stomp windup');
-  r.state = 'dazed'; r.stateTime = 0; r.dazeTime = 2.0;
+  r.state = 'dazed'; r.stateTime = 0; r.dazeTime = 1.0;
   const evs = run(w, 1.2);
-  eq(r.dazeTime, 1.0, 'halved');
   ok(r.state !== 'dazed', `free after 1.2 s: ${r.state}`);
   eq(ofType(evs, 'enemySwing').length, 0, 'no swing from the interrupted stomp');
 });

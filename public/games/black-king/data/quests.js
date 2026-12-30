@@ -1,5 +1,5 @@
 // quests.js: Alexis's quests, laid out like the Switch game's (switch/map/mapQuestData.js): each quest is a row of steps done in
-// order. ui/questLog.js follows them during the fight, ui/pages/quests.js shows them.
+// order. ui/questLog.js follows them during the fight, ui/questPanel.js shows them.
 //
 // A step:
 //   name, text   what the log says. '{abuse}' and the like become the player's own key

@@ -1,6 +1,6 @@
 // questLog.js: Alexis's quests, the logic only (no DOM). Each quest is a row of steps done in order, and only the
 // current step counts. The progress is saved under QUESTS_KEY; a missing or bad save starts the quest over.
-// ui/pages/quests.js shows it, ui/hud.js announces the steps.
+// ui/questPanel.js shows it, ui/hud.js announces the steps.
 import { QUESTS } from '../data/quests.js';
 
 export const QUESTS_KEY = 'mspa:black-king:quests';

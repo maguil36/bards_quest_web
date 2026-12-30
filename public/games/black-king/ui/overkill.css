@@ -23,18 +23,13 @@
 .bk-ok.bk-ok-t2 { color: #ff8a1f; }
 .bk-ok.bk-ok-t3 { color: #d23cff; text-shadow: 0.06em 0.06em 0 #120a1c, -0.04em 0 0 #120a1c, 0 -0.04em 0 #120a1c, 0 0 0.3em #b56cff; }
 
-/* MASH hint under the counter: a yellow tag with a pulsing ring */
+/* MASH, as big and gold as the full Rage's x4 DAMAGE (hud.css .bk-boost.bk-full): it pops in, pulses, and jumps with every press */
 .bk-ok-mash {
-  display: none; position: relative; margin-top: 0.5em; padding: 0.1em 0.45em; font-size: 0.42em;
-  color: #120a1c; background: #ffe14a; border: 0.1em solid #120a1c; transform: skewX(-12deg);
-  -webkit-text-stroke: 0; text-shadow: none;
+  position: absolute; left: 50%; top: 17%; pointer-events: none; display: none; transform: translateX(-50%) skewX(-12deg);
+  font-family: Impact, "Arial Narrow", "Trebuchet MS", sans-serif; font-size: 11vh; line-height: 1; letter-spacing: 0.04em; color: #f2c14e;
+  -webkit-text-stroke: 0.045em #120a1c; text-shadow: 0.06em 0.06em 0 #120a1c, -0.04em 0 0 #120a1c, 0 -0.04em 0 #120a1c;
 }
-.bk-ok-mash.bk-on { display: block; }
-.bk-ok-mash::after {
-  content: ""; position: absolute; inset: -0.25em; border: 0.12em solid #ffe14a;
-  animation: bk-ok-ring 0.7s ease-out infinite;
-}
-@keyframes bk-ok-ring { from { transform: scale(1); opacity: 0.9; } to { transform: scale(1.18); opacity: 0; } }
+.bk-ok-mash.bk-on { display: block; animation: bk-boost-pop 0.3s ease-out, bk-pulse 0.3s ease-in-out 0.3s infinite alternate; }
 
 /* The title card: a slanted dark brush bar with gold caps */
 .bk-ok-title {
@@ -58,5 +53,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .bk-ok, .bk-ok-title { transition: none; }
-  .bk-ok-mash::after { animation: none; opacity: 0.9; transform: none; }
+  .bk-ok-mash.bk-on { animation: none; }
 }

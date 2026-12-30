@@ -6,7 +6,7 @@ import * as RANGED from '../data/ranged.js';
 import { HAND } from '../data/weapons.js';
 import { WEAPON_NAMES, CARDS } from './deckData.js';
 import { createFolio } from './deckFolio.js';
-import { el } from './strifeCard.js';
+import { el } from '../../shared/dom.js';
 
 const FLOW_MAX = 5;
 

@@ -170,7 +170,7 @@ function fireShots(world, a, aim) {
       owner: 'player', weapon: a.weapon, pos: from, vel: scale(d, s.speed), radius: s.radius, damage: s.damage * mult,
       blast: s.blast ? { radius: s.blast.radius, damage: s.blast.damage * mult } : null,
       life: s.life, type: s.type, gravity: s.gravity || 0,
-      headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock, lift: s.lift, shield: s.shield, move: a.def
+      headMult: s.headMult || 1, drift: s.drift || 0, knock: s.knock, lift: s.lift, shield: s.shield, move: a.def, blow: a.blow
     });
     spendAmmo(world, a.weapon, 1);   // one shot of ammo per shot spawned
     if (!world.motif) pr.paid = true;   // a paid arrow stays behind even if a fraymotif starts before it lands (arrows.js)

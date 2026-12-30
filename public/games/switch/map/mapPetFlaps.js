@@ -4,6 +4,7 @@
 // the pet is in that pocket, SPACE calls the pet back to her. A flap of another pocket does nothing for it.
 // The state is gameState.petPocket (the pocket id, or null); the walk is pet.errand (not saved: a loaded pet sits on
 // its plate). Docs: docs/game-switch-map-interactions.md ("Chloe's pet and the flaps").
+import { fill } from '../gameKeys.js';
 import { pocketAt, pocketPath, tileKey } from './mapPetPockets.js';
 
 const FACING = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
@@ -38,10 +39,10 @@ export function flapPetAction(game) {
     const { gameState: gs } = game;
     const beyond = pocketAt(game.petPockets, front.far.col, front.far.row);
     if (gs.petPocket) {
-        if (beyond && beyond.id === gs.petPocket) return { label: 'SPACE: Call your pet', run: () => callPetBack(game) };
-        return { label: 'SPACE: Inspect', run: () => say(game, "Your pet can't hear you from there", '#ff6666') };
+        if (beyond && beyond.id === gs.petPocket) return { label: fill('{interact}: Call your pet'), run: () => callPetBack(game) };
+        return { label: fill('{interact}: Inspect'), run: () => say(game, "Your pet can't hear you from there", '#ff6666') };
     }
-    if (beyond && petFollowsChloe(gs)) return { label: 'SPACE: Send your pet through', run: () => sendPetThrough(game, front, beyond) };
+    if (beyond && petFollowsChloe(gs)) return { label: fill('{interact}: Send your pet through'), run: () => sendPetThrough(game, front, beyond) };
     return null;
 }
 

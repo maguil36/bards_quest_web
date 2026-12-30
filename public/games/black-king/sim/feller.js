@@ -24,7 +24,7 @@ export function wound(world, e, kind) {
   if (!WOUNDS.every((k) => hasStatus(e, k))) return false;
   for (const k of WOUNDS) clearStatus(world, e, k);
   e.felledUntil = world.time + W.fell;
-  e.dazeTime = W.fell * (isAnchor(e) ? 2 : 1);   // a rook's and a bishop's brain cut every daze in half
+  e.dazeTime = W.fell;   // as long for the big ones
   e.state = 'dazed';
   e.stateTime = 0;
   emit(world, 'felled', { enemyId: e.id, big: isAnchor(e) });

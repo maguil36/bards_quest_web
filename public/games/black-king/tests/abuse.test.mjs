@@ -22,6 +22,9 @@ function foe(world, o = {}) {
 }
 const ALL = Object.values(ABUSES).flat();
 const LONG = Math.max(...Object.values(ABUSES).flat().map((c) => c.duration)) + 0.2;
+// One press buys one more round, so the clip is seen to its end (without any, it skips ahead).
+const oneRound = (i) => (i === 30 ? { pressed: { light: true } } : {});
+const inLoop = (data) => data.hits.filter((t) => t > data.loop[0] && t <= data.loop[1]).length;
 const count = (ev, type) => ev.filter((x) => x.type === type).length;
 
 test('an enemy at 20 percent health or less is broken, and one above it is not', () => {
@@ -142,8 +145,8 @@ test('each hit of the clip emits abuseHit, and the count matches the clip data',
   startAbuse(w, foe(w));
   const clip = w.player.abuse.clip;
   const data = Object.values(ABUSES).flat().find((c) => c.clip === clip);
-  const ev = run(w, LONG, {});
-  eq(count(ev, 'abuseHit'), data.hits.length);
+  const ev = run(w, LONG + data.loop[1] - data.loop[0], oneRound);
+  eq(count(ev, 'abuseHit'), data.hits.length + inLoop(data));
 });
 
 test('if the enemy vanishes mid-Abuse, she is restored with no reward', () => {
@@ -227,9 +230,11 @@ test('a finisher with an explosion marks that one hit', () => {
     w.player.weapon = weapon;
     w.debug.forceAbuse = i + 1;
     startAbuse(w, foe(w));
-    const hits = run(w, data.duration + 0.3, {}).filter((e) => e.type === 'abuseHit');
-    eq(hits.length, data.hits.length, `${data.name} hits`);
-    eq(hits.findIndex((e) => e.boom), data.boom === undefined ? -1 : data.boom, data.name);
+    const hits = run(w, LONG + data.loop[1] - data.loop[0], oneRound).filter((e) => e.type === 'abuseHit');
+    const again = inLoop(data);
+    eq(hits.length, data.hits.length + again, `${data.name} hits`);
+    const late = data.boom !== undefined && data.hits[data.boom] > data.loop[1];
+    eq(hits.findIndex((e) => e.boom), data.boom === undefined ? -1 : data.boom + (late ? again : 0), data.name);
   });
 });
 
@@ -264,8 +269,7 @@ test('mashing plays the loop again, up to the limit, and the number climbs with 
   const w = forced('whip', 1), data = ABUSES.whip[0], L = TUNING.abuse.loops;
   const ev = run(w, data.duration + L * (data.loop[1] - data.loop[0]) + 0.4, mashing());
   eq(count(ev, 'abuseLoop'), L, 'rounds');
-  const inLoop = data.hits.filter((t) => t > data.loop[0] && t <= data.loop[1]).length;
-  eq(count(ev, 'abuseHit'), data.hits.length + L * inLoop, 'hits');
+  eq(count(ev, 'abuseHit'), data.hits.length + L * inLoop(data), 'hits');
   let n = 0;
   for (const e of ev) if (e.type === 'abuseHit' || e.type === 'abuseMash') { ok(e.overkill > n, 'the number only goes up'); n = e.overkill; }
   ok(count(ev, 'abuseMash') > 10, 'presses count');
@@ -273,12 +277,30 @@ test('mashing plays the loop again, up to the limit, and the number climbs with 
   near(w.player.rage, (TUNING.abuse.rage + L * TUNING.abuse.loopRage) * TUNING.rage.calm, 0.1, 'Rage for the finish and each round, a calm enemy');
 });
 
-test('without a press the loop plays once; a press after it changes nothing', () => {
-  const w = forced('axe', 3), data = ABUSES.axe[2];
-  const ev = run(w, data.duration + 0.3, (i) => (i > (data.loop[1] + 0.1) * 60 && i % 8 === 0 ? { pressed: { light: true } } : {}));
-  eq(count(ev, 'abuseLoop'), 0);
-  eq(count(ev, 'abuseMash'), 0);
-  eq(count(ev, 'abuseHit'), data.hits.length);
+test('without a press every Abuse goes to its last blow after the first round, and the reward is the same', () => {
+  const S = TUNING.abuse.skip;
+  for (const [weapon, list] of Object.entries(ABUSES)) list.forEach((data, n) => {
+    const w = forced(weapon, n + 1);
+    const late = (i) => (i > (data.loop[1] + 0.1) * 60 && i % 8 === 0 ? { pressed: { light: true } } : {});   // too late to count
+    const ev = run(w, data.loop[1] + S.before + S.after + TUNING.abuse.lastHitstop + 0.1, late);
+    eq(count(ev, 'abuseSkip'), 1, data.name);
+    eq(count(ev, 'abuseLoop') + count(ev, 'abuseMash'), 0, `${data.name}: nothing mashed`);
+    const hits = ev.filter((e) => e.type === 'abuseHit');
+    eq(hits.length, data.hits.filter((t) => t <= data.loop[1]).length + 1, `${data.name} hits`);
+    eq(hits.at(-1).last, true, `${data.name} ends on its last blow`);
+    eq(hits.some((e) => e.boom), data.boom !== undefined, `${data.name}: the explosion is not lost`);
+    eq(count(ev, 'enemyDied'), 1, `${data.name} is over`);
+    eq(w.player.abuse, null, data.name);
+    near(w.player.rage, TUNING.abuse.rage * TUNING.rage.calm, 0.01, `${data.name} Rage`);
+  });
+});
+
+test('one press in the first round is enough to see it all; one left over from the fight is not', () => {
+  const at = (t) => (i) => (i === Math.round(t * 60) ? { pressed: { heavy: true } } : {});
+  eq(count(run(forced('whip', 1), 6, at(0.15)), 'abuseSkip'), 1, 'at 0.15 s');
+  const ev = run(forced('whip', 1), 6, at(0.45));
+  eq(count(ev, 'abuseSkip'), 0, 'at 0.45 s');
+  eq(count(ev, 'abuseLoop'), 1, 'and it buys one round');
 });
 
 test('only the last hit is marked last, and it stops the picture for a moment', () => {

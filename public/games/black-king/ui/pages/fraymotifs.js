@@ -8,7 +8,7 @@ import { withSwitch, hostEl, nameCanvas } from '../switchPages.js';
 import { fraymotifTexts } from '../pageData.js';
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
 import { label, fill } from '../../input/bindings.js';
-import { el } from '../strifeCard.js';
+import { el } from '../../../shared/dom.js';
 
 const BG_DIR = new URL('../../../switch/images/battleUI/', import.meta.url).href;
 const HINT = 'Hover a fraymotif to see how to play it';

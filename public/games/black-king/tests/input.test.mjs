@@ -105,14 +105,14 @@ test('digits give weapons, and motifs while the anthem is held', () => {
   eq(keyButtons('Digit6', true).length, 0, 'no motif on 6');
   eq(keyButtons('Digit7')[0], 'weapon7');
 });
-test('the Q key holds anthem and changes digits through the binder', () => {
+test('the Z key holds anthem and changes digits through the binder', () => {
   const { key, keyUp, actions } = bindKeys();
-  key('KeyQ');
+  key('KeyZ');
   ok(actions.sample({ x: 0, y: 0, z: -1 }).held.anthem, 'anthem held');
   key('Digit2');
   const s = actions.sample({ x: 0, y: 0, z: -1 });
   ok(s.pressed.motif2 && !s.pressed.weapon2, 'digit 2 is motif2 under R');
-  keyUp('Digit2'); keyUp('KeyQ');
+  keyUp('Digit2'); keyUp('KeyZ');
 });
 test('move keys build a camera-relative move', () => {
   eq(moveFromKeys(['KeyW', 'KeyD']).x, 1);
@@ -281,8 +281,9 @@ test('mouse look is zero until the pointer is locked', () => {
 });
 
 // Rework section 2: C and LB are gone; I and Back open the deck; a double-tapped move key starts a ninja run.
-test('C and LB are unbound, and E and Back send deck', () => {
-  eq(keyButtons('KeyC').length, 0, 'C');
+test('C, E and Q send their pages, and LB is unbound; Back sends deck', () => {
+  eq(keyButtons('KeyC')[0], 'controls', 'C');
+  eq(keyButtons('KeyQ')[0], 'quests', 'Q');
   eq(padButtons(4).length, 0, 'LB');
   eq(keyButtons('KeyE')[0], 'deck', 'E');
   eq(padButtons(8)[0], 'deck', 'Back');
@@ -456,6 +457,16 @@ test('menu mode: only pause and deck respond, and the page keys are left alone',
   key('KeyF');
   ok(!actions.sample({ x: 0, y: 0, z: -1 }).pressed.abuse, 'F does not press abuse in menu mode');
   keyUp('KeyF'); keyUp('KeyW');
+  kb.setUi(false);
+}));
+test('menu mode: C, E and Q reach the menu as controls, deck and quests', () => bound(() => {
+  const { actions, kb, key, keyUp } = bindKeys();
+  kb.setUi(true);
+  for (const [code, name] of [['KeyC', 'controls'], ['KeyE', 'deck'], ['KeyQ', 'quests']]) {
+    key(code);
+    ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed[name] === true, `${code} presses ${name}`);
+    keyUp(code);
+  }
   kb.setUi(false);
 }));
 test('W held before the menu and let go during it is not held after', () => bound(() => {

@@ -10,7 +10,7 @@ import { WEAPON_ORDER } from '../data/weapons.js';
 import { rageFor } from '../sim/rage.js';
 import { ammoOf } from '../sim/ammo.js';
 
-// The pages in tab order (keys 1 to 7): the Switch game's six, and the quest log.
+// The pages in tab order (keys 1 to 6): the Switch game's six. The quests are a page of their own (ui/questPanel.js).
 // `about` is the line under her name while the page shows.
 export const PAGES = [
   { id: 'stats', tab: 'Stats', about: 'How she is doing, and what each number means.' },
@@ -18,8 +18,7 @@ export const PAGES = [
   { id: 'fraymotifs', tab: 'Fraymotifs', about: 'Fill Anthem, play one, do its task in time.' },
   { id: 'sylladex', tab: 'Sylladex', about: 'What she carries. Not used in this fight.' },
   { id: 'portfolio', tab: 'Strife Portfolio', about: 'Pick a weapon to see its combos.' },
-  { id: 'grist', tab: 'Grist', about: 'Her grist cache. Not used in this fight.' },
-  { id: 'quests', tab: 'Quests', about: 'What Alexis has set her mind on.' }
+  { id: 'grist', tab: 'Grist', about: 'Her grist cache. Not used in this fight.' }
 ];
 
 const pct = (x) => `${Math.round(x * 100)}%`;

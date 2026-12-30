@@ -10,7 +10,7 @@ export const MAP_ABILITY_TEXTS = {
     lent: 'Lends her boulder pushing. Her teleport is not lent.'
   },
   alexis: {
-    lines: ['SPACE next to rubble to smash it.'],
+    lines: ['{interact} next to rubble to smash it.'],
     lent: 'Lends her rubble smashing.'
   },
   tyson: {
@@ -24,8 +24,8 @@ export const MAP_ABILITY_TEXTS = {
   isabela: {
     lines: [
       'Click anywhere on the map to make 100 Build grist.',
-      'SPACE at a gap to fill it for 10 Build grist.',
-      'G opens the Alchemizer (grist and items make new things).',
+      '{interact} at a gap to fill it for 10 Build grist.',
+      '{alchemy} opens the Alchemizer (grist and items make new things).',
       'Only she can open the Zillium chest.'
     ],
     lent: 'Lends her gap filling (same grist cost). The Alchemizer is not lent.'
@@ -36,7 +36,7 @@ export const MAP_ABILITY_TEXTS = {
   },
   austine: {
     lines: [
-      'With the Ability Amulet in his hand, SPACE reads a seal at once, and puzzle chests and puzzles can be auto-solved.',
+      'With the Ability Amulet in his hand, {interact} reads a seal at once, and puzzle chests and puzzles can be auto-solved.',
       'Without it in his hand, he works them out himself.',
       'Tyson took the Ability Amulet from Courtyard Droll and gave it to him.'
     ],

@@ -109,7 +109,7 @@ const rendererHudMethods = {
     if (sign) {
       const maxW = canvas.width - 64;
       const lines = [''];
-      for (const word of swClean(sign.text).split(' ')) {
+      for (const word of swClean(window.swKeys.fill(sign.text)).split(' ')) {
         const next = `${lines[lines.length - 1]} ${word}`.trim();
         if (ctx.measureText(next).width > maxW) lines.push(word);
         else lines[lines.length - 1] = next;

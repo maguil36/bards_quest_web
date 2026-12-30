@@ -8,7 +8,7 @@ import { WEAPONS } from '../../data/weapons.js';
 import { OPENINGS } from '../../data/links.js';
 import { fill } from '../../input/bindings.js';
 import { inputIcons } from '../comboIcons.js';
-import { el } from '../strifeCard.js';
+import { el } from '../../../shared/dom.js';
 
 const row = (label, value) => {
   const r = el('div', 'bk-pf-row');

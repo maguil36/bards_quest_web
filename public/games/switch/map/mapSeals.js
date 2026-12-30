@@ -3,6 +3,7 @@
 // `byHand` or `auto` (then every seal of that kind is solved as a puzzle: the amulet's auto-solve button is how it is used
 // there). `only` names the one character who may open it. Called from map/mapInteractions.js.
 // Docs: docs/game-switch-map-interactions.md ("Mind seals").
+import { fill } from '../gameKeys.js';
 import { hasAbilityOf, lentBy } from './mapParty.js';
 
 const AMULET_HINT = 'Chloe has the Ability Amulet. Ask for it back and keep it in your hand to read seals instantly.';
@@ -14,7 +15,7 @@ export function readsSeals(game, seal) {
 }
 
 export function sealLabel(game, seal) {
-    return readsSeals(game, seal) ? 'SPACE: Read seal' : 'SPACE: Solve seal';
+    return readsSeals(game, seal) ? fill('{interact}: Read seal') : fill('{interact}: Solve seal');
 }
 
 // Latches the seal's signal, and the named one for the way it was opened (by hand or auto-solved).

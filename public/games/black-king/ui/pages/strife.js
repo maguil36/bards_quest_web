@@ -3,7 +3,8 @@
 // hint again.
 import { strifeOptions } from '../pageData.js';
 import { fill } from '../../input/bindings.js';
-import { el, img } from '../strifeCard.js';
+import { el } from '../../../shared/dom.js';
+import { img } from '../strifeCard.js';
 
 const ART = new URL('../../../switch/images/battleUI/strife_options/', import.meta.url).href;
 const HINT = 'Hover an option to see what it does';

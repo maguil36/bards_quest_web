@@ -12,7 +12,7 @@ import { rageFor, rageFactor } from './rage.js';
 import { statusFactor } from './statusEffects.js';
 import { noteDeath } from './squad.js';
 import { storeLook, aimSteer, aimedDir, airTarget, fireOnActive } from './ranged.js';
-import { linkFor, cashLink, openEnemy, stateExempt } from './links.js';
+import { linkFor, cashLink, openEnemy, neverLaunched } from './links.js';
 import { reprojectFacing } from './gravity.js';
 import { pickTarget, storeStick } from './targeting.js';
 import { lunge, lungeOf, moveBehind, haul, hop, holdAir, holdSlam, drive, cling, climb } from './attackMotion.js';
@@ -268,7 +268,8 @@ function beginMove(world, key, weapon, {
     target: target ? target.id : null, lunge: way, lungeLeft: way, near,
     queued: null, pendingSwap: null, aimed, aimDir, charge, bonus,
     chargeMult: chargeMult(def, charge) * (bonus?.mult ?? 1) * flowFactor(p, timing),
-    shot: false, hopped: false, comboDone: false, activeEndAt: null, beatDone: false
+    shot: false, hopped: false, comboDone: false, activeEndAt: null, beatDone: false,
+    blow: { crush: !!w.crush && charge >= 1 }   // goes along with whatever this move sends out: see damageEnemy
   };
   if (key === 'CO') {
     p.riposte = null;
@@ -671,7 +672,7 @@ function applyMove(world, a, e) {
   const shieldUp = e.shield > 0;
   const dealt = damageEnemy(world, e, {
     amount, kind: heavy ? 'heavy' : 'light', knock: def.knock, lift: def.fling ?? def.lift, from: p.lasso && p.lasso.id === e.id ? null : p.pos,
-    hitstop: def.hitstop, canKill: true, shield, weapon: a.weapon, heavy, vsBig: def.vsBig
+    hitstop: def.hitstop, canKill: true, shield, weapon: a.weapon, heavy, vsBig: def.vsBig, blow: a.blow
   });
   // The axe splits a shield through (shield.js) and the blow goes on to the body. A kill or a split is a clean cut
   // (feller.js).
@@ -688,7 +689,7 @@ function applyMove(world, a, e) {
   if (felled) return;   // it is down: nothing more is done with it
   if (def.nail && world.axe) { world.axe.nailed = true; deepen(world, e); }
   if (def.fuse) {
-    lightFuse(world, e, def.fuse, def.fuse.damage * playerDamageFactor(world, a.weapon));
+    lightFuse(world, e, def.fuse, def.fuse.damage * playerDamageFactor(world, a.weapon), a.blow);
     spendAmmo(world, a.weapon);
   }
   if (def.carry && canCarry(e) && (!p.carry || p.carry.id === e.id)) { startCarry(world, a, e); return; }
@@ -713,6 +714,7 @@ function applyMove(world, a, e) {
     e.thrownHits = [];
     e.throwKnock = def.knock;
     // bowl: what each one it flies into takes (updateThrown), already multiplied by her damage factor.
+    e.throwBlow = a.blow;
     e.throwBowl = def.bowl ? def.bowl * playerDamageFactor(world, a.weapon) : 0;
   }
 }
@@ -751,6 +753,7 @@ function updateThrown(world) {
         from: t.pos,
         hitstop: 0,
         canKill: true,
+        blow: t.throwBlow,
       });
     }
   }
@@ -769,6 +772,8 @@ function addHitstop(world, t) {
   if (t > 0) world.hitstop = Math.max(world.hitstop, t);
 }
 
+const GRAZE = 0.01;   // hp: the later hits of the move that broke it still land (stagger, lift), and take only this
+
 export function killEnemy(world, e, abused) {
   e.hp = 0;
   e.state = 'dead';
@@ -781,10 +786,12 @@ export function killEnemy(world, e, abused) {
 
 // Hits an enemy. Returns the damage that reached its health (0 if a shield took the hit).
 // A hit that lands on an opening from another weapon cashes its Link (x LINK.damage).
+// `blow`: the move of hers it belongs to. One move breaks an enemy at most, whatever Rage and Timing make of it: it takes
+// another one to knock it out. Only the ball at full charge crushes one that was not broken (blow.crush).
 export function damageEnemy(world, e, opts = {}) {
   const {
     amount = 0, kind = 'light', knock = 0, lift = 0, from = null, hitstop = 0,
-    canKill = true, weapon = null, heavy = false, shield = null, vsBig = null,
+    canKill = true, weapon = null, heavy = false, shield = null, vsBig = null, blow = null,
   } = opts;
   if (!alive(e)) return 0;
   const p = world.player;
@@ -830,6 +837,9 @@ export function damageEnemy(world, e, opts = {}) {
   let dealt = Math.max(0, amount) * (link ? LINK.damage : 1) * felledFactor(world, e) * statusFactor(e, 'taken')
     * ((W && big && LINKABLE.has(kind) && (vsBig ?? W.vsBig)) || 1);
   if (!canKill && dealt >= e.hp) dealt = Math.max(0, e.hp - 1);
+  if (blow && !blow.crush && (!e.broken || e.brokenBy === blow)) {
+    dealt = Math.min(dealt, Math.max(GRAZE, e.hp - e.maxHp * TUNING.abuse.spare));
+  }
   e.hp -= dealt;
   if (knock || lift) {
     const away = from ? planeDir(sub(e.pos, from), e.up) : planeDir(scale(e.facing, -1), e.up);
@@ -856,15 +866,18 @@ export function damageEnemy(world, e, opts = {}) {
     killEnemy(world, e, false);
     return dealt;
   }
-  // Rooks and bishops never launch or daze (stateExempt). A rook still flinches, and its brain absorbs that.
-  const launches = lift > 3 && !stateExempt(e);
+  // Rooks and bishops never launch. A rook still flinches, and its brain absorbs that.
+  const launches = lift > 3 && !neverLaunched(e);
   if (e.state !== 'abused' && (e.state !== 'dazed' || launches)) {
     e.state = launches ? 'launched' : 'flinch';
     e.stateTime = 0;
   }
   // The whip breaks them sooner than the other weapons do.
   const early = W && W.breaksAt && kind !== 'abuse' && kind !== 'cut' ? W.breaksAt[big ? 'big' : 'small'] : 0;
-  if (!e.broken && e.hp / e.maxHp <= Math.max(TUNING.abuse.brokenAt, early)) breakEnemy(world, e);
+  if (!e.broken && e.hp / e.maxHp <= Math.max(TUNING.abuse.brokenAt, early)) {
+    breakEnemy(world, e);
+    e.brokenBy = blow;
+  }
   return dealt;
 }
 

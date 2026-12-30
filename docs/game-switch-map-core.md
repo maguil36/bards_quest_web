@@ -84,7 +84,7 @@ Floor-level objects live in `world` and are drawn by the renderer (`game-switch-
 
 ## Map audio (`map/mapAudio.js`)
 
-`AudioManager` (classic global) plays the map's background music and encounter music. Tracks are chosen per character (`playCharacterMusic`) and per encounter (`playEncounterMusic`, `getEncounterMusicConfig`). It fades out (`fadeOutAndStop`), handles mute and volume, and saves its settings under `switchAudioSettings`. The battle music is separate (`battle/BattleAudio.js`).
+`AudioManager` (classic global) plays the map's background music and encounter music. Tracks are chosen per character (`playCharacterMusic`) and per encounter (`playEncounterMusic`, `getEncounterMusicConfig`). It fades out (`fadeOutAndStop`), handles mute and volume, and saves its settings under `switchAudioSettings`. Two sliders: the music (`setVolume`, every music track) and the sound effects (`setSfxVolume`, the victory jingle and the time-break static; `previewSfx` plays a short sound while the slider moves). Listeners of `onVolumeChange` get `(volume, muted, sfxVolume)`. The battle music is separate (`battle/BattleAudio.js`).
 
 ## Files
 

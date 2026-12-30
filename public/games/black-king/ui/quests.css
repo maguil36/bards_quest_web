@@ -1,25 +1,24 @@
-/* quests.css: the Quest Log page (ui/pages/quests.js). The look is the Switch game's quest log (switch-menus.css, linked before
-   this file); this sheet only sizes the page, sets the variables that sheet reads, and undoes the window's Verdana. */
-.bk-quests {
+/* quests.css: the QUESTS page (ui/questPanel.js). The look is the Switch game's quest log (switch-menus.css, linked before
+   this file); this sheet sets the variables those sheets read and sizes the 640 x 480 panel. */
+.gs-quests {
   --sw-panel-deep: #0b0914; --sw-panel-solid: #12101c; --sw-purple: #6b3fa0; --sw-purple-dark: #2a1646; --sw-purple-mid: #4a2a78;
   --sw-gold: #e8b64c; --sw-gold-dim: #8a6a2a; --sw-text: #f2ecff; --sw-muted: #b8a9d6; --sw-ok: #6bd68a;
   --sw-char: #a477ff;   /* a lighter Alexis purple, readable on black */
   --sw-font: 'Press Start 2P', 'Courier New', monospace; --sw-fs-small: 8px;
-  position: relative; display: flex; flex-direction: column; width: 597px; height: 357px; box-sizing: border-box;
-  background: #12101c; border: 2px solid #e8b64c;
+  position: relative; flex: none; display: flex; flex-direction: column; box-sizing: border-box; width: 640px; height: 480px;
+  background: #12101c; border: 2px solid #e8b64c; color: #f2ecff; font-family: var(--sw-font);
+  transform: scale(var(--fit, 1)); pointer-events: auto;
 }
-.bk-win-box .bk-quests,
-.bk-win-box .bk-quests * { font-family: var(--sw-font); text-transform: none; }
-.bk-win-box .bk-quests .bk-quests-title,
-.bk-win-box .bk-quests .quest-title,
-.bk-win-box .bk-quests .quest-badge { text-transform: uppercase; }
+.gs-quests * { font-family: var(--sw-font); }
 
-.bk-quests-head {
-  flex: none; display: flex; align-items: center; justify-content: space-between; height: 40px; padding: 0 12px;
+.gs-quests-head {
+  flex: none; display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 14px; box-sizing: border-box;
   background: #2a1646; border-bottom: 2px solid #e8b64c;
 }
-.bk-quests-title { font-size: 12px; color: #e8b64c; }
-.bk-quests-count { font-size: 8px; color: #b8a9d6; }
+.gs-quests-title { font-size: 12px; color: #e8b64c; text-transform: uppercase; }
+.gs-quests-right { display: flex; align-items: center; gap: 14px; }
+.gs-quests-count { font-size: 8px; color: #b8a9d6; }
 
-.bk-quests .quest-chains-container { flex: 1; min-height: 0; overflow-y: auto; padding: 10px; }
-.bk-win-box .bk-quests .quest-history-btn.is-nav { background: var(--sw-gold); color: var(--sw-panel-deep); }
+.gs-quests .gs-quests-list { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; box-sizing: border-box; }
+.gs-quests .quest-title, .gs-quests .quest-badge { text-transform: uppercase; }
+.gs-quests .quest-history-btn.is-nav { background: var(--sw-gold); color: var(--sw-panel-deep); }

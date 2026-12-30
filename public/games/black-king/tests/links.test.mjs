@@ -3,8 +3,8 @@ import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy, startMove } from '../sim/combat.js';
+import { openEnemy } from '../sim/links.js';
 import { LINK, LINKS, OPENINGS } from '../data/links.js';
-import { MOVES } from '../data/ranged.js';
 import { WEAPONS } from '../data/weapons.js';
 import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
@@ -95,15 +95,19 @@ test('a dazed opening dazes the pawn for the move\'s daze, and lasts at least as
   ok(e.opening.until >= w.time + WEAPONS.dualKnife.moves.X3.daze - 0.7, 'the opening lasts at least the daze');
 });
 
-test('a rook is dazed for half the time and never enters the dazed state', () => {
-  const w = createWorld({ seed: 2, scenario: 'empty' });
-  w.debug.freezeAI = true;
-  const r = spawnEnemy(w, 'rook', v(0, 0, -1.6));
-  r.hp = r.maxHp = 1000;
-  ok(startMove(w, 'X3', 'dualKnife'), 'Pincushion starts');
-  run(w, 0.4);
-  ok(r.state !== 'dazed', `rook state ${r.state}`);
-  near(r.dazeTime, WEAPONS.dualKnife.moves.X3.daze * MOVES.dazeFactor.rook, 1e-9, 'rook daze time');
+test('every stun works on a rook and a bishop for half its time: it stands still, then fights on', () => {
+  for (const [id, W] of Object.entries(WEAPONS)) for (const [key, m] of Object.entries(W.moves)) {
+    if (!m.daze) continue;
+    for (const type of ['pawn', 'rook', 'bishop']) {
+      const w = createWorld({ seed: 2, scenario: 'empty' }), e = spawnEnemy(w, type, v(0, 0, -3)), share = type === 'pawn' ? 1 : 0.5;
+      e.hp = e.maxHp = 1e4;
+      openEnemy(w, e, m, id);
+      run(w, m.daze * share - 0.1);
+      eq(e.state, 'dazed', `${id} ${key} on a ${type}: still dazed`);
+      run(w, 0.2);
+      ok(e.state !== 'dazed', `${id} ${key} on a ${type}: over after ${m.daze * share} s`);
+    }
+  }
 });
 
 test('a rook or bishop is never launched by a lift, but a pawn is', () => {
@@ -130,10 +134,10 @@ test('a broken enemy stays broken after a daze, and can still be Abused', () => 
   eq(e.hp > 0, true, 'alive');
 });
 
-test('only the stun move of a weapon dazes: the axe\'s air slam opens for a Link and wounds, and the enemy stays awake', () => {
+test('only a move with a daze stuns: Timber opens for a Link and wounds, and the enemy stays awake', () => {
   const w = createWorld({ seed: 2, scenario: 'empty' });
   const e = pawnAt(w);
-  ok(startMove(w, 'AS', 'axe'), 'air slam starts');
+  ok(startMove(w, 'E1', 'axe'), 'Timber starts');
   run(w, 0.6);
   ok(e.state !== 'dazed', e.state); eq(e.opening && e.opening.weapon, 'axe', 'open for a Link');
 });

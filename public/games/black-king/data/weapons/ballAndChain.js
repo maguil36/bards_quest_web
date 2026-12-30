@@ -1,12 +1,13 @@
 // Ball and chain: works ONLY by charging, and hits ONE enemy. Hold to spin the ball, release to throw it. The ball keeps its
 // momentum, so each charge in a chain fills faster (`charge.full` falls), and held on past full it hits harder still (Overtime).
 // A sprint is a charge of its own (FL, X1), and so is a swing in from the air (AD). A shield takes two of its blows. No swap attack.
+// `crush`: at full charge it may knock out an enemy that was not broken yet. No other weapon can (sim/combat.js damageEnemy).
 // In zero gravity its weight takes her along, forward and down (haul: m/s after a quick and after a full charge, and
 // degrees under level at least). Fields: build.js.
 import { makeMoves } from './build.js';
 const hold = (min, full, mult = 2.4) => ({ min, full, mult });
 export const ballAndChain = {
-  id: 'ballAndChain', name: 'Ball and Chain', power: 0.85, cancel: 0.1, beat: 0.4, chargeOnly: true, chargeWalk: 0.45, shield: 3, guard: { window: 0.1, cost: 0.5 }, haul: { quick: 8, full: 14, down: 30 },
+  id: 'ballAndChain', name: 'Ball and Chain', power: 0.85, cancel: 0.1, beat: 0.4, chargeOnly: true, chargeWalk: 0.45, crush: true, shield: 3, guard: { window: 0.1, cost: 0.5 }, haul: { quick: 8, full: 14, down: 30 },
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: null, sprint: 'FL', sprintHeavy: 'X1', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('ballAndChain', {
     L1: [0.16, 0.12, 0.7, 54, 6, 24, 8, 0, 0.3, 0.16, { charge: { ...hold(0.6, 1.6), bonus: { over: 0.7, mult: 1.4, combo: 'ballAndChain-overtime' } }, combo: 'ballAndChain-drop', next: { light: 'L2', heavy: 'H2' } }],

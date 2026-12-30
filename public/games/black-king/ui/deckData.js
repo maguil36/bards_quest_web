@@ -27,7 +27,7 @@ export const PURPOSE = {
   dualKnife: 'The fastest weapon, with the longest strings of cuts, on one enemy at arm\u2019s length.',
   rpg: 'Loud and wild, six rockets, and every combo spends them. The blast hurts the nearest enemy and throws the rest; whoever lives is confused and hits its own side.',
   bow: 'Precise arrows at one small target, twelve of them, and no more. Every combo is a shot. They stay where they hit, or drop from the dead: {abuse} picks them up again.',
-  ballAndChain: 'Works only by charging. Spin the ball, release to throw it, and let the momentum carry into the next. In zero gravity it drags you forward and down.',
+  ballAndChain: 'Works only by charging. Spin the ball, release to throw it, and let the momentum carry into the next. Fully charged, it is the one thing that can knock out an enemy that is not broken yet. In zero gravity it drags you forward and down.',
   axe: 'Slow, short, and the hardest hits there are. Splits a shield and whoever is behind it in one blow. Every combo wounds: the legs (slow), the arms (weak blows) or the armour (every weapon hurts it more), and all three bring down anything. Hold {heavy} to throw it, {abuse} to take it back.',
   hand: 'What is left when the axe is in somebody, or the arrows and rockets are gone. Quick and weak, on one enemy at arm\u2019s length, and a poor guard. She has her weapon back in hand the moment there is something to hold.'
 };

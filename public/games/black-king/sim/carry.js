@@ -74,6 +74,7 @@ function release(world, c, e, damageEnemy) {
     hitstop: def.hitstop * 2,
     canKill: true,
     weapon: c.attack.weapon,
+    blow: c.attack.blow,
   });
   const throwIt = add(scale(c.dir, C.knock), scale(p.up, C.lift));
   e.vel = throwIt;
@@ -101,8 +102,8 @@ export function updateCarry(world, dt, damageEnemy, power) {
 
 // ---------- Hold This ----------
 
-export function lightFuse(world, e, F, amount) {
-  e.fuse = { left: F.time, radius: F.radius, damage: amount };
+export function lightFuse(world, e, F, amount, blow) {
+  e.fuse = { left: F.time, radius: F.radius, damage: amount, blow };
   emit(world, 'fuse', { enemyId: e.id, seconds: F.time });
 }
 
@@ -114,6 +115,6 @@ export function updateFuses(world, dt) {
     if (e.fuse.left > 0 && e.state !== 'dead') continue;
     const F = e.fuse;
     e.fuse = null;
-    explodeAt(world, add(e.pos, scale(e.up, e.height * 0.6)), { radius: F.radius, damage: F.damage }, 'rpg', e.id);
+    explodeAt(world, add(e.pos, scale(e.up, e.height * 0.6)), { radius: F.radius, damage: F.damage }, 'rpg', e.id, F.blow);
   }
 }

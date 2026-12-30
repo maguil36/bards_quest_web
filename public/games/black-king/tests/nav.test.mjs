@@ -1,6 +1,6 @@
-// nav.test.mjs: the arrow keys' pick of the next target (ui/nav.js nearest).
+// nav.test.mjs: the arrow keys' pick of the next target (shared/nav.js nearest).
 import { test, eq } from './kit.mjs';
-import { nearest } from '../ui/nav.js';
+import { nearest } from '../../shared/nav.js';
 
 // A 3 x 3 grid of 80 x 40 targets, 100 px apart across and 50 down; index = row * 3 + column.
 const grid = [];

@@ -1,5 +1,6 @@
 import { test, eq, near, ok } from './kit.mjs';
-import { formatThousands, overkillTier, overkillScale, tallyValue, titleFontSize, mashHintOn, MASH_HINT_LIMIT, TALLY_S } from '../ui/overkill.js';
+import { formatThousands, overkillTier, overkillScale, tallyValue, titleFontSize, TALLY_S } from '../ui/overkill.js';
+import { mashOpen } from '../sim/abuse.js';
 
 test('the counter shows thousands separators', () => {
   eq(formatThousands(0), '0');
@@ -34,10 +35,11 @@ test('the title is 7.5vh, and a long name is smaller so it fits 48vw', () => {
   ok(vw < 4, `a 43-character name must be narrower, got ${long}`);
   ok(vw * 0.62 * 43 <= 48, 'fits 48vw');
 });
-test('the MASH hint stops at the final hit and after three mashes', () => {
-  eq(MASH_HINT_LIMIT, 3);
-  eq(mashHintOn(0, false), true);
-  eq(mashHintOn(2, false), true);
-  eq(mashHintOn(3, false), false);
-  eq(mashHintOn(0, true), false);
+test('MASH stands there as long as a press counts, in every Abuse', () => {
+  const a = { loop: [1, 2], time: 0.1, mashOver: false };
+  ok(mashOpen(a), 'from the start');
+  ok(mashOpen({ ...a, time: 2 }), 'to the end of the round');
+  ok(!mashOpen({ ...a, time: 2.1 }), 'not in the finish');
+  ok(!mashOpen({ ...a, mashOver: true }), 'nor once it is over');
+  ok(!mashOpen(null), 'nor without an Abuse');
 });

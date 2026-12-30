@@ -69,11 +69,10 @@ function absorbFlinch(world, e) {
 }
 
 // Dazed, antagonized, confused by its break or Abused: the flight ends (it falls to the floor)
-// and the spell stops. A daze lasts half as long.
+// and the spell stops.
 function interrupt(world, e, why) {
   const ai = e.ai;
   ai.flying = false; ai.spell = null;
-  if (why === 'daze' && e.dazeTime != null) e.dazeTime *= 0.5;
   // An Abuse ends the spell and the flight for good: a flinch after it must not resume either.
   if (why === 'abuse') ai.saved = { state: 'float', time: 0 };
 }

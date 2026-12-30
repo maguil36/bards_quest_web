@@ -2,12 +2,13 @@
 // the potion button handlers. Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 // Potions come from the GameState (map/mapGrist.js); the drink itself is BattleController.usePotion (battleController.js).
 
+import { fill } from '../gameKeys.js';
 import { POTIONS, POTION_IDS } from '../map/mapGrist.js';
 import { POTION_STAGE_MAX } from './battleCombatShared.js';
 import { escapeHtml } from './battleUIShared.js';
 import { battlerName } from './battleNames.js';
 
-export const NO_POTIONS_MESSAGE = 'No potions! Brew some in the Alchemizer (G).';
+export const noPotionsMessage = () => fill('No potions! Brew some in the Alchemizer ({alchemy}).');
 export const LONELY_POTION_MESSAGE = 'That potion is lonely: it needs a partner first';
 
 export const potionMethods = {
@@ -39,7 +40,7 @@ export const potionMethods = {
   openPotionMenu() {
     if (!this.hasAnyPotion()) {
       const held = POTION_IDS.some((id) => this.gameState.getPotion(id) > 0);
-      this.showStrifeNotice(held ? LONELY_POTION_MESSAGE : NO_POTIONS_MESSAGE);
+      this.showStrifeNotice(held ? LONELY_POTION_MESSAGE : noPotionsMessage());
       return;
     }
     this.showPotionUI();

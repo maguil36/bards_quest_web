@@ -4,9 +4,9 @@
 import { TUNING } from '../data/tuning.js';
 import { pressesFor, moveFor, keysOf, onBindings, isBindableCode } from './bindings.js';
 
-const MENU_BUTTONS = ['pause', 'deck'];   // the only buttons a key presses in menu mode
+const MENU_BUTTONS = ['pause', 'deck', 'controls', 'quests'];   // the only buttons a key presses in menu mode
 // Keys the menu itself uses (move, choose, change page): there they never close it, whatever they are bound to.
-const MENU_KEYS = /^(Enter|Space|Tab|Arrow\w+|Bracket\w+|Numpad[1-7])$/;
+const MENU_KEYS = /^(Enter|Space|Tab|Arrow\w+|Bracket\w+|Numpad[1-6])$/;
 const CAPTURE_SWALLOW = 0.1;             // seconds after a captured mouse button is let go in which its click is eaten
 
 // Which buttons a key code triggers. Digits 1-7 are weapons, 8 is her bare hands (while a weapon is missing); with the anthem held, 1-5 are fraymotifs instead.

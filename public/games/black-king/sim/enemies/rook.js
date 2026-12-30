@@ -252,15 +252,14 @@ function hurt(world, e, base, from) {
   return verdict;
 }
 
-// Called when she dazes the rook, it is antagonized, confused by its break or Abused (enemies/index.js). A daze lasts
-// half as long for a rook and stops its attack at once. Enraged, confused or Abused, the attack stops too.
+// Called when she dazes the rook, it is antagonized, confused by its break or Abused (enemies/index.js). Its attack
+// stops at once.
 function interrupt(world, e, why) {
   const ai = e.ai;
   ai.attack = null;
   ai.hitDone = false;
   ai.chargeDir = null;
   ai.shock = null;
-  if (why === 'daze' && e.dazeTime != null) e.dazeTime *= 0.5;
   // An Abuse ends the blow for good: a flinch after it must not put the saved wind-up back.
   if (why === 'abuse') ai.saved = { state: 'walk', time: 0 };
 }

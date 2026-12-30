@@ -301,6 +301,12 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
           if (vis && vis.overrideName === '__pair') { vis.animator.jump(e.time); vis.overrideUntil += e.back; }
         }
         break;
+      // Not mashed: a jump ahead, to its last blow.
+      case 'abuseSkip':
+        for (const vis of [player, live.get(e.enemyId)]) {
+          if (vis && vis.overrideName === '__pair') { vis.animator.jump(e.time); vis.overrideUntil -= e.cut; }
+        }
+        break;
       case 'abuseEnd': { const vic = live.get(e.enemyId); if (vic) clearOverride(vic); break; }
       case 'windup': {
         const vis = live.get(e.enemyId);

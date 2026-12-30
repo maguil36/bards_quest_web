@@ -6,7 +6,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { v, add, sub, scale, dot, len, norm, flat } from './vec.js';
 import { emit, alive, findEnemy } from './common.js';
 import { reprojectFacing } from './gravity.js';
-import { stateExempt } from './links.js';
+import { neverLaunched } from './links.js';
 
 const mid = (a, h) => add(a.pos, scale(a.up, h * 0.5));
 const chest = (p) => mid(p, TUNING.player.height);
@@ -77,7 +77,7 @@ function letGo(world) {
   const e = findEnemy(world, t.id);
   if (e) {
     e.drifting = false;
-    if (e.state === 'towed') { e.state = stateExempt(e) ? 'idle' : 'launched'; e.stateTime = 0; }
+    if (e.state === 'towed') { e.state = neverLaunched(e) ? 'idle' : 'launched'; e.stateTime = 0; }
   }
   emit(world, 'tow', { enemyId: t.id, on: false, anchor: t.anchor });
 }

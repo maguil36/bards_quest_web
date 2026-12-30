@@ -10,7 +10,7 @@ export function draw(ctx) {
   });
 }
 
-// For ui/nav.js: every redraw builds the page anew, so each target gets a name that stays the same (a slot its
+// For shared/nav.js: every redraw builds the page anew, so each target gets a name that stays the same (a slot its
 // number, a hand's buttons their place, the rest their words), and the open modus guide covers the page.
 function nameTargets(page) {
   const guide = page.querySelector('.syl-guide');

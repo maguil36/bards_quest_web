@@ -26,11 +26,14 @@ import { rageBoost } from '../ui/hud.js';
 import { CONTROLS, TRICKS } from '../data/controls.js';
 import { fill } from '../input/bindings.js';
 import { TUNING } from '../data/tuning.js';
-test('the controls: stats on E, antagonize on R, the anthem on Q, and no control uses C', () => {
+test('the controls: stats on E, antagonize on R, the anthem on Z, controls on C, quests on Q', () => {
   eq(CONTROLS.find((c) => c.id === 'antagonize').keys[0], 'KeyR');
-  eq(CONTROLS.find((c) => c.id === 'anthem').keys[0], 'KeyQ');
+  eq(CONTROLS.find((c) => c.id === 'anthem').keys[0], 'KeyZ');
   eq(CONTROLS.find((c) => c.id === 'deck').keys[0], 'KeyE');
-  ok(!CONTROLS.some((c) => c.keys.includes('KeyC')), 'no C key');
+  eq(CONTROLS.find((c) => c.id === 'controls').keys[0], 'KeyC');
+  eq(CONTROLS.find((c) => c.id === 'quests').keys[0], 'KeyQ');
+  ok(!CONTROLS.find((c) => c.id === 'controls').pad, 'no pad button for controls');
+  ok(!CONTROLS.find((c) => c.id === 'quests').pad, 'no pad button for quests');
   ok(!TRICKS.some((t) => t.name === 'Gravity'), 'no gravity row');
 });
 

@@ -2,6 +2,7 @@
 // Data: gs.floorItems (saved, `{ id, floor, x, y, item, restrictedTo? }`, world tile coords). The floors' `items` lists
 // seed it on a new game (setupFloorItems). Design: docs/game-switch-map-sylladex.md ("Floor items").
 // The renderer (classic script, mapRenderer.js) calls window.MapFloorItems.draw; interactions import the functions.
+import { fill } from '../gameKeys.js';
 import { buildMap, TILE } from './mapData.js';
 import { blockedTiles, canStand } from './mapFollow.js';
 import { SYLLADEX_ITEMS, ITEM_HOLDERS } from './sylladex/items.js';
@@ -117,7 +118,7 @@ export function floorItemPrompt(game) {
     const hit = targetItem(game);
     if (!hit) return null;
     const t = game.tileSize;
-    return { x: hit.x * t + t / 2, y: hit.y * t + t + 4, label: `SPACE: Captchalogue ${floorItemName(hit.item)}` };
+    return { x: hit.x * t + t / 2, y: hit.y * t + t + 4, label: `${fill('{interact}')}: Captchalogue ${floorItemName(hit.item)}` };
 }
 
 // gs.dropPosition: the player's tile when no floor item is on it, else the nearest tile a follower could stand on

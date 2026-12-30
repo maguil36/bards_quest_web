@@ -4,7 +4,7 @@ Covers everything the player does on the map: keys and clicks, talking and inter
 
 ## How it connects
 
-- `gameInput.js` (a `SwitchGame` mixin) listens for keys and canvas clicks. Keys go to `handleKeyPress`, clicks to `handleCanvasClick`. Clicks are passed to `MapInteractions.handleClickAbility`. Space calls `tryInteract` (talk, open, push, or use an obstacle). `TAB` passes control to the next party member (`map/mapParty.js`); joining and managing the party is in the conversation menu. `Q` opens the quest log. `Escape` closes modals.
+- `gameInput.js` (a `SwitchGame` mixin) listens for keys and canvas clicks. Keys go to `handleKeyPress`, clicks to `handleCanvasClick`. Clicks are passed to `MapInteractions.handleClickAbility`. Space calls `tryInteract` (talk, open, push, or use an obstacle). `TAB` passes control to the next party member (`map/mapParty.js`); joining and managing the party is in the conversation menu. `C`, `E` and `Q` open Controls, Stats and Quests (`gameMenus.js`), and `Escape` goes back (see "Keys you can change" below).
 - `map/mapInteractions.js` `MapInteractions` does the work. `MapOrchestrator.update()` calls `updatePlayerMovement()` (collision and step), `checkForInteractions()` (sets the prompt), and `tryInteract()`.
 - Talking to an NPC or agent starts a dialogue through `MapOrchestrator` → `requestDialogue` events → `GameOrchestrator.switchToDialogueMode()` (see `game-switch-dialogue-core.md`).
 - Signals (`map/mapSignals.js`) are updated every frame by `game.signals.sync()` and decide which gates are open. Gates block the player's movement through `isBlocked()` and `checkCollision()`.
@@ -25,7 +25,7 @@ Covers everything the player does on the map: keys and clicks, talking and inter
 | `Space` / `Enter` | While the character window is open: on the Strife Portfolio area, pick the focused weapon as the start weapon. Never reaches the map while open. |
 | `Q` | Opens the quest log. |
 | `Tab` | Party: pass control to the next follower (`tabSwitch`). |
-| `Escape` | Closes the open window. Esc and E both close the character window. |
+| `Escape` | Opens Settings on play; in a menu it goes back one step. |
 | Click on the canvas | Ability use for the current character (`handleClickAbility`). |
 
 On touch screens (`touchControls.js`, see `game-switch.md`, "Touch / phones") the on-screen buttons send these same keys. The D-pad sends the arrows (a held direction repeats like a held key), A sends `Space` (`Space` key code), B sends `Escape`, and the pills send `E` (Stats), `Q` (Quests), `Tab` (Switch), `G` (Alchemy, shown only while Isabela plays) and, for Run, a held `ShiftLeft` that stays on until the pill is tapped again. Back to comic (shown only with a `return` URL) navigates instead of sending a key.
@@ -212,6 +212,16 @@ Pure functions, the single source of the rules (the game and the mechanics check
 
 `MapInteractions.checkCollision(x, y, w, h, excludeAgent)` tests a box against walls, obstacles, closed gates, boulders, and agents. `isBlocked()` (the player's test, in `map/mapOverlap.js`, mixed into `MapInteractions` with `solidAt()` and `someSolid()`) and `isSolidObstacle()` cover the tile rules. `isBlocked()` has a walk-out rule: a box the player already overlaps (wall tile, solid object, blocking character, guard, reserved sentry stair) blocks only a move that makes that overlap bigger, so the player can always walk out of something they were put inside (see `docs/game-switch-map-characters.md`, "Overlaps after a switch"). `updatePlayerMovement()` (in `map/mapGridMove.js`) starts one grid step at a time with `tryStep`. Movement stops during battle, a floor transition, a dialogue menu, or while the player is frozen.
 
+## Keys you can change
+
+The table is `gameKeys.js` (`CONTROLS`): Move (up, left, down, right, run), Act (talk, party, Alchemizer) and Windows (controls C, stats E, quests Q, and Settings on Esc, which cannot change). The game itself keeps reading its fixed codes (`KeyW`, `Space`, `KeyE` ...), so the translation does the work: one window-level capture listener, registered first (gameKeys.js is the first module script in `index.html`), turns a trusted key of a control into that control's table key before any other listener sees it. Keys that are not on any control pass unchanged. A key whose control moved away does nothing.
+
+- Untrusted events (touch buttons, debug tools, the translation's own events) are never translated.
+- Text fields and the range sliders keep their keys. A Ctrl chord is a browser shortcut while Ctrl is not the run key.
+- Keys saved in `switchControls` are loaded at start. A rebinding clears the held keys and redraws the prompts (`refreshKeyPrompts` in `gameMenus.js`).
+- Texts that name a key use `fill()` (capitals, as in the prompts: `SPACE: Talk`) or `fillPlain()` (as in sentences). Classic scripts call `window.swKeys.fill`. With the table's keys every string is what it was before.
+- Enter, Backquote and the brackets are not bindable (the menus and the stats pages use them).
+
 ## Files
 
 | File | What it does |
@@ -230,6 +240,8 @@ Pure functions, the single source of the rules (the game and the mechanics check
 | `map/mapWalkers.js` | Stair walkers on 2F (see the core doc). Listed here because they walk into the player's path. |
 | `map/mapPet.js` | Pet interaction (freeing, delivering to Chloe). |
 | `map/mapParty.js` | TAB control passing, party walking and stair carry. |
-| `gameInput.js` | `SwitchGame` mixin: key and click listeners, Space, party keys, canvas clicks, re-start and settings buttons. |
+| `gameInput.js` | `SwitchGame` mixin: key and click listeners, Space, party keys, canvas clicks, the audio unlock, the Alchemizer. |
+| `gameKeys.js` | The key table, the saved set and the translation (see "Keys you can change"). |
+| `gameMenus.js` | The menus: Settings, Controls, Stats and Quests, their keys and the way back. |
 | `gameWorld.js` | `saveChestStates`, `restoreChestStates`, `isSignalOn`, `latchSignal`, `refreshGates`, the load of obstacles and gaps, `saveMapState`. |
 | `constants.js` | `getInteractionRange()` and the interaction multiplier. |

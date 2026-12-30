@@ -1,6 +1,6 @@
 /* switch-theme.css: the one theme for the whole Switch game (Derse purple and gold, pixel type).
    Loaded first among the game css. Every other file uses these variables and the shared classes below
-   (.sw-panel, .sw-button, .sw-range, .sw-confirm) instead of its own colours and fonts. No external fonts:
+   (.sw-panel, .sw-button) instead of its own colours and fonts. No external fonts:
    Press Start 2P is self-hosted in fonts/ (SIL OFL, see fonts/OFL.txt) so the CSP (`font-src 'self'`) is met. */
 
 @font-face {
@@ -111,61 +111,6 @@ button.sw-button {
 .sw-button.sw-block { display: block; width: 100%; }
 .sw-button.sw-icon { padding: 4px 8px; line-height: 1; }
 
-/* ---- Range slider ---- */
-.sw-range {
-  appearance: none;
-  -webkit-appearance: none;
-  height: 16px;
-  background: transparent;
-  cursor: pointer;
-  margin: 0;
-}
-.sw-range::-webkit-slider-runnable-track {
-  height: 8px;
-  background: var(--sw-panel-deep);
-  border: 2px solid var(--sw-gold-dim);
-  border-radius: 0;
-}
-.sw-range::-moz-range-track {
-  height: 4px;
-  background: var(--sw-panel-deep);
-  border: 2px solid var(--sw-gold-dim);
-  border-radius: 0;
-}
-.sw-range::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 12px;
-  height: 18px;
-  margin-top: -7px;
-  background: var(--sw-gold);
-  border: 2px solid var(--sw-panel-deep);
-  border-radius: 0;
-}
-.sw-range::-moz-range-thumb {
-  width: 8px;
-  height: 14px;
-  background: var(--sw-gold);
-  border: 2px solid var(--sw-panel-deep);
-  border-radius: 0;
-}
-.sw-range:focus-visible { outline: 2px solid var(--sw-text); outline-offset: 3px; }
-
-/* ---- In-game confirm dialog (replaces the browser confirm()) ---- */
-.sw-confirm-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 300;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: rgba(7, 5, 12, 0.78);
-}
-.sw-confirm-backdrop.show { display: flex; }
-.sw-confirm { width: 400px; max-width: calc(100% - 32px); padding: 18px; text-align: left; }
-.sw-confirm .sw-title { color: var(--sw-danger); margin-bottom: 10px; }
-.sw-confirm p { margin: 0 0 16px; color: var(--sw-text); }
-.sw-confirm-actions { display: flex; gap: 10px; justify-content: flex-end; }
-
 /* ---- Speaker / character name plate ---- */
 .sw-nameplate {
   display: inline-block;
@@ -185,7 +130,7 @@ button.sw-button {
 }
 
 /* Panels that sit over the map text need a solid fill so sprites and labels do not show through. */
-#dialogueBox, #interactionMenu, #settingsModal,
+#dialogueBox, #interactionMenu,
 #characterStatsModal, #questLogModal, .hud-panel { background: var(--sw-panel-solid); }
 
 /* ---- JUJU tag: a small label after the name of a JUJU item or weapon. Glows and cycles red, green, blue. ---- */

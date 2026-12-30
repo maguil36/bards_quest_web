@@ -37,6 +37,11 @@ import { createPageStrife, startWeapon } from './ui/pageStrife.js';
 import { createQuestLog } from './ui/questLog.js';
 import { loadSettings } from './ui/settings.js';
 import { loadSwitch } from './ui/switchPages.js';
+import { fullscreen } from '../shared/fullscreen.js';
+
+// The menu page of a pressed page key: its view (ui/menu.js), else undefined.
+const PAGE_KEYS = { deck: 'window', quests: 'quests', controls: 'controls' };
+const pageOf = (pressed) => PAGE_KEYS[Object.keys(PAGE_KEYS).find((name) => pressed[name])];
 
 // A pause press this soon after a lost pointer lock is the same Esc press arriving late, so it is ignored.
 const LATE_ESC_MS = 400;
@@ -84,13 +89,7 @@ async function boot() {
   const quests = createQuestLog(localStorage);   // outlives a reset
   const menu = createMenu(byId('menu'), {
     getWorld: () => world, quests, input, audio, storage: localStorage,
-    fullscreen: {
-      on: () => !!document.fullscreenElement,
-      toggle: () => {
-        const change = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-        change.catch(() => {});
-      }
-    },
+    fullscreen,
     onResume: (byClick) => { setPaused(false); if (byClick) input.requestLock(); },
     // RESET GAME: the new fight runs at once. setPaused(false) ends the menu's input the way a resume does.
     onReset: () => { restart(); setPaused(false); input.requestLock(); }
@@ -134,8 +133,9 @@ async function boot() {
   function simStep() {
     const inp = input.sample(camera.forward());
     inp.moveLook = camera.heading(world.player.up);   // the stick follows the view as it will be once it has rolled over
-    if (inp.pressed.deck) {
-      if (!won) { setPaused(true, true); releaseLock(); }
+    const page = pageOf(inp.pressed);
+    if (page) {
+      if (!won) { setPaused(true, page); releaseLock(); }
       return;
     }
     if (inp.pressed.pause) { onPausePress(); return; }
@@ -178,14 +178,14 @@ async function boot() {
 
   function releaseLock() { if (document.pointerLockElement) document.exitPointerLock(); }
 
-  // The menu is the pause: it opens on pause, on the gear, and with `page` on its Stats window.
-  function setPaused(flag, page = false) {
+  // The menu is the pause: it opens on pause and on the gear, and with `page` (a menu page's name) on that page.
+  function setPaused(flag, page = null) {
     paused = !!flag;
     startBtn.hidden = true;
     if (!paused) { last = performance.now(); pace.changed(); menu.close(); }
     else if (!menu.isOpen) {
       if (!switchAsked) { switchAsked = true; loadSwitch().catch(() => {}); }
-      if (page) menu.openWindow(); else menu.openSettings();
+      if (page) menu.openPage(page); else menu.openSettings();
     }
     input.setUi(paused && menu.isOpen);
     audio.setPaused(paused);
@@ -200,10 +200,14 @@ async function boot() {
     else if (!lateEsc()) setPaused(false);
   }
 
-  // Paused: sample once per frame. With the menu open every pressed name goes to it; on the start screen only pause counts.
+  // Paused: sample once per frame. With the menu open every pressed name goes to it; on the start screen pause and the page keys count.
   function pausedPoll() {
     const { pressed } = input.sample(camera.forward());
-    if (!menu.isOpen) { if (pressed.pause) onPausePress(); return; }
+    if (!menu.isOpen) {
+      if (pressed.pause) onPausePress();
+      else if (pageOf(pressed) && !won) setPaused(true, pageOf(pressed));
+      return;
+    }
     for (const name of Object.keys(pressed)) {
       if (pressed[name] && !(name === 'pause' && lateEsc())) menu.press(name);
     }
@@ -215,7 +219,7 @@ async function boot() {
     const moveText = moves.join(moves.every((s) => s.length === 1) ? '' : ', ');
     startBtn.querySelector('span').textContent = fill(`${moveText} move, mouse look, {light} and {heavy} attack, `
       + '{light} toward an attacker on its red glint parries, {jump} jumps, {abuse} abuses, 1 to 7 weapons. '
-      + '{pause}: settings. {deck}: stats, combos and quests.');
+      + '{pause}: settings. {deck}: stats and combos. {quests}: quests.');
   }
 
   // ---------- sound ----------

@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="css/switch-stats-portfolio.css">
     <link rel="stylesheet" href="css/switch-sylladex-kit.css">
     <link rel="stylesheet" href="css/switch-sylladex-binary.css">
+    <link rel="stylesheet" href="../shared/menu.css">
     <link rel="stylesheet" href="css/switch-menus.css">
     <link rel="stylesheet" href="css/switch-alchemy.css">
     <link rel="stylesheet" href="css/switch-torrent.css">
@@ -49,61 +50,18 @@
             <div id="currentCharacter">Play as <span id="characterName">Alexis</span></div>
         </div>
 
-        <button id="settingsButton" class="sw-panel" aria-label="Open settings">
+        <button id="settingsButton" class="gs-gear" aria-label="Open settings">
             <svg class="gear" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
                 <!-- A 16 x 16 pixel gear: eight teeth, square hole, symmetric both ways. One path, a rect per row run. -->
                 <path d="M6 1h4v1h-4zM2 2h2v1h-2zM5 2h6v1h-6zM12 2h2v1h-2zM2 3h12v1h-12zM3 4h10v1h-10zM2 5h12v1h-12zM1 6h5v1h-5zM10 6h5v1h-5zM1 7h5v1h-5zM10 7h5v1h-5zM1 8h5v1h-5zM10 8h5v1h-5zM1 9h5v1h-5zM10 9h5v1h-5zM2 10h12v1h-12zM3 11h10v1h-10zM2 12h12v1h-12zM2 13h2v1h-2zM5 13h6v1h-6zM12 13h2v1h-2zM6 14h4v1h-4z"/>
             </svg>
         </button>
 
-        <div id="settingsModal" class="sw-panel">
-            <div id="settingsHeader">
-                <div id="settingsTitle" class="sw-title">Settings</div>
-                <button id="settingsClose" class="sw-button sw-icon" aria-label="Close settings">X</button>
-            </div>
-
-            <div class="settingsRow">
-                <div class="settingsLabel">Controls</div>
-                <div class="settingsValue">
-                    WASD / Arrows: Move (hold Ctrl or Shift to run)<br>
-                    Space: Interact, talk<br>
-                    Tab: Switch party member<br>
-                    E: Character stats and items<br>
-                    G: Alchemizer (Isabela)<br>
-                    Q: Quest log<br>
-                    Esc: Close windows, or open this menu
-                </div>
-            </div>
-
-            <div class="settingsRow settingsButtons">
-                <button id="viewCharacterStatsBtn" class="sw-button">Stats (E)</button>
-                <button id="viewQuestLogBtn" class="sw-button">Quests (Q)</button>
-            </div>
-
-            <div class="settingsRow">
-                <div class="settingsLabel">Volume</div>
-                <div class="volumeRow">
-                    <input type="range" id="volumeSlider" class="sw-range" min="0" max="100" step="1" value="50" />
-                    <span id="volumeValue">50%</span>
-                </div>
-            </div>
-
-            <div class="settingsRow">
-                <div class="settingsLabel settingsDanger">Danger zone</div>
-                <button id="restartGameBtn" class="sw-button sw-danger sw-block" title="Erases your progress and restarts the game from the beginning">Restart game</button>
-                <small class="sw-small">Permanently clears saved progress (characters, positions and conversations).</small>
-            </div>
-        </div>
-
-        <!-- Themed replacement for window.confirm() (restart game). -->
-        <div id="swConfirm" class="sw-confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="swConfirmTitle">
-            <div class="sw-confirm sw-panel">
-                <div id="swConfirmTitle" class="sw-title">Restart game?</div>
-                <p id="swConfirmText">This will permanently erase your progress and restart the game.</p>
-                <div class="sw-confirm-actions">
-                    <button id="swConfirmNo" class="sw-button">Cancel</button>
-                    <button id="swConfirmYes" class="sw-button sw-danger">Erase and restart</button>
-                </div>
+        <!-- The settings host (gameMenus.js): the SETTINGS panel, the reset question and the Controls page are built inside
+             #settingsCenter, over the scrim. The host is shown (display block) while one of them is open. -->
+        <div id="settingsModal">
+            <div id="settingsCenter">
+                <div class="gs-scrim"></div>
             </div>
         </div>
 
@@ -235,8 +193,10 @@
     <audio id="backgroundMusic" loop preload="auto" crossorigin="anonymous"></audio>
 
     <script src="error-overlay.js"></script>
+    <script src="../shared/stageScale.js"></script>
     <script src="stageFit.js"></script>
     <script src="touchControls.js"></script>
+    <script type="module" src="gameKeys.js"></script>
     <script type="module" src="map/mapCharacters.js"></script>
     <script src="dialogue/dialogueTalkTo.js"></script>
     <script src="dialogue/dialogueSwitchCharacter.js"></script>

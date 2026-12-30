@@ -66,8 +66,10 @@ export const TUNING = {
   dodge: { time: 0.35, speed: 16, perfectWindow: 0.18, counterTime: 1, recover: 0.15 },
   // reel: s a freshly broken enemy staggers about, confused. Then it fights on, still broken, so it can be Abused at any time.
   // loops: how often mashing may repeat the middle of an Abuse. loopRage: Rage for each repeat. motifRate: how much faster
-  // an Abuse plays while a fraymotif counts down. overkill: the number on the screen, for show.
-  abuse: { brokenAt: 0.2, reel: 5, range: 3, heal: 3, rage: 4, antagonizedFactor: 2, loops: 4, loopRage: 1.5, motifRate: 1.6, lastHitstop: 0.12,
+  // an Abuse plays while a fraymotif counts down. skip: no press by the end of the first round (about 2 s) and it goes to `before` s
+  // ahead of its last blow, and ends `after` s behind it. overkill: the number on the screen, for show.
+  // spare: the share of its health that the move which breaks an enemy leaves it (sim/combat.js damageEnemy).
+  abuse: { brokenAt: 0.2, spare: 0.1, reel: 5, range: 3, heal: 3, rage: 4, antagonizedFactor: 2, loops: 4, loopRage: 1.5, motifRate: 1.6, lastHitstop: 0.12, skip: { before: 0.3, after: 0.5 },
     overkill: { hit: 180, grow: 0.35, mash: 37, last: 2400, lastPerLoop: 0.6 } },
   // calm: the share of any Rage gain that an enemy gives while she has not enraged it. idleBefore: s without hitting an enemy until
   // the bar fades, by idleDrain a second.

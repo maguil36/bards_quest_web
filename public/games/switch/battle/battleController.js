@@ -672,7 +672,7 @@ export class BattleController {
         // The fight music stops as the panel opens; the jingle takes over and plays until the panel closes.
         const music = this.game?.audioManager;
         this.game?.battleAudio?.stopMusic();
-        this.game?.battleAudio?.playVictory(music?.isMuted ? 0 : music?.getVolume());
+        this.game?.battleAudio?.playVictory(music?.isMuted ? 0 : music?.getSfxVolume());
 
         this.battleUI.showVictoryPanel({
             enemyName: squadFight ? 'The whole squad' : battlerName(enemy),

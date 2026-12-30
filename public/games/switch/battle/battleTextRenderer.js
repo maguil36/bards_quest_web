@@ -214,7 +214,7 @@ class BattleTextRenderer {
     const continuePrompt = document.createElement('div');
     continuePrompt.id = 'continuePrompt';
     continuePrompt.className = 'continue-prompt';
-    continuePrompt.textContent = 'Press SPACE to continue...';
+    continuePrompt.textContent = window.swKeys.fill('Press {interact} to continue...');
 
     if (container) {
       container.appendChild(continuePrompt);

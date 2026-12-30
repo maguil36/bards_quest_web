@@ -35,7 +35,7 @@
 }
 
 /* The purple/gold header of the Quest Log and Settings windows (the stats window has its own header below). */
-#questLogModalHeader, #settingsHeader.modal-head {
+#questLogModalHeader {
    display: flex;
    align-items: center;
    justify-content: space-between;

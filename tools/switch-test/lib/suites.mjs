@@ -17,6 +17,7 @@ import { abilities } from './suitesAbilities.mjs';
 import { line } from './suitesLine.mjs';
 import { seen } from './suitesSeen.mjs';
 import { run } from './suitesRun.mjs';
+import { menus } from './suitesMenus.mjs';
 
 export const PLAYABLE = ['opal', 'alexis', 'tyson', 'nicholas', 'austine', 'chloe', 'isabela'];
 const SHOT_FRACTIONS = [0.1, 0.3, 0.5, 0.7, 0.9];
@@ -205,7 +206,11 @@ async function smoke(ctx, emit) {
         await page.evaluate(() => SwitchDebug.game.gameState.save());
         await Promise.all([
             page.waitForEvent('load', { timeout: 15000 }),
-            page.evaluate(() => { document.getElementById('restartGameBtn').click(); document.getElementById('swConfirmYes').click(); })
+            page.evaluate(() => {
+                document.getElementById('settingsButton').click();
+                document.querySelector('[data-nav="btn-reset"]').click();
+                document.querySelector('[data-nav="ask-reset"]').click();
+            })
         ]);
         await page.waitForFunction(() => window.SwitchDebug, null, { timeout: 30000 });
         await page.evaluate(() => window.SwitchDebug.ready);
@@ -886,5 +891,5 @@ async function party(ctx, emit) {
     return out;
 }
 
-export const SUITES = { smoke, party, 'party-battle': partyBattle, sentry, 'opal-lock': opalLock, overlap, fraymotifs, strife, turns, 'battle-ui': battleUi, 'enemy-moves': enemyMoves, ai, map, modus, endings, polish, alchemy, stats, 'target-game': targetGame, grid, abilities, line, seen, run };
-export const ALL = ['smoke', 'party', 'party-battle', 'sentry', 'opal-lock', 'overlap', 'fraymotifs', 'strife', 'turns', 'battle-ui', 'enemy-moves', 'ai', 'map', 'modus', 'endings', 'polish', 'alchemy', 'stats', 'target-game', 'grid', 'abilities', 'line', 'seen', 'run'];
+export const SUITES = { smoke, party, 'party-battle': partyBattle, sentry, 'opal-lock': opalLock, overlap, fraymotifs, strife, turns, 'battle-ui': battleUi, 'enemy-moves': enemyMoves, ai, map, modus, endings, polish, alchemy, stats, 'target-game': targetGame, grid, abilities, line, seen, run, menus };
+export const ALL = ['smoke', 'party', 'party-battle', 'sentry', 'opal-lock', 'overlap', 'fraymotifs', 'strife', 'turns', 'battle-ui', 'enemy-moves', 'ai', 'map', 'modus', 'endings', 'polish', 'alchemy', 'stats', 'target-game', 'grid', 'abilities', 'line', 'seen', 'run', 'menus'];

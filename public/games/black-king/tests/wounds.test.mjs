@@ -84,6 +84,10 @@ test('all three at once bring anyone down for a while, open to more damage, and 
   }
 });
 
-test('one weapon, one stun: each has a single move with a daze time of its own', () => {
-  for (const [id, w] of Object.entries(WEAPONS)) eq(Object.values(w.moves).filter((m) => m.daze).length, 1, id);
+test('the axe has four combos that stun, every other weapon has one', () => {
+  for (const [id, w] of Object.entries(WEAPONS)) {
+    const stuns = Object.values(w.moves).filter((m) => m.daze);
+    eq(stuns.length, id === 'axe' ? 4 : 1, id);
+    for (const m of stuns) ok(m.combo && m.opens === 'dazed', `${id}: ${m.combo}`);
+  }
 });

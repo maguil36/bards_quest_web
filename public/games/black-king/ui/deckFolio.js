@@ -3,7 +3,8 @@
 // window). Only the data differs: one card per weapon, seven, and her bare hands as an eighth when they are needed. Classes are bk-folio-* (the Switch file uses sf-*).
 import { HAND } from '../data/weapons.js';
 import { CARDS } from './deckData.js';
-import { cardNode, el, img, RAGE, weaponImg } from './strifeCard.js';
+import { el } from '../../shared/dom.js';
+import { cardNode, img, RAGE, weaponImg } from './strifeCard.js';
 
 // Frame geometry, in pixels of StrifeportfolioFrame.webp (474 x 328), as in mapStrifeFolio.js.
 const STAGE = { x: 25, y: 22, w: 425, h: 237, leg: 72, step: 7 };
@@ -105,7 +106,7 @@ export function createFolio(onPick, opts = {}) {
     chip.type = 'button';
     chip.tabIndex = -1;
     chip.dataset.weapon = w;
-    chip.dataset.nav = `folio-${w}`;   // ui/nav.js: the arrows and the controller walk the slots, and each one picks
+    chip.dataset.nav = `folio-${w}`;   // shared/nav.js: the arrows and the controller walk the slots, and each one picks
     chip.dataset.pick = '';
     px(chip, STRIP.x + STRIP.every * slot, STRIP.y, STRIP.size, STRIP.size);
     chip.append(weaponImg(w));
@@ -135,7 +136,7 @@ export function createFolio(onPick, opts = {}) {
           n.classList.toggle('is-held', w === held);
           n.classList.toggle('is-focus', w === picked);
         }
-        chips[w].toggleAttribute('data-on', w === picked);   // ui/nav.js lands here
+        chips[w].toggleAttribute('data-on', w === picked);   // shared/nav.js lands here
       }
     }
   };
