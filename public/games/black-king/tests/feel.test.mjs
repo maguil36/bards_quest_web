@@ -57,8 +57,8 @@ test('the polearm is for pawns: a rook takes about half', () => {
   near(took('rook') / took('pawn'), WEAPONS.polearm.vsBig, 0.01);
 });
 
-test('launch, hold, and she goes up too: every melee weapon but the ball strings blows in the air on the one she launched', () => {
-  for (const id of ['whip', 'polearm', 'dualKnife', 'axe']) {
+test('launch, hold, and she goes up too: every melee weapon but the ball and the knives strings blows in the air on the one she launched', () => {
+  for (const id of ['whip', 'polearm', 'axe']) {
     const w = world(id), e = spawnEnemy(w, 'pawn', v(0, 0, -1.8));
     w.debug.freezeAI = true;
     e.hp = e.maxHp = 1e6;

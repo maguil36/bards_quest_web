@@ -12,12 +12,12 @@ import { SCENERY } from '../data/visuals.js';
 import { weldVertices } from '../render/skaia/layout.js';
 import { mergeVertices } from '../vendor/addons/BufferGeometryUtils.js';
 
-// The level 0 landscape as the code made it before the split (saved from the old build): triangles, boxes and the area
-// of each vertex colour. Trees and pennants are the old scenery mesh, castles and pieces the old landmark mesh.
+// The level 0 landscape as the code made it when the arena became 128 m wide: triangles, boxes and the area of each vertex
+// colour. A change here means that the landscape looks different, on purpose or not.
 const OLD = {
   props: {
-    tris: 5626, box: [[-211.921, -0.3, -209.594], [222.144, 24.035, 199.245]],
-    areas: { '0.323,0.175,0.084': 713.55, '0.212,0.552,0.156': 3153.74, '0.694,0.552,0.144': 2224.25, '0.254,0.195,0.144': 151.87, '1.000,0.680,0.144': 25.97, '0.195,0.072,0.527': 25.97 }
+    tris: 5506, box: [[-211.921, -0.3, -209.594], [222.144, 21.796, 179.728]],
+    areas: { '0.323,0.175,0.084': 690.08, '0.212,0.552,0.156': 3046.79, '0.694,0.552,0.144': 2154.31, '0.254,0.195,0.144': 149.91, '1.000,0.680,0.144': 25.97, '0.195,0.072,0.527': 25.97 }
   },
   landmarks: {
     tris: 31673, box: [[-196.313, -1.912, -169.643], [189.643, 75.2, 146.313]],
@@ -70,7 +70,7 @@ function marchRay(eye, p, fp, solids) {
   return false;
 }
 
-test('level 0 landscape: same triangles, boxes and colour areas as before the split', () => {
+test('level 0 landscape: the triangles, boxes and colour areas that were saved', () => {
   const w = build();
   eq(sumTris(w.props, 0), OLD.props.tris, 'props triangles');
   eq(sumTris(w.landmarks, 0), OLD.landmarks.tris, 'landmark triangles');
@@ -197,12 +197,12 @@ test('horizon: items closer than 10 m are never hidden, and an unwalked horizon 
 });
 
 test('horizon: a hill is hidden behind a hill, and what is hidden is not in the way', () => {
-  // A wall of ground 40 m out, 30 m high, 20 m wide: a small item behind it is hidden, one beside it is not.
-  const wall = (x, z) => (x > 40 && x < 44 && Math.abs(z) < 10 ? 30 : 0);
+  // A wall of ground just past the arena, 30 m high, 20 m wide: a small item behind it is hidden, one beside it is not.
+  const wall = (x, z) => (x > HALF + 4 && x < HALF + 8 && Math.abs(z) < 10 ? 30 : 0), far = HALF * 2;
   const h = createHorizon({ heightAt: wall, solids: [], half: HALF, extent: TERRAIN_HALF });
   h.update({ x: 0, y: 1.5, z: 0 });
-  const behind = { footprint: { x: 90, z: 0, r: 2 }, top: 4, centre: { x: 90, y: 2, z: 0 } };
-  const beside = { footprint: { x: 90, z: 60, r: 2 }, top: 4, centre: { x: 90, y: 2, z: 60 } };
+  const behind = { footprint: { x: far, z: 0, r: 2 }, top: 4, centre: { x: far, y: 2, z: 0 } };
+  const beside = { footprint: { x: far, z: 80, r: 2 }, top: 4, centre: { x: far, y: 2, z: 80 } };
   eq(h.hides(behind), true, 'behind the wall');
   eq(h.hides(beside), false, 'beside the wall');
 });
@@ -235,7 +235,7 @@ test('horizon truth: for 60 eyes in the arena, every item and tile it says is hi
   let hiddenTiles = 0, checked = 0;
   const started = Date.now();
   for (let e = 0; e < 60; e++) {
-    const eye = { x: (rnd() - 0.5) * 72, y: 0.5 + rnd() * 19.5, z: (rnd() - 0.5) * 72 };
+    const eye = { x: (rnd() - 0.5) * HALF * 1.8, y: 0.5 + rnd() * 19.5, z: (rnd() - 0.5) * HALF * 1.8 };
     horizon.update(eye);
     for (const it of items) {
       if (!horizon.hides(it)) continue;
@@ -250,7 +250,8 @@ test('horizon truth: for 60 eyes in the arena, every item and tile it says is hi
   const ms = Date.now() - started;
   ok(checked > 60, `only ${checked} hidden items were checked`);
   ok(ms < 10000, `the truth test took ${ms} ms`);
-  ok(hiddenTiles / 60 >= 5, `mean hidden tiles per eye ${hiddenTiles / 60}`);
+  // From inside a wide arena the hills outside are low on the horizon, so fewer tiles are behind one.
+  ok(hiddenTiles / 60 >= 3, `mean hidden tiles per eye ${hiddenTiles / 60} of ${w.tiles.length}`);
 });
 
 test('tiles: every vertex is on the ground, and the parts cover the tile and are as high as it is', () => {

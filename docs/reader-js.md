@@ -52,13 +52,12 @@ Runs on every comic reader page (`/read/[chapterId]/[page]`). It is loaded insid
 | `loadData()` | 453–459 | Reads from cookie first, falls back to localStorage |
 | `deleteData()` | 461–464 | Clears cookie and localStorage key |
 | `setAuto(on)` | 491–496 | Toggles `autosave:series-1` and updates the `#link-auto` button label |
-| `onKey(e)` | 506–528 | Keyboard handler: `ArrowRight` → next page, `ArrowLeft` → `history.back()`, `Space` → toggle pesterlog |
+| `onKey(e)` | 506–528 | Keyboard handler: `ArrowRight` → next page, `ArrowLeft` → previous comic page (the `link-back` href), `Space` → toggle pesterlog. Key presses with Alt/Ctrl/Cmd held are ignored |
 
 ### Event listeners wired
 
 | Element ID | Event | Action |
 |-----------|-------|--------|
-| `link-back` | click | `history.back()` |
 | `link-save` | click | `saveData(chapterId, cur)` |
 | `link-auto` | click | Toggle auto-log |
 | `link-load` | click | Load progress and navigate |

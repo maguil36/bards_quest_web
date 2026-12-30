@@ -114,3 +114,126 @@ test('the Take arrows row names the Abuse key', () => {
   eq(fill(arrows.keys), 'F beside them', 'keyboard reads the Abuse key');
   eq(fill(arrows.keys, true), 'F beside them'.replace('F', 'B'), 'controller reads the Abuse button');
 });
+
+// The cue: motifCue and dodgeNow (ui/hud.js).
+import { motifCue, dodgeNow, annihilating } from '../ui/hud.js';
+import { RITARDANDO } from '../data/fraymotifs.js';
+import { label } from '../input/bindings.js';
+import { fraymotifTexts } from '../ui/pageData.js';
+
+const up = (s) => s.toUpperCase();
+const key = (id, pad = false) => up(fill(`{${id}}`, pad)).replace('LEFT CLICK', 'CLICK');
+// A world with one motif running, her at the origin, no enemies or shots.
+function cueWorld(motif, rage = RITARDANDO.bladeCost) {
+  const w = createWorld({ scenario: 'empty' });
+  w.player.pos = { x: 0, y: 0, z: 0 };
+  w.player.state = 'free';
+  w.player.rage = rage;
+  w.enemies = [];
+  w.projectiles = [];
+  w.time = 10;
+  w.motif = { id: 'raucous-ritardando', armed: false, ending: false, data: { blade: null }, ...motif };
+  return w;
+}
+
+test('tempest tonic cue: ready with the dodge key, hot only when a blow is due', () => {
+  const w = cueWorld({ id: 'tempest-tonic', data: {} });
+  const c = motifCue(w, false);
+  eq(c.state, 'ready'); eq(c.key, key('avenge')); eq(c.verb, 'DODGE');
+  eq(c.note, 'JUST BEFORE THE BLOW LANDS'); eq(c.rows.length, 0);
+  eq(motifCue(w, true).key, key('avenge', true), 'controller key');
+  const hot = { state: 'strike', hp: 50, pos: { x: 0, y: 0, z: -2 }, ai: { told: true, hitDone: false, blowAt: 10.1 } };
+  w.enemies = [hot];
+  eq(motifCue(w, false).state, 'hot');
+});
+
+test('tempest tonic cue: armed and not ending names the slow time; the ending does not', () => {
+  const w = cueWorld({ id: 'tempest-tonic', armed: true });
+  eq(motifCue(w, false).note, 'AT THE LAST MOMENT: TIME SLOWS DOWN');
+  w.motif.ending = true;
+  eq(motifCue(w, false).note, 'JUST BEFORE THE BLOW LANDS', 'ending');
+});
+
+test('raucous cue with Rage: ready with the abuse key, then armed says annihilate them all', () => {
+  const w = cueWorld({});
+  const c = motifCue(w, false);
+  eq(c.state, 'ready'); eq(c.key, key('abuse')); eq(c.verb, 'ANNIHILATE');
+  eq(c.note, 'TAP: ONE CUT   HOLD: BLADE MODE'); eq(c.rows.length, 0);
+  eq(motifCue(w, true).key, key('abuse', true), 'controller key');
+  w.motif.armed = true;
+  const a = motifCue(w, false);
+  eq(a.state, 'hot'); eq(a.verb, 'ANNIHILATE THEM ALL'); eq(a.note, 'ONE SLASH, EVERYONE');
+});
+
+test('raucous cue with less Rage than one annihilate: off, with no key', () => {
+  const w = cueWorld({}, RITARDANDO.bladeCost - 1);
+  const c = motifCue(w, false);
+  eq(c.state, 'off'); eq(c.key, ''); eq(c.verb, 'NO RAGE TO ANNIHILATE'); eq(c.note, 'ABUSE SOMEONE TO GET SOME');
+});
+
+test('raucous cue with the blade out: rows, keyboard', () => {
+  const w = cueWorld({ data: { blade: { angle: 45, aim: null, look: { x: 0, y: 0, z: -1 } } } });
+  const c = motifCue(w, false);
+  eq(c.state, 'ready'); eq(c.key, ''); eq(c.verb, ''); eq(c.note, '');
+  eq(c.rows.length, 4);
+  eq(c.rows[0][0], 'MOUSE'); eq(c.rows[0][1], 'TURN THE LINE, SWING ACROSS TO CUT');
+  eq(c.rows[1][0], key('light')); eq(c.rows[1][1], 'CUT ALONG IT');
+  eq(c.rows[2][0], key('heavy')); eq(c.rows[2][1], 'CUT DOWN');
+  const moves = ['forward', 'left', 'back', 'right'].map((id) => up(label(id)));
+  const keys = moves.every((k) => k.length === 1) ? moves.join('') : moves.join('/');
+  eq(c.rows[3][0], keys); eq(c.rows[3][1], 'LOOK');
+});
+
+test('raucous cue with the blade out: rows, controller', () => {
+  const w = cueWorld({ data: { blade: { angle: 45, aim: { x: 0.5, y: 0 }, look: { x: 0, y: 0, z: -1 } } } });
+  const rows = motifCue(w, true).rows;
+  eq(rows[0][0], 'RIGHT STICK'); eq(rows[0][1], 'TURN THE LINE, LET GO TO CUT');
+  eq(rows[1][0], key('light', true)); eq(rows[2][0], key('heavy', true));
+  eq(rows[3][0], 'LEFT STICK'); eq(rows[3][1], 'LOOK');
+});
+
+test('no cue for the other motifs, with no motif, when she is dead, or in the ending of raucous', () => {
+  eq(motifCue(cueWorld({ id: 'fury-fugue' }), false), null, 'fury fugue');
+  eq(motifCue(cueWorld({ id: 'discordant-crescendo' }), false), null, 'discordant crescendo');
+  eq(motifCue(cueWorld({ id: 'vengeful-vibrato' }), false), null, 'vengeful vibrato');
+  const none = cueWorld({}); none.motif = null;
+  eq(motifCue(none, false), null, 'no motif');
+  const dead = cueWorld({}); dead.player.state = 'dead';
+  eq(motifCue(dead, false), null, 'dead');
+  eq(motifCue(cueWorld({ ending: true }), false), null, 'raucous ending');
+});
+
+test('dodgeNow: true just before a told blow, false for one a second away or out of range', () => {
+  const w = cueWorld({ id: 'tempest-tonic' });
+  const foe = (blowAt, z = -2) => ({ state: 'windup', hp: 50, pos: { x: 0, y: 0, z }, ai: { told: true, hitDone: false, blowAt } });
+  w.enemies = [foe(10.2)];
+  eq(dodgeNow(w), true, 'a blow due in 0.2 s');
+  w.enemies = [foe(11)];
+  eq(dodgeNow(w), false, 'a blow due in 1 s');
+  w.enemies = [foe(10.2, -20)];
+  eq(dodgeNow(w), false, 'out of range');
+  w.enemies = [{ ...foe(10.2), ai: { told: false, hitDone: false, blowAt: 10.2 } }];
+  eq(dodgeNow(w), false, 'not told');
+});
+
+test('dodgeNow: a shot not hers that flies at her and lands soon', () => {
+  const w = cueWorld({ id: 'tempest-tonic' });
+  w.projectiles = [{ owner: 'pawn', pos: { x: 0, y: 0, z: -2 }, vel: { x: 0, y: 0, z: 10 } }];
+  eq(dodgeNow(w), true, 'a shot 0.2 s away');
+  w.projectiles = [{ owner: 'pawn', pos: { x: 0, y: 0, z: -2 }, vel: { x: 0, y: 0, z: -10 } }];
+  eq(dodgeNow(w), false, 'flying away');
+  w.projectiles = [{ owner: 'player', pos: { x: 0, y: 0, z: -2 }, vel: { x: 0, y: 0, z: 10 } }];
+  eq(dodgeNow(w), false, 'her own shot');
+});
+
+test('annihilating: the Abuse prompt waits with the Rage, the blade, or in the ending', () => {
+  eq(annihilating(cueWorld({}, RITARDANDO.bladeCost)), true, 'with Rage');
+  eq(annihilating(cueWorld({}, RITARDANDO.bladeCost - 1)), false, 'without Rage');
+  eq(annihilating(cueWorld({ data: { blade: { angle: 45, aim: null, look: { x: 0, y: 0, z: -1 } } } }, 0)), true, 'blade out');
+  eq(annihilating(cueWorld({ ending: true }, 0)), true, 'ending');
+  eq(annihilating(cueWorld({ id: 'tempest-tonic' }, 99)), false, 'other motif');
+});
+
+test('no page text says the blade tilts with left and right', () => {
+  for (const f of fraymotifTexts()) ok(!/tilt/i.test(f.text), f.text);
+});

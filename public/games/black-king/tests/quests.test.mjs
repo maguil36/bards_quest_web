@@ -5,6 +5,7 @@ import { createWorld, step, emptyInput } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy } from '../sim/combat.js';
 import { v } from '../sim/vec.js';
+import { TUNING } from '../data/tuning.js';
 import { QUESTS } from '../data/quests.js';
 import { CONTROLS } from '../data/controls.js';
 import { createQuestLog, QUESTS_KEY } from '../ui/questLog.js';
@@ -278,7 +279,7 @@ test('standing on the ceiling counts Wrong way up', () => {
   const log = createQuestLog(memStorage({ gravity: { step: 1, n: 0, seen: [] } }));
   const w = createWorld({ seed: 1, scenario: 'empty' });
   Object.assign(w.player, { up: v(0, 1, 0), grounded: false, vel: v(0, 0, 0) });
-  w.player.pos = v(0, 22, 0);
+  w.player.pos = v(0, TUNING.arena.wallHeight - 2, 0);   // 2 m under the ceiling, as in movement.test.mjs
   const events = run(w, 0.05, { held: { jump: true } });
   ok(events.some((e) => e.type === 'surface' && e.up.y < -0.9), 'she is on the ceiling');
   eq(log.handle(events, w).find((x) => x.step === 'Wrong way up')?.quest, 'Falling Up', 'counted');

@@ -49,7 +49,7 @@ Keep the flee and regroup behaviour and the bishop's blink: the user likes them.
 ## 4. Interface
 - Weapon bar replaced by her **strife deck**, looking like the Switch game's: the same card art and portfolio frame (`public/images/rage/`), seven cards, keys 1-7, the held one raised; an eighth, her bare hands, while a weapon is missing.
 - **Esc** opens the settings panel, **I** the stats window straight from the fight: paused, styled as the Switch character window, with its six pages (`game-black-king.md` section 2).
-- **Strife Portfolio** (the combo page): the portfolio and the picked weapon's facts on the left; on the right every combo from `data/combos.js` with button icons for the active device, then its Links from `data/links.js`.
+- **Strife Portfolio** (the combo page): the portfolio and the picked weapon's facts on the left; on the right every combo from `data/combos.js` with button icons for the active device, its damage and the conditions it inflicts (stun, confusion, speed, attack or defense down, disarmed, leashed: `comboConditions` in `ui/deckData.js`), then its Links from `data/links.js`.
 - Landing a combo or a Link shows its name at the side for a second. The window is an overlay inside the game; the page never moves.
 
 ## 5. Skaia

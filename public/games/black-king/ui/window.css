@@ -131,6 +131,8 @@
 .bk-pt-cname { font-size: 12px; font-weight: bold; color: #333; }
 .bk-pt-dmg { font-size: 11px; font-weight: bold; color: var(--sb-blue); white-space: nowrap; }
 .bk-pt-ctext { margin-top: 2px; font-size: 11px; color: #4a4a4a; line-height: 1.35; }
+.bk-pt-cond { margin-top: 2px; font-size: 11px; color: #4a4a4a; line-height: 1.35; }
+.bk-pt-cond b { color: #a3262a; text-transform: uppercase; }
 .bk-pt-label { margin-top: 8px; font-size: 10px; color: #777; }
 .bk-pt-list .bk-pf-heading { margin-top: 10px; }
 

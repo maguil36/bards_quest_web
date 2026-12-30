@@ -221,6 +221,7 @@ test('a charge runs at the player and hits for 24', () => {
 
 test('an enraged rook chains a sweep after a slam while she stays in reach', () => {
   const w = fresh();
+  w.sylladex.deck = { ...w.sylladex.deck, slots: w.sylladex.deck.slots.map(() => null) };   // a deck that bursts would hit the rook
   const rook = spawnEnemy(w, 'rook', walk(0, -2));
   rook.antagonized = true;
   pl(w).facing = v(0, 0, -1);
@@ -313,11 +314,12 @@ test('blink cooldown: a bishop pulled back close blinks once in 5.5 s', () => {
 
 test('blink stays inside the arena, even from a corner', () => {
   const w = fresh();
-  w.player.pos = walk(-37, 37);
-  const b = spawnEnemy(w, 'bishop', walk(-39, 39));
+  const H = TUNING.arena.half;
+  w.player.pos = walk(-(H - 3), H - 3);
+  const b = spawnEnemy(w, 'bishop', walk(-(H - 1), H - 1));
   let outside = false;
   run(w, 6, (i) => {
-    if (Math.abs(b.pos.x) > 40 || Math.abs(b.pos.z) > 40 || !finite(b.pos.x)) outside = true;
+    if (Math.abs(b.pos.x) > H || Math.abs(b.pos.z) > H || !finite(b.pos.x)) outside = true;
     return {};
   });
   ok(!outside, 'stayed inside the arena');
@@ -485,7 +487,7 @@ test('60 s with 2 rooks, 2 bishops and 6 pawns: no NaN, nothing leaves the arena
     if (i % 60 === 0 && !bad) {
       for (const e of world.enemies) {
         if (![e.pos.x, e.pos.y, e.pos.z, e.vel.x, e.vel.y, e.vel.z, e.facing.x, e.facing.z, e.hp].every(finite)) bad = `enemy ${e.type} ${e.id}`;
-        if (Math.abs(e.pos.x) > 40.5 || Math.abs(e.pos.z) > 40.5) bad = `enemy outside ${e.type}`;
+        if (Math.abs(e.pos.x) > TUNING.arena.half + 0.5 || Math.abs(e.pos.z) > TUNING.arena.half + 0.5) bad = `enemy outside ${e.type}`;
       }
       for (const p of world.projectiles) if (!finite(p.pos.x) || !finite(p.vel.x)) bad = 'projectile';
     }

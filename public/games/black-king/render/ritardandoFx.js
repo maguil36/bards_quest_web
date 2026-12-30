@@ -1,14 +1,17 @@
 // ritardandoFx.js: Raucous Ritardando's look and its cutting. In blade mode the cut plane shows as a thin line with a
-// faint quad, the screen gets a cool dark wash, and each cut leaves a flash line. A killed body is baked, cut along
-// the plane (render/slicer.js), held for the freeze, then its two halves fall. Draw calls: three (line, quad, flashes).
-// Pieces are merged per body, so each body is two meshes. Slicing runs under a per-frame budget.
+// faint quad, the screen gets a cool dark wash, and each cut leaves a flash line. A pushed-out stick (b.aim) makes the
+// line and quad heavier, so it reads as armed. Each frame the enemies this line would kill are marked (actors.mark).
+// A killed body is baked, cut along the plane (render/slicer.js), held for the freeze, then its two halves fall.
+// Draw calls: three (line, quad, flashes). Pieces are merged per body, so each body is two meshes. Slicing runs under a
+// per-frame budget.
 import * as THREE from '../vendor/three.module.js';
 import { toonMaterial, outlineMaterial } from './toon.js';
 import { slicePose, bakeWhole, createSliceDebris } from './slicer.js';
-import { planeFor } from '../sim/motifs/raucous-ritardando.js';
+import { planeFor, crossesPlane, inCutReach, cutsUp } from '../sim/motifs/raucous-ritardando.js';
 import { RITARDANDO as R } from '../data/fraymotifs.js';
+import { groundAt } from '../sim/ground.js';
 
-const PLANE_HALF = 4;             // m the plane's line and quad reach each side of her chest
+const PLANE_HALF = R.cutRange;    // m the plane's line and quad reach each side of her chest: as far as a cut does
 const PLANE_LINE = 0xff4fd8;      // hot pink: reads on the gold floor, the blue sky and the dark wash
 const LINE_THICK = 0.035;         // m
 const PIECE_MIN_SPEED = 0.25;     // pieces fall in slow motion with the enemies, but never slower than this
@@ -17,10 +20,13 @@ const PLANE_QUAD_OPACITY = 0.12;
 const FLASH_LIFE = 0.25;          // s a cut's flash line lasts
 const FLASH_LEN = 10;             // m
 const FLASH_COLOUR = new THREE.Color(0xff4fd8);
-const MAX_FLASHES = 16;
+const WHITE_HOT = new THREE.Color(0xffffff);
+const MAX_FLASHES = 40;
 const CAP_COLOUR = 0xff3fb4;      // the cut face: flat hot pink, so the cut reads at once on pale bodies
 const SLICE_BUDGET_MS = 3;        // ms of slicing per frame, so no frame is held up by a cut
-const MAX_CUT_BODIES = 12;        // bodies cut by one cut; the rest take the normal death
+const MAX_CUT_BODIES = 24;        // bodies cut by one cut; the rest take the normal death
+const LINE_LEN = 3.4;             // m: the line the final slash leaves in a body
+const LINES_FROM = 0.22, LINES_TO = 0.7;   // the lines appear one after another over this part of the freeze
 const PIECE_PUSH = 2.2;           // m/s each half is pushed away from the plane
 const PIECE_UP = 1.2;             // m/s extra upward speed for each half
 const WASH_COLOUR = 'rgba(24, 10, 70, 0.34)';
@@ -124,9 +130,10 @@ export function createRitardandoFx(scene, camera = null) {
   planeLine.visible = false;
   planeLine.frustumCulled = false;
   scene.add(planeLine);
-  const planeQuad = new THREE.Mesh(new THREE.PlaneGeometry(PLANE_HALF * 2, PLANE_HALF * 2), new THREE.MeshBasicMaterial({
+  const quadMat = new THREE.MeshBasicMaterial({
     color: PLANE_LINE, transparent: true, opacity: PLANE_QUAD_OPACITY, depthWrite: false, side: THREE.DoubleSide
-  }));
+  });
+  const planeQuad = new THREE.Mesh(new THREE.PlaneGeometry(PLANE_HALF * 2, PLANE_HALF * 2), quadMat);
   planeQuad.renderOrder = 7;
   planeQuad.visible = false;
   planeQuad.frustumCulled = false;
@@ -148,6 +155,33 @@ export function createRitardandoFx(scene, camera = null) {
   const flashList = [];   // { t, slot }
   let nextSlot = 0;
 
+  // The final slash's ring of light, flat at her chest: it is out at slashRange in RING_TIME s.
+  const disc = {
+    t: 0, at: { x: 0, y: 0, z: 0 },
+    mesh: new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide, fog: false }))
+  };
+  disc.mesh.visible = false;
+  disc.mesh.frustumCulled = false;
+  disc.mesh.renderOrder = 9;
+  scene.add(disc.mesh);
+  const RING_TIME = 0.55;
+  function growRing(dt) {
+    if (!disc.mesh.visible) return;
+    disc.t += dt;
+    const k = disc.t / RING_TIME;
+    if (k >= 1) { disc.mesh.visible = false; return; }
+    disc.mesh.position.set(disc.at.x, disc.at.y, disc.at.z);
+    disc.mesh.scale.setScalar(1 + R.slashRange * (1 - (1 - k) ** 3));
+    disc.mesh.material.color.lerpColors(WHITE_HOT, FLASH_COLOUR, k);
+    disc.mesh.material.opacity = 0.95 * (1 - k * k);
+  }
+
+  // The enemies the line would kill now: one Set, refilled each frame, handed to actors.mark.
+  const markIds = new Set();
+  let marking = false;
+  let lastActors = null;
+  let armedLook = null;   // true while the line is drawn heavy (b.aim), null before the first frame
+
   // Screen wash: a DOM layer under the HUD, so it costs no draw call.
   let wash = null;
   let washOn = null;
@@ -158,6 +192,24 @@ export function createRitardandoFx(scene, camera = null) {
     const hud = document.getElementById('hud');
     if (hud && hud.parentNode) hud.parentNode.insertBefore(wash, hud);
     else document.body.appendChild(wash);
+  }
+
+  // The final slash itself: one line of light right across the picture (hud.css bk-slit), with the wash behind it for as long
+  // as they all stand there cut.
+  let slit = null, dark = 0;
+  if (wash) {
+    slit = document.createElement('div');
+    slit.className = 'bk-slit';
+    slit.append(document.createElement('i'));
+    wash.after(slit);
+  }
+  function slash(freeze) {
+    dark = freeze;
+    if (!slit) return;
+    slit.style.setProperty('--hold', `${freeze}s`);
+    slit.classList.remove('is-on');
+    void slit.offsetWidth;   // starts the animation over
+    slit.classList.add('is-on');
   }
 
   const debris = createSliceDebris(scene);
@@ -173,10 +225,11 @@ export function createRitardandoFx(scene, camera = null) {
     return m;
   };
 
-  function setFlash(flash, origin, dirVec, life) {
+  // long: m, thick: times the usual. A line of the final slash is short, and stays until the body falls.
+  function setFlash(flash, origin, dirVec, life, long = FLASH_LEN) {
     if (life <= 0) { flashes.setMatrixAt(flash.slot, NONE); return; }
     const thick = LINE_THICK * 2.5 * life;
-    fm.compose(fp.set(origin.x, origin.y, origin.z), fq.setFromUnitVectors(X, dirVec), fs.set(FLASH_LEN, thick, thick));
+    fm.compose(fp.set(origin.x, origin.y, origin.z), fq.setFromUnitVectors(X, dirVec), fs.set(long, thick, thick));
     flashes.setMatrixAt(flash.slot, fm);
   }
 
@@ -185,6 +238,7 @@ export function createRitardandoFx(scene, camera = null) {
     for (const e of events) {
       if (e.type !== 'cut') continue;
       const n = e.normal;
+      if (e.final) { finalCut(e, world, actors); continue; }
       const cam = camera ? camera.getWorldDirection(new THREE.Vector3()) : new THREE.Vector3(0, 0, -1);
       const dir = new THREE.Vector3().crossVectors(new THREE.Vector3(n.x, n.y, n.z), cam);
       if (dir.lengthSq() < 1e-8) dir.set(1, 0, 0);
@@ -192,7 +246,7 @@ export function createRitardandoFx(scene, camera = null) {
       const slot = nextSlot;
       nextSlot = (nextSlot + 1) % MAX_FLASHES;
       flashList.push({ t: 0, slot, origin: { x: e.origin.x, y: e.origin.y, z: e.origin.z }, dir });
-      const freeze = e.final ? (e.freeze ?? R.slashFreeze) : 0;
+      const freeze = 0;
       let count = 0;
       for (const id of e.killed || []) {
         if (count >= MAX_CUT_BODIES) break;   // the rest take the normal death
@@ -207,6 +261,28 @@ export function createRitardandoFx(scene, camera = null) {
       }
       stats.cutBodies += count;
     }
+  }
+
+  // The final slash: a ring of light runs out over the field, a line appears in each body, each at a tilt of its own, and
+  // they stand there. All of them come apart on the same frame (their freeze is the same).
+  function finalCut(e, world, actors) {
+    disc.at = { ...e.origin }; disc.t = 0; disc.mesh.visible = true;
+    const ids = (e.killed || []).slice(0, MAX_CUT_BODIES), freeze = e.freeze ?? R.slashFreeze;
+    slash(freeze);
+    ids.forEach((id, i) => {
+      const vis = actors.visual(id), plane = e.planes?.[id] || e;
+      if (!vis) return;
+      actors.markCut(id, 'hold');
+      jobs.push({ id, vis, origin: plane.origin, normal: plane.normal, freeze, t: 0, meshes: bodyMeshes(vis.root), next: 0, front: [], back: [], sliced: false, spawned: false, failed: false });
+      const n = new THREE.Vector3(plane.normal.x, plane.normal.y, plane.normal.z);
+      const eye = new THREE.Vector3(plane.origin.x - e.origin.x, 0, plane.origin.z - e.origin.z).normalize();
+      const dir = new THREE.Vector3().crossVectors(n, eye);
+      if (dir.lengthSq() < 1e-6) dir.set(1, 0, 0);
+      const wait = freeze * (LINES_FROM + (LINES_TO - LINES_FROM) * (ids.length > 1 ? i / (ids.length - 1) : 0));
+      flashList.push({ t: -wait, slot: nextSlot, origin: { ...plane.origin }, dir: dir.normalize(), life: freeze - wait, long: LINE_LEN });
+      nextSlot = (nextSlot + 1) % MAX_FLASHES;
+    });
+    stats.cutBodies += ids.length;
   }
 
   // Slices one body mesh and sorts the halves (or the whole mesh) to a side. Returns false if the mesh cannot be cut.
@@ -295,6 +371,7 @@ export function createRitardandoFx(scene, camera = null) {
 
   // Once per rendered frame, after the actors. dt is the frozen-aware frame time (0 in hit-stop and pause).
   function update(dt, world, cam, actors) {
+    if (actors) lastActors = actors;
     const m = world.motif;
     const b = m && m.id === 'raucous-ritardando' && m.data ? m.data.blade : null;
     if (b) {
@@ -310,41 +387,70 @@ export function createRitardandoFx(scene, camera = null) {
       planeLine.position.set(p.origin.x, p.origin.y, p.origin.z);
       planeLine.quaternion.setFromUnitVectors(X, tilt);
       planeLine.visible = true;
+      // A pushed-out stick (aim) draws the line twice as thick and the quad a bit stronger: armed.
+      const armed = !!b.aim;
+      if (armed !== armedLook) {
+        armedLook = armed;
+        const k = armed ? 2 : 1;
+        planeLine.scale.set(PLANE_HALF * 2, LINE_THICK * k, LINE_THICK * k);
+        quadMat.opacity = PLANE_QUAD_OPACITY * (armed ? 1.6 : 1);
+      }
+      // What this line would kill now: marked for the actors to glow.
+      markIds.clear();
+      for (const e of world.enemies || []) {
+        if (e.state === 'dead' || !(e.hp > 0)) continue;
+        if (inCutReach(world.player, e, p.look) && crossesPlane(e, p) && cutsUp(e)) markIds.add(e.id);
+      }
+      marking = true;
+      actors?.mark?.(markIds);
     } else {
       planeQuad.visible = false;
       planeLine.visible = false;
+      if (marking) { marking = false; lastActors?.mark?.(null); }
     }
-    const on = !!b;
+    dark = Math.max(0, dark - dt);
+    const on = !!b || dark > 0;
     if (on !== washOn && wash) { wash.style.opacity = on ? '1' : '0'; washOn = on; }
 
+    growRing(dt);
     // Flashes fade and go.
     let live = 0;
     for (let i = flashList.length - 1; i >= 0; i--) {
       const f = flashList[i];
       f.t += dt;
-      if (f.t >= FLASH_LIFE) { setFlash(f, f.origin, f.dir, 0); flashList.splice(i, 1); continue; }
-      setFlash(f, f.origin, f.dir, 1 - f.t / FLASH_LIFE);
+      if (f.t < 0) continue;   // a line of the final slash, not there yet
+      if (f.t >= (f.life ?? FLASH_LIFE)) { setFlash(f, f.origin, f.dir, 0); flashList.splice(i, 1); continue; }
+      // It is drawn across in a blink, burns, and thins a little.
+      if (f.life) setFlash(f, f.origin, f.dir, 0.9 + 0.9 * Math.max(0, 1 - f.t / 0.2), f.long * Math.min(1, f.t / 0.07));
+      else setFlash(f, f.origin, f.dir, 1 - f.t / FLASH_LIFE);
       live++;
     }
     flashes.visible = live > 0;
     if (flashes.visible) flashes.instanceMatrix.needsUpdate = true;
 
     if (jobs.length && actors) runJobs(dt, actors);
-    debris.update(dt * Math.max(PIECE_MIN_SPEED, Math.min(1, world.enemyTimeScale ?? 1)));
+    // The last slash runs with the enemies' clock stopped: its bodies fall on the world's own.
+    const pace = m && m.film ? world.timeScale : world.enemyTimeScale ?? 1;
+    debris.update(dt * Math.max(PIECE_MIN_SPEED, Math.min(1, pace)), (x, z) => groundAt(world, x, z));
   }
 
   // Back to the start: no plane, no flashes, no pieces, no pending cuts. Restart calls it with actors.reset().
   function reset() {
     planeQuad.visible = false;
     planeLine.visible = false;
+    if (marking) { marking = false; lastActors?.mark?.(null); }
+    markIds.clear();
+    armedLook = null;
     flashes.visible = false;
+    disc.mesh.visible = false;
     flashList.length = 0;
     for (let i = 0; i < MAX_FLASHES; i++) flashes.setMatrixAt(i, NONE);
     flashes.instanceMatrix.needsUpdate = true;
     nextSlot = 0;
     jobs.length = 0;
     debris.clear();
-    if (wash) { wash.style.opacity = '0'; washOn = false; }
+    dark = 0;
+    if (wash) { wash.style.opacity = '0'; washOn = false; slit.classList.remove('is-on'); }
   }
 
   return {

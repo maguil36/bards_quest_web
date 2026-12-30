@@ -9,7 +9,7 @@ export const DEFAULT_DURATION = 30;
 export const FRAYMOTIFS = {
   // Fury Fugue: radius (m) of antagonize and the Rage gain; rageBase per second plus rageEach per enemy near;
   // the mass Abuse lasts abuseTime s, hits at hitTimes (fractions of it); a rook or bishop loses rookLoss of its max health.
-  'fury-fugue': { name: 'Fury Fugue', duration: null, goal: 5, radius: 12, rageBase: 2, rageEach: 1.5, abuseTime: 2, hitTimes: [0.25, 0.5, 0.75], rookLoss: 0.5 },
+  'fury-fugue': { name: 'Fury Fugue', duration: null, goal: 5, radius: 12, rageBase: 2, rageEach: 1.5, rookLoss: 0.5 },
   'tempest-tonic': { name: 'Tempest Tonic', duration: null, goal: 1, lastWindow: 5, slow: 0.2, endingTime: 10 },
   // Vengeful Vibrato: the special swings the victim through a circle of `radius` m for swingTime s, 300 damage to the
   // victim at the end; each enemy it touches takes touchDamage once and is launched (touchKnock, touchLift).
@@ -23,19 +23,25 @@ export const EXTEND = { cost: 25, countdown: 5, ending: 3 };
 
 // Raucous Ritardando (sim/motifs/raucous-ritardando.js). Times in seconds, angles in degrees, lengths in metres.
 export const RITARDANDO = {
-  bladeMax: 3,          // longest one blade session, while Abuse is held
-  cooldown: 1.5,        // after a blade session, Abuse does nothing for this long
+  bladeCost: 10,        // Rage every Annihilate press takes, the final slash too; with less she cannot
+  bladeDrain: 10,       // Rage a second while the blade is out; at 0 it is put away
   enemySlow: 0.08,      // enemy and projectile time scale in blade mode
   clockSlow: 0.35,      // countdown clock speed in blade mode
-  defaultAngle: 45,     // the plane's tilt when a blade session starts, and for a tap
-  aimRate: 180,         // degrees per second that left and right turn the tilt
+  levelAngle: 90,       // the line's tilt when the blade comes out: 0 is upright, 90 level
+  stickOut: 0.7,        // the blade stick pushed this far out turns the line
+  stickCut: 0.2,        // and back to this far from the middle, or across it, it cuts
+  levelAfter: 0.3,      // s with the stick let go until the line is level again
+  tapTime: 0.2,         // s: let go sooner than this is a tap: one level cut
   cutHeight: 1.2,       // height above her feet of the cut plane's origin
-  cutRange: 5,          // a cut reaches enemies this near her
-  cutCone: 60,          // half-angle of the cut's reach around the look direction
-  cutDamage: 20,        // times the rage damage factor
+  cutRange: 6,          // a cut reaches enemies this near her
+  cutCone: 80,          // half-angle of the cut's reach around the look direction: nearly everyone the line is drawn across
+  cutDamage: 20,        // times the rage damage factor; only a rook or bishop that is not broken takes it
   cutInterval: 0.12,    // least time between two cuts
   slashRange: 40,       // the final slash reaches this far on any surface
   slashBossDamage: 250, // rook and bishop take this from the final slash, pawns die
-  slashFreeze: 0.35,    // the cut bodies hold still this long before they come apart
-  slashEnding: 1.2      // the ending after the final slash
+  slashDraw: 0.75,      // she draws, and everything stands still
+  slashFreeze: 1.5,     // the cut bodies hold still this long before they all come apart together
+  slashFall: 1.9,       // the ending after that
+  slashSlow: 0.3,       // the speed of the world while they come apart, for the first slashSlowFor s
+  slashSlowFor: 0.6
 };

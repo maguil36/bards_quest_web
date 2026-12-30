@@ -7,6 +7,7 @@ import { PAWN_AI, NERVE } from '../data/enemyAI.js';
 import { tactics } from './enemies/slots.js';
 import { startWatchers } from './enemies/acts.js';
 import { v } from './vec.js';
+import { heightOver } from './ground.js';
 import { emit, findEnemy } from './common.js';
 
 // A token is held through the whole attack. Leaving these states (flinch, flee, death...) releases it.
@@ -48,7 +49,7 @@ export function updateSquad(world, dt) {
 function updateReach(world, sq, dt) {
   const p = world.player;
   const off = p.up.y < PAWN_AI.unreachUp;
-  const high = p.pos.y > PAWN_AI.unreachHeight;
+  const high = heightOver(world, p.pos) > PAWN_AI.unreachHeight;
   sq.unreachTime = off || high ? sq.unreachTime + dt : 0;
   sq.unreachable = sq.unreachTime >= PAWN_AI.unreachTime;
 }

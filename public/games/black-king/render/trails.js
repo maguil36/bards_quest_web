@@ -128,7 +128,8 @@ export function createTrails(scene, actors = null) {
     },
     update(dt, world) {
       const p = world.player;
-      const a = p && p.attack;
+      const film = world.motif?.data?.finish, span = film?.ribbon;   // an ending of Fury Fugue swings her weapon too
+      const a = p && (p.attack || (span && film.t >= span[0] && film.t < span[1] ? film.swing : null));
       const cfg = a ? WEAPON_VISUALS[a.weapon] : null;
       const rig = rigOf();
       const hasRibbon = !!(cfg && cfg.ribbon);

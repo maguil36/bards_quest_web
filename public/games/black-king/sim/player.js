@@ -250,6 +250,7 @@ export function updatePlayer(world, input, dt) {
     if (!p.grounded && !p.flying) integrate(world, p, dt);
     return;
   }
+  if (p.staged) return;   // a fraymotif's ending moves her itself (motifs/fugueEndings.js)
   if (p.state === 'hurt' && p.stateTime >= TUNING.player.hurtTime) setState(p, 'free');
 
   const { forward, right } = moveBasis(p, input.moveLook || input.look);

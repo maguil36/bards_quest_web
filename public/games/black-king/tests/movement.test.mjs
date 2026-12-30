@@ -10,7 +10,8 @@ import { WEAPONS } from '../data/weapons.js';
 import { v, len } from '../sim/vec.js';
 
 const fresh = () => createWorld({ seed: 1 });
-const H = 24, HALF = 40;
+// The arena's wall and ceiling, from the tuning: the tests place her by these, not by numbers.
+const H = TUNING.arena.wallHeight, HALF = TUNING.arena.half;
 const speedXZ = (p) => Math.hypot(p.vel.x, p.vel.z);
 const speed = (p) => len(p.vel);
 const find = (events, type) => events.find((e) => e.type === type);
@@ -303,27 +304,28 @@ test('on the ground a throw of the ball does not take her along', () => {
 test('she lands on the wall she drifts into, and a jump off it drifts to the wall opposite', () => {
   const w = fresh();
   airborne(w, 8, { x: -12, y: 0, z: 0 });
-  w.player.pos.x = -34;
+  w.player.pos.x = -(HALF - 6);
   const ev = tapTap(w, 1.2);
   ok(find(ev, 'surface'), 'caught the wall');
   near(w.player.up.x, 1, 1e-9, 'stands on it');
   run(w, 0.1, {});
   tapTap(w, 0.4);
   ok(w.player.drifting && w.player.vel.x > 5, `drifting away from it (${w.player.vel.x.toFixed(1)})`);
-  run(w, 9, { held: { jump: true } });
+  // The drift crosses the whole arena: run until she reaches the far wall, with a cap.
+  for (let t = 0; t < 40 && w.player.up.x > -0.999; t += 0.5) run(w, 0.5, { held: { jump: true } });
   near(w.player.up.x, -1, 1e-9, 'on the wall opposite');
 });
 
 test('a tap next to a wall with no movement does not attach her', () => {
   const w = fresh();
-  onWall(w, { x: -39.5, y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
+  onWall(w, { x: -(HALF - 0.5), y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
   run(w, 0.05, { pressed: { jump: true }, held: { jump: true } });
   eq(w.player.up.x, 0, 'still upright');
 });
 
 test('holding jump while walking at a wall attaches her to it, and she walks along it', () => {
   const w = fresh();
-  const ev = stick(w, { x: -38, y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
+  const ev = stick(w, { x: -(HALF - 2), y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
   ok(find(ev, 'surface'), 'surface event');
   near(w.player.up.x, 1, 1e-9, 'up.x');
   run(w, 1, { move: { x: 0, y: 1 }, look: v(0, 0, -1), held: { jump: true } });
@@ -337,10 +339,10 @@ test('holding jump while walking at a wall attaches her to it, and she walks alo
 test('she sticks to and walks along each of the four walls', () => {
   const walls = [
     // Each start is already within touch range, so she sticks on the first step, before any drift.
-    { pos: { x: -39.3, y: 5, z: 0 }, look: { x: -1, y: 0, z: 0 }, up: { x: 1, y: 0, z: 0 }, tangent: { x: 0, y: 0, z: -1 }, axis: 'z' },
-    { pos: { x: 39.3, y: 5, z: 0 }, look: { x: 1, y: 0, z: 0 }, up: { x: -1, y: 0, z: 0 }, tangent: { x: 0, y: 0, z: 1 }, axis: 'z' },
-    { pos: { x: 0, y: 5, z: -39.3 }, look: { x: 0, y: 0, z: -1 }, up: { x: 0, y: 0, z: 1 }, tangent: { x: 1, y: 0, z: 0 }, axis: 'x' },
-    { pos: { x: 0, y: 5, z: 39.3 }, look: { x: 0, y: 0, z: 1 }, up: { x: 0, y: 0, z: -1 }, tangent: { x: -1, y: 0, z: 0 }, axis: 'x' }
+    { pos: { x: -(HALF - 0.7), y: 5, z: 0 }, look: { x: -1, y: 0, z: 0 }, up: { x: 1, y: 0, z: 0 }, tangent: { x: 0, y: 0, z: -1 }, axis: 'z' },
+    { pos: { x: HALF - 0.7, y: 5, z: 0 }, look: { x: 1, y: 0, z: 0 }, up: { x: -1, y: 0, z: 0 }, tangent: { x: 0, y: 0, z: 1 }, axis: 'z' },
+    { pos: { x: 0, y: 5, z: -(HALF - 0.7) }, look: { x: 0, y: 0, z: -1 }, up: { x: 0, y: 0, z: 1 }, tangent: { x: 1, y: 0, z: 0 }, axis: 'x' },
+    { pos: { x: 0, y: 5, z: HALF - 0.7 }, look: { x: 0, y: 0, z: 1 }, up: { x: 0, y: 0, z: -1 }, tangent: { x: -1, y: 0, z: 0 }, axis: 'x' }
   ];
   for (const wall of walls) {
     const w = fresh();
@@ -357,7 +359,7 @@ test('she sticks to and walks along each of the four walls', () => {
 
 test('a tap of jump on a wall jumps off along its normal and she falls back to it', () => {
   const w = fresh();
-  stick(w, { x: -38, y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
+  stick(w, { x: -(HALF - 2), y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
   const p = w.player;
   run(w, 0.05, { pressed: { jump: true }, held: { jump: true } });
   const ev = run(w, 0.05, {});   // released before wallPushTime: a tap
@@ -366,7 +368,7 @@ test('a tap of jump on a wall jumps off along its normal and she falls back to i
   eq(p.up.x, 1, 'still on the wall right after the tap');
   let leftWall = false, back = false;
   run(w, 1.2, (i, world) => {
-    if (world.player.pos.x > -39) leftWall = true;
+    if (world.player.pos.x > -(HALF - 1)) leftWall = true;
     if (leftWall && world.player.grounded && world.player.up.x > 0.99) back = true;
     return {};
   });
@@ -376,7 +378,7 @@ test('a tap of jump on a wall jumps off along its normal and she falls back to i
 
 test('holding jump 0.25 s on a wall pushes her off with normal gravity, and she does not re-attach while held', () => {
   const w = fresh();
-  stick(w, { x: -38, y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
+  stick(w, { x: -(HALF - 2), y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
   const ev = run(w, 0.4, (i) => (i === 0 ? { pressed: { jump: true }, held: { jump: true } } : { held: { jump: true } }));
   const surf = ev.filter((e) => e.type === 'surface');
   eq(surf.length, 1, 'one surface event (the push)');
@@ -387,7 +389,7 @@ test('holding jump 0.25 s on a wall pushes her off with normal gravity, and she 
   eq(w.player.up.y, 1, 'not re-attached while held');
   // Released and held again in the air: attaches once more.
   run(w, 0.1, {});
-  const again = stick(w, { x: -38, y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
+  const again = stick(w, { x: -(HALF - 2), y: 5, z: 0 }, { x: -1, y: 0, z: 0 }, 1);
   ok(find(again, 'surface'), 'attaches after a release');
 });
 
@@ -453,7 +455,7 @@ test('in flight, jump rises and Shift descends, and Shift does not guard', () =>
 
 test('the C key and LB do nothing: a gravity press has no effect', () => {
   const w = fresh();
-  onWall(w, { x: -38, y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
+  onWall(w, { x: -(HALF - 2), y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
   const ev = run(w, 0.3, { pressed: { gravity: true } });
   ok(!find(ev, 'surface') && !find(ev, 'fallCancel'), 'no surface or fall cancel');
   eq(w.player.up.y, 1, 'upright');
@@ -539,7 +541,7 @@ test('a sprint into a wall runs up it, over the ceiling, down the far wall and b
 
 test('a walk into a wall stops there; a press of jump against it steps up onto it', () => {
   const w = fresh();
-  w.player.pos = v(0, 0, -38);
+  w.player.pos = v(0, 0, -(HALF - 2));
   run(w, 1, ahead({ move: { x: 0, y: 1 } }));
   eq(w.player.up.y, 1, 'still on the floor');
   const ev = run(w, 0.6, (i, world) => ({ ...ahead({ move: { x: 0, y: 1 } })(i, world), pressed: { jump: i === 0 } }));
@@ -553,7 +555,7 @@ test('a walk into a wall stops there; a press of jump against it steps up onto i
 
 test('landing on a wall in a run turns the speed up along it', () => {
   const w = fresh();
-  onWall(w, { x: 0, y: 5, z: -39 }, { x: 0, y: 1, z: 0 });
+  onWall(w, { x: 0, y: 5, z: -(HALF - 1) }, { x: 0, y: 1, z: 0 });
   w.player.vel = v(0, 0, -7); w.player.facing = v(0, 0, -1);
   run(w, 0.1, ahead({ move: { x: 0, y: 1 }, held: { jump: true } }));
   eq(w.player.up.z, 1, 'attached');
@@ -563,7 +565,7 @@ test('landing on a wall in a run turns the speed up along it', () => {
 test('facing is re-projected into the new plane when she attaches', () => {
   const w = fresh();
   w.player.facing = v(-1, 0, 0);
-  onWall(w, { x: -39.5, y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
+  onWall(w, { x: -(HALF - 0.5), y: 5, z: 0 }, { x: 0, y: 1, z: 0 });
   run(w, 0.02, { held: { jump: true }, move: { x: 0, y: 1 }, look: v(-1, 0, 0) });
   eq(w.player.up.x, 1, 'attached');
   const f = w.player.facing;
@@ -616,7 +618,7 @@ test('she turns fully around when the stick goes straight back', () => {
 test('walking into a wall in the air while holding jump sticks without a jump in position', () => {
   const w = createWorld({ scenario: 'empty' });
   const p = w.player;
-  p.pos = v(36, 12, 0); p.grounded = false;
+  p.pos = v(HALF - 4, 12, 0); p.grounded = false;
   let last = p.pos.x, biggest = 0;
   run(w, 1.5, (i, world) => {
     biggest = Math.max(biggest, Math.abs(world.player.pos.x - last));
@@ -628,7 +630,7 @@ test('walking into a wall in the air while holding jump sticks without a jump in
 });
 
 // Normal gravity comes back near the floor (gravity.js homeGravity): on a wall, low and slow, she is turned down.
-const ALONG = { move: { x: 0, y: 1 }, look: v(0, 0, -1) };   // along the wall at x = +40 (its normal is -x)
+const ALONG = { move: { x: 0, y: 1 }, look: v(0, 0, -1) };   // along the wall at x = +HALF (its normal is -x)
 test('low on the wall at 0.5 m, walking along it, she comes back to the floor within 0.6 s', () => {
   const w = fresh();
   onWall(w, { x: HALF - 0.4, y: 0.5, z: 0 }, { x: -1, y: 0, z: 0 });
@@ -648,7 +650,7 @@ test('low on the wall at 0.5 m and standing still, she comes back to the floor w
 test('sprinting up from the floor still gets above 5 m on the wall', () => {
   const w = fresh();
   w.player.rage = 100;
-  w.player.pos = v(37, 0, 0); w.player.facing = v(1, 0, 0);
+  w.player.pos = v(HALF - 3, 0, 0); w.player.facing = v(1, 0, 0);
   let top = 0;
   run(w, 2, (i, world) => { top = Math.max(top, world.player.pos.y); return ahead(SPRINT)(i, world); });
   ok(top > 5, `got to ${top.toFixed(2)} m`);

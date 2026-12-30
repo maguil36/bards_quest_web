@@ -10,6 +10,7 @@ import { orientQuat } from './trails.js';
 import { scatter, starGeometry, slashGeometry, ringGeometry, splatGeometry, projectileGeometry } from './effectShapes.js';
 import { createGuardFx } from './guardFx.js';
 import { createFoeFx } from './foeFx.js';
+import { drape } from './hills.js';
 import { createAxeFx } from './axeFx.js';
 import { wallFocus } from './skaia.js';
 import { findEnemy } from '../sim/common.js';
@@ -191,7 +192,11 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
   const sparks = particleSet(EFFECTS.sparkCapacity, { additive: false, size: 0.2, gravity: 9, drag: 1.5 });
   const dust = particleSet(EFFECTS.dustCapacity, { additive: false, size: 0.55, gravity: -0.6, drag: 2.2 });
   const smoke = particleSet(EFFECTS.smokeCapacity, { additive: false, size: 0.9, gravity: -0.4, drag: 1.8 });
-  scene.add(sparks.points, dust.points, smoke.points);
+  // Rage leaving her (drain): small wisps, normal blending so they show on the pale floor.
+  const wisps = particleSet(60, { additive: false, size: 0.42, gravity: 0, drag: 0.8 });
+  const WISP_COLORS = [0xb56cff, 0x7a2fbf, 0x9d3cff];
+  let wispT = 0;
+  scene.add(sparks.points, dust.points, smoke.points, wisps.points);
 
   // Stars and slashes: the hit shapes. Rings: shockwaves and auras. Ink: abuse splats.
   const stars = instancedPool(starGeometry(), { capacity: EFFECTS.starPool, additive: true });
@@ -204,9 +209,9 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
   const shockGeo = new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2);
   const shocks = [];
   for (let i = 0; i < 2; i++) {
-    const mesh = new THREE.Mesh(shockGeo, new THREE.MeshBasicMaterial({
+    const mesh = new THREE.Mesh(shockGeo, drape(new THREE.MeshBasicMaterial({
       color: 0xd63a1e, transparent: true, depthWrite: false, side: THREE.DoubleSide
-    }));
+    })));
     mesh.visible = false;
     mesh.renderOrder = 6;
     scene.add(mesh);
@@ -215,7 +220,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
   function shockRing(pos, radius) {
     const s = shocks.find((x) => !x.active) || shocks[0];
     s.active = true; s.t = 0; s.radius = radius;
-    s.mesh.position.set(pos.x, pos.y + 0.06, pos.z);
+    s.mesh.position.set(pos.x, 0.06, pos.z);
     s.mesh.visible = true;
   }
 
@@ -246,6 +251,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
   function syncProjectiles(world, dt, now) {
     for (const type of PROJ_TYPES) projPools[type].n = 0;
     for (const p of world.projectiles || []) {
+      if (p.item) continue;   // a card: render/cardFx.js
       const type = PROJ_TYPES.includes(p.type) ? p.type : 'shot';
       const pool = projPools[type];
       if (pool.n >= EFFECTS.projCapacity) continue;
@@ -355,7 +361,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     spark: (x, y, z, vx, vy, vz, t, hex) => sparks.emit(x, y, z, vx, vy, vz, t, hex),
     puff: (x, y, z, vx, vy, vz, t, hex) => smoke.emit(x, y, z, vx, vy, vz, t, hex),
     dust: (x, y, z, vx, vy, vz, t, hex) => dust.emit(x, y, z, vx, vy, vz, t, hex),
-    star: starBurst, ring, shock: shockRing
+    star: starBurst, ring, shock: shockRing, ink: inkSplat
   };
   const guard = createGuardFx(scene, pools), foes = createFoeFx(scene, pools), axe = createAxeFx(scene, pools);
   const camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), hitDir = new THREE.Vector3();
@@ -609,7 +615,8 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           case 'fallCancel': ring(playerPos(world), CYAN, 1.2, 0.25); break;
           case 'rageFull': case 'anthemFull': ring(playerPos(world), GOLD, 3, 0.5); break;
           case 'motifStart': ring(playerPos(world), GOLD, 5, 0.8); break;
-          case 'motifEnd': ring(playerPos(world), WHITE, 4, 0.5); break;
+          // Not with the camera at her shoulder, as after a film: it would fill the picture.
+          case 'motifEnd': if (camera.position.distanceTo(playerPos(world)) > 5.5) ring(playerPos(world), WHITE, 4, 0.5); break;
           default:
             guard.handle(e, world);
             foes.handle(e, world);
@@ -624,6 +631,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       sparks.update(dt);
       dust.update(dt);
       smoke.update(dt);
+      wisps.update(dt);
       stars.update(dt, camRef.quaternion);
       slashes.update(dt, camRef.quaternion);
       rings.update(dt, camRef.quaternion);
@@ -662,7 +670,29 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       else hbLines.visible = false;
     },
     burst,
+    pools,   // for the effects in files of their own
+    // Rage draining out of her: about 22 wisps a second while `on`, from a point near her body, rising along her up.
+    drain(dt, world, on) {
+      if (!on || !world) { wispT = 0; return; }
+      const p = world.player.pos, up = world.player.up;
+      wispT += dt * 22;
+      for (let n = 0; wispT >= 1 && n < 4; n++, wispT -= 1) {
+        const rise = 0.3 + Math.random() * 1.2;
+        const speed = 0.7 + Math.random() * 0.6;
+        const hex = WISP_COLORS[Math.floor(Math.random() * WISP_COLORS.length)];
+        wisps.emit(
+          p.x + up.x * rise + (Math.random() - 0.5) * 0.4,
+          p.y + up.y * rise + (Math.random() - 0.5) * 0.4,
+          p.z + up.z * rise + (Math.random() - 0.5) * 0.4,
+          up.x * speed + (Math.random() - 0.5) * 0.3,
+          up.y * speed + (Math.random() - 0.5) * 0.3,
+          up.z * speed + (Math.random() - 0.5) * 0.3,
+          0.7 + Math.random() * 0.4, hex);
+      }
+      if (wispT > 1) wispT = 1;
+    },
     reset() {
+      wisps.reset();
       sparks.reset();
       dust.reset();
       smoke.reset();

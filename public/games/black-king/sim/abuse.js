@@ -9,9 +9,11 @@ import { WEAPONS } from '../data/weapons.js';
 import { setState } from './player.js';
 import { takeArrows } from './arrows.js';
 import { takeAxe } from './hands.js';
+import { takeCard } from './sylladex.js';
 import { addRage } from './rage.js';
 import { killEnemy, startMove } from './combat.js';
 import { motifHook } from './motifs/index.js';
+import { RITARDANDO } from '../data/fraymotifs.js';
 
 const FACE_DIST = 1.1;       // m between her and the enemy during an abuse
 const FACING_WEIGHT = 1.5;   // how much a turned-away enemy costs when picking the best target
@@ -170,6 +172,10 @@ function mash(world, a, input, enemy) {
 
 const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attack && (p.attack.charging || p.attack.phase !== 'startup'));
 
+// Raucous Ritardando's Annihilate comes out at once, even mid-swing, when there is Rage to pay for it.
+const annihilateNow = (world, p) => world.motif && world.motif.id === 'raucous-ritardando' && !world.motif.ending
+  && p.rage >= RITARDANDO.bladeCost && (p.state === 'attack' || p.state === 'block');
+
 export function updateAbuse(world, input, dt) {
   const p = world.player;
   // A fraymotif holds her in its own ability (fury-fugue's mass Abuse, vengeful-vibrato's swing). It ends it.
@@ -177,7 +183,7 @@ export function updateAbuse(world, input, dt) {
   if (!p.abuse) {
     if (p.state === 'abuse') setState(p, 'free');
     // A buffered press starts an Abuse when she is free, and cancels any attack that is past its wind-up.
-    if (p.buffer && p.buffer.button === 'abuse' && canStart(p)) {
+    if (p.buffer && p.buffer.button === 'abuse' && (canStart(p) || annihilateNow(world, p))) {
       // A fraymotif may use the press for something of its own (true = used).
       if (motifHook(world, 'abusePress', { input }) === true) { p.buffer = null; return; }
       const target = findBroken(world);
@@ -185,8 +191,9 @@ export function updateAbuse(world, input, dt) {
       if (target && dist(target.pos, p.pos) > TUNING.abuse.range) lasso(world, target);
       else if (target) startAbuse(world, target);
       if (target) p.buffer = null;
-      // No one broken in reach: the press takes back the axe or the arrows in reach instead (hands.js, arrows.js).
-      else if (takeAxe(world) || takeArrows(world)) p.buffer = null;
+      // No one broken in reach: the press takes back the axe or the arrows in reach instead, or a card (hands.js, arrows.js,
+      // sylladex.js).
+      else if (takeAxe(world) || takeArrows(world) || takeCard(world)) p.buffer = null;
     }
     if (p.lasso) reel(world, p);
     return;

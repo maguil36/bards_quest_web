@@ -15,6 +15,9 @@ Every move is code: a short list of keys in `public/games/black-king/anims/`. Th
 | `anims/weapons/gaits.js`, `running.js` | How she stands and walks; how she runs and sprints. The running legs are joint angles from real running (`swing`), not foot positions |
 | `anims/weapons/blocks.js` | Two blocks and a parry for each weapon |
 | `anims/weapons/taunts.js`, `skyA.js`, `skyB.js` | Her taunts, the rise and the flying attacks |
+| `anims/weapons/fidgets.js` | `<weapon>_fidget`, `_fierceFidget` and `_drain`: what she does when nobody plays |
+| `anims/weapons/fugue.js` | Her clips in the endings of Fury Fugue (`<weapon>_fugue*`) and the final slash (`axe_lastSlash`) |
+| `anims/weapons/cards.js` | `<weapon>_cardTake`, `_cardThrow`, `_cardEat`: the free hand and her sylladex |
 | `anims/weapons/swaps.js` | The stow (old weapon away, `<id>_stow`) and the draw (new one out, `<id>_draw`) of each weapon, 0.22 s and 0.28 s. Look at them with `tools/sheet.html?clips=axe_stow,axe_draw` |
 | `render/weaponSwap.js` | Plays a swap on her upper body and moves the weapon: put away on her chest, then in her hand. A cut swap puts the new one in her hand at once |
 | `anims/foesSquad.js` | Timid pawns, the lead pawn and its orders, shooters in cover |

@@ -3,8 +3,8 @@
 import * as THREE from '../../vendor/three.module.js';
 import { TUNING } from '../../data/tuning.js';
 
-export const HALF = TUNING.arena.half;            // 40: the arena is 80 x 80, centred on the origin
-export const WALL_H = TUNING.arena.wallHeight;    // 24
+export const HALF = TUNING.arena.half;            // the arena is a square of twice this, centred on the origin
+export const WALL_H = TUNING.arena.wallHeight;
 export const TERRAIN_HALF = 230;                  // the battlefield runs out to here, then cloud mist takes over
 export const TERRAIN_SEG = 100;
 export const RIVER_W = 4.2;                       // half width of the water
@@ -42,6 +42,12 @@ export function heightAt(x, z) {
   const dr = Math.abs(z - riverZ(x));
   if (dr < 7) h = -1.3 + smooth(3.0, 7.0, dr) * (h + 1.3);
   return h;
+}
+
+// A place moved straight out from the middle until it is `gap` m past the walls.
+export function outside(x, z, gap) {
+  const k = Math.max(1, (HALF + gap) / Math.max(Math.abs(x), Math.abs(z), 1));
+  return [x * k, z * k];
 }
 
 export function seeded(seed) {

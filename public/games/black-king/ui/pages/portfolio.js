@@ -3,7 +3,7 @@
 // the combos, then the Links.
 import { createFolio } from '../deckFolio.js';
 import { ammoItems, SHIELD_TEXT } from '../pageData.js';
-import { WEAPON_NAMES, PURPOSE, LINK_EXPLAINER, speedOf, reachOf, comboRows, linksFrom, openingCauses } from '../deckData.js';
+import { WEAPON_NAMES, PURPOSE, LINK_EXPLAINER, speedOf, reachOf, comboRows, linksFrom, openingCauses, weaponConditions } from '../deckData.js';
 import { WEAPONS } from '../../data/weapons.js';
 import { OPENINGS } from '../../data/links.js';
 import { fill } from '../../input/bindings.js';
@@ -39,6 +39,7 @@ export function draw(ctx) {
     row('Parry', `press at most ${WEAPONS[w].guard.window.toFixed(2)} s before the blow`),
     row('Block', `costs ${Math.round(WEAPONS[w].guard.cost * 100)}% of the guard`),
     row('Shields', fill(SHIELD_TEXT[w] || 'Nothing', pad)),
+    row('Inflicts', weaponConditions(w).join(', ') || 'Nothing'),
   );
   if (ammo) box.append(row(ammo.name, fill(ammo.text, pad)));
   left.append(art, box);
@@ -53,6 +54,11 @@ export function draw(ctx) {
     const top = el('div', 'bk-pt-ctop');
     top.append(el('span', 'bk-pt-cname', c.name), el('span', 'bk-pt-dmg', `Damage ${c.damage}`));
     r.append(top, inputIcons(c.inputs, pad), el('div', 'bk-pt-ctext', c.text));
+    for (const x of c.conditions) {
+      const line = el('div', 'bk-pt-cond');
+      line.append(el('b', '', x.label), ` ${x.text}`);
+      r.append(line);
+    }
     list.append(r);
   }
   list.append(el('div', 'bk-pf-heading', 'Links'), el('div', 'bk-pt-ctext', LINK_EXPLAINER));

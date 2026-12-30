@@ -6,7 +6,7 @@ import { LINKS, OPENINGS, LINK } from '../data/links.js';
 import { TUNING } from '../data/tuning.js';
 import {
   CARDS, PURPOSE, KIND_LABEL, KIND_ICON, WEAPON_NAMES, comboRows, comboDamage, openingCauses,
-  LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, linksFrom
+  LINK_EXPLAINER, COMBO_NAMES, speedOf, reachOf, linksFrom, comboConditions, weaponConditions
 } from '../ui/deckData.js';
 
 import { iconsFor } from '../ui/comboIcons.js';
@@ -132,4 +132,34 @@ test('the bow and the axe say what the pick-up and the shield changes mean', () 
   ok(/Splits a shield and whoever is behind it in one blow/.test(PURPOSE.axe), 'axe shield');
   ok(/legs.*arms.*armour/.test(PURPOSE.axe), 'the three wounds');
   ok(/Hold right click to throw it, F to take it back/i.test(fill(PURPOSE.axe)), 'the throw, with the player\'s keys');
+});
+
+test('a combo states what it inflicts, with the numbers from the tables', () => {
+  const labels = (id) => comboConditions(COMBOS.find((c) => c.id === id)).map((x) => x.label).join(',');
+  eq(labels('axe-stump'), 'Stun,Attack down');
+  eq(labels('axe-deadfall'), 'Stun,Defense down');
+  eq(labels('axe-lumberjack'), 'Speed down');
+  eq(labels('rpg-hold-this'), 'Stun,Confusion');
+  eq(labels('rpg-return-postage'), 'Confusion');
+  eq(labels('whip-sticky-fingers'), 'Disarmed');
+  eq(labels('whip-road-rash'), 'Leashed');
+  eq(labels('axe-nail-it'), 'Wounds');
+  eq(labels('whip-yo-yo'), '', 'yo-yo only opens for a Link');
+  const stun = comboConditions(COMBOS.find((c) => c.id === 'axe-stump'))[0];
+  ok(stun.text.includes(`${WEAPONS.axe.moves.E2.daze}\u00a0s`), 'the stun carries the daze of the move');
+  const rpgStun = comboConditions(COMBOS.find((c) => c.id === 'rpg-hold-this'))[0];
+  ok(rpgStun.text.includes('0.75\u00a0s'), 'the stun says 0.75 s for a rook or a bishop');
+  const leash = comboConditions(COMBOS.find((c) => c.id === 'whip-sticky-fingers'))[0];
+  ok(leash.text.includes('Not a rook') && !/bishop/.test(leash.text), 'the disarm says not a rook, and nothing of a bishop');
+  eq(weaponConditions('axe').slice().sort().join(), 'Attack down,Defense down,Speed down,Stun,Wounds', 'the box of the axe lists each once');
+  for (const w of CARDS) ok(weaponConditions(w).length > 0, `${w} inflicts something`);
+});
+
+test('no condition is left out: every move that inflicts one is the last move of a combo', () => {
+  for (const id of CARDS) {
+    for (const [key, m] of Object.entries(WEAPONS[id].moves)) {
+      if (!(m.daze || m.wound || m.disarm || m.tow || m.nail || m.fuse || m.shot?.blast)) continue;
+      ok(COMBOS.some((c) => (c.by || c.weapon) === id && c.move === key), `${id} ${key} has a combo`);
+    }
+  }
 });

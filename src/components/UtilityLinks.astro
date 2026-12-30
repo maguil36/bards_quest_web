@@ -1,12 +1,26 @@
 ---
 // Utility links component - handles save/load, auto-log, etc.
+import { getPrevHref } from '../utils/pageUtils';
+
+export interface Props {
+  chapter: any;
+  currentPage: number;
+}
+
+const { chapter, currentPage } = Astro.props;
+
+const prevHref = getPrevHref(chapter, currentPage);
 ---
 
 <div class="mspa-utility">
   <div class="left">
     <a id="link-start" href="/read/1/1">Begin Anew</a>
-    <span class="sep">|</span>
-    <a id="link-back" href="#">Go Back</a>
+    {prevHref && (
+      <>
+        <span class="sep">|</span>
+        <a id="link-back" href={prevHref}>Go Back</a>
+      </>
+    )}
   </div>
   <div class="right">
     <a id="link-save" href="#">Log Location</a>

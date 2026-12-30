@@ -56,12 +56,12 @@ test('the stand-in writes, reads and wipes nothing and posts nothing, in load an
   eq(posts.length, 0, 'no SWITCH_GRIST or any other message to the comic page');
 }));
 
-test('every action the pages can call answers "Not in this fight" and changes nothing', () => withBrowser(async ({ store, writes, posts }) => {
+test('every action the pages can call is refused and changes nothing', () => withBrowser(async ({ store, writes, posts }) => {
   const { loadSwitch } = await import('../ui/switchPages.js');
   const { gs } = await loadSwitch();
   const act = gs.sylladexAction('alexis', 'use', { slot: 0 });
   eq(act.ok, false, 'sylladexAction ok');
-  eq(act.message, 'Not in this fight.', 'sylladexAction message');
+  ok(/^Only in the fight itself: G/.test(act.message), 'sylladexAction message');
   eq(JSON.stringify(act.spilled), '[]', 'spilled');
   eq(act.log, '', 'log');
   eq(gs.sylladexPreview('alexis', 'fetch', { slot: 0 }).ok, false, 'sylladexPreview');

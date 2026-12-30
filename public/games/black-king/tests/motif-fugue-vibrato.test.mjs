@@ -141,7 +141,14 @@ test('fury: an unarmed Abuse press on a broken pawn in reach does a normal Abuse
 
 // ---------- Fury Fugue: the mass Abuse ----------
 
-test('fury: armed, the next Abuse press holds every living enemy in the radius and plays the whip carousel', () => {
+// Plays until the motif is over. The mass Abuse is a film that runs on its own, so its length is its plan's (up to 15 s).
+function untilOver(w, cap = 15) {
+  const out = [];
+  for (let i = 0; i < cap / DT && w.motif; i++) out.push(...run(w, DT));
+  return out;
+}
+
+test('fury: armed, the next Abuse press holds every living enemy in the radius and starts her weapon\'s own ending', () => {
   const w = fugue({ armed: true });
   const a = pawn(w, [0, 0, -3]);
   const b = pawn(w, [4, 0, 2]);
@@ -149,13 +156,18 @@ test('fury: armed, the next Abuse press holds every living enemy in the radius a
   const events = press(w);
   ok(w.motif.ending, 'the ability is the ending');
   ok(!w.motif.armed, 'disarmed once used');
+  ok(w.motif.film, 'the ending is a film');
   eq(a.state, 'abused', 'first target held');
   eq(b.state, 'abused', 'second target held');
   eq(outside.state, 'idle', 'enemy at 13 m is not held');
   eq(w.player.state, 'abuse', 'she is in the Abuse');
-  eq(count(events, 'abuseStart'), 1, 'one whip Abuse played');
-  eq(events.find((e) => e.type === 'abuseStart').clip, 'motif_carousel', 'the whip carousel');
-  near(events.find((e) => e.type === 'abuseStart').duration, 2, 1e-9, 'about two seconds');
+  eq(count(events, 'abuseStart'), 1, 'one Abuse played');
+  const start = events.find((e) => e.type === 'abuseStart');
+  eq(start.clip, null, 'no clip of the old carousel: the film has its own');
+  eq(start.enemyId, null, 'no single enemy');
+  near(start.duration, w.motif.data.finish.dur, 1e-9, 'the plan decides the length');
+  eq(events.find((e) => e.type === 'fugueStart').kind, 'whip', 'the whip ending, since she holds the whip');
+  ok(!events.some((e) => e.clip === 'motif_carousel'), 'the carousel is not played');
 });
 
 test('fury: the mass Abuse needs an enemy in the radius; with none the press does nothing and stays armed', () => {
@@ -188,8 +200,7 @@ test('fury: the mass Abuse kills every pawn at the end and rewards each kill lik
   const b = pawn(w, [3, 0, 0]);
   const shield = spawnEnemy(w, 'shieldPawn', v(-3, 0, 0));
   const ranged = spawnEnemy(w, 'rangedPawn', v(0, 0, 6));
-  press(w);
-  const events = run(w, 2.5);
+  const events = press(w).concat(untilOver(w));
   for (const e of [a, b, shield, ranged]) eq(e.state, 'dead', `${e.type} dies`);
   eq(events.filter((x) => x.type === 'enemyDied' && x.abused).length, 4, 'all four are abused kills');
   eq(w.motif, null, 'the motif is over');
@@ -199,12 +210,16 @@ test('fury: the mass Abuse kills every pawn at the end and rewards each kill lik
   eq(w.player.hp, 50 + 4 * TUNING.abuse.heal, 'heal per kill');
 });
 
-test('fury: the mass Abuse has three waves of hits on each held enemy', () => {
+test('fury: every held enemy is hit in the ending, and each hit is an abuseHit with a fugueHit beside it', () => {
   const w = fugue({ armed: true });
-  pawn(w, [0, 0, -3]);
-  pawn(w, [3, 0, 0]);
-  const events = press(w).concat(run(w, 2.5));
-  eq(count(events, 'abuseHit'), 3 * 2, 'three waves on two targets');
+  const a = pawn(w, [0, 0, -3]);
+  const b = pawn(w, [3, 0, 0]);
+  const events = press(w).concat(untilOver(w));
+  for (const e of [a, b]) {
+    ok(events.some((x) => x.type === 'abuseHit' && x.enemyId === e.id), `abuseHit on ${e.id}`);
+    ok(events.some((x) => x.type === 'fugueHit' && x.enemyId === e.id), `fugueHit on ${e.id}`);
+  }
+  eq(count(events, 'abuseHit'), count(events, 'fugueHit'), 'one fugueHit for each abuseHit');
 });
 
 test('fury: a rook loses half its max health, a broken rook dies', () => {
@@ -212,7 +227,7 @@ test('fury: a rook loses half its max health, a broken rook dies', () => {
   const rook = spawnEnemy(w, 'rook', v(0, 0, -5));
   const max = rook.maxHp;
   press(w);
-  run(w, 2.5);
+  untilOver(w);
   near(rook.hp, max * 0.5, 1e-6, 'half its max health');
   ok(rook.state !== 'dead', 'alive');
   ok(rook.state !== 'abused', 'let go');
@@ -223,7 +238,7 @@ test('fury: a broken rook dies in the mass Abuse', () => {
   const rook = spawnEnemy(w, 'rook', v(0, 0, -5));
   rook.hp = rook.maxHp * TUNING.abuse.brokenAt;
   rook.broken = true;
-  const events = press(w).concat(run(w, 2.5));
+  const events = press(w).concat(untilOver(w));
   eq(rook.state, 'dead', 'dies');
   ok(events.some((e) => e.type === 'enemyDied' && e.enemyId === rook.id && e.abused), 'an abused kill');
 });
@@ -232,8 +247,7 @@ test('fury: a mass Abuse that starts at the end of the countdown still finishes 
   const w = fugue({ armed: true });
   const e = pawn(w, [0, 0, -3]);
   w.motif.time = w.motif.duration - 0.5;
-  press(w);
-  const events = run(w, 2.5);
+  const events = press(w).concat(untilOver(w));
   eq(w.motif, null, 'over');
   eq(e.state, 'dead', 'the held pawn died');
   eq(events.find((x) => x.type === 'motifEnd').success, true, 'success, not the countdown');
@@ -251,14 +265,17 @@ test('fury: a dead player ends the motif, and the held enemies are let go', () =
   eq(w.player.motifHold, null, 'hold cleared');
 });
 
-test('fury: a win during the mass Abuse ends the motif and releases the held enemies', () => {
+test('fury: a win during the mass Abuse does not cut the film: it plays out, success, and nobody is left held', () => {
+  // The film is not ended by a win (updateMotifs skips the win check for a film), so the last blow still lands.
   const w = fugue({ armed: true });
   const a = pawn(w, [0, 0, -3]);
   press(w);
   w.wave = { won: true };
-  run(w, DT);
-  eq(w.motif, null, 'ended');
-  ok(a.state !== 'abused', 'released');
+  const events = run(w, DT).concat(untilOver(w));
+  eq(w.motif, null, 'ended by its own ending');
+  eq(events.find((e) => e.type === 'motifEnd').success, true, 'success');
+  eq(a.state, 'dead', 'the held pawn died in the film');
+  ok(!w.enemies.some((e) => e.state === 'abused'), 'nobody left abused');
 });
 
 test('fury: a restart in the middle of the mass Abuse leaves no enemy abused and her free', () => {
@@ -273,14 +290,17 @@ test('fury: a restart in the middle of the mass Abuse leaves no enemy abused and
   eq(w.player.motifHold, null, 'hold cleared');
 });
 
-test('fury: every timer finishes: the ability ends by itself after its two seconds', () => {
+test('fury: every timer finishes: the ability ends by itself when its film is over', () => {
   const w = fugue({ armed: true });
   pawn(w, [0, 0, -3]);
   press(w);
-  const events = run(w, 2.1);
+  const dur = w.motif.data.finish.dur;
+  const events = untilOver(w);
   eq(w.motif, null, 'the motif is over');
   eq(w.player.state, 'free', 'she is free');
   eq(events.find((e) => e.type === 'motifEnd').success, true);
+  // Done by its own clock, not by the cap: the plan's length, with slack for the last step.
+  ok(events.find((e) => e.type === 'motifEnd').time <= dur + 0.5, 'ended near its planned length');
 });
 
 // ---------- Vengeful Vibrato: taking damage ----------
@@ -529,7 +549,7 @@ test('fury: same seed and input give the same events for the mass Abuse', () => 
     const w = fugue({ armed: true, seed: 9 });
     pawn(w, [0, 0, -3]);
     pawn(w, [3, 0, 0]);
-    const events = press(w).concat(run(w, 2.5));
+    const events = press(w).concat(untilOver(w));
     return JSON.stringify(events.map((e) => ({ ...e, pos: undefined })));
   };
   eq(log(), log(), 'same events');
@@ -553,18 +573,58 @@ test('the vibrato and fury scenarios start with the motif running', () => {
 
 // ---------- review fixes: the whip for the ability, the arming hit, the victim's pose ----------
 
-test('fury: the mass Abuse is a whip Abuse whatever she holds, with no weapon swap, and the weapon comes back at the end', () => {
+test('fury: an axe holder gets the axe\'s own ending, with no weapon swap, and keeps the axe', () => {
   const w = fugue({ armed: true });
   w.player.weapon = 'axe';
   pawn(w, [0, 0, -3]);
   const events = press(w);
-  eq(w.player.weapon, 'whip', 'whip during the ability');
-  eq(count(events, 'weaponSwap'), 0, 'no weaponSwap emitted');
-  eq(w.motif.data.prevWeapon, 'axe', 'previous weapon kept in the motif data');
-  const rest = run(w, 2.5);
-  eq(count(rest, 'weaponSwap'), 0, 'still none at the end');
+  eq(w.player.weapon, 'axe', 'the axe is in her hand for its own ending');
+  eq(events.find((e) => e.type === 'fugueStart').kind, 'axe', 'the axe ending');
+  eq(w.motif.data.prevWeapon, undefined, 'nothing borrowed, nothing to give back');
+  const rest = untilOver(w);
+  eq(count(events.concat(rest), 'weaponSwap'), 0, 'no weaponSwap emitted');
   eq(w.motif, null, 'over');
-  eq(w.player.weapon, 'axe', 'axe back');
+  eq(w.player.weapon, 'axe', 'axe still hers');
+});
+
+test('fury: a bow or a rocket launcher holder borrows the whip for the ending, with no weapon swap, and gets the weapon back', () => {
+  for (const weapon of ['bow', 'rpg']) {
+    const w = fugue({ armed: true });
+    w.player.weapon = weapon;
+    pawn(w, [0, 0, -3]);
+    const events = press(w);
+    eq(w.player.weapon, 'whip', `${weapon}: the whip during the ending`);
+    eq(events.find((e) => e.type === 'fugueStart').kind, 'whip', `${weapon}: the whip ending`);
+    eq(w.motif.data.prevWeapon, weapon, `${weapon}: kept in the motif data`);
+    const rest = untilOver(w);
+    eq(count(events.concat(rest), 'weaponSwap'), 0, `${weapon}: no weaponSwap emitted`);
+    eq(w.motif, null, `${weapon}: over`);
+    eq(w.player.weapon, weapon, `${weapon}: given back`);
+  }
+});
+
+test('fury: the mass Abuse counts once in stats.abuses, and a hit on her during it does nothing', () => {
+  const w = fugue({ armed: true });
+  pawn(w, [0, 0, -3]);
+  const before = w.stats.abuses, hp = w.player.hp;
+  press(w);
+  eq(w.stats.abuses, before + 1, 'one abuse counted');
+  eq(hurtPlayer(w, { amount: 40, from: v(0, 0, -2), sourceId: null }), 'immune', 'she cannot be hurt');
+  eq(w.player.hp, hp, 'no damage');
+  untilOver(w);
+  eq(w.stats.abuses, before + 1, 'still one when it is over');
+});
+
+test('fury: Extend during the mass Abuse does nothing and costs no Rage', () => {
+  const w = fugue({ armed: true });
+  pawn(w, [0, 0, -3]);
+  press(w);
+  run(w, 0.5);
+  const rage = w.player.rage, dur = w.motif.data.finish.dur;
+  const events = run(w, DT, { pressed: { extend: true } });
+  eq(count(events, 'motifExtend'), 0, 'no extend');
+  eq(w.player.rage, rage, 'no Rage spent');
+  eq(w.motif.data.finish.dur, dur, 'the film is not longer');
 });
 
 test('fury: a restart in the middle of the mass Abuse restores the weapon too', () => {

@@ -8,7 +8,9 @@ The strife portfolio (frame art, seven cards in their pockets, the strip of chip
 eighth card, her bare hands (key 8), is dealt only while a weapon is missing; the missing one is crossed out. It
 shows the keys, the held weapon in gold, its name, and shots left for the bow and the RPG. It must read in the comic's
 680 x 425 frame. Top left, small (at most 150 px wide): Rage, then Anthem (her health is the vial over her head); under them a thin guard meter (`p.guard`, 0 to 1), and the flow pips (`p.flow`, 0 to 5) by the weapon's name.
-Top right: the gear (settings), then the wave, then a small panel while a fraymotif plays.
+Top right: the gear (settings), then the wave, then a small panel while a fraymotif plays. Bottom right: the sylladex (`ui/sylladexHud.js`).
+A button that does something new gets a **cue** (`motifCue`, `ui/hud.js`): its key and a verb, huge in the middle for 3 s when the fraymotif starts, then
+small at the bottom, and pulsing when it is the moment (DODGE while a blow is due, ANNIHILATE when it can be paid for).
 
 ## 2. How she carries herself
 
@@ -20,6 +22,10 @@ track sprinter's: thigh up to level, heel to the seat, a full push off the toes,
 `drive` (`DRIVE`, `render/poser.js`): low and pushing, like out of the blocks. In anger the run is already driven like a sprint and
 the sprint stays leaned in. The weapon is carried at its balance (`slide`) and swings with that arm. A change of pace keeps the
 step where it was (`sync`, `render/animator.js`).
+**Standing about** (`IDLE` in `data/visuals.js`, `stand` in `render/poser.js`): after 6 s she fidgets with the weapon in her hand, one fidget for each
+weapon and mood (`anims/weapons/fidgets.js`). When her Rage has begun to drain (10 s without hitting anyone) and she has stood still for 2 s, she slumps instead,
+the weapon hanging, and purple wisps leave her until she moves.
+
 Sprinting costs `TUNING.ninja.rage` a second and needs Rage. When it runs out the run ends, and it takes a fresh press to start again.
 
 ## 3. Walls and ceiling
@@ -81,7 +87,7 @@ A switch puts the old weapon away and draws the new one (`render/weaponSwap.js`,
 | Whip | 18 | The leash. One enemy at a time, from 7 m: hooks pull it in, drag it about, swing it into others and take its weapon. It knocks out like any weapon, but breaks them earlier than the others do: small ones at 45% health, big ones at 30% (`breaksAt`). Abuse reaches 7 m with it: the lash drags them in. |
 | Polearm | 16 | The crowd weapon: Round Up drags them all in, Pogo goes up with them. 0.55 damage against rooks and bishops. |
 | Axe | 17 | The feller. The hardest hits, and every combo wounds (below). Splits shields. Poor at closing in: its lunges cover half of the usual (`lunge`), so she throws it instead. **Clean Cut:** when a blow kills, fells or splits a shield, a press goes off at once, the next swing starts in half the time and reaches 3 m further (`TUNING.cleanCut`). |
-| Dual knife | 16 | The fastest, at arm's length: long strings on one enemy, slips behind it (and round its shield), and most of what it does best is in the air. Tall Order runs up a rook, Hitchhiker holds on in zero gravity. |
+| Dual knife | 16 | The fastest, at arm's length: long strings on one enemy, slips behind it (and round its shield). Lifts nobody and drops nobody (`keeps`): a blow stops whoever is in the air where it is (`TUNING.air.keep`), until another weapon pushes it; rooks and bishops are left alone. She stays up too, so another weapon does the launching. Back + heavy and Elevator take only her up. Tall Order runs up a rook, Hitchhiker holds on in zero gravity. |
 | Ball and chain | 15 | Only by charging, one enemy, the hardest single blows. At full charge the only weapon that can knock out an unbroken enemy in one. Each throw in a string charges faster, and in zero gravity it takes her along, forward and down. Short Leash and Swing By bring her and the enemy together. |
 | RPG | 10 | Six rockets, and only rockets. A blast throws hard; who lives is confused: it staggers about and swings at its own side. In zero gravity each shot is a boost. |
 | Bow | 10 | Twelve arrows, and only arrows. Each stays where it hit, in the enemy or the wall; the dead drop theirs. F takes all within 2.4 m (`takeArrows`); an Abuse on the same button goes first. |
@@ -148,10 +154,10 @@ for an Abuse. That holds for all blows of the move, its throw, its shots and its
 | Bow, RPG | Half a point an arrow, 3 points a rocket. Point Blank and Danger Close break it |
 | Bare hands | Blows do nothing. Give Me That (`L H L H`) tears it off |
 
-**Air.** Hold heavy on a launcher and she goes up with it (`RS`; not with the bow and the RPG). Light in the air with the stick
+**Air.** Hold heavy on a launcher and she goes up with it (`RS`; not with the bow, the RPG and the knives). Light in the air with the stick
 forward is a flying attack (`AD`): straight at the target, up or down. An attack out of a sprint leaps (`FL`), and heavy out of a
 sprint is a move of its own (`X1` or the like). The ball's heavy is a charge, so there only Space held does the rise. A blow in the
-air holds both of them up (`TUNING.air.juggle`). **A slam falls until it lands**, from any height, never counts as a fall, and
+air holds both of them up (`TUNING.air.juggle`). The knives have no slam and never bring her down, but for the flying attack. **A slam falls until it lands**, from any height, never counts as a fall, and
 light after it carries on into the ground string.
 
 ## 8. Antagonize

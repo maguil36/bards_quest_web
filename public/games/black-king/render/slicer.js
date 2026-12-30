@@ -350,7 +350,8 @@ export function createSliceDebris(scene) {
         active.push(e);
       }
     },
-    update(dt) {
+    // floorAt(x, z): the height of the floor there.
+    update(dt, floorAt = () => 0) {
       for (let i = active.length - 1; i >= 0; i--) {
         const e = active[i];
         e.t += dt;
@@ -361,9 +362,10 @@ export function createSliceDebris(scene) {
         }
         e.vel.y -= GRAVITY * dt;
         e.mesh.position.addScaledVector(e.vel, dt);
-        // Lands on the arena floor (y 0) with a small bounce, then lies still.
-        if (e.vel.y < 0 && e.mesh.position.y < REST) {
-          e.mesh.position.y = REST;
+        // Lands on the floor with a small bounce, then lies still.
+        const rest = e.vel.y < 0 ? floorAt(e.mesh.position.x, e.mesh.position.z) + REST : -Infinity;
+        if (e.mesh.position.y < rest) {
+          e.mesh.position.y = rest;
           e.vel.set(e.vel.x * 0.5, e.vel.y < -2 ? -e.vel.y * 0.3 : 0, e.vel.z * 0.5);
           e.spin.multiplyScalar(e.vel.y > 0 ? 0.4 : 0);
         }

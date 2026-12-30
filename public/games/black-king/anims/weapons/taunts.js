@@ -100,7 +100,7 @@ const OWN = {
 
 // Whatever a key sets stays as it is until she is done; without this every field would start back at once.
 const LET_GO = 0.86;
-function held(keys) {
+export function held(keys) {
   const last = {};
   for (const [t, f] of keys) for (const k in f) last[k] = [t, f[k]];
   const stay = Object.fromEntries(Object.entries(last).filter(([k, [t]]) => t < LET_GO - 0.02 && !['turn', 'flip', 'roll'].includes(k)).map(([k, [, x]]) => [k, x]));
@@ -113,7 +113,7 @@ function held(keys) {
 
 const path = (list) => list && list.map(([t, x, y, z]) => ({ t, ball: [x, y, z] }));
 // The bow is in her left hand, so what the free hand does goes to the right one, mirrored. A blade hand keeps its weapon low.
-const handed = (id, f) => {
+export const handed = (id, f) => {
   if (id !== 'bow') return f;
   const o = {};
   for (const [k, v] of Object.entries(f)) { if (k === 'az2') o.az = -v; else if (k === 'el2') o.el = v; else if (k === 'ext2') o.ext = v; else if (k === 'az') o.az2 = -v; else if (k === 'el') o.el2 = v; else if (k === 'ext') o.ext2 = v; else if (k !== 'wz' && k !== 'we') o[k] = v; }

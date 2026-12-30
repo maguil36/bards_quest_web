@@ -280,8 +280,8 @@ test('the RPG rocket jump (back, and light held) fires its hop: she goes up', ()
 test('a player shot hits an enemy that is not on the +Y axis of the arena (wall)', () => {
   const w = fresh('bow');
   w.player.up = v(-1, 0, 0);
-  w.player.pos = v(38.5, 10, 0);
-  const e = foe(w, v(38.0, 10, -6));   // centre on her chest line
+  w.player.pos = v(TUNING.arena.half - 1.5, 10, 0);
+  const e = foe(w, v(TUNING.arena.half - 2, 10, -6));   // centre on her chest line
   e.up = v(-1, 0, 0);
   startMove(w, 'L1', 'bow');
   run(w, 0.4);
@@ -291,8 +291,8 @@ test('a player shot hits an enemy that is not on the +Y axis of the arena (wall)
 test('shooting from a wall: the arrow flies along the look from the wall', () => {
   const w = fresh('bow');
   w.player.up = v(-1, 0, 0);
-  w.player.pos = v(38.5, 10, 0);
-  const e = foe(w, v(38.0, 10, -6));
+  w.player.pos = v(TUNING.arena.half - 1.5, 10, 0);
+  const e = foe(w, v(TUNING.arena.half - 2, 10, -6));
   e.up = v(-1, 0, 0);
   w.player.look = v(0, 0, -1);
   w.player.facing = v(0, 0, -1);

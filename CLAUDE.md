@@ -99,7 +99,7 @@ COMIC STRUCTURE (content.js)
 | Battle: animations, effects CSS | `docs/game-switch-battle-animations.md` |
 | Dialogue: orchestrator, engine, portraits | `docs/game-switch-dialogue-core.md` |
 | Dialogue: talk, switch and encounter lines | `docs/game-switch-dialogue-content.md` |
-| Fight the Black King (3D Alexis game, page 1-15): overview; feel (movement, timing, air, taunts, squads: wins over the others); combat rules; animations; Skaia and Blender; module contracts and tests | `docs/game-black-king.md`, `docs/game-black-king-feel.md`, `docs/game-black-king-rework.md`, `docs/game-black-king-animation.md`, `docs/game-black-king-skaia.md`, `docs/game-black-king-contracts.md` |
+| Fight the Black King (3D Alexis game, page 1-15): overview; feel (movement, timing, air, taunts, squads: wins over the others); combat rules; the board (hills, statues, pads), waves and the sylladex in the fight; animations; Skaia and Blender; module contracts and tests | `docs/game-black-king.md`, `docs/game-black-king-feel.md`, `docs/game-black-king-field.md`, `docs/game-black-king-rework.md`, `docs/game-black-king-animation.md`, `docs/game-black-king-skaia.md`, `docs/game-black-king-contracts.md` |
 | Switch debug mode (`?debug=1`, `window.SwitchDebug`) and the `test:switch` auto tests | `docs/game-switch-debug.md` |
 | Shared menus for both games (`public/games/shared/`): settings, controls, bindings, nav, fullscreen | `docs/game-shared-menu.md` |
 

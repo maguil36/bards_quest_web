@@ -1,7 +1,8 @@
 // poser.js: decides which clips Alexis plays each frame. The base clip moves the whole body. An overlay moves only the
 // upper body, so she can walk while aiming or guarding and swat shots without breaking her stride. Attack clips come
-// from events (render/actors.js setOverride) and win over everything here.
-import { CLIP_NAMES } from '../data/visuals.js';
+// from events (render/actors.js setOverride) and win over everything here. Standing about (stand): her idle, now and then
+// a fidget with her weapon, and the slump while her Rage drains away (data/visuals.js IDLE).
+import { CLIP_NAMES, IDLE } from '../data/visuals.js';
 
 const STILL = 0.7;       // m/s: slower than this she stands
 // Rage: over the second she moves in anger (the fierce clips, anims/weapons/gaits.js), until it falls under the first.
@@ -60,25 +61,51 @@ export function createPoser(clips) {
       return { base: m.up > 0 ? pick(w, 'jump') : pick(w, 'fall') };
     }
     if (guard) return moving ? { base: pick(w, 'walk', 'run'), over: own(w, 'guard'), gait: true } : { base: pick(w, 'guard', 'block') };
-    if (!moving) return { base: pick(w, 'idle') };
+    if (!moving) return { base: pick(w, 'idle'), stand: !ent.taunt };
     return { base: ent.ninja && sprint < DRIVE && own(w, 'drive') || pick(w, ent.ninja ? 'ninja' : 'run', 'run'), gait: true };
   }
 
   const M = { speed: 0, angle: 0, up: 0 };
+  const isDrain = (name) => /_drain$/.test(name || '');
+  const isFidget = (name) => /fidget$/i.test(name || '');
+
+  // Whatever she does starts the wait over.
+  function rest(vis) { vis.still = 0; vis.fidget = null; vis.fidgetAt = IDLE.fidget; vis.draining = false; }
+
+  // Standing about: her idle, now and then a fidget with the weapon, and the slump while her Rage leaves her.
+  function stand(vis, ent, dt) {
+    const w = ent.weapon;
+    if (vis.stillWith !== w) { rest(vis); vis.stillWith = w; }
+    vis.still += dt;
+    vis.draining = !!ent.rageFading && vis.still >= IDLE.drain && !!own(w, 'drain');
+    if (vis.draining) { vis.fidget = null; vis.fidgetAt = vis.still + IDLE.fidget; return own(w, 'drain'); }
+    if (vis.fidget && vis.still >= vis.fidgetEnd) { vis.fidget = null; vis.fidgetAt = vis.still + IDLE.fidget; }
+    if (!vis.fidget && vis.still >= vis.fidgetAt) {
+      const name = pick(w, 'fidget');
+      if (/fidget$/i.test(name)) { vis.fidget = name; vis.fidgetEnd = vis.still + clips[name].duration; }
+    }
+    return vis.fidget || pick(w, 'idle');
+  }
 
   // Called each frame while no override is playing. `vis` is the actor's visual.
   function pose(vis, ent, dt) {
     if ((ent.rage || 0) > FIERCE[1]) mood = true; else if ((ent.rage || 0) < FIERCE[0]) mood = false;
     vis.sprint = ent.ninja ? (vis.sprint || 0) + dt : 0;
     const A = vis.animator, m = motion(ent, M), c = choose(ent, m, vis.sprint);
+    if (c.stand) c.base = stand(vis, ent, dt); else rest(vis);
     const charging = ent.state === 'attack' && ent.attack && ent.attack.charging;
     if (vis.clip !== c.base) {
+      const was = vis.clip;
       vis.clip = c.base;
       const clip = clips[c.base];
       // A drawn bow holds its last frame, and the draw takes as long as the charge does.
       const held = charging && !c.over && !clip.loop;
       const step = !!(clip && clip.speed && A.current && A.current.speed);   // from one pace to another
-      if (clip) A.play(clip, { fade: step ? 0.24 : 0.12, sync: step, duration: held ? ent.attack.def.charge.full : undefined });
+      // Standing about: the slump and the fidgets have their own blends. Leaving for a move or an attack keeps 0.12.
+      let fade = step ? 0.24 : 0.12;
+      if (c.stand && (isDrain(c.base) || isDrain(was))) fade = IDLE.blend;
+      else if (c.stand && (isFidget(c.base) || isFidget(was))) fade = 0.25;
+      if (clip) A.play(clip, { fade, sync: step, duration: held ? ent.attack.def.charge.full : undefined });
       if (held || (charging && !c.over)) A.seek(vis.chargeAt || 0, true);
     }
     const over = c.over ? clips[c.over] : null;
@@ -119,5 +146,5 @@ export function createPoser(clips) {
     return name;
   }
 
-  return { pose, react, pick, own };
+  return { pose, react, pick, own, rest };
 }

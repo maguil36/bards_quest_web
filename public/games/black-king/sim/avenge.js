@@ -2,7 +2,8 @@
 // reaches her. The guard: push the stick toward an attacker and click light once it glints red. A click within
 // the weapon's guard.window of its blow parries; an earlier click only blocks, which wears the guard meter (p.guard). Empty,
 // the meter breaks and she reels. One click per blow, the front only. Holding avenge does nothing on the ground; in
-// Tempest Tonic it dodges on press instead.
+// Tempest Tonic it dodges on press instead. That press is remembered for input.buffer seconds, so it comes out as
+// soon as she is free, even from the middle of a swing or a dodge.
 import { sub, add, scale, dot, len, norm, flat, clone } from './vec.js';
 import { emit, findEnemy, planeDir } from './common.js';
 import { TUNING } from '../data/tuning.js';
@@ -30,10 +31,6 @@ function inFront(p, from, arcDeg) {
   return dot(scale(rel, 1 / d), f) >= Math.cos((arcDeg * Math.PI) / 360);
 }
 
-// Free, in an attack's recovery, or holding a charge (which the guard then drops).
-const canAct = (p) => p.state === 'free'
-  || (p.state === 'attack' && !!p.attack
-    && (p.attack.charging || (p.attack.phase === 'recovery' && !p.attack.queued)));
 const isAttack = (b) => !!b && (b.button === 'light' || b.button === 'heavy');
 
 function dropCharge(world, p) {
@@ -70,9 +67,15 @@ function releaseBlock(world, p) {
   setState(p, 'free');
 }
 
+// Free, in any phase of an attack (start-up and active too), or holding a charge. Not while a fraymotif holds her.
+const canDodge = (p) => (p.state === 'free' || p.state === 'attack') && !p.motifHold;
+
 function startDodge(world, p, input) {
   dropCharge(world, p);
   p.attack = null;
+  p.buffer = null;
+  p.chain = null;
+  emit(world, 'dodgeStart', {});
   // Like walking, the dodge follows the camera. With no direction held she hops back.
   const { forward, right } = moveBasis(p, input.moveLook || input.look);
   const m = input.move;
@@ -90,6 +93,9 @@ export function updateAvenge(world, input, dt) {
   const p = world.player;
   mend(world, p, dt);
   if (p.dodgeRecover > 0) p.dodgeRecover = Math.max(0, p.dodgeRecover - dt);
+  // A dodge press is remembered before the dodge's own early return, so one made mid-dodge still comes out after it.
+  const tonic = !!world.motif && world.motif.id === 'tempest-tonic';
+  if (tonic && input.pressed.avenge) p.dodgeUntil = world.time + TUNING.input.buffer;
   if (p.state === 'dodge') {
     p.dodgeTime += dt;
     // The recovery stops dodge from being pressed nonstop for free immunity.
@@ -98,9 +104,12 @@ export function updateAvenge(world, input, dt) {
   }
   if (p.parrying && throughParry(world, p)) return;
   // In Tempest Tonic, avenge is a dodge on press and never a guard.
-  if (world.motif && world.motif.id === 'tempest-tonic') {
+  if (tonic) {
     if (p.state === 'block') releaseBlock(world, p);
-    if (input.pressed.avenge && p.dodgeRecover <= 0 && canAct(p)) startDodge(world, p, input);
+    if (p.dodgeUntil >= world.time && p.dodgeRecover <= 0 && canDodge(p)) {
+      startDodge(world, p, input);
+      p.dodgeUntil = -1;
+    }
     return;
   }
   updateGuard(world, input, dt);

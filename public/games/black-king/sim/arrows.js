@@ -5,6 +5,7 @@ import { AMMO, PICKUP } from '../data/ranged.js';
 import { ammoOf, addAmmo } from './ammo.js';
 import { v, copy, add, sub, scale, dot, cross, len, norm } from './vec.js';
 import { emit, findEnemy } from './common.js';
+import { groundAt } from './ground.js';
 
 const Y = v(0, 1, 0);
 const FLOOR_Y = 0.05;   // m: height of an arrow lying on the floor
@@ -34,7 +35,7 @@ function toFloor(world, a) {
   a.enemyId = null;
   a.local = null;
   a.floor = true;
-  copy(a.pos, v(a.pos.x, FLOOR_Y, a.pos.z));
+  copy(a.pos, v(a.pos.x, groundAt(world, a.pos.x, a.pos.z) + FLOOR_Y, a.pos.z));
   a.dir = lieDir(world);
 }
 
@@ -50,10 +51,10 @@ export function stickArrow(world, pr, at, why, direct) {
   const dir = len(pr.vel) > 1e-9 ? norm(pr.vel) : v(0, -1, 0);
   const a = { id: world.nextId++, pos: copy(v(), at), dir, enemyId: null, local: null, floor: false, stuckAt: world.time };
   const e = findEnemy(world, direct);
-  if (why === 'life' || at.y <= 1e-6) {
+  if (why === 'life' || at.y <= groundAt(world, at.x, at.z) + 1e-6) {
     // On the floor: lying flat, a little in from the spot.
     a.floor = true;
-    a.pos.y = FLOOR_Y;
+    a.pos.y = groundAt(world, at.x, at.z) + FLOOR_Y;
     a.dir = lieDir(world);
   } else if (e) {
     // In an enemy: keep the hit point in its frame, so it moves with the body.

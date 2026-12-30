@@ -75,12 +75,13 @@ const H2 = k([ // the X: two crossing diagonals
   [0.35, { az: -74, el: 80, az2: 74, el2: 80, lean: -18, hy: 0.9 }],
   [0.49, { az: 20, el: -20, ext: 0.54, we: 0, az2: -20, el2: -20, ext2: 0.54, we2: 0, lean: 32, hy: 0.64, feet: 'deepL' }],
   [0.62, { az: 80, el: -50, ext: 0.42, az2: -80, el2: -50, ext2: 0.42, lean: 38 }], [0.82, { feet: 'lungeL', lean: 26 }]]);
-const LA = k([ // corkscrew uppercut
+const AIR = { hy: 0.98, lean: 14, feet: 'tuck' };
+// Elevator: a corkscrew uppercut that takes her up
+const E1 = k([
   [0.2, { az: 20, el: -70, ext: 0.44, wz: 0, we: 20, az2: -10, el2: -70, ext2: 0.44, wz2: 0, we2: 20, lean: 40, hy: 0.5, turn: -40, feet: 'wide' }],
   [0.35, { az: 20, el: -60, az2: -10, el2: -60, lean: 34, hy: 0.54, turn: -30 }],
   [0.5, { az: 0, el: 50, ext: 0.54, we: 10, az2: 0, el2: 40, ext2: 0.52, we2: 10, lean: -6, hy: 1.0, turn: 180, feet: 'hang' }],
-  [0.66, { az: -10, el: 90, az2: 10, el2: 90, hy: 1.12, lean: -14, turn: 360, feet: 'hang' }]]);
-const AIR = { hy: 0.98, lean: 14, feet: 'tuck' };
+  [0.66, { az: -10, el: 90, az2: 10, el2: 90, hy: 1.12, lean: -14, turn: 360, feet: 'hang' }]], { end: { ...AIR, turn: 360 } });
 const A1 = k([[0.2, { az: -90, el: 40, ext: 0.44, lean: 0, feet: 'hang' }], [0.48, { az: 14, el: -10, ext: 0.54, we: 0, lean: 26, turn: 20, feet: 'split' }], [0.66, { az: 70, el: -40 }], [0.85, { turn: 0 }]], { from: AIR, end: AIR });
 const A2 = k([[0.2, { az2: 96, el2: -30, ext2: 0.44, turn: 20, feet: 'split' }], [0.48, { az2: -14, el2: 20, ext2: 0.54, we2: 0, lean: 8, turn: -30, feet: 'tuck' }], [0.66, { az2: -70, el2: 50 }], [0.85, { turn: 0 }]], { from: AIR, end: AIR });
 const A3 = k([ // drill: spinning head first
@@ -90,7 +91,7 @@ const A3 = k([ // drill: spinning head first
 const AS = k([
   [0.2, { az: -30, el: 100, ext: 0.5, we: -30, az2: 30, el2: 100, ext2: 0.5, we2: -30, hy: 1.12, lean: -16, feet: 'ball' }],
   [0.35, { flip: 0, hy: 1.2, feet: 'ball' }],
-  [0.5, { az: -8, el: -30, ext: 0.54, we: -30, az2: 8, el2: -30, ext2: 0.54, we2: -30, hy: 0.62, lean: 46, feet: 'kneelR' }], [0.76, { hy: 0.5, lean: 44, feet: 'kneelR' }]], { from: AIR });
+  [0.5, { az: -8, el: -30, ext: 0.54, we: -30, az2: 8, el2: -30, ext2: 0.54, we2: -30, hy: 0.9, lean: 46, feet: 'split' }], [0.76, { hy: 0.94, lean: 30, feet: 'tuck' }]], { from: AIR, end: AIR });
 const SW = k([[0.18, { turn: -60, az: 60, el: 0, az2: 70, el2: 10, hy: 0.7, feet: 'crossL' }], [0.36, { turn: -240, az: -40, az2: 80, feet: 'crossR' }],
   [0.5, { turn: -350, az: 10, el: 0, ext: 0.54, we: 0, az2: -10, el2: 8, ext2: 0.52, we2: 0, lean: 26, hy: 0.68, feet: 'lungeR' }], [0.7, { turn: -360, az: 60, az2: -40 }]]);
 
@@ -123,5 +124,5 @@ const Y1 = k([
   [0.8, { hy: 0.98, lean: 14, feet: 'tuck' }]], { from: AIR, end: AIR });
 
 export const DUAL_KNIFE_CLIPS = { dualKnife_R1: R1, dualKnife_S1: S1, dualKnife_Y1: Y1, dualKnife_L1: L1, dualKnife_L2: L2, dualKnife_L3: L3, dualKnife_L4: L4, dualKnife_L5: L5, dualKnife_L6: L6, dualKnife_X1: X1, dualKnife_X2: X2,
-  dualKnife_X3: X3, dualKnife_Q1: Q1, dualKnife_X4: X4, dualKnife_X5: X5, dualKnife_Z1: Z1, dualKnife_H1: H1, dualKnife_H2: H2, dualKnife_LA: LA, dualKnife_A1: A1, dualKnife_A2: A2, dualKnife_A3: A3,
+  dualKnife_X3: X3, dualKnife_Q1: Q1, dualKnife_X4: X4, dualKnife_X5: X5, dualKnife_Z1: Z1, dualKnife_H1: H1, dualKnife_H2: H2, dualKnife_E1: E1, dualKnife_A1: A1, dualKnife_A2: A2, dualKnife_A3: A3,
   dualKnife_AS: AS, dualKnife_SW: SW };

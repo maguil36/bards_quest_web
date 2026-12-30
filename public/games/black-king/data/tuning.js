@@ -52,7 +52,8 @@ export const TUNING = {
   // after a clean press. wait: s more after a mashed one. fade: s without an attack until it is gone.
   flow: { max: 5, damage: 0.06, sloppy: 0.65, quick: 0.4, wait: 0.16, fade: 2.5 },
   // Someone struck in the air by her in the air: s it hangs there, its share of gravity meanwhile, and m/s up from the blow.
-  air: { float: 0.55, floatGravity: 0.3, juggle: 1.4 },
+  // keep: s the knives hold one still in the air after each blow (a weapon with `keeps`).
+  air: { float: 0.55, floatGravity: 0.3, juggle: 1.4, keep: 0.7 },
   // The axe's wounds (sim/feller.js). time: s one lasts. legs: its speed; arms: its damage; armor: the damage it takes, from every
   // weapon. All three at once: it is down for `fell` s and takes `open` times the damage.
   wounds: { time: 10, legs: { speed: 0.5 }, arms: { damage: 0.5 }, armor: { taken: 1.5 }, fell: 3, open: 1.5 },
@@ -79,5 +80,5 @@ export const TUNING = {
   },
   anthem: { full: 1500 },
   antagonize: { range: 25, speed: 1.3, damage: 1.5, cooldownFactor: 0.5 },
-  arena: { half: 40, wallHeight: 24, killY: -15 }
+  arena: { half: 64, wallHeight: 28, killY: -15 }   // the board is 128 m a side: 32 squares of 4 m. Its hills: data/field.js
 };

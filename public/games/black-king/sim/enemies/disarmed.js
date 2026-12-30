@@ -5,6 +5,7 @@ import { TUNING } from '../../data/tuning.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { v } from '../vec.js';
 import { emit, clampTo } from '../common.js';
+import { groundAt } from '../ground.js';
 
 // The whip takes its weapon and slings it over her shoulder. Too big a grip (a rook) cannot be broken: returns false.
 export function disarm(world, e) {
@@ -23,7 +24,7 @@ export function disarm(world, e) {
 }
 
 // The weapon's flight, whatever its owner is doing.
-export function flyDropped(e, dt) {
+export function flyDropped(world, e, dt) {
   const d = e.dropped, lim = TUNING.arena.half - 2;
   if (!d || d.landed) return;
   d.vel.y -= TUNING.player.gravity * dt;
@@ -31,7 +32,8 @@ export function flyDropped(e, dt) {
   d.pos.y += d.vel.y * dt;
   d.pos.z = clampTo(d.pos.z + d.vel.z * dt, lim);
   d.spin += dt * 16;
-  if (d.pos.y <= 0.05) { d.pos.y = 0.05; d.landed = true; }
+  const floor = groundAt(world, d.pos.x, d.pos.z) + 0.05;
+  if (d.pos.y <= floor) { d.pos.y = floor; d.landed = true; }
 }
 
 // It looks at its empty hand, runs for the weapon, and picks it up. Returns true once it is armed again.

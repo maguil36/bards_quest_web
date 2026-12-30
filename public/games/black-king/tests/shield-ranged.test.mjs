@@ -410,7 +410,7 @@ test('60 s with 12 mixed enemies: no NaN, nobody leaves the arena', () => {
     for (const e of world.enemies) {
       ok(Number.isFinite(e.pos.x) && Number.isFinite(e.pos.y) && Number.isFinite(e.pos.z), `pos ${e.type}`);
       ok(Number.isFinite(e.shield), `numbers ${e.type}`);
-      ok(Math.abs(e.pos.x) <= 40 && Math.abs(e.pos.z) <= 40, `${e.type} left the arena`);
+      ok(Math.abs(e.pos.x) <= TUNING.arena.half && Math.abs(e.pos.z) <= TUNING.arena.half, `${e.type} left the arena`);
     }
     for (const pr of world.projectiles) ok(Number.isFinite(pr.pos.x) && Number.isFinite(pr.pos.z), 'shot pos');
     return {};

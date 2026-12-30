@@ -14,6 +14,7 @@ import { hand } from './weapons/hand.js';
 // Rage does nothing for it: the RPG, which has more to begin with.
 // guard: { window, cost }: s before a blow that a click parries it, and the share of the guard meter a block costs (sim/avenge.js).
 // float: how long one she hits in the air hangs there, a factor (default 1). A weapon that is still null is left out.
+// keeps: its blows lift nobody and drop nobody, her included, and one in the air stays where it is (combat.js applyMove, attackMotion.js lunge).
 export const WEAPONS = Object.fromEntries([whip, polearm, dualKnife, rpg, bow, ballAndChain, axe, hand].filter(Boolean).map((w) => [w.id, w]));
 // The weapons she can choose, in the order of keys 1-7. The hand is not one of them: the game puts her on it (sim/hands.js), key 8.
 export const WEAPON_ORDER = ['whip', 'polearm', 'dualKnife', 'rpg', 'bow', 'ballAndChain', 'axe'];

@@ -16,7 +16,7 @@ export const PAGES = [
   { id: 'stats', tab: 'Stats', about: 'How she is doing, and what each number means.' },
   { id: 'strife', tab: 'Strife Options', about: 'The six things she can do in a strife.' },
   { id: 'fraymotifs', tab: 'Fraymotifs', about: 'Fill Anthem, play one, do its task in time.' },
-  { id: 'sylladex', tab: 'Sylladex', about: 'What she carries. Not used in this fight.' },
+  { id: 'sylladex', tab: 'Sylladex', about: 'What she carries right now. Use it in the fight itself.' },
   { id: 'portfolio', tab: 'Strife Portfolio', about: 'Pick a weapon to see its combos.' },
   { id: 'grist', tab: 'Grist', about: 'Her grist cache. Not used in this fight.' }
 ];
@@ -55,7 +55,7 @@ export function statTexts() {
     ['Rage',
       `Makes her hit up to x${r.damageMax} as hard and x${r.attackSpeedMax} as fast. Abuses and Links fill it, but a calm enemy gives only ${pct(r.calm)}: antagonize it first. After ${r.idleBefore} s without a hit it drains, so use it. The RPG gets nothing from it.`],
     ['Spending Rage',
-      `Sprinting takes ${TUNING.ninja.rage} a second, and without Rage she cannot sprint. {invincible} makes her untouchable for ${r.invincibleDrain} Rage a second. {extend} gives a fraymotif ${EXTEND.countdown} s more for ${EXTEND.cost}.`],
+      `Sprinting takes ${TUNING.ninja.rage} a second, and without Rage she cannot sprint. {invincible} makes her untouchable for ${r.invincibleDrain} Rage a second. {extend} gives a fraymotif ${EXTEND.countdown} s more for ${EXTEND.cost}. Annihilate takes ${RITARDANDO.bladeCost} a press.`],
     ['Anthem',
       `Fills with the damage she deals. ${thousands(TUNING.anthem.full)} fills it, and that plays one fraymotif.`],
     ['Guard',
@@ -99,11 +99,11 @@ export function fraymotifTexts() {
     { id: 'fury-fugue',
       text: `Everyone near her loses their temper, and Rage fills by itself. Abuse ${ff.goal} of them, and the next {abuse} takes everyone within ${ff.radius} m at once.` },
     { id: 'tempest-tonic',
-      text: `{avenge} dodges, and whoever misses her is open to a counter. Dodge at the last moment in the last ${tt.lastWindow} seconds, and time slows down for ${tt.endingTime} seconds. Not for her.` },
+      text: `{avenge} dodges, also in the middle of a swing, and whoever misses her is open to a counter. Dodge at the last moment in the last ${tt.lastWindow} seconds, and time slows down for ${tt.endingTime} seconds. Not for her.` },
     { id: 'vengeful-vibrato',
       text: `Nothing hurts her, and a pawn whose blow she blocks is Abused on the spot. Block ${vv.goal} damage, and the next {abuse} swings its victim round through the others.` },
     { id: 'raucous-ritardando',
-      text: `Hold {abuse} and time almost stops: {light} cuts, {heavy} cuts across, left and right tilt the blade. Deal ${rr.goal} damage, and the next time is one slash through everyone within ${RITARDANDO.slashRange} m.` },
+      text: `Tap {abuse} for one cut, or hold it and time almost stops: the mouse (right stick) turns the line, and a swing across cuts. {light} cuts along it, {heavy} straight down. It takes ${RITARDANDO.bladeCost} Rage, and ${RITARDANDO.bladeDrain} a second. Pawns fall apart at once, rooks and bishops at ${pct(TUNING.abuse.brokenAt)} health. Deal ${rr.goal} damage, and the next one is one slash through everyone within ${RITARDANDO.slashRange} m.` },
     { id: 'discordant-crescendo',
       text: `She flies, and weapons swap in no time. Deal ${dc.perWeapon} damage with each of the ${WEAPON_ORDER.length} weapons, and when the music ends she gets Rage Mode for ${dc.rageTime} seconds: x${dc.rageDamage} damage dealt, ${pct(dc.rageTaken)} taken.` }
   ];

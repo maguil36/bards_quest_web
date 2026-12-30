@@ -281,10 +281,10 @@ test('mouse look is zero until the pointer is locked', () => {
 });
 
 // Rework section 2: C and LB are gone; I and Back open the deck; a double-tapped move key starts a ninja run.
-test('C, E and Q send their pages, and LB is unbound; Back sends deck', () => {
+test('C, E and Q send their pages, LB the sylladex; Back sends deck', () => {
   eq(keyButtons('KeyC')[0], 'controls', 'C');
   eq(keyButtons('KeyQ')[0], 'quests', 'Q');
-  eq(padButtons(4).length, 0, 'LB');
+  eq(padButtons(4)[0], 'item', 'LB');
   eq(keyButtons('KeyE')[0], 'deck', 'E');
   eq(padButtons(8)[0], 'deck', 'Back');
   eq(padButtons(7)[0], 'ninja', 'RT');
@@ -421,12 +421,12 @@ test('a mouse button can be a move key, and double-tap runs', () => bound(() => 
 }));
 test('the anthem on another key turns the digits into motifs', () => bound(() => {
   const { actions, key, keyUp } = bindKeys();
-  rebind('anthem', 0, 'KeyG');
-  key('KeyG');
+  rebind('anthem', 0, 'KeyH');
+  key('KeyH');
   key('Digit2');
   ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.motif2 === true, 'Digit2 is motif2 with G held');
   keyUp('Digit2');
-  keyUp('KeyG');
+  keyUp('KeyH');
   key('Digit2');
   ok(actions.sample({ x: 0, y: 0, z: -1 }).pressed.weapon2 === true, 'Digit2 is weapon2 again');
   keyUp('Digit2');
@@ -602,3 +602,103 @@ test('menu mode: Enter bound to the window chooses in the menu and does not clos
   ok(input.sample({ x: 0, y: 0, z: -1 }).pressed.deck, 'in the fight it opens the window');
   input.dispose();
 }));
+
+// Blade mode (Raucous Ritardando): the mouse draws the blade stick and the move keys turn the view.
+// A short busy wait, so the look's own clock (performance.now) has moved on between two calls.
+function spin(ms) { const t = performance.now(); while (performance.now() - t < ms) { /* wait */ } }
+function lockedInput(pad = null) {
+  const canvas = fakeTarget(), win = fakeTarget();
+  canvas.requestPointerLock = null;
+  const doc = { pointerLockElement: null };
+  const nav = { getGamepads: () => (pad ? [pad] : []) };
+  const input = createInput(canvas, win, doc, nav);
+  input.lookDelta();   // starts the look clock
+  return { input, canvas, win, doc };
+}
+
+test('blade mode: mouse movement goes to sample().blade and not to the look', () => {
+  const { input, win, doc, canvas } = lockedInput();
+  doc.pointerLockElement = canvas;
+  input.setBlade(true);
+  win.fire('mousemove', { movementX: 55, movementY: 0 });
+  eq(input.lookDelta().x, 0, 'the mouse does not turn the view');
+  near(input.sample({ x: 0, y: 0, z: -1 }).blade.x, 0.5, 1e-9, 'the blade stick is half way right');
+  input.dispose();
+});
+
+test('blade mode: the blade stick is clamped to length 1, and up is positive y', () => {
+  const { input, win, doc, canvas } = lockedInput();
+  doc.pointerLockElement = canvas;
+  input.setBlade(true);
+  win.fire('mousemove', { movementX: 500, movementY: -500 });
+  input.lookDelta();
+  const b = input.sample({ x: 0, y: 0, z: -1 }).blade;
+  near(Math.hypot(b.x, b.y), 1, 1e-9, 'length 1');
+  ok(b.x > 0 && b.y > 0, 'right and up');
+  input.dispose();
+});
+
+test('blade mode: the move keys turn the view, and the move stick does not move the blade', () => {
+  const { input, win, doc, canvas } = lockedInput();
+  doc.pointerLockElement = canvas;
+  input.setBlade(true);
+  input.lookDelta();
+  win.fire('keydown', { code: 'KeyD', preventDefault() {} });
+  input.sample({ x: 0, y: 0, z: -1 });
+  spin(20);
+  ok(input.lookDelta().x > 0, 'D turns the view right');
+  eq(input.sample({ x: 0, y: 0, z: -1 }).blade.x, 0, 'the blade stays where it was');
+  input.dispose();
+});
+
+test('blade mode: a move key already held when the blade comes out does not turn the view until it is let go', () => {
+  const { input, win, doc, canvas } = lockedInput();
+  doc.pointerLockElement = canvas;
+  win.fire('keydown', { code: 'KeyW', preventDefault() {} });
+  input.sample({ x: 0, y: 0, z: -1 });
+  input.setBlade(true);
+  input.lookDelta();
+  spin(20);
+  eq(input.lookDelta().y, 0, 'the run is not a look up');
+  win.fire('keydown', { code: 'KeyD', preventDefault() {} });
+  input.sample({ x: 0, y: 0, z: -1 });
+  spin(20);
+  const side = input.lookDelta();
+  ok(side.x > 0 && side.y === 0, 'a new key turns the view, the old one still does not');
+  win.fire('keyup', { code: 'KeyW', preventDefault() {} });
+  input.sample({ x: 0, y: 0, z: -1 });
+  input.lookDelta();
+  win.fire('keydown', { code: 'KeyW', preventDefault() {} });
+  input.sample({ x: 0, y: 0, z: -1 });
+  spin(20);
+  ok(input.lookDelta().y > 0, 'pressed again it does');
+  input.dispose();
+});
+
+test('blade mode off: sample().blade is zero and the mouse looks as before', () => {
+  const { input, win, doc, canvas } = lockedInput();
+  doc.pointerLockElement = canvas;
+  input.setBlade(true);
+  win.fire('mousemove', { movementX: 55, movementY: 0 });
+  input.lookDelta();
+  input.setBlade(false);
+  eq(input.sample({ x: 0, y: 0, z: -1 }).blade.x, 0, 'blade zero when off');
+  win.fire('mousemove', { movementX: 100, movementY: 0 });
+  near(input.lookDelta().x, 100 * 0.0025, 1e-9, 'mouse looks normally again');
+  input.dispose();
+});
+
+test('blade mode with a pad: the right stick is the blade, the left stick turns the view', () => {
+  const pad = { connected: true, buttons: Array.from({ length: 16 }, () => false), axes: [0, 0, 1, 0] };
+  const { input, doc, canvas } = lockedInput(pad);
+  doc.pointerLockElement = canvas;
+  input.setBlade(true);
+  const s = input.sample({ x: 0, y: 0, z: -1 });
+  ok(input.usingGamepad, 'the pad is in use');
+  ok(s.blade.x > 0.9, `the right stick draws the blade: ${s.blade.x}`);
+  pad.axes = [1, 0, 0, 0];
+  input.sample({ x: 0, y: 0, z: -1 });
+  spin(20);
+  ok(input.lookDelta().x > 0, 'the left stick turns the view');
+  input.dispose();
+});

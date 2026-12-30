@@ -30,15 +30,15 @@ test('ShiftRight counts as ShiftLeft', () => bound(() => {
   eq(pressesFor('ShiftLeft').join(), 'avenge');
 }));
 test('a control with no keys (sprint) cannot get one; a slot that does not exist is refused', () => bound(() => {
-  eq(rebind('sprint', 0, 'KeyG').ok, false, 'no slot');
-  eq(rebind('jump', 1, 'KeyG').ok, false, 'slot beyond the keys');
+  eq(rebind('sprint', 0, 'KeyH').ok, false, 'no slot');
+  eq(rebind('jump', 1, 'KeyH').ok, false, 'slot beyond the keys');
   eq(keysOf('sprint').length, 0);
 }));
 test('rebind moves a key; the old key then does nothing', () => bound(() => {
-  const r = rebind('jump', 0, 'KeyG');
+  const r = rebind('jump', 0, 'KeyH');
   eq(r.ok, true); eq(r.swapped, null, 'nothing had G');
-  eq(keysOf('jump').join(), 'KeyG');
-  eq(pressesFor('KeyG').join(), 'jump');
+  eq(keysOf('jump').join(), 'KeyH');
+  eq(pressesFor('KeyH').join(), 'jump');
   eq(pressesFor('Space').length, 0, 'Space is free now');
   eq(isDefault(), false);
 }));
@@ -50,17 +50,17 @@ test('rebind onto a key another control has swaps the two', () => bound(() => {
   eq(label('abuse'), 'Space');
 }));
 test('rebind refuses the fixed controls, the codes that may not be bound, and a fixed holder', () => bound(() => {
-  eq(rebind('pause', 0, 'KeyG').ok, false, 'pause is fixed');
+  eq(rebind('pause', 0, 'KeyH').ok, false, 'pause is fixed');
   eq(rebind('light', 0, 'Escape').ok, false, 'Escape');
   eq(rebind('light', 0, 'Digit3').ok, false, 'digit 3 is a weapon');
   eq(rebind('light', 0, 'F5').ok, false, 'F5');
   eq(rebind('light', 0, 'ControlLeft').ok, false, 'Ctrl');
   eq(rebind('light', 0, 'CapsLock').ok, false, 'CapsLock');
-  eq(rebind('light', 0, 'KeyG').ok, true, 'a bindable key is taken');
+  eq(rebind('light', 0, 'KeyH').ok, true, 'a bindable key is taken');
 }));
 test('rebind lets the anthem key change (its pad button is fixed, not its keys)', () => bound(() => {
-  eq(rebind('anthem', 0, 'KeyG').ok, true);
-  eq(keysOf('anthem').join(), 'KeyG');
+  eq(rebind('anthem', 0, 'KeyH').ok, true);
+  eq(keysOf('anthem').join(), 'KeyH');
 }));
 test('rebindPad swaps, and refuses fixed controls, the anthem D-pad and the start button', () => bound(() => {
   const r = rebindPad('jump', 1);
@@ -83,7 +83,7 @@ test('a mouse button can take a key that a key has, and the two swap', () => bou
   eq(label('abuse'), 'Middle click');
 }));
 test('reset puts back the table, and isDefault says so', () => bound(() => {
-  rebind('jump', 0, 'KeyG');
+  rebind('jump', 0, 'KeyH');
   eq(isDefault(), false);
   resetBindings();
   eq(isDefault(), true);
@@ -91,25 +91,25 @@ test('reset puts back the table, and isDefault says so', () => bound(() => {
 }));
 test('savedBindings holds only what differs from the table, as plain JSON', () => bound(() => {
   eq(JSON.stringify(savedBindings()), '{"keys":{},"pad":{}}', 'nothing changed');
-  rebind('jump', 0, 'KeyG');
+  rebind('jump', 0, 'KeyH');
   rebindPad('abuse', 3);
   const saved = JSON.parse(JSON.stringify(savedBindings()));
-  eq(JSON.stringify(saved.keys), '{"jump":["KeyG"]}', 'keys');
+  eq(JSON.stringify(saved.keys), '{"jump":["KeyH"]}', 'keys');
   eq(JSON.stringify(saved.pad), '{"heavy":1,"abuse":3}', 'pad: abuse took Y, so heavy took B');
 }));
 test('a saved set loads back the same', () => bound(() => {
-  rebind('jump', 0, 'KeyG');
+  rebind('jump', 0, 'KeyH');
   rebindPad('abuse', 3);
   const saved = JSON.parse(JSON.stringify(savedBindings()));
   resetBindings();
   ok(loadBindings(saved), 'kept');
-  eq(keysOf('jump').join(), 'KeyG');
+  eq(keysOf('jump').join(), 'KeyH');
   eq(padOf('abuse'), 3);
 }));
 test('broken saves: unknown ids, wrong slots, codes that may not be bound, and fixed controls are ignored', () => bound(() => {
-  loadBindings({ keys: { nope: ['KeyG'], jump: ['Escape', 'KeyW'], pause: ['KeyG'], light: ['F5'] }, pad: { nope: 1, pause: 2, jump: 14 } });
+  loadBindings({ keys: { nope: ['KeyH'], jump: ['Escape', 'KeyW'], pause: ['KeyH'], light: ['F5'] }, pad: { nope: 1, pause: 2, jump: 14 } });
   ok(isDefault(), 'every entry was ignored');
-  loadBindings({ keys: { jump: 'KeyG' } });
+  loadBindings({ keys: { jump: 'KeyH' } });
   ok(isDefault(), 'not a list');
   loadBindings(null);
   ok(isDefault(), 'null');
@@ -117,7 +117,7 @@ test('broken saves: unknown ids, wrong slots, codes that may not be bound, and f
   ok(isDefault(), 'a string');
 }));
 test('a saved set that leaves two controls on one key is dropped whole', () => bound(() => {
-  rebind('jump', 0, 'KeyG');
+  rebind('jump', 0, 'KeyH');
   const kept = loadBindings({ keys: { jump: ['KeyW'], left: ['KeyW'] } });
   eq(kept, false, 'refused: two saved controls share W');
   ok(isDefault(), 'the whole set is dropped, so back to the table');
@@ -137,14 +137,14 @@ test('a key the table moved: a control the save does not name takes a key the sa
 test('onBindings is called after each change, not after a refusal, and its off stops it', () => bound(() => {
   let n = 0;
   const off = onBindings(() => { n++; });
-  rebind('pause', 0, 'KeyG');
+  rebind('pause', 0, 'KeyH');
   eq(n, 0, 'refused: no call');
-  rebind('jump', 0, 'KeyG');
+  rebind('jump', 0, 'KeyH');
   eq(n, 1, 'a change calls');
   resetBindings();
   eq(n, 2, 'reset calls');
   off();
-  rebind('jump', 0, 'KeyG');
+  rebind('jump', 0, 'KeyH');
   eq(n, 2, 'off stops it');
 }));
 test('labels: keys, mouse buttons and the controller read as the player sees them', () => bound(() => {
@@ -177,11 +177,11 @@ test('fill puts the labels into a text, for the keys or the controller', () => b
   eq(fill('{forward}', true), 'Stick');
   eq(fill('HOLD {anthem} + 1-5'), 'HOLD Z + 1-5');
   eq(fill('{nothing} here'), '{nothing} here', 'an unknown id stays');
-  rebind('abuse', 0, 'KeyG');
-  eq(fill('{abuse}'), 'G', 'a changed key shows');
+  rebind('abuse', 0, 'KeyH');
+  eq(fill('{abuse}'), 'H', 'a changed key shows');
 }));
 test('only the codes the table allows may be bound', () => {
-  for (const code of ['KeyA', 'KeyG', 'Space', 'Tab', 'Enter', 'ShiftLeft', 'ArrowUp', 'Digit9', 'Digit0', 'Numpad5', 'Backquote', 'Slash', 'Mouse0', 'Mouse4']) {
+  for (const code of ['KeyA', 'KeyH', 'Space', 'Tab', 'Enter', 'ShiftLeft', 'ArrowUp', 'Digit9', 'Digit0', 'Numpad5', 'Backquote', 'Slash', 'Mouse0', 'Mouse4']) {
     ok(isBindableCode(code), code);
   }
   for (const code of ['Escape', 'Digit1', 'Digit8', 'F5', 'ControlLeft', 'MetaLeft', 'AltLeft', 'CapsLock', 'ShiftRight', 'Mouse5', undefined]) {
@@ -204,7 +204,7 @@ test('the factory: allow puts a code on the usual set, deny takes it off, and de
   eq(withCtrl.isBindableCode('Enter'), false, 'deny wins over allow');
   eq(withCtrl.isBindableCode('Escape'), false, 'Escape is never bindable');
   eq(withCtrl.isBindableCode('Digit3'), false, 'Digits 1-8 are not bindable');
-  eq(withCtrl.isBindableCode('KeyG'), true, 'letters are');
+  eq(withCtrl.isBindableCode('KeyH'), true, 'letters are');
 });
 test('the factory: mouse false takes the mouse buttons out', () => {
   const keysOnly = createBindings(SMALL, { mouse: false });
@@ -215,15 +215,15 @@ test('the factory: slotOf and inTable read the key now, tableKey the table; Shif
   const B = createBindings(SMALL, { allow: ['ControlLeft'] });
   eq(JSON.stringify(B.slotOf('Space')), '{"id":"act","slot":0}', 'the key now');
   eq(B.slotOf('ShiftRight').id, 'run', 'ShiftRight is ShiftLeft');
-  eq(B.slotOf('KeyG'), null, 'nobody has it');
+  eq(B.slotOf('KeyH'), null, 'nobody has it');
   eq(B.tableKey('act', 1), 'ControlLeft', 'the table key of a slot');
   eq(B.tableKey('act', 5), null, 'no such slot');
   eq(B.inTable('ControlRight'), true, 'ControlRight is ControlLeft, given by the table');
-  eq(B.inTable('KeyG'), false, 'a key the table gives to no control');
-  B.rebind('act', 0, 'KeyG');
-  eq(B.slotOf('KeyG').id, 'act', 'after a change the key now is the new one');
+  eq(B.inTable('KeyH'), false, 'a key the table gives to no control');
+  B.rebind('act', 0, 'KeyH');
+  eq(B.slotOf('KeyH').id, 'act', 'after a change the key now is the new one');
   eq(B.tableKey('act', 0), 'Space', 'the table still says Space');
-  eq(B.inTable('KeyG'), false, 'and the table does not give G');
+  eq(B.inTable('KeyH'), false, 'and the table does not give H');
 });
 test('the factory: Ctrl reads as Ctrl, and ShiftRight as Shift', () => {
   const B = createBindings(SMALL, { allow: ['ControlLeft'] });

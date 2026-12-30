@@ -38,13 +38,15 @@ import { ABUSES_AXE } from './abuses/axe.js';
 import AXE_2 from './abuses/axe2.js';
 import { ANNIHILATE_CLIPS } from './annihilate.js';
 import { FLIGHT_CLIPS } from './flight.js';
+import { FUGUE_CLIPS } from './weapons/fugue.js';
+import { CARD_CLIPS } from './weapons/cards.js';
 import { SKY_A_CLIPS } from './weapons/skyA.js';
 import { SKY_B_CLIPS } from './weapons/skyB.js';
 
 export const ABUSES = { ...ABUSES_WHIP, ...ABUSES_AXE, ...ABUSES_POLEARM, ...ABUSES_DUAL_KNIFE, ...ABUSES_RPG, ...ABUSES_BOW, ...ABUSES_BALL_AND_CHAIN,
   ...WHIP_2, ...AXE_2, ...RPG_2, ...BOW_2, ...BALL_AND_CHAIN_2, ...POLEARM_2, ...DUAL_KNIFE_2, ...HAND_ABUSES };
 
-export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...FOE_BODY, ...FOE_CLIPS, ...FOE_ACTS, ...FOE_SQUAD, ...COUNTER_CLIPS, ...CARRY_CLIPS, ...SWAP_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...HAND_CLIPS, ...ANNIHILATE_CLIPS, ...SKY_A_CLIPS, ...SKY_B_CLIPS, ...MOTIF_CLIPS, ...ABUSES };
+export const CLIPS = { ...LOCOMOTION, ...FLIGHT_CLIPS, ...FOE_BODY, ...FOE_CLIPS, ...FOE_ACTS, ...FOE_SQUAD, ...COUNTER_CLIPS, ...CARRY_CLIPS, ...SWAP_CLIPS, ...WHIP_CLIPS, ...AXE_CLIPS, ...POLEARM_CLIPS, ...DUAL_KNIFE_CLIPS, ...RPG_CLIPS, ...BOW_CLIPS, ...BALL_AND_CHAIN_CLIPS, ...HAND_CLIPS, ...ANNIHILATE_CLIPS, ...FUGUE_CLIPS, ...CARD_CLIPS, ...SKY_A_CLIPS, ...SKY_B_CLIPS, ...MOTIF_CLIPS, ...ABUSES };
 
 // Clip groups for the preview tool and tests.
 export const GROUPS = {

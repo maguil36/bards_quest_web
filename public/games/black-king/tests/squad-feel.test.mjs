@@ -7,6 +7,7 @@ import { damageEnemy } from '../sim/combat.js';
 import { issueOrder } from '../sim/enemies/leadPawn.js';
 import { FEAR_STATES } from '../sim/squad.js';
 import { v } from '../sim/vec.js';
+import { TUNING } from '../data/tuning.js';
 
 const fresh = (seed = 11, god = false) => {
   const w = createWorld({ seed, scenario: 'empty' });
@@ -67,7 +68,7 @@ test('a faced pawn backs off and never comes closer than 4 m by itself before it
   let minD = Infinity, firstWindup = null;
   // She walks at it at 2.5 m/s and keeps her facing: the pawn has to back off.
   const { events } = sample(w, patience - 0.2, () => {
-    w.player.pos.z = Math.max(-40, w.player.pos.z - 2.5 / 60);
+    w.player.pos.z = Math.max(-TUNING.arena.half, w.player.pos.z - 2.5 / 60);
     if (e.state !== 'windup' && e.state !== 'strike') minD = Math.min(minD, dxz(e, w.player));
     return null;
   });

@@ -5,6 +5,8 @@ import { CAMERA, SHAKE } from '../data/visuals.js';
 import { TUNING } from '../data/tuning.js';
 import { AIM_CAM } from '../data/ranged.js';
 import { rushes } from '../sim/ninja.js';
+import { groundAt } from '../sim/ground.js';
+import { clearView } from './viewLine.js';
 
 const Y = new THREE.Vector3(0, 1, 0);
 const ABUSE_SIDE = 1.15;  // rad: how far round to her side the view swings for an Abuse, so her back does not hide it
@@ -25,6 +27,8 @@ export function createCamera(threeCamera) {
     home: null, homeWait: 0, // the tilt to go back to after the view followed an enemy into the air
     rush: 0, // 0 to 1: the wide lens at a sprinter's speed
     aim: 0, // 0 normal view, 1 over-the-shoulder aim view
+    free: 1, // share of the way out to its place that the view gets before something is in its way
+    blade: false, bladeIn: 0, // blade mode last step, and the s left of the ease to the level blade view
   };
   const tmpA = new THREE.Vector3();
   const tmpB = new THREE.Vector3();
@@ -43,7 +47,8 @@ export function createCamera(threeCamera) {
   // Look in radians: dx turns the camera, dy tilts it.
   function rotate(dx, dy) {
     st.yaw -= dx;
-    if (Math.abs(dy) > 0.01) st.home = null;   // the player has taken over
+    // The player has taken over. In blade mode only for as long as it lasts: the old tilt comes back after it.
+    if (Math.abs(dy) > 0.01) { if (!st.blade) st.home = null; st.bladeIn = 0; }
     st.pitch = Math.min(CAMERA.maxPitch, Math.max(CAMERA.minPitch, st.pitch - dy));
   }
 
@@ -82,7 +87,7 @@ export function createCamera(threeCamera) {
       else if (e.type === 'abuseHit') amt = e.boom ? SHAKE.explosion : SHAKE.abuseHit;
       else if (e.type === 'land' && e.speed > 10) amt = SHAKE.land;
       else if (e.type === 'parry') amt = SHAKE.parry;
-      else if (e.type === 'shock') amt = SHAKE.shock;
+      else if (SHAKE[e.type]) amt = SHAKE[e.type];
       if (amt > 0) st.shake = Math.min(1, Math.max(st.shake, amt));
     }
   }
@@ -91,6 +96,8 @@ export function createCamera(threeCamera) {
   function update(world, dt, alpha = 1) {
     const p = world.player;
     const up = tmpA.set(p.up.x, p.up.y, p.up.z).normalize();
+    // Blade mode (Raucous Ritardando): the player turns the view, not the lock.
+    const blade = !!(world.motif && world.motif.data && world.motif.data.blade);
     turnGoal(up);
     // Roll to the new up over surfaceTurnTime; alpha-based slerp, so it never flips.
     const k = 1 - Math.pow(0.001, dt / TUNING.player.surfaceTurnTime);
@@ -104,7 +111,7 @@ export function createCamera(threeCamera) {
       tmpB.set(lock.pos.x - p.pos.x, lock.pos.y - p.pos.y, lock.pos.z - p.pos.z);
       const d = tmpB.clone().sub(up.clone().multiplyScalar(tmpB.dot(up)));
       const local = d.applyQuaternion(tmpQ.copy(st.frame).invert());
-      if (local.lengthSq() > 0.01) {
+      if (local.lengthSq() > 0.01 && !blade) {
         const want = Math.atan2(-local.x, -local.z);
         const delta = Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw));
         st.yaw += delta * Math.min(1, dt * CAMERA.lockYawRate);
@@ -112,9 +119,22 @@ export function createCamera(threeCamera) {
       extraWanted = Math.min(4, Math.max(0, tmpB.length() - 6) * 0.5);
     }
 
+    // The blade comes out: the view tilts to level (remembering the tilt to come back to), and holds it while out.
+    if (blade && !st.blade) {
+      if (st.home === null) st.home = st.pitch;
+      st.bladeIn = CAMERA.bladeEase;
+    }
+    st.blade = blade;
+    if (blade) {
+      st.homeWait = 0.05;   // the tilt comes back only after the blade is put away
+      if (st.bladeIn > 0) {
+        st.pitch += (CAMERA.bladePitch - st.pitch) * (1 - Math.exp(-dt * 14));
+        st.bladeIn -= dt;
+      }
+    }
+
     // Aim view: closer, over the right shoulder, narrower lens. Eases in and out.
     // Blade mode (Raucous Ritardando) goes part of the way there, so she does not hide what she cuts.
-    const blade = !!(world.motif && world.motif.data && world.motif.data.blade);
     const aimTo = p.attack && p.attack.aiming ? 1 : blade ? 0.45 : 0;
     st.aim += (aimTo - st.aim) * (1 - Math.exp(-dt * AIM_BLEND));
 
@@ -132,7 +152,7 @@ export function createCamera(threeCamera) {
       const want = Math.atan2(-tmpB.x, -tmpB.z);
       st.yaw += Math.atan2(Math.sin(want - st.yaw), Math.cos(want - st.yaw)) * k;
       st.pitch += (Math.max(CAMERA.minPitch, Math.min(CAMERA.maxPitch, -Math.atan2(tmpB.y, Math.hypot(tmpB.x, tmpB.z)))) - st.pitch) * k;
-    } else if (st.home !== null && (st.homeWait -= dt) <= 0) {
+    } else if (!blade && st.home !== null && (st.homeWait -= dt) <= 0) {
       st.pitch += (st.home - st.pitch) * (1 - Math.exp(-dt * 6));
       if (Math.abs(st.home - st.pitch) < 0.01) st.home = null;
     }
@@ -186,13 +206,17 @@ export function createCamera(threeCamera) {
     // Looking up, the view moves in along its own line instead of going into the ground,
     // so a shot still goes where it points.
     const drop = -Math.sin(st.pitch);
-    const above = up.y > 0.9 ? focus.y - CAMERA.floor
+    const above = up.y > 0.9 ? focus.y - groundAt(world, focus.x, focus.z) - CAMERA.floor
       : p.grounded ? tmpB.copy(focus).sub(p.pos).dot(up) - CAMERA.floor : Infinity;
     if (drop > 0.01) dist = Math.min(dist, Math.max(0.9, above / drop));
     const tight = Math.min(1, Math.max(0, (3 - dist) / 1.6));   // close behind her, it looks past her shoulder
     const side = AIM_CAM.side * Math.max(a, tight);
     const cosP = Math.cos(st.pitch), sinY = Math.sin(st.yaw + st.swing), cosY = Math.cos(st.yaw + st.swing);
     localToWorld(offset, sinY * cosP * dist + cosY * side, Math.sin(st.pitch) * dist, cosY * cosP * dist - sinY * side);
+    // A hill or a statue between her and the view: it comes in to this side of it, at once, and goes back out slowly.
+    const free = clearView(world, focus, offset);
+    st.free = free < st.free ? free : st.free + (free - st.free) * (1 - Math.exp(-dt * 4));
+    offset.multiplyScalar(st.free);
     cam.position.copy(focus).add(offset);
     // Narrower lens while aiming.
     st.rush += ((rushes(p) ? 1 : 0) - st.rush) * (1 - Math.exp(-dt * 6));   // the lens opens up while she sprints or a rocket throws her
@@ -203,7 +227,7 @@ export function createCamera(threeCamera) {
     const h = TUNING.arena.half - 0.6;
     cam.position.x = Math.min(h, Math.max(-h, cam.position.x));
     cam.position.z = Math.min(h, Math.max(-h, cam.position.z));
-    cam.position.y = Math.max(CAMERA.floor * 0.9, Math.min(TUNING.arena.wallHeight - 0.6, cam.position.y));
+    cam.position.y = Math.max(groundAt(world, cam.position.x, cam.position.z) + CAMERA.floor * 0.9, Math.min(TUNING.arena.wallHeight - 0.6, cam.position.y));
 
     // Shake: a small random offset that decays.
     if (st.shake > 0) {
@@ -230,7 +254,7 @@ export function createCamera(threeCamera) {
     get yaw() { return st.yaw; },
     get pitch() { return st.pitch; },
     reset() {
-      st.ready = false; st.home = null; st.shake = 0;
+      st.ready = false; st.home = null; st.free = 1; st.shake = 0; st.blade = false; st.bladeIn = 0;
       st.swing = 0; st.close = 0; st.back = 0;
       st.lead.set(0, 0, 0); st.body = null;
       st.abusing = false; st.extraDist = 0;

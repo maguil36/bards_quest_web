@@ -5,7 +5,7 @@
 // it (X3): it stays where it hits, and she has her hands until she pulls it out (throwAxe.js). Fields: build.js.
 import { makeMoves } from './build.js';
 export const axe = {
-  id: 'axe', name: 'Axe', power: 1.5, cancel: 0.1, beat: 0.26, vsBig: 1.35, shield: 'split', chargeWalk: 0.5, guard: { window: 0.18, cost: 0.3 },
+  id: 'axe', name: 'Axe', power: 1, cancel: 0.1, beat: 0.26, vsBig: 1.35, shield: 'split', chargeWalk: 0.5, guard: { window: 0.18, cost: 0.3 },
   lunge: 0.5,   // share of a lunge she covers with it: it is heavy
   start: { light: 'L1', heavy: 'H1', launcher: 'LA', airLight: 'A1', airHeavy: 'AS', swap: 'SW', sprint: 'FL', sprintHeavy: 'X4', airDash: 'AD', rise: 'RS' },
   moves: makeMoves('axe', {

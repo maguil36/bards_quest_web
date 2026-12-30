@@ -9,6 +9,8 @@ import { openEnemy } from './links.js';
 import { stickArrow, updateArrows } from './arrows.js';
 import { v, copy, cross, norm, len, sub, scale } from './vec.js';
 import { emit } from './common.js';
+import { groundAt } from './ground.js';
+import { statueHit, hurtStatue, standing } from './field.js';
 
 // Head band: the top 22% of an enemy's height. The head is a sphere centred at 89% of the height.
 const HEAD_CENTRE = 0.89, HEAD_RADIUS = 0.11;
@@ -146,7 +148,13 @@ function hitEnemies(world, pr) {
 function checkSurfaces(world, pr) {
   const h = TUNING.arena.half, wh = TUNING.arena.wallHeight;
   const p = pr.pos;
-  if (p.y <= 0) return kill(world, pr, v(p.x, 0, p.z));
+  const floor = groundAt(world, p.x, p.z);
+  if (p.y <= floor) return kill(world, pr, v(p.x, floor, p.z));
+  const stone = statueHit(world, pr.prev, p, pr.radius || 0);
+  if (stone) {
+    hurtStatue(world, stone.statue, pr.damage || 0, pr.vel);
+    return kill(world, pr, stone.point);
+  }
   if (p.y > wh) return kill(world, pr, v(p.x, wh, p.z));
   if (Math.abs(p.x) > h || Math.abs(p.z) > h) {
     return kill(world, pr, v(Math.max(-h, Math.min(h, p.x)), p.y, Math.max(-h, Math.min(h, p.z))));
@@ -206,6 +214,7 @@ function kill(world, pr, at, why = 'hit') {
   pr.dead = true;
   copy(pr.pos, at);
   if (pr.blast) explode(world, pr, at);
+  else if (pr.onEnd) pr.onEnd(world, pr, at);   // a thrown card (sylladex.js)
   else if (pr.type === 'arrow' && pr.owner === 'player') stickArrow(world, pr, at, why, pr.direct);
 }
 
@@ -219,6 +228,10 @@ export const explodeAt = (world, at, blast, weapon, direct, blow = null) => expl
 function explode(world, pr, at) {
   const b = pr.blast;
   emit(world, 'explosion', { pos: copy(v(), at), radius: b.radius });
+  for (const s of standing(world)) {
+    const d = Math.max(0, Math.hypot(s.x - at.x, s.z - at.z) - s.r);
+    if (d <= b.radius) hurtStatue(world, s, falloff(b, d), sub(v(s.x, at.y, s.z), at));
+  }
   if (pr.owner === 'player') playerBlast(world, pr, at, b);
   else {
     const p = world.player;

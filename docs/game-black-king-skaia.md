@@ -61,8 +61,8 @@ Everything else in the file is added as is. Its materials are converted to toon,
 ## Units and layout
 
 - 1 unit = 1 metre. +Y is up. Export glTF 2.0 (.glb) with Y up.
-- The arena is 80 x 80 m, centred on the origin, floor top at y = 0. Walls go up to 24 m. Keep the inside of the arena empty.
-- The battlefield runs out to about 230 m from the origin. Put hills from about 46 m out (6 m beyond the walls), up to 14 m high.
+- The arena is 128 x 128 m, centred on the origin, floor top at y = 0. Walls go up to 28 m. Keep the inside of the arena empty: its floor, hills, statues and pads are the game's (`game-black-king-field.md`). A mesh named `floor` would hide the hills she runs on, so leave it out for now.
+- The battlefield runs out to about 230 m from the origin. Put hills from about 70 m out (6 m beyond the walls), up to 14 m high.
 - Mist hides everything past about 225 m, so detail beyond that is wasted.
 - Place the castles at about 170 m, -150 m (Prospit, gold and white) and -178 m, 128 m (Derse, purple and black). Gates face the arena.
 - The river should stay clear of the arena and the castle sites.

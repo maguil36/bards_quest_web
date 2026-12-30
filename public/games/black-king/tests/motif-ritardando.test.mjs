@@ -1,5 +1,5 @@
-// Raucous Ritardando: blade mode, the cut plane and its selection, the rate limit, the hold limit and cooldown,
-// the countdown clock, the final slash, and the restore on every way of ending (sim/motifs/raucous-ritardando.js).
+// Raucous Ritardando: blade mode, the blade stick and the cut line, the cuts on pawns and on rooks and bishops, the Rage
+// cost, the countdown clock, the final slash, and the restore on every way of ending (sim/motifs/raucous-ritardando.js).
 import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
@@ -7,19 +7,21 @@ import { hurtPlayer, damageEnemy } from '../sim/combat.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMotif, abortMotif, MOTIFS } from '../sim/motifs/index.js';
 import { endMotif, arm } from '../sim/motifs/flow.js';
-import { planeFor, crossesPlane, inCutReach } from '../sim/motifs/raucous-ritardando.js';
+import { planeFor, crossesPlane, inCutReach, lineAngle, swing } from '../sim/motifs/raucous-ritardando.js';
 import { RITARDANDO as R, FRAYMOTIFS } from '../data/fraymotifs.js';
+import { WAVES } from '../data/waves.js';
 import { TUNING } from '../data/tuning.js';
 
 const count = (events, type) => events.filter((e) => e.type === type).length;
 const cuts = (events) => events.filter((e) => e.type === 'cut');
 const HELD = { abuse: true, heal: true };
 
-// A world with Raucous Ritardando running from a full Anthem. Enemies do not move unless a test lets them.
+// A world with Raucous Ritardando running from a full Anthem and full Rage. Enemies do not move unless a test lets them.
 function ritard(seed = 1, scenario = 'empty') {
   const w = createWorld({ seed, scenario });
   w.debug.freezeAI = true;
   w.player.anthem = 100;
+  w.player.rage = TUNING.rage.max;
   ok(startMotif(w, 'raucous-ritardando'), 'the motif starts');
   return w;
 }
@@ -48,13 +50,14 @@ test('the motif starts from the press of motif4 with a full Anthem', () => {
   eq(w.motif && w.motif.id, 'raucous-ritardando', 'motif running');
 });
 
-test('Abuse during the countdown enters blade mode without a broken enemy', () => {
+test('Abuse during the countdown enters blade mode without a broken enemy, and costs bladeCost', () => {
   const w = ritard();
   pressAbuse(w);
   ok(w.motif.data.blade, 'blade on');
   eq(w.player.weapon, 'axe', 'weapon is the axe');
   eq(w.player.state, 'attack', 'she is held still');
   eq(w.enemyTimeScale, R.enemySlow, 'enemies slow down');
+  near(w.player.rage, TUNING.rage.max - R.bladeCost, 0.5, 'the press took bladeCost of Rage');
 });
 
 test('the blade is entered on the press even when a normal Abuse would not start (no broken enemy)', () => {
@@ -63,6 +66,27 @@ test('the blade is entered on the press even when a normal Abuse would not start
   const events = pressAbuse(w);
   ok(w.motif.data.blade, 'blade on');
   eq(count(events, 'abuseStart'), 0, 'no normal Abuse');
+});
+
+test('no Rage and nobody broken: no blade, noRage is emitted, Rage is unchanged', () => {
+  const w = ritard();
+  w.player.rage = 5;
+  const events = pressAbuse(w);
+  eq(w.motif.data.blade, null, 'no blade');
+  eq(count(events, 'noRage'), 1, 'noRage');
+  eq(w.player.weapon, 'whip', 'weapon unchanged');
+  eq(w.player.rage, 5, 'Rage unchanged');
+});
+
+test('no Rage and a broken pawn in reach: an ordinary Abuse starts, and the press does not make a blade', () => {
+  const w = ritard();
+  w.player.rage = 0;
+  const e = foe(w, { x: 0, y: 0, z: -1.2 });
+  e.broken = true;
+  const events = pressAbuse(w);
+  eq(count(events, 'abuseStart'), 1, 'an ordinary Abuse');
+  eq(w.motif.data.blade, null, 'no blade');
+  eq(e.state, 'abused', 'the broken pawn is taken');
 });
 
 test('released on the same step the blade begins: the next step ends it and she is free', () => {
@@ -78,26 +102,34 @@ test('released on the same step the blade begins: the next step ends it and she 
   eq(count(first, 'cut'), 0, 'no cut on the press step');
 });
 
-test('a tap makes one cut at the default diagonal angle and leaves', () => {
+test('a tap makes one level cut and leaves', () => {
   const w = ritard();
   pressAbuse(w);
   const events = run(w, DT, { held: {} });
   const c = cuts(events);
   eq(c.length, 1, 'one cut');
   eq(c[0].final, false, 'not the final slash');
-  const want = planeFor(w.player, { x: 0, y: 0, z: -1 }, R.defaultAngle).normal;
-  near(c[0].normal.x, want.x, 1e-6, 'normal x at 45 degrees');
-  near(c[0].normal.y, want.y, 1e-6, 'normal y at 45 degrees');
-  near(c[0].normal.z, want.z, 1e-6, 'normal z at 45 degrees');
+  const want = planeFor(w.player, w.player.facing, R.levelAngle).normal;
+  near(c[0].normal.x, want.x, 1e-6, 'normal x: level');
+  near(c[0].normal.y, want.y, 1e-6, 'normal y: level');
+  near(c[0].normal.z, want.z, 1e-6, 'normal z: level');
+  near(Math.abs(c[0].normal.y), 1, 1e-6, 'the plane is flat, level with her chest');
 });
 
-test('the plane default is diagonal: its normal is a 45 degree mix of the two side axes', () => {
+test('the plane default is level: its normal is straight up, and the origin is her chest', () => {
   const p = { pos: v(), up: v(0, 1, 0), facing: v(0, 0, -1) };
-  const plane = planeFor(p, v(0, 0, -1), 45);
-  near(Math.abs(plane.normal.x), Math.SQRT1_2, 1e-6, '|nx|');
-  near(Math.abs(plane.normal.y), Math.SQRT1_2, 1e-6, '|ny|');
+  const plane = planeFor(p, v(0, 0, -1), R.levelAngle);
+  near(Math.abs(plane.normal.y), 1, 1e-6, '|ny|');
+  near(plane.normal.x, 0, 1e-6, 'nx');
   near(plane.normal.z, 0, 1e-6, 'nz');
   near(plane.origin.y, R.cutHeight, 1e-9, 'origin at her chest');
+});
+
+test('lineAngle: upright is 0, left is 90, right is 270, down is 180', () => {
+  near(lineAngle(0, 1), 0, 1e-9, 'up');
+  near(lineAngle(-1, 0), 90, 1e-9, 'left');
+  near(lineAngle(1, 0), 270, 1e-9, 'right');
+  near(lineAngle(0, -1), 180, 1e-9, 'down');
 });
 
 test('the blade holds her still and makes her immune, and she faces the look direction', () => {
@@ -127,23 +159,88 @@ test('outside the blade the countdown runs at full speed', () => {
   near(w.motif.time - t0, 1, 0.02, 'one second of countdown');
 });
 
-test('movement input turns the plane at 180 degrees a second', () => {
+test('the move stick does not turn the line or move her', () => {
   const w = ritard();
   pressAbuse(w);
+  const start = { ...w.player.pos };
   holdFor(w, 0.5, { move: { x: 1, y: 0 } });
-  near(w.motif.data.blade.angle, R.defaultAngle + 90, 0.5, 'half a second is 90 degrees');
+  near(w.motif.data.blade.angle, R.levelAngle, 1e-9, 'the line stays level');
+  near(w.player.pos.x, start.x, 0.01, 'she does not move');
 });
 
-test('the angle wraps round the full circle', () => {
+test('the blade stick pushed out turns the line to that way, and it is not cut yet', () => {
   const w = ritard();
   pressAbuse(w);
-  holdFor(w, 2.0, { move: { x: 1, y: 0 } });   // 45 + 360 = 405
-  near(w.motif.data.blade.angle, R.defaultAngle, 1, 'back to the default after a full turn');
+  const events = run(w, DT, { blade: { x: 1, y: 0 }, held: { abuse: true } });
+  near(w.motif.data.blade.angle, 270, 1e-9, 'pushed right: the line tilts to 270');
+  eq(count(events, 'cut'), 0, 'no cut while the stick is out');
 });
 
-// ---------- cut selection ----------
+// ---------- the blade stick (swing) ----------
 
-test('a pawn in front that the plane crosses is hit by a light cut', () => {
+test('swing: out then released cuts once along that direction', () => {
+  const b = { aim: null, angle: 90, rest: 0 };
+  eq(swing(b, { x: 1, y: 0 }, DT), null, 'pushed out: no cut');
+  near(b.angle, 270, 1e-9, 'the line follows the stick');
+  near(swing(b, { x: 0, y: 0 }, DT), 270, 1e-9, 'released: cut along the way it went');
+  eq(swing(b, { x: 0, y: 0 }, DT), null, 'one cut only');
+});
+
+test('swing: right rim to left rim in one step cuts once, level', () => {
+  const b = { aim: null, angle: 90, rest: 0 };
+  swing(b, { x: 1, y: 0 }, DT);
+  const cut = swing(b, { x: -1, y: 0 }, DT);
+  ok(cut !== null, 'a cut across the middle');
+  near(cut % 180, 90, 1e-9, 'a level line');
+  eq(swing(b, { x: -1, y: 0 }, DT), null, 'one cut');
+});
+
+test('swing: going round the rim never cuts', () => {
+  const b = { aim: null, angle: 90, rest: 0 };
+  let cuts2 = 0;
+  for (let i = 0; i < 72 * 2; i++) {
+    const t = (i * 5) * Math.PI / 180;
+    if (swing(b, { x: Math.cos(t), y: Math.sin(t) }, DT) !== null) cuts2++;
+  }
+  eq(cuts2, 0, 'no cut on the way round');
+});
+
+test('swing: the line is level again after levelAfter with the stick let go', () => {
+  const b = { aim: { x: 1, y: 0 }, angle: 270, rest: 0 };
+  for (let t = 0; t < 0.2; t += DT) swing(b, { x: 0, y: 0 }, DT);
+  near(b.angle, 270, 1e-9, 'not yet level');
+  for (let t = 0; t < 0.2; t += DT) swing(b, { x: 0, y: 0 }, DT);
+  near(b.angle, R.levelAngle, 1e-9, 'level after levelAfter');
+});
+
+test('light cuts along the aimed line, heavy straight down', () => {
+  const w = ritard();
+  pressAbuse(w);
+  run(w, DT, { blade: { x: 1, y: 0 }, held: { abuse: true } });
+  const look = w.motif.data.blade.look;
+  const l = cuts(pulse(w, { light: true }, { blade: { x: 1, y: 0 } }))[0];
+  ok(l, 'a light cut');
+  near(l.normal.x, planeFor(w.player, look, 270).normal.x, 1e-6, 'light: along the line (x)');
+  near(l.normal.y, planeFor(w.player, look, 270).normal.y, 1e-6, 'light: along the line (y)');
+  run(w, R.cutInterval, { held: { abuse: true }, blade: { x: 1, y: 0 } });
+  const h = cuts(pulse(w, { heavy: true }, { blade: { x: 1, y: 0 } }))[0];
+  ok(h, 'a heavy cut');
+  eq(h.heavy, true, 'flagged heavy');
+  near(h.normal.x, planeFor(w.player, look, 0).normal.x, 1e-6, 'heavy: straight down (x)');
+  near(h.normal.y, planeFor(w.player, look, 0).normal.y, 1e-6, 'heavy: straight down (y)');
+});
+
+test('a press during the stick cut is the cut the stick made (one cut a step)', () => {
+  const w = ritard();
+  pressAbuse(w);
+  run(w, DT, { blade: { x: 1, y: 0 }, held: { abuse: true } });
+  const c = cuts(run(w, DT, { blade: { x: -1, y: 0 }, held: { abuse: true } }));
+  eq(c.length, 1, 'one cut from the swing');
+});
+
+// ---------- cut selection and reach ----------
+
+test('a pawn in front that the plane crosses is hit by a light cut and dies', () => {
   const w = ritard();
   const e = foe(w, { x: 0, y: 0, z: -3 });
   pressAbuse(w);
@@ -152,6 +249,7 @@ test('a pawn in front that the plane crosses is hit by a light cut', () => {
   eq(c.length, 1, 'one cut');
   eq(c[0].enemyIds.length, 1, 'one enemy');
   eq(c[0].enemyIds[0], e.id, 'the pawn');
+  eq(e.state, 'dead', 'a pawn is cut down whole');
 });
 
 test('a pawn behind her is not hit, even when the plane would cross it', () => {
@@ -162,21 +260,21 @@ test('a pawn behind her is not hit, even when the plane would cross it', () => {
   eq(cuts(events)[0].enemyIds.length, 0, 'nothing hit behind');
 });
 
-test('a pawn beyond 5 m is not hit; one at 4.5 m is', () => {
+test('a pawn beyond 6 m is not hit; one at 5.5 m is', () => {
   const far = ritard(1);
-  foe(far, { x: 0, y: 0, z: -5.5 });
+  foe(far, { x: 0, y: 0, z: -6.5 });
   pressAbuse(far);
-  eq(cuts(pulse(far, { light: true }))[0].enemyIds.length, 0, 'at 5.5 m missed');
-  const near5 = ritard(2);
-  foe(near5, { x: 0, y: 0, z: -4.5 });
-  pressAbuse(near5);
-  eq(cuts(pulse(near5, { light: true }))[0].enemyIds.length, 1, 'at 4.5 m hit');
+  eq(cuts(pulse(far, { light: true }))[0].enemyIds.length, 0, 'at 6.5 m missed');
+  const near6 = ritard(2);
+  foe(near6, { x: 0, y: 0, z: -5.5 });
+  pressAbuse(near6);
+  eq(cuts(pulse(near6, { light: true }))[0].enemyIds.length, 1, 'at 5.5 m hit');
 });
 
-test('an enemy outside the 60 degree cone around the look is not hit', () => {
+test('an enemy outside the cone around the look is not hit', () => {
   const w = ritard();
-  // About 73 degrees off the look direction (-z), at 3.3 m: outside the cone, inside the range.
-  const e = foe(w, { x: -3.2, y: 0, z: -1 });
+  // A little behind her at her side, at 3.3 m: outside the cone, inside the range.
+  const e = foe(w, { x: -3.2, y: 0, z: 0.8 });
   const rel = { x: e.pos.x, y: e.pos.y + 0.8, z: e.pos.z };
   const angle = Math.acos((-rel.z) / Math.hypot(rel.x, rel.y, rel.z)) * 180 / Math.PI;
   ok(angle > R.cutCone, `the enemy is ${angle.toFixed(1)} degrees off, outside the cone`);
@@ -184,53 +282,85 @@ test('an enemy outside the 60 degree cone around the look is not hit', () => {
   eq(cuts(pulse(w, { light: true }))[0].enemyIds.length, 0, 'not hit outside the cone');
 });
 
-test('a plane that misses the body does not hit it: the tilt decides', () => {
+test('the stick decides the tilt: a line that misses the body does not hit it', () => {
   const w = ritard();
   foe(w, { x: 1.0, y: 0, z: -3 });
   pressAbuse(w);
-  // Turn the plane from 45 to 0 degrees: a vertical plane through her, which misses a body 1 m to her side.
-  holdFor(w, 0.25, { move: { x: -1, y: 0 } });
-  near(w.motif.data.blade.angle, 0, 0.5, 'tilt at 0');
-  eq(cuts(pulse(w, { light: true }))[0].enemyIds.length, 0, 'the plane misses');
+  // Pushed straight up the blade draws an upright line: the plane x = 0 misses a body 1 m to her side.
+  run(w, DT, { blade: { x: 0, y: 1 }, held: { abuse: true } });
+  near(w.motif.data.blade.angle, 0, 1e-9, 'upright');
+  eq(cuts(pulse(w, { light: true }, { blade: { x: 0, y: 1 } }))[0].enemyIds.length, 0, 'the plane misses');
 });
 
-test('heavy cuts across the plane (angle + 90): it hits the body the light plane misses', () => {
+test('crossesPlane and inCutReach are plain geometry', () => {
+  const plane = { origin: v(0, 1.2, 0), normal: v(0, 1, 0), look: v(0, 0, -1) };
+  const e = { pos: v(0, 0, -3), up: v(0, 1, 0), type: 'pawn' };
+  eq(crossesPlane(e, plane), true, 'horizontal plane at 1.2 crosses a 1.6 m body');
+  const low = { pos: v(0, 0, -3), up: v(0, 1, 0), type: 'pawn' };
+  eq(crossesPlane(low, { origin: v(0, 3, 0), normal: v(0, 1, 0), look: v(0, 0, -1) }), false, 'plane above the body');
+  const p = { pos: v(0, 0, 0), up: v(0, 1, 0) };
+  eq(inCutReach(p, { pos: v(0, 0, -4), up: v(0, 1, 0), type: 'pawn' }, v(0, 0, -1)), true, 'in reach');
+  eq(inCutReach(p, { pos: v(0, 0, 4), up: v(0, 1, 0), type: 'pawn' }, v(0, 0, -1)), false, 'behind');
+});
+
+test('one cut kills pawn, shieldPawn, rangedPawn and leadPawn from full health', () => {
   const w = ritard();
-  foe(w, { x: -1.0, y: 0, z: -3 });
+  const types = ['pawn', 'shieldPawn', 'rangedPawn', 'leadPawn'];
+  const made = types.map((t, i) => foe(w, { x: -1.5 + i, y: 0, z: -2 }, t));
+  made[1].facing = v(0, 0, 1);   // the shield pawn faces her
   pressAbuse(w);
-  eq(cuts(pulse(w, { light: true }))[0].enemyIds.length, 0, 'light plane misses');
-  holdFor(w, R.cutInterval);   // the rate limit: wait out the interval
-  const h = cuts(pulse(w, { heavy: true }));
-  eq(h.length, 1, 'heavy cut emitted');
-  eq(h[0].enemyIds.length, 1, 'heavy plane crosses the body');
-  eq(h[0].heavy, true, 'flagged heavy');
+  const c = cuts(pulse(w, { light: true }))[0];
+  for (const e of made) eq(e.state, 'dead', `${e.type} is dead`);
+  eq(c.killed.length, types.length, 'all four listed in killed');
 });
 
-test('a cut deals 40 times the rage factor (1 at no Rage) and emits origin, normal, ids and kills', () => {
+test('a healthy rook takes cutDamage at no Rage and does not die from one cut', () => {
   const w = ritard();
-  const e = foe(w, { x: 0, y: 0, z: -3 });
-  pressAbuse(w);
-  const events = pulse(w, { light: true });
-  near(e.hp, 100 - R.cutDamage, 1e-9, 'hp after one cut at no Rage');
-  const c = cuts(events)[0];
-  ok(c.origin && c.normal, 'origin and normal present');
-  eq(c.killed.length, 0, 'not killed');
-  eq(c.final, false, 'not final');
-});
-
-test('at full Rage a cut deals its damage times the full rage factor', () => {
-  const w = ritard();
-  const e = foe(w, { x: 0, y: 0, z: -3 });
-  w.player.rage = TUNING.rage.max;
+  const e = foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  w.player.rage = R.bladeCost;   // the press leaves none, so the cut is at no Rage
   pressAbuse(w);
   pulse(w, { light: true });
-  near(e.hp, 100 - R.cutDamage * TUNING.rage.damageMax, 1e-9, 'hp after one cut at full Rage');
+  near(e.hp, e.maxHp - R.cutDamage, 1e-9, 'hp after one cut at no Rage');
+  ok(e.state !== 'dead' && e.hp > 0, 'alive');
+});
+
+test('a rook takes cutDamage times the Rage factor, and one cut takes it no further than the spare', () => {
+  const w = ritard();
+  const e = foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  pressAbuse(w);   // full Rage, less bladeCost
+  const before = w.player.rage;
+  const hp = e.hp;
+  pulse(w, { light: true });
+  const want = R.cutDamage * (1 + (TUNING.rage.damageMax - 1) * before / TUNING.rage.max);
+  near(hp - e.hp, want, 0.5, 'damage at the Rage then');
+  ok(e.hp > 0, 'alive');
+});
+
+test('a rook just above 20% health is not killed by one cut', () => {
+  const w = ritard();
+  const e = foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  e.hp = e.maxHp * 0.21;
+  pressAbuse(w);
+  pulse(w, { light: true });
+  ok(e.state !== 'dead' && e.hp > 0, 'alive after one cut');
+});
+
+test('a rook and a bishop at 20% health die in one cut and are listed in killed', () => {
+  const w = ritard();
+  const rook = foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  rook.hp = rook.maxHp * 0.2;
+  const bishop = foe(w, { x: 0.5, y: 0, z: -4 }, 'bishop');
+  bishop.hp = bishop.maxHp * 0.2;
+  pressAbuse(w);
+  const c = cuts(pulse(w, { light: true }))[0];
+  eq(rook.state, 'dead', 'rook dead');
+  eq(bishop.state, 'dead', 'bishop dead');
+  ok(c.killed.includes(rook.id) && c.killed.includes(bishop.id), 'both listed in killed');
 });
 
 test('a cut that kills an enemy lists it in killed', () => {
   const w = ritard();
   const e = foe(w, { x: 0, y: 0, z: -3 });
-  e.hp = R.cutDamage / 2;   // one cut kills it
   pressAbuse(w);
   const c = cuts(pulse(w, { light: true }))[0];
   eq(c.killed.length, 1, 'killed');
@@ -264,70 +394,63 @@ test('the rate limit is about the time between cuts, not the number of presses',
   ok(n >= 1, 'some cuts landed');
 });
 
-// ---------- hold limit and cooldown ----------
+test('the press works on the first step of a swing start-up: the blade comes out and the swing is dropped', () => {
+  const w = ritard();
+  run(w, DT, { pressed: { light: true }, held: { light: true } });
+  ok(w.player.attack && w.player.attack.phase === 'startup', 'in the start-up of a swing');
+  pressAbuse(w);
+  ok(w.motif.data.blade, 'blade out at once');
+  eq(w.player.attack, null, 'the swing is dropped');
+});
 
-test('holding Abuse ends the blade at 3 s; then a 1.5 s cooldown', () => {
+// ---------- Rage ----------
+
+test('holding drains bladeDrain Rage a second', () => {
   const w = ritard();
   pressAbuse(w);
-  holdFor(w, R.bladeMax + 0.1);
-  eq(w.motif.data.blade, null, 'blade ended at the limit');
-  near(w.motif.data.cooldown, R.cooldown - 0.1, 0.05, 'cooldown started');
+  const r0 = w.player.rage;
+  holdFor(w, 1);
+  near(w.player.rage, r0 - R.bladeDrain, 0.2, 'one second costs bladeDrain');
+});
+
+test('Rage running out puts the blade away, restores everything, and a press that made no cut still makes one', () => {
+  const w = ritard();
+  w.player.rage = R.bladeCost;   // the press leaves none
+  const press = pressAbuse(w);
+  ok(w.motif.data.blade, 'blade out on the press');
+  eq(count(press, 'cut'), 0, 'no cut on the press step');
+  const after = run(w, DT, { held: HELD });
+  eq(count(after, 'noRage'), 1, 'noRage when Rage runs out');
+  eq(w.motif.data.blade, null, 'blade put away');
   eq(w.player.weapon, 'whip', 'weapon back');
-  eq(w.enemyTimeScale, 1, 'enemies back to normal');
-});
-
-test('a press during the cooldown does nothing and is not a normal Abuse', () => {
-  const w = ritard();
-  pressAbuse(w);
-  holdFor(w, R.bladeMax + 0.1);
-  eq(w.motif.data.blade, null, 'blade off');
-  const events = run(w, DT, { pressed: { abuse: true }, held: HELD });
-  eq(w.motif.data.blade, null, 'still no blade');
-  eq(count(events, 'abuseStart'), 0, 'no normal Abuse');
-  eq(w.player.weapon, 'whip', 'weapon unchanged');
-});
-
-test('after the cooldown a new press starts a new blade session', () => {
-  const w = ritard();
-  pressAbuse(w);
-  run(w, DT, { held: {} });
-  holdFor(w, R.cooldown + 0.1);
-  eq(w.motif.data.cooldown, 0, 'cooldown over');
-  pressAbuse(w);
-  ok(w.motif.data.blade, 'blade again');
-});
-
-test('the blade resets its tilt each session', () => {
-  const w = ritard();
-  pressAbuse(w);
-  holdFor(w, 0.5, { move: { x: 1, y: 0 } });
-  run(w, DT, { held: {} });
-  holdFor(w, R.cooldown + 0.1);
-  pressAbuse(w);
-  near(w.motif.data.blade.angle, R.defaultAngle, 1e-9, 'default tilt again');
+  eq(w.enemyTimeScale, 1, 'time back');
+  eq(count(after, 'cut'), 1, 'the press made one cut');
 });
 
 // ---------- progress and arming ----------
 
 test('damage dealt while the motif runs counts to progress; reaching 600 arms once', () => {
   const w = ritard();
-  const e = foe(w, { x: 0, y: 0, z: -3 });
-  e.hp = 1e6;   // long enough to take every cut
+  const e = foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  e.hp = 1e6;   // long enough to take every cut, and never broken
   e.maxHp = 1e6;
-  // Half a bar of Rage, so one blade session is enough (on an empty bar it takes two). Each cut waits out the 0.12 s rate limit.
-  w.player.rage = TUNING.rage.max / 2;
-  const cut = R.cutDamage * (1 + (TUNING.rage.damageMax - 1) / 2);
+  // Rage drains through the cuts, so the damage per cut falls a little; the first cut is the biggest.
   pressAbuse(w);
   let armed = 0;
   let cutsMade = 0;
+  let per = 0;
   while (!w.motif.armed && cutsMade < 40) {
+    const hp0 = e.hp;
     armed += count(pulse(w, { light: true }), 'motifArmed');
+    if (!per) per = hp0 - e.hp;
     cutsMade++;
     run(w, R.cutInterval, { held: { abuse: true } });
   }
   ok(w.motif.armed, 'armed once damage reached the goal');
-  eq(cutsMade, Math.ceil(FRAYMOTIFS['raucous-ritardando'].goal / cut), `cuts at ${cut} damage to reach the goal`);
-  ok(w.motif.progress >= FRAYMOTIFS['raucous-ritardando'].goal, `progress ${w.motif.progress}`);
+  const goal = FRAYMOTIFS['raucous-ritardando'].goal;
+  const least = Math.ceil(goal / per);
+  ok(cutsMade >= least - 1 && cutsMade <= least + 3, `cuts to reach the goal: ${cutsMade}, at most ${per} each`);
+  ok(w.motif.progress >= goal, `progress ${w.motif.progress}`);
   // Still in the blade, so keep holding; a second arm does not fire again.
   armed += count(run(w, 0.5, { held: { abuse: true } }), 'motifArmed');
   eq(armed, 1, 'motifArmed fired once');
@@ -364,7 +487,8 @@ test('armed: the next Annihilate press is one slash that kills pawns and hits ro
   const rook = foe(w, { x: -3, y: 0, z: -5 }, 'rook');
   const bishop = foe(w, { x: 0, y: 0, z: -8 }, 'bishop');
   const hp = rook.hp;
-  const events = pressAbuse(w);
+  // The cut comes slashDraw s after the press, so run past it before looking at who died.
+  const events = pressAbuse(w).concat(run(w, R.slashDraw + 0.05, {}));
   const c = cuts(events)[0];
   ok(c && c.final, 'a final cut');
   eq(c.freeze, R.slashFreeze, 'the freeze time');
@@ -382,6 +506,7 @@ test('the final slash reaches 40 m on any side and not beyond', () => {
   const near40 = foe(w, { x: 0, y: 0, z: -38 });
   const behind = foe(w, { x: 0, y: 0, z: 30 });
   pressAbuse(w);
+  run(w, R.slashDraw + 0.05, {});
   eq(near40.state, 'dead', 'in reach, in front');
   eq(behind.state, 'dead', 'in reach, behind');
 });
@@ -391,21 +516,34 @@ test('an enemy beyond 40 m is not reached by the final slash', () => {
   const far = foe(w, { x: 0, y: 0, z: -41 });   // just out of reach
   const hp = far.hp;
   pressAbuse(w);
+  run(w, R.slashDraw + 0.05, {});
   eq(far.hp, hp, 'untouched');
   ok(far.state !== 'dead', 'alive');
 });
 
-test('the final slash ends the motif with success after 1.2 s', () => {
+test('the final slash costs bladeCost of Rage too', () => {
   const w = armedWorld();
   foe(w, { x: 0, y: 0, z: -3 });
-  pressAbuse(w);
-  const before = run(w, R.slashEnding - 0.1, {});
-  eq(count(before, 'motifEnd'), 0, 'not yet');
-  const after = run(w, 0.2, {});
-  const end = after.find((e) => e.type === 'motifEnd');
+  w.player.rage = R.bladeCost - 1;
+  const events = pressAbuse(w);
+  eq(count(events, 'cut'), 0, 'no slash with too little Rage');
+  eq(count(events, 'noRage'), 1, 'noRage');
+  ok(!w.motif.ending, 'not ending');
+});
+
+test('the final slash ends the motif with success after the draw, the freeze and the fall', () => {
+  const w = armedWorld();
+  foe(w, { x: 0, y: 0, z: -3 });
+  const press = pressAbuse(w);
+  const start = press.find((e) => e.type === 'slashDraw').time;
+  const total = R.slashDraw + R.slashFreeze + R.slashFall;
+  const seen = untilMotifEnd(w);
+  const end = seen.find((e) => e.type === 'motifEnd');
   ok(end, 'motifEnd');
   eq(end.success, true, 'success');
   eq(w.motif, null, 'no motif left');
+  // Measured in world time, which the slowed fall stretches in steps.
+  near(end.time - start, total, DT + 1e-6, 'draw + freeze + fall of world time');
 });
 
 test('during the ending Abuse presses do nothing: no blade, no normal Abuse', () => {
@@ -415,6 +553,139 @@ test('during the ending Abuse presses do nothing: no blade, no normal Abuse', ()
   const events = run(w, DT * 3, { pressed: { abuse: true }, held: HELD });
   eq(w.motif.data.blade, null, 'no blade in the ending');
   eq(count(events, 'abuseStart'), 0, 'no normal Abuse');
+});
+
+// ---------- the final slash as a film: draw, cut, freeze, fall ----------
+
+// Steps until motifEnd shows, up to `cap` s. The slowed fall runs on world time, so the number of steps varies.
+function untilMotifEnd(w, cap = 20) {
+  const out = [];
+  for (let i = 0; i < cap / DT && !out.some((e) => e.type === 'motifEnd'); i++) out.push(...run(w, DT, {}));
+  return out;
+}
+
+test('the slash draws first: she holds the axe and is immune, nobody is hurt before the cut, and the cut comes slashDraw s later', () => {
+  const w = armedWorld();
+  foe(w, { x: 0, y: 0, z: -3 });
+  const rook = foe(w, { x: 2, y: 0, z: -6 }, 'rook');
+  const hp = rook.hp;
+  const press = pressAbuse(w);
+  const draw = press.find((e) => e.type === 'slashDraw');
+  ok(draw, 'slashDraw on the press');
+  near(draw.duration, R.slashDraw, 1e-9, 'the draw lasts slashDraw s');
+  eq(w.player.weapon, 'axe', 'holds the axe');
+  eq(hurtPlayer(w, { amount: 50, from: v(0, 0, -2), sourceId: null }), 'immune', 'immune while she draws');
+  const early = run(w, R.slashDraw - 0.1, {});
+  eq(count(early, 'cut'), 0, 'no cut while she draws');
+  eq(count(early, 'hit') + count(early, 'enemyDied') + count(early, 'abuseHit'), 0, 'nobody hurt before the cut');
+  eq(rook.hp, hp, 'rook untouched');
+  const rest = run(w, 0.2, {});
+  const cut = cuts(rest).find((c) => c.final);
+  ok(cut, 'the final cut');
+  near(cut.time - draw.time, R.slashDraw, DT + 1e-6, 'the cut comes slashDraw s after the draw');
+});
+
+test('enemies do not move while she draws, nor while the cut bodies hold still: their AI is on, but time is stopped for them', () => {
+  const w = armedWorld();
+  foe(w, { x: 0, y: 0, z: -3 });
+  foe(w, { x: 2, y: 0, z: -6 }, 'rook');
+  foe(w, { x: 0, y: 0, z: -30 });
+  w.debug.freezeAI = false;   // they would walk if their time ran
+  const snap = () => w.enemies.map((e) => `${e.pos.x},${e.pos.y},${e.pos.z}`).join('|');
+  pressAbuse(w);
+  const still = snap();
+  let moved = 0;
+  // Up to a hair before the fall, which is when the bodies come apart.
+  const steps = Math.floor((R.slashDraw + R.slashFreeze - 0.05) / DT);
+  for (let i = 0; i < steps; i++) {
+    run(w, DT, {});
+    if (snap() !== still) moved++;
+  }
+  eq(moved, 0, 'no step moved anybody');
+});
+
+test('each body has a plane of its own: every body in the cut has a unit normal, and no two normals are the same line', () => {
+  const w = armedWorld();
+  const bodies = [
+    foe(w, { x: 0, y: 0, z: -3 }),
+    foe(w, { x: 2, y: 0, z: -5 }),
+    foe(w, { x: -3, y: 0, z: -6 }, 'rook'),
+    foe(w, { x: 4, y: 0, z: -4 }, 'shieldPawn')
+  ];
+  pressAbuse(w);
+  const c = cuts(run(w, R.slashDraw + 0.05, {})).find((x) => x.final);
+  ok(c, 'the final cut');
+  eq(Object.keys(c.planes).length, c.enemyIds.length, 'one plane per body in the cut');
+  for (const e of bodies) {
+    const p = c.planes[e.id];
+    ok(p, `plane for ${e.type} ${e.id}`);
+    near(Math.hypot(p.normal.x, p.normal.y, p.normal.z), 1, 1e-6, `unit normal for ${e.type}`);
+    ok(Math.hypot(p.origin.x - e.pos.x, p.origin.z - e.pos.z) < 1, `plane goes through the ${e.type}`);
+  }
+  for (let i = 0; i < bodies.length; i++) {
+    for (let j = i + 1; j < bodies.length; j++) {
+      const a = c.planes[bodies[i].id].normal, b = c.planes[bodies[j].id].normal;
+      // |dot| below 1 means not the same line (a flip of the sign is the same line, so it is taken as well).
+      ok(Math.abs(a.x * b.x + a.y * b.y + a.z * b.z) < 0.999, `planes ${i} and ${j} differ`);
+    }
+  }
+});
+
+test('Extend during the slash does nothing and costs no Rage', () => {
+  const w = armedWorld();
+  foe(w, { x: 0, y: 0, z: -3 });
+  pressAbuse(w);
+  run(w, 0.3, {});
+  const rage = w.player.rage, dur = w.motif.endingDuration;
+  const events = run(w, DT, { pressed: { extend: true } });
+  eq(count(events, 'motifExtend'), 0, 'no extend event');
+  eq(w.player.rage, rage, 'no Rage spent');
+  eq(w.motif.endingDuration, dur, 'the ending is not longer');
+});
+
+test('the last wave: waveClear and gameWon come only after motifEnd, when the slash clears the field', () => {
+  const last = WAVES.length;
+  const w = createWorld({ seed: 3, scenario: `wave-${last}` });
+  // Only the one pawn is left on the field, with the wave's queue empty, so the slash is what clears it.
+  w.wave.queue.length = 0;
+  w.enemies.length = 0;
+  w.player.anthem = 100;
+  w.player.rage = TUNING.rage.max;
+  ok(startMotif(w, 'raucous-ritardando'), 'the motif starts');
+  w.motif.progress = FRAYMOTIFS['raucous-ritardando'].goal;
+  arm(w);
+  foe(w, { x: 0, y: 0, z: -3 });
+  // A little past motifEnd, so the wave's own step (which waits for the film to end) has run.
+  const events = pressAbuse(w);
+  events.push(...untilMotifEnd(w), ...run(w, 0.3, {}));
+  const end = events.findIndex((e) => e.type === 'motifEnd');
+  const clear = events.findIndex((e) => e.type === 'waveClear' && e.n === last);
+  const won = events.findIndex((e) => e.type === 'gameWon');
+  ok(end >= 0 && clear >= 0 && won >= 0, 'motifEnd, waveClear and gameWon all happen');
+  ok(end < clear, 'waveClear only after motifEnd');
+  ok(clear < won, 'gameWon after waveClear');
+  eq(events[end].success, true, 'the motif ends with success');
+});
+
+test('abort in the middle of the slash, while she draws or after the cut, restores everything and the cut never lands late', () => {
+  for (const t of [0.3, R.slashDraw + 0.5]) {
+    const w = armedWorld();
+    w.player.weapon = 'polearm';
+    const pawn = foe(w, { x: 0, y: 0, z: -3 });
+    pressAbuse(w);
+    run(w, t, {});
+    abortMotif(w);
+    eq(w.motif, null, `${t}: motif gone`);
+    eq(w.timeScale, 1, `${t}: time scale back`);
+    eq(w.enemyTimeScale, 1, `${t}: enemy time back`);
+    eq(w.player.staged, false, `${t}: not staged`);
+    eq(w.player.motifHold, null, `${t}: hold cleared`);
+    eq(w.player.weapon, 'polearm', `${t}: her own weapon back`);
+    eq(w.player.state, 'free', `${t}: free`);
+    const after = run(w, 3, {});
+    eq(count(after, 'cut'), 0, `${t}: no cut after the abort`);
+    if (t < R.slashDraw) ok(pawn.state !== 'dead' && pawn.hp > 0, `${t}: the cut never came`);
+  }
 });
 
 // ---------- restore on every way of ending ----------
@@ -444,9 +715,7 @@ test('ending with the motif aborted (restart) restores the weapon, time scale an
 
 test('ending from a win (endMotif false, as waves.js calls it) restores the same way', () => {
   const w = bladeOn();
-  const events = [];
   endMotif(w, false);
-  events.push(...w.events);
   restored(w, 'win');
 });
 
@@ -491,8 +760,8 @@ test('the same seed and the same inputs give the same events', () => {
     foe(w, { x: 0, y: 0, z: -3 });
     const out = [];
     out.push(...pressAbuse(w));
-    out.push(...holdFor(w, 0.4, { move: { x: 1, y: 0 } }));
-    out.push(...pulse(w, { light: true }));
+    out.push(...holdFor(w, 0.4, { blade: { x: 1, y: 0 } }));
+    out.push(...pulse(w, { light: true }, { blade: { x: 1, y: 0 } }));
     out.push(...run(w, 0.5, {}));
     out.push(...pulse(w, { heavy: true }));
     out.push(...run(w, 0.5, {}));
@@ -517,17 +786,6 @@ test('a lethal hit during the blade does nothing: she is immune', () => {
   const verdict = hurtPlayer(w, { amount: 999, from: v(0, 0, -1), sourceId: 1 });
   eq(verdict, 'immune', 'verdict');
   ok(w.player.hp > 0, 'alive');
-});
-
-test('crossesPlane and inCutReach are plain geometry', () => {
-  const plane = { origin: v(0, 1.2, 0), normal: v(0, 1, 0), look: v(0, 0, -1) };
-  const e = { pos: v(0, 0, -3), up: v(0, 1, 0), type: 'pawn' };
-  eq(crossesPlane(e, plane), true, 'horizontal plane at 1.2 crosses a 1.6 m body');
-  const low = { pos: v(0, 0, -3), up: v(0, 1, 0), type: 'pawn' };
-  eq(crossesPlane(low, { origin: v(0, 3, 0), normal: v(0, 1, 0), look: v(0, 0, -1) }), false, 'plane above the body');
-  const p = { pos: v(0, 0, 0), up: v(0, 1, 0) };
-  eq(inCutReach(p, { pos: v(0, 0, -4), up: v(0, 1, 0), type: 'pawn' }, v(0, 0, -1)), true, 'in reach');
-  eq(inCutReach(p, { pos: v(0, 0, 4), up: v(0, 1, 0), type: 'pawn' }, v(0, 0, -1)), false, 'behind');
 });
 
 // ---------- scenarios, clips, the slicer on a rig-like capsule ----------

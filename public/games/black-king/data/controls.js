@@ -24,11 +24,12 @@ export const CONTROLS = [
   { id: 'right', group: 'move', row: 'Move', move: [1, 0], keys: ['KeyD'] },
   { id: 'jump', group: 'move', row: 'Jump', keys: ['Space'], pad: 0 },
   { id: 'sprint', group: 'move', row: 'Sprint (hold, needs Rage)', press: ['ninja'], keys: [], pad: 7 },   // on a keyboard: a double-tapped direction (TRICKS)
-  { id: 'avenge', group: 'move', row: 'Slow a fall (hold)', keys: ['ShiftLeft'], pad: 5 },
+  { id: 'avenge', group: 'move', row: 'Dodge (Tempest Tonic), slow a fall', keys: ['ShiftLeft'], pad: 5 },
 
   { id: 'light', group: 'fight', row: 'Light attack', keys: ['Mouse0'], pad: 2 },
   { id: 'heavy', group: 'fight', row: 'Heavy attack', keys: ['Mouse2'], pad: 3 },
   { id: 'abuse', group: 'fight', row: 'Abuse', press: ['abuse', 'heal'], keys: ['KeyF'], pad: 1 },
+  { id: 'item', group: 'fight', row: 'Sylladex', keys: ['KeyG'], pad: 4 },
   { id: 'lock', group: 'fight', row: 'Lock on', keys: ['Tab', 'Mouse1'], pad: 11 },
 
   { id: 'antagonize', group: 'rage', row: 'Antagonize', keys: ['KeyR'], pad: 12 },
@@ -57,6 +58,12 @@ export const TRICKS = [
   { group: 'fight', name: 'Bare hands', keys: '8, while a weapon is empty or thrown', pad: 'LT, while a weapon is empty or thrown' },
   { group: 'fight', name: 'Throw the axe', keys: 'Hold {heavy}, then let go. {abuse} beside it takes it back' },
   { group: 'fight', name: 'Take arrows', keys: '{abuse} beside them' },
+  { group: 'fight', name: 'Take a card', keys: '{abuse} beside it' },
+  { group: 'fight', name: 'Use a card', keys: '{item}: fetch one, then eat it or throw it. Hold to put it back' },
   { group: 'rage', name: 'Fraymotif', keys: 'Hold {anthem}, then 1 to 5', pad: 'Hold {anthem}, then A, B, X, Y or RB' },
+  { group: 'rage', name: 'Dodge', keys: '{avenge}, while Tempest Tonic plays' },
+  { group: 'rage', name: 'Annihilate', keys: 'Tap or hold {abuse}, while Raucous Ritardando plays' },
+  { group: 'rage', name: 'Blade mode', keys: 'Mouse turns the line, a swing across cuts. The move keys look',
+    pad: 'Right stick turns the line, let go to cut. Left stick looks' },
   { group: 'rage', name: 'Heal', keys: 'Hold {abuse} between waves' }
 ];

@@ -9,6 +9,7 @@ import { HATS } from './hudPoints.js';
 import { WEAPON_VISUALS } from '../data/visuals.js';
 import { findEnemy } from '../sim/common.js';
 import { hasStatus } from '../sim/statusEffects.js';
+import { groundAt } from '../sim/ground.js';
 
 const GOLD = 0xffd23f, WHITE = 0xffffff, RED = 0xff4a3d, DUST = 0xd9c9ae, PALE = 0xc9e8ff;
 const MAX = 8;   // weapons lying about at once
@@ -104,7 +105,7 @@ export function createFoeFx(scene, shared) {
     }
   }
 
-  function weaponDown(e) {
+  function weaponDown(e, world) {
     let d = down.get(e.id);
     if (!d) {
       if (down.size >= MAX) return;
@@ -119,16 +120,17 @@ export function createFoeFx(scene, shared) {
     const w = e.dropped, m = d.mesh;
     m.position.set(w.pos.x, w.pos.y, w.pos.z);
     if (!w.landed) { m.rotation.set(0, 0, w.spin); return; }
+    const floor = groundAt(world, w.pos.x, w.pos.z);
     if (!d.stuck) {
       d.stuck = clock || 1e-3;
-      shared.ring({ x: w.pos.x, y: 0.1, z: w.pos.z }, WHITE, 0.7, 0.2);
+      shared.ring({ x: w.pos.x, y: floor + 0.1, z: w.pos.z }, WHITE, 0.7, 0.2);
       for (let i = 0; i < 6; i++) {
-        shared.dust(w.pos.x, 0.1, w.pos.z, (Math.random() - 0.5) * 3, 1 + Math.random(), (Math.random() - 0.5) * 3, 0.4, DUST);
+        shared.dust(w.pos.x, floor + 0.1, w.pos.z, (Math.random() - 0.5) * 3, 1 + Math.random(), (Math.random() - 0.5) * 3, 0.4, DUST);
       }
     }
     // Point down in the floor, still humming from the landing.
     const t = clock - d.stuck;
-    m.position.y = 0.62;
+    m.position.y = floor + 0.62;
     m.rotation.set(0, 0, -Math.PI / 2 + 0.16 + Math.sin(t * 38) * 0.22 * Math.exp(-t * 4));
   }
 
@@ -211,7 +213,7 @@ export function createFoeFx(scene, shared) {
             -t.vel.x * 0.15, 0.8 + Math.random(), -t.vel.z * 0.15, 0.5, DUST);
         }
       } else scrape = 0;
-      for (const e of world.enemies) if (e.dropped && e.state !== 'dead') weaponDown(e);
+      for (const e of world.enemies) if (e.dropped && e.state !== 'dead') weaponDown(e, world);
       for (const [id, d] of down) {
         const e = findEnemy(world, id);
         if (!e || !e.dropped || e.state === 'dead') {

@@ -54,6 +54,7 @@ export function startMotif(world, id) {
 
 // Extend: spends Rage. In the countdown it adds time to the countdown; in the ending it adds time to the ending.
 function extendMotif(world, m) {
+  if (m.film) return false;   // an ending that plays out by itself has the length it has
   if (!spendRage(world, EXTEND.cost)) return false;
   const seconds = m.ending ? EXTEND.ending : EXTEND.countdown;
   if (m.ending) {
@@ -77,7 +78,7 @@ export function updateMotifs(world, input, dt) {
   const m = world.motif;
   if (!m) { startFromPress(world, input); return; }
   // Death and a win also end the motif where they happen (combat.js, waves.js). This is a safety net.
-  if (world.player.state === 'dead' || (world.wave && world.wave.won)) { endMotif(world, false); return; }
+  if (world.player.state === 'dead' || (world.wave && world.wave.won && !m.film)) { endMotif(world, false); return; }
   const mod = MOTIFS[m.id];
   if (input.pressed.extend) extendMotif(world, m);
   if (m.ending) m.endingTime -= dt;

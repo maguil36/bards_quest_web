@@ -36,10 +36,11 @@ export function lunge(world, a, dt) {
   }
   if (p.drifting) return;
   const left = Math.max(a.startup - a.time + dt, dt);
-  // In the air she goes to its height as well.
+  // In the air she goes to its height as well. The knives (`keeps`) never take her down, but for a flying attack.
   if (t && !p.grounded && !p.flying && def.reach > 0 && !def.sling) {
     const up = dot(sub(t.pos, p.pos), p.up), most = (def.fly ? TUNING.aim.flyHeight : TUNING.aim.airRise) * (dt / a.startup);
-    p.pos = add(p.pos, scale(p.up, clamp(up * Math.min(1, dt / left), -most, most)));
+    const low = WEAPONS[a.weapon].keeps && !def.fly ? 0 : -most;
+    p.pos = add(p.pos, scale(p.up, clamp(up * Math.min(1, dt / left), low, most)));
   }
   if (a.lungeLeft <= 0) return;
   const dir = planeDir(p.facing, p.up);
@@ -168,11 +169,13 @@ export function holdSlam(p, a, w) {
 }
 
 // Air attacks hover: no downward speed. An air slam (negative lift) drops her during its active phase.
-export function holdAir(p, a) {
+// The knives (`keeps`) cancel that step's gravity too, so that she does not sink at all.
+export function holdAir(p, a, dt) {
   if (p.flying) return;   // flight sets the height itself
   const vy = dot(p.vel, p.up);
   const slam = a.phase === 'active' && a.def.lift < 0;
   if (p.drifting && !slam) return;   // in zero gravity her momentum stays as it is
-  const target = slam ? a.def.lift : Math.max(vy, 0);
+  const hold = WEAPONS[a.weapon].keeps ? TUNING.player.gravity * dt : 0;
+  const target = slam ? a.def.lift : Math.max(vy, hold);
   if (target !== vy) p.vel = add(p.vel, scale(p.up, target - vy));
 }

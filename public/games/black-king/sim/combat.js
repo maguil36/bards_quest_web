@@ -27,6 +27,7 @@ import { startCarry, canCarry, updateCarry, lightFuse, updateFuses } from './car
 import { disarm } from './enemies/disarmed.js';
 import { motifHook, endMotif } from './motifs/index.js';
 import { shieldRule } from './shield.js';
+import { strikeStatues } from './field.js';
 
 const HIT_HEIGHT = 2.5;   // m above or below her, along her up, that a hit still reaches
 const PULL_DIST = 1.5;    // m in front of her where a whip pull drops the enemy
@@ -562,7 +563,7 @@ function updateAttack(world, dt, input) {
     hitActive(world, a);
     if (!a.rises) a.rises = canRise(world, a, w, input);
   }
-  if (a.air && !p.grounded) holdAir(p, a);
+  if (a.air && !p.grounded) holdAir(p, a, dt);
 }
 
 // A launcher that put someone in the air. A new press goes on with the string instead; the ball's heavy is a charge,
@@ -626,6 +627,7 @@ function hitActive(world, a) {
     return;
   }
   if (!(def.reach > 0)) return;   // shot-only moves fire through ranged.js
+  if (a.heavy && !a.stone && world.field) { a.stone = true; strikeStatues(world, p, def.reach, def.damage * playerDamageFactor(world, a.weapon) * a.chargeMult); }
   const maxHits = def.hits || 1;
   const max = def.targets || 1;
   const span = def.grows ? { ...def, reach: def.reach * clamp((a.time - a.startup) / a.active, 0, 1) } : def;
@@ -680,9 +682,14 @@ function applyMove(world, a, e) {
   if (!dealt && !split) return;
   if (!alive(e)) { if (a.weapon === 'axe') cleanCut(world, a, p, e); return; }
   // Struck in the air by her in the air, it hangs there for the next blow. A real toss (a big lift) goes its own way.
-  if (high && !p.grounded && def.lift >= 0 && def.lift < 6 && !isAnchor(e)) {
-    e.floatUntil = world.time + TUNING.air.float * (WEAPONS[a.weapon].float ?? 1);
-    e.vel = add(e.vel, scale(e.up, TUNING.air.juggle - dot(e.vel, e.up)));
+  // A weapon that `keeps` (the knives) stops it dead where it is, from the ground too, and it does nothing until it is down.
+  const keeps = WEAPONS[a.weapon].keeps;
+  // A bishop flies by itself and is left to it.
+  if (high && (keeps ? !neverLaunched(e) : !isAnchor(e) && !p.grounded && def.lift >= 0 && def.lift < 6)) {
+    e.floatUntil = world.time + (keeps ? TUNING.air.keep : TUNING.air.float * (WEAPONS[a.weapon].float ?? 1));
+    e.floatPull = keeps ? 0 : TUNING.air.floatGravity;
+    e.vel = keeps ? v() : add(e.vel, scale(e.up, TUNING.air.juggle - dot(e.vel, e.up)));
+    if (keeps && e.state === 'flinch') e.state = 'launched';
   }
   const felled = def.wound ? wound(world, e, def.wound) : false;
   if (a.weapon === 'axe' && (felled || split)) cleanCut(world, a, p, e);
@@ -841,6 +848,8 @@ export function damageEnemy(world, e, opts = {}) {
     dealt = Math.min(dealt, Math.max(GRAZE, e.hp - e.maxHp * TUNING.abuse.spare));
   }
   e.hp -= dealt;
+  // A push or a knock-out ends the hold of the knives. A blow of theirs takes a new one (applyMove).
+  if (e.floatPull === 0 && (knock || lift || e.hp <= 0)) { e.floatUntil = 0; e.floatPull = undefined; }
   if (knock || lift) {
     const away = from ? planeDir(sub(e.pos, from), e.up) : planeDir(scale(e.facing, -1), e.up);
     if (knock && away) e.vel = add(e.vel, scale(away, knock));

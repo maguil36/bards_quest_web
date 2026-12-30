@@ -45,12 +45,14 @@ test('the ball does it at full charge, and only then', () => {
   }
 });
 
-test('the axe at x4 leaves a pawn broken, ready for an Abuse, and its next swing knocks it out', () => {
-  for (const key of ['L1', 'H1', 'E1', 'X2', 'X3']) {
+test('a heavy axe blow at x4 leaves a pawn broken, ready for an Abuse, and its next swing knocks it out; a light tap does not break it', () => {
+  for (const key of ['H1', 'E1', 'X2', 'X3']) {
     const { e, low } = once('axe', key, 'pawn');
     ok(e.broken, `${key}: broken`);
     near(low, e.maxHp * TUNING.abuse.spare, 0.1, `${key}: what is left`);
   }
+  const tap = once('axe', 'L1', 'pawn').e;
+  ok(!tap.broken && tap.state !== 'dead', 'L1: not broken');
   const { e } = once('axe', 'H1', 'pawn'), w = createWorld({ seed: 4, scenario: 'empty', weapon: 'axe' });
   w.debug.freezeAI = true;
   w.enemies.push(Object.assign(e, { pos: v(0, 0, -2), vel: v(), grounded: true, state: 'idle' }));

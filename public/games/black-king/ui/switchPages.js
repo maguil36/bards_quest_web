@@ -3,9 +3,10 @@
 //
 // The Switch game's state (GameState) is made here as a stand-in that can never touch the player's save: its save,
 // load, reset and wipe methods do nothing, and it posts nothing to the comic page. Nothing can be done with it: every
-// action answers "Not in this fight". Its only effects are what the pages show when clicked (a card's text, a modus
+// action answers that it cannot be done here. Its only effects are what the pages show when clicked (a card's text, a modus
 // guide).
 import { el } from '../../shared/dom.js';
+import { fill } from '../input/bindings.js';
 
 const SW = (path) => new URL(`../../switch/${path}`, import.meta.url).href;
 const MODULES = [
@@ -75,7 +76,7 @@ function stillGameState(GameState) {
     broadcastGrist: noSave,
     currentCharacter: 'alexis',
     unlockedCharacters: new Set(['alexis']),
-    sylladexAction: () => ({ ok: false, message: 'Not in this fight.', spilled: [], log: '' }),
+    sylladexAction: () => ({ ok: false, message: fill('Only in the fight itself: {item}, and {abuse} beside a card.'), spilled: [], log: '' }),
     sylladexPreview: () => ({ ok: false }),
     startGristTransfer: notHere,
     pauseGristTransfer: notHere,

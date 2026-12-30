@@ -9,6 +9,7 @@ import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
 import { startMotif, arm, beginEnding } from './motifs/index.js';
 import { antagonize } from './rage.js';
+import { rainCards } from './sylladex.js';
 import { v } from './vec.js';
 
 // Pawns on a ring around the player's floor position, all facing her.
@@ -66,15 +67,17 @@ export const SCENARIOS = {
     startMotif(w, 'tempest-tonic');
     w.motif.time = w.motif.duration - 4;
   }),
-  'motif-raucous-ritardando': plain('Anthem full, Raucous Ritardando starts at once, six pawns close to fight.', (w) => {
+  'motif-raucous-ritardando': plain('Anthem and Rage full, Raucous Ritardando starts at once, six pawns close to fight.', (w) => {
     w.player.anthem = 100;
+    w.player.rage = TUNING.rage.max;
     ring(w, 6, 4);
     startMotif(w, 'raucous-ritardando');
   }),
   'motif-ritardando-armed': plain(
-    'Raucous Ritardando at 600 damage, so it is armed. Ten enemies, one rook and one bishop among them.',
+    'Raucous Ritardando at 600 damage, so it is armed, with Rage full. Ten enemies, one rook and one bishop among them.',
     (w) => {
     w.player.anthem = 100;
+    w.player.rage = TUNING.rage.max;
     ring(w, 8, 8);
     spawnEnemy(w, 'rook', v(0, 0, -12));
     spawnEnemy(w, 'bishop', v(6, 0, -10));
@@ -195,6 +198,11 @@ SCENARIOS['enemy-dazed'] = plain('One pawn 2 m in front of her, dazed for 1.5 s.
   e.state = 'dazed';
   e.stateTime = 0;
   e.dazeTime = 1.5;
+});
+
+SCENARIOS.sylladex = plain('Cards come down, three pawns to throw them at. No waves.', (w) => {
+  rainCards(w, 8);
+  ring(w, SCENARIO_GROUP.weapon, 9);
 });
 
 SCENARIOS.mixed = plain('Three pawns, one shield pawn and one ranged pawn, all at once. No waves.', (w) => {

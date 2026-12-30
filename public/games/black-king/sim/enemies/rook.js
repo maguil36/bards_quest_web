@@ -13,6 +13,7 @@ import { tellWhenDue } from './pawnMoves.js';
 import { startAct, endAct, updateAct, farAct } from './acts.js';
 import { clone } from '../vec.js';
 import { emit, clampTo, planar } from '../common.js';
+import { heightOver } from '../ground.js';
 
 export const rookBrain = { init, update, absorbFlinch, interrupt };
 
@@ -233,7 +234,7 @@ function updateShock(world, e, dt) {
   sh.t += dt;
   const r = def.radius * Math.min(1, sh.t / def.time);
   const p = world.player;
-  if (!sh.hit && p.pos.y <= def.height && Math.hypot(p.pos.x - sh.x, p.pos.z - sh.z) <= r + TUNING.player.radius) {
+  if (!sh.hit && heightOver(world, p.pos) <= def.height && Math.hypot(p.pos.x - sh.x, p.pos.z - sh.z) <= r + TUNING.player.radius) {
     sh.hit = true;
     hurt(world, e, def.damage, { x: sh.x, y: 0, z: sh.z });
   }

@@ -7,6 +7,7 @@ import { GAIT_CLIPS } from './gaits.js';
 import { RUN_CLIPS } from './running.js';
 import { blockClips } from './blocks.js';
 import { TAUNT_CLIPS } from './taunts.js';
+import { FIDGET_CLIPS } from './fidgets.js';
 const D = Math.PI / 180;
 const loop = (kit, dur, keys, from, o = {}) => choreo(kit, dur, keys, { loop: true, from, ...o });
 const ring = (n, f) => Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ball: f(i / n) }));
@@ -115,4 +116,4 @@ for (const [id, w] of Object.entries(W)) {
   put('land', choreo(kit, 0.3, [[0.25, { hy: 0.58, lean: 34, feet: 'wide' }], [0.6, { hy: 0.74, lean: 14 }]], { from: { hy: 0.8, lean: 12, feet: 'hang' } }));
   put('hurt', choreo(one, 0.4, [[0.16, { yaw: 34, lean: -22, side: 12, hz: -0.14, hy: 0.8, head: -18, limp: 16, az: -80, el: 20, feet: 'lungeR', az2: 90, el2: 20, ext2: 0.46 }], [0.5, { yaw: 20, lean: 12, side: 4, hz: -0.1, hy: 0.76, limp: 4 }]], {}));
 }
-export const CARRY_CLIPS = { ...mk, ...GAIT_CLIPS, ...RUN_CLIPS, ...TAUNT_CLIPS };
+export const CARRY_CLIPS = { ...mk, ...GAIT_CLIPS, ...RUN_CLIPS, ...TAUNT_CLIPS, ...FIDGET_CLIPS };

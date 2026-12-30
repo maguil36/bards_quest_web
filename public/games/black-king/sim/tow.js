@@ -6,6 +6,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { v, add, sub, scale, dot, len, norm, flat } from './vec.js';
 import { emit, alive, findEnemy } from './common.js';
 import { reprojectFacing } from './gravity.js';
+import { heightOver } from './ground.js';
 import { neverLaunched } from './links.js';
 
 const mid = (a, h) => add(a.pos, scale(a.up, h * 0.5));
@@ -126,7 +127,7 @@ export function updateTow(world, input, dt, damageEnemy) {
   if (!t.anchor) t.len = Math.max(T.trail, t.len - T.reelSpeed * dt);
   pullRope(p, e, t);
   // Hanging on to someone who stands on the floor, she skims it instead of landing.
-  if (t.anchor && p.pos.y < T.skim && p.vel.y < 0) {
+  if (t.anchor && heightOver(world, p.pos) < T.skim && p.vel.y < 0) {
     const speed = len(p.vel);
     p.vel.y = 0;
     if (len(p.vel) > 1e-3) p.vel = scale(p.vel, speed / len(p.vel));

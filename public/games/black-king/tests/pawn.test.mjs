@@ -199,7 +199,7 @@ test('12 pawns for 60 s with a randomly moving player: no NaN, nothing leaves th
   ringOf(w, 12, 10);
   let seed = 99;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-  const half = 40;
+  const half = TUNING.arena.half;
   run(w, 60, (i, world) => {
     const p = world.player;
     p.pos.x = Math.max(-30, Math.min(30, p.pos.x + (rnd() - 0.5) * 2));

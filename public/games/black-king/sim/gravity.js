@@ -1,10 +1,13 @@
 // gravity.js: gravity, collision with the arena box, and wall and ceiling attach (spec section 2). The arena is a
-// box. Floor, ceiling and walls are planes at its faces. An actor stands on the face that matches its `up`. Upright
+// box. Ceiling and walls are planes at its faces, and so is the floor but for its hills (ground.js), which rise from it
+// away from the walls. An actor stands on the face that matches its `up`. Upright
 // actors are also held inside the walls. On a wall or the ceiling she walks round every inside corner onto the next
 // face (turnCorner); an attached actor that slides past an edge without walking there falls off.
 import { TUNING } from '../data/tuning.js';
 import { dot, flat, v } from './vec.js';
 import { emit } from './common.js';
+import { groundAt, STEEPEST } from './ground.js';
+import { keepOut } from './field.js';
 
 const AXES = ['x', 'y', 'z'];
 
@@ -87,24 +90,30 @@ export function integrate(world, actor, dt) {
   const h = TUNING.arena.half;
   const up = actor.up, pos = actor.pos, vel = actor.vel;
   const bodyH = actor.height || T.height;
+  const last = actor.stoodAt || (actor.stoodAt = v(pos.x, 0, pos.z));   // where it was after the last step: a lunge moves her too
   const wasGrounded = !!actor.grounded;
 
-  // floatUntil: someone struck in the air by her in the air hangs there a little (combat.js).
-  const pull = (actor.floatUntil || 0) > world.time ? T.gravity * TUNING.air.floatGravity : T.gravity;
+  // floatUntil: someone struck in the air by her in the air hangs there a little (combat.js). floatPull: its share of gravity meanwhile, 0 under the knives.
+  const pull = (actor.floatUntil || 0) > world.time ? T.gravity * (actor.floatPull ?? TUNING.air.floatGravity) : T.gravity;
   if (!actor.flying && !actor.drifting) setUpSpeed(actor, Math.max(dot(vel, up) - pull * dt, -T.maxFall));
   const impact = dot(vel, up);
 
   pos.x += vel.x * dt; pos.y += vel.y * dt; pos.z += vel.z * dt;
 
   const { k, s } = faceOf(up);
-  const feetPlane = faceCoord(k, s);
+  const onFloor = k === 1 && s > 0;
+  if (onFloor) actor.bumped = keepOut(world, actor, actor.radius || T.radius);   // a statue in the way (field.js)
+  const feetPlane = onFloor ? groundAt(world, pos.x, pos.z) : faceCoord(k, s);
   const headPlane = faceCoord(k, -s);
   const pk = AXES[k];
 
   // Feet stay on the front of the standing face.
   let feetClamped = false;
   const feetGap = (pos[pk] - feetPlane) * s;
-  if (feetGap < 0) {
+  // Down a hill the floor falls away under her feet: she keeps to it instead of hopping.
+  const keeps = onFloor && wasGrounded && impact <= 0 && !actor.flying && !actor.drifting
+    && feetGap <= Math.hypot(pos.x - last.x, pos.z - last.z) * STEEPEST * 1.2 + 0.03;
+  if (feetGap < 0 || (keeps && feetGap > 0)) {
     pos[pk] = feetPlane;
     feetClamped = true;
     if (dot(vel, up) < 0) setUpSpeed(actor, 0);
@@ -117,7 +126,7 @@ export function integrate(world, actor, dt) {
     if (dot(vel, up) > 0) setUpSpeed(actor, 0);
   }
   // An attached actor that slides past the edge of its face has nothing under it: she falls under normal gravity.
-  if (!(k === 1 && s > 0)) {
+  if (!onFloor) {
     const lim = TUNING.arena.wallHeight;
     let off = false;
     for (let t = 0; t < 3; t++) {
@@ -128,7 +137,7 @@ export function integrate(world, actor, dt) {
     if (off) { setUp(actor, v(0, 1, 0)); actor.grounded = false; return 0; }
   }
   // Upright actors are held by the four walls.
-  if (k === 1 && s > 0) {
+  if (onFloor) {
     for (const t of ['x', 'z']) {
       if (pos[t] > h) { pos[t] = h; vel[t] = Math.min(vel[t], 0); }
       else if (pos[t] < -h) { pos[t] = -h; vel[t] = Math.max(vel[t], 0); }
@@ -136,6 +145,7 @@ export function integrate(world, actor, dt) {
   }
 
   actor.grounded = feetClamped;
+  last.x = pos.x; last.z = pos.z;
   if (feetClamped && !wasGrounded && impact < 0) return -impact;
   return 0;
 }

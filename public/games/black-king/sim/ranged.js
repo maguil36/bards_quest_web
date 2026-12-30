@@ -97,7 +97,7 @@ export function airTarget(world, p, look, deg) {
 }
 
 // Quick direction: the locked enemy; else the enemy nearest the look inside a small cone; else the look itself.
-function quickDir(world, p, look) {
+export function quickDir(world, p, look) {
   const from = muzzle(p);
   const lock = findEnemy(world, p.lockId);
   if (alive(lock) && lock.state !== 'abused') {

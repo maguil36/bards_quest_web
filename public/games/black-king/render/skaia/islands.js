@@ -4,7 +4,7 @@
 // of detail: the same shapes with fewer segments (level 0 is the full model).
 import * as THREE from '../../vendor/three.module.js';
 import { COLORS } from '../../data/visuals.js';
-import { CASTLE_SITES, heightAt, yawToArena, makePiece } from './layout.js';
+import { CASTLE_SITES, heightAt, outside, yawToArena, makePiece } from './layout.js';
 import { makeItem, weld } from './scenerySet.js';
 
 const WHITE = 0xf7efd9, BLACK = 0x3a2a4f;
@@ -232,6 +232,16 @@ function buildGiant(type, hex, x, z, { scale = 1, lying = false, yaw = 0 }, leve
   return bag;
 }
 
+// A piece as one mesh with vertex colours, its foot at the origin, `h` m tall: the statues on the board (render/fieldFx.js).
+export function pieceGeometry(type, dark, h) {
+  const bag = bagOf();
+  pieceParts(type, dark ? COLORS.statueBlack : COLORS.statueWhite, dark ? COLORS.pennantPurple : COLORS.castleGold, bag.add, 0);
+  const g = weld(bag.parts);
+  g.computeBoundingBox();
+  const s = h / g.boundingBox.max.y;
+  return g.scale(s, s, s);
+}
+
 // The narrowest the stem gets, from just above the ground to the top of the stem (the solid inside it).
 function stemRadius(type) {
   const P = HEADS[type], path = new THREE.Path();
@@ -265,7 +275,7 @@ export function* landmarkItems() {
     ['knight', WHITE, 0.9, 150, 1.0], ['pawn', BLACK, -2.5, 120, 1.0]
   ];
   for (const [k, [type, hex, a, r, sc]] of standing.entries()) {
-    const x = Math.cos(a) * r, z = Math.sin(a) * r, o = { scale: sc, yaw: a * 0.7 };
+    const [x, z] = outside(Math.cos(a) * r, Math.sin(a) * r, 13), o = { scale: sc, yaw: a * 0.7 };
     // The stem stands 0.3 m into the ground, so its top is P.y - 0.3 above the ground.
     const solid = { x, z, r: stemRadius(type) * sc, h: HEADS[type].y * sc - 0.3 };
     yield landmark(`piece_${type}_${k}`, 'standing', (l) => buildGiant(type, hex, x, z, o, l), solid);
@@ -276,7 +286,8 @@ export function* landmarkItems() {
     ['queen', WHITE, Math.cos(-2.1) * 84, Math.sin(-2.1) * 84, 1.2],
     ['bishop', WHITE, Math.cos(0.2) * 124, Math.sin(0.2) * 124, -0.3]
   ];
-  for (const [k, [type, hex, x, z, yaw]] of fallen.entries()) {
+  for (const [k, [type, hex, fx, fz, yaw]] of fallen.entries()) {
+    const [x, z] = outside(fx, fz, 28);   // the longest is 27 m, whichever way it lies
     yield landmark(`fallen_${type}_${k}`, 'fallen', (l) => buildGiant(type, hex, x, z, { lying: true, yaw }, l), null);
   }
 }

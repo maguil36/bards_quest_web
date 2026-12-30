@@ -34,6 +34,18 @@ const SYNTH = {
   confused: [[620, 380, 0.16, 'sine', 0.12], [380, 660, 0.16, 'sine', 0.12, 0.16], [660, 330, 0.24, 'sine', 0.12, 0.32]],
   wound: [[210, 90, 0.12, 'square', 0.12], [1700, 700, 0.05, 'triangle', 0.08]],
   felled: [[160, 38, 0.6, 'sawtooth', 0.16], [520, 90, 0.22, 'square', 0.08]],
+  // The big endings, the board and its statues.
+  coil: [[300, 1500, 0.5, 'sawtooth', 0.06], [90, 140, 0.6, 'square', 0.06, 0.1]],
+  pop: [[120, 32, 0.7, 'sawtooth', 0.22], [1800, 120, 0.25, 'square', 0.12], [900, 2400, 0.3, 'triangle', 0.1, 0.05]],
+  crumble: [[150, 45, 0.5, 'square', 0.14], [240, 60, 0.3, 'sawtooth', 0.1, 0.08], [110, 38, 0.45, 'square', 0.1, 0.2]],
+  grind: [[46, 62, 1.6, 'sawtooth', 0.1], [70, 52, 1.8, 'square', 0.04, 0.15]],
+  pad: [[330, 1320, 0.3, 'triangle', 0.16], [660, 1980, 0.35, 'sine', 0.12, 0.05]],
+  draw: [[1200, 3200, 0.5, 'triangle', 0.05], [80, 50, 0.7, 'sine', 0.16]],
+  card: [[1700, 900, 0.05, 'triangle', 0.08]],
+  fetch: [[660, 990, 0.07, 'square', 0.05], [990, 1320, 0.09, 'square', 0.05, 0.06]],
+  flick: [[2600, 700, 0.1, 'triangle', 0.12]],
+  jam: [[220, 60, 0.35, 'sawtooth', 0.16], [1400, 300, 0.3, 'square', 0.06, 0.04], [2400, 500, 0.4, 'triangle', 0.1, 0.1]],
+  sever: [[3200, 500, 0.12, 'triangle', 0.16], [1600, 1650, 1.2, 'sine', 0.05, 0.05]],
   order: [[1175, 1175, 0.08, 'square', 0.05], [1568, 1568, 0.2, 'square', 0.05, 0.1]]
 };
 
@@ -54,7 +66,7 @@ const EVENT_SFX = {
   rally: () => 'rally',
   windup: () => 'windup',
   explosion: () => 'explosion',
-  shot: () => 'shot',
+  shot: (e) => (e.shotType === 'card' ? null : 'shot'),
   heal: () => 'heal',
   waveStart: () => 'wave-start',
   waveClear: () => 'wave-clear',
@@ -73,6 +85,9 @@ const EVENT_SFX = {
   guardBreak: () => 'guardBreak',
   flow: (e) => (e.clean ? 'flow' : null),
   locked: () => 'locked',
+  // A dodge starts (the renderer plays the dodge on it); noRage: a press that cannot pay for Annihilate.
+  dodgeStart: () => 'ninja',
+  noRage: () => 'locked',
   arrowPickup: () => 'pickup',
   confused: () => 'confused',
   wound: () => 'wound',
@@ -86,7 +101,34 @@ const EVENT_SFX = {
   quake: () => 'felled',
   cleanCut: () => 'wound',
   shieldBroken: () => 'guardBreak',
-  shieldTaken: () => 'guardBreak'
+  shieldTaken: () => 'guardBreak',
+  // The endings of Fury Fugue and Raucous Ritardando.
+  fugueHit: () => 'hit-heavy',
+  fugueCoil: () => 'coil',
+  fuguePop: () => 'pop',
+  fugueFling: () => 'swing-heavy',
+  fugueFall: () => 'felled',
+  fugueSmash: () => 'explosion',
+  fugueCatch: () => 'parry',
+  slashDraw: () => 'draw',
+  slashFall: () => 'felled',
+  cut: (e) => (e.final ? 'sever' : null),
+  // The board.
+  hillMove: () => 'grind',
+  padJump: () => 'pad',
+  statueHit: () => 'block',
+  statueBreak: () => 'crumble',
+  statueBack: () => 'grind',
+  // Her sylladex.
+  cardLand: () => 'card',
+  cardTaken: () => 'pickup',
+  cardFetched: () => 'fetch',
+  cardStored: () => 'fetch',
+  cardThrown: () => 'flick',
+  cardRefused: () => 'locked',
+  sylladexFull: () => 'locked',
+  sylladexJam: () => 'jam',
+  cardsLoose: () => 'flick'
 };
 
 // One synthesized cue: short oscillator notes with a quick attack and an exponential tail.

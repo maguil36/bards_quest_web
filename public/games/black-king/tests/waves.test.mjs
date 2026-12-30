@@ -1,6 +1,6 @@
 // waves.test.mjs: the pawn waves, the break, restarts, gameWon and the named scenarios.
 import { test, eq, ok, run } from './kit.mjs';
-import { createWorld } from '../sim/world.js';
+import { createWorld, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { SCENARIOS, applyScenario } from '../sim/scenarios.js';
 import { startWave } from '../sim/waves.js';
@@ -19,7 +19,8 @@ test('the first three waves are 3, then 1 lead pawn with 4 pawns, then 1 lead pa
   eq(JSON.stringify(WAVES[2]), JSON.stringify([{ type: 'leadPawn', count: 1 }, { type: 'pawn', count: 7 }]), 'wave 3');
   const seen = new Set();
   WAVES.forEach((wave, i) => {
-    ok(total(wave) <= WAVE_TIMING.maxActive, `wave ${i + 1} fits on the field`);
+    // The last two bring more than fit: the rest wait in the queue until there is room.
+    if (i < 10) ok(total(wave) <= WAVE_TIMING.maxActive, `wave ${i + 1} fits on the field`);
     for (const g of wave) seen.add(g.type);
   });
   eq([...seen].sort().join(), 'bishop,leadPawn,pawn,rangedPawn,rook,shieldPawn');
@@ -75,15 +76,39 @@ test('never more than 12 pawns alive at once, the rest wait in the queue', () =>
 });
 
 test('after the last wave is cleared: gameWon, and nothing else spawns', () => {
+  // The last wave has 20 enemies, more than fit at once. Each round the field is killed (when it is full, or when the
+  // queue is empty), and the rest come in as room opens. Never more than maxActive stand at the same time.
   const w = createWorld({ seed: 6, scenario: `wave-${LAST}` });
-  run(w, 6);
-  eq(w.enemies.length, 12, 'all 12 spawned');
-  killAll(w);
-  const events = run(w, 0.1);
-  ok(events.some((x) => x.type === 'waveClear' && x.n === LAST), 'waveClear of the last wave');
-  ok(events.some((x) => x.type === 'gameWon'), 'gameWon');
+  eq(total(WAVES[LAST - 1]), 20, 'the last wave has 20');
+  const cap = WAVE_TIMING.maxActive;
+  let events = [], most = 0, rounds = 0;
+  const spawned = new Set();   // the dead leave world.enemies, so keep the ids as they come
+  for (let i = 0; i < 60 / DT && !w.wave.won; i++) {
+    for (const e of w.enemies) spawned.add(e.id);
+    const standing = w.enemies.filter((e) => e.state !== 'dead');
+    most = Math.max(most, standing.length);
+    // Enemies with no health left are already on their way out, so they do not start a round of their own.
+    const live = standing.filter((e) => e.hp > 0);
+    if (live.length && (standing.length >= cap || w.wave.queue.length === 0)) {
+      for (const e of live) e.hp = 0;
+      rounds++;
+    }
+    events = events.concat(run(w, DT));
+  }
+  eq(w.wave.won, true, 'won');
+  ok(most <= cap, `most alive at once: ${most}`);
+  eq(most, cap, 'the cap was reached');
+  ok(rounds >= 2, `killed in ${rounds} rounds`);
+  eq(spawned.size, 20, 'all 20 spawned');
+  eq(w.enemies.filter((e) => e.state !== 'dead').length, 0, 'none left');
+  const clear = events.findIndex((x) => x.type === 'waveClear' && x.n === LAST);
+  const won = events.findIndex((x) => x.type === 'gameWon');
+  ok(clear >= 0, 'waveClear of the last wave');
+  ok(won >= 0 && won >= clear, 'gameWon');
   const later = run(w, 10);
   eq(later.filter((x) => x.type === 'waveStart').length, 0, 'no more waves');
+  for (const e of w.enemies) spawned.add(e.id);
+  eq(spawned.size, 20, 'nothing else spawns');
   eq(w.wave.won, true, 'won flag');
 });
 

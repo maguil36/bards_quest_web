@@ -4,6 +4,7 @@ import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
 import { ENEMY_STUN } from '../../data/enemyAI.js';
 import { integrate } from '../gravity.js';
+import { toGround } from '../ground.js';
 import { noteDeath } from '../squad.js';
 import { pawnBrain, PAWN_CORE_TYPES } from './pawn.js';
 import { shieldBrain } from './shieldPawn.js';
@@ -60,7 +61,7 @@ export function updateEnemies(world, dt) {
     clockState(e, dt);
   }
   separate(world);
-  for (const e of list) if (e.state !== 'abused') clampArena(e);   // the push may have moved it past the edge
+  for (const e of list) if (e.state !== 'abused') clampArena(world, e);   // the push may have moved it past the edge
   for (let i = list.length - 1; i >= 0; i--) {
     const e = list[i];
     if (e.state === 'dead' && e.stateTime >= ENEMY_STUN.deadRemove) list.splice(i, 1);
@@ -77,7 +78,7 @@ function tick(world, e, dt) {
     e.deathNoted = true;
     if (e.state !== 'dead') killed(world, e);
   }
-  flyDropped(e, dt);
+  flyDropped(world, e, dt);
   if (e.state === 'abused') {
     // The Abuse owns this enemy until it ends. Its brain stops at once (a rook's blow, a bishop's flight), so nothing
     // it was doing comes back when the Abuse ends early.
@@ -94,7 +95,7 @@ function tick(world, e, dt) {
     if (e.prevState !== 'towed') BRAINS[e.type]?.interrupt?.(world, e, 'daze');
     updateTowed(world, e, dt);
     integrate(world, e, dt);
-    clampArena(e);
+    clampArena(world, e);
     return;
   }
   if (!e.broken && e.hp <= e.maxHp * TUNING.abuse.brokenAt) breakEnemy(world, e);
@@ -124,7 +125,7 @@ function tick(world, e, dt) {
     BRAINS[e.type]?.update(world, e, dt);
   }
   integrate(world, e, dt);
-  clampArena(e);
+  clampArena(world, e);
 }
 
 // Antagonize: an enemy enters `enraged` for 0.9 s after the flag turns on. In the middle of an attack, or while
@@ -153,7 +154,7 @@ function holdTimed(world, e, dt) {
     if (e.ai.enrageT >= ENEMY_STUN.enraged) { e.cooldown = 0; freeFromHold(e); }   // back in the fight at once
   }
   integrate(world, e, dt);
-  clampArena(e);
+  clampArena(world, e);
 }
 
 function freeFromHold(e) {
@@ -201,11 +202,11 @@ function clockState(e, dt) {
   }
 }
 
-function clampArena(e) {
+function clampArena(world, e) {
   const lim = TUNING.arena.half - 0.5;
   e.pos.x = clampTo(e.pos.x, lim);
   e.pos.z = clampTo(e.pos.z, lim);
-  if (e.pos.y < TUNING.arena.killY) { e.pos.y = 0; e.vel.y = 0; }
+  if (e.pos.y < TUNING.arena.killY) { toGround(world, e.pos); e.vel.y = 0; }
 }
 
 // Pushes apart enemies that overlap each other and her. Only the enemy moves against her.

@@ -6,6 +6,8 @@ import { emit, clamp, radiusOf, findEnemy, alive } from './common.js';
 import { TUNING } from '../data/tuning.js';
 import { frameOf, toFrame, fromFrame, inReach } from './arrows.js';
 import { wound } from './feller.js';
+import { groundAt } from './ground.js';
+import { statueHit, hurtStatue } from './field.js';
 
 const CHEST = 1.1;       // m above her feet: where it leaves her hand
 const FLOOR_Y = 0.12;    // m: its height lying on the floor
@@ -31,14 +33,16 @@ export function throwAxe(world, a, amount) {
 function drop(world, x) {
   const h = TUNING.arena.half - 0.5;
   Object.assign(x, { state: 'fall', enemyId: null, local: null, fall: 0 });
-  x.pos = v(clamp(x.pos.x, -h, h), Math.max(FLOOR_Y, x.pos.y), clamp(x.pos.z, -h, h));
+  x.pos = v(clamp(x.pos.x, -h, h), x.pos.y, clamp(x.pos.z, -h, h));
+  x.pos.y = Math.max(groundAt(world, x.pos.x, x.pos.z) + FLOOR_Y, x.pos.y);
 }
 
 function falls(world, x, dt) {
   x.fall += TUNING.player.gravity * dt;
   x.pos.y -= x.fall * dt;
-  if (x.pos.y > FLOOR_Y) return;
-  x.pos.y = FLOOR_Y;
+  const floor = groundAt(world, x.pos.x, x.pos.z) + FLOOR_Y;
+  if (x.pos.y > floor) return;
+  x.pos.y = floor;
   x.state = 'floor';
   x.since = world.time;
   emit(world, 'axeDown', { pos: copy(v(), x.pos) });
@@ -60,8 +64,15 @@ function fly(world, x, dt, damageEnemy) {
     emit(world, 'axeStuck', { enemyId: e.id, pos: copy(v(), x.pos) });
     return;
   }
+  const stone = statueHit(world, prev, x.pos, T.radius);
+  if (stone) {
+    hurtStatue(world, stone.statue, x.amount, x.dir);
+    copy(x.pos, stone.point);
+    drop(world, x);
+    return;
+  }
   const { x: px, y, z } = x.pos;
-  if (x.flown >= T.range || y <= FLOOR_Y || y >= TUNING.arena.wallHeight || Math.abs(px) >= h || Math.abs(z) >= h) drop(world, x);
+  if (x.flown >= T.range || y <= groundAt(world, px, z) + FLOOR_Y || y >= TUNING.arena.wallHeight || Math.abs(px) >= h || Math.abs(z) >= h) drop(world, x);
 }
 
 export function updateAxe(world, dt, damageEnemy) {

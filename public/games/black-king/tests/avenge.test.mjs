@@ -281,3 +281,79 @@ test('the counter window runs down over time', () => {
   run(w, 1.0, {});
   eq(w.player.counter, 0);
 });
+
+// ---------- the Tempest Tonic dodge answers the press (sim/avenge.js) ----------
+
+const tonic = (weapon = 'whip') => {
+  const w = createWorld({ seed: 1, scenario: 'empty', weapon });
+  w.motif = { id: 'tempest-tonic' };
+  return w;
+};
+const tap = (w, pressed) => run(w, 1 / 60, { pressed, held: pressed });
+const dodgeStarts = (events) => events.filter((x) => x.type === 'dodgeStart').length;
+// Steps until the attack is in the phase asked for (a swing), or fails the test.
+function untilPhase(w, phase, presses = { light: true }) {
+  run(w, 1 / 60, { pressed: presses, held: { light: true } });
+  for (let i = 0; i < 120 && !(w.player.attack && w.player.attack.phase === phase); i++) run(w, 1 / 60, {});
+  ok(w.player.attack && w.player.attack.phase === phase, `a swing in ${phase}`);
+}
+
+test('a dodge press in a swing start-up breaks the swing off and dodges, once', () => {
+  const w = tonic();
+  untilPhase(w, 'startup');
+  const events = run(w, 1 / 60, { pressed: { avenge: true }, held: { avenge: true } });
+  eq(w.player.state, 'dodge', 'dodging');
+  eq(w.player.attack, null, 'the swing is broken off');
+  eq(dodgeStarts(events), 1, 'dodgeStart once');
+});
+
+test('a dodge press in the active part of a swing dodges', () => {
+  const w = tonic();
+  untilPhase(w, 'active');
+  run(w, 1 / 60, { pressed: { avenge: true }, held: { avenge: true } });
+  eq(w.player.state, 'dodge', 'dodging');
+});
+
+test('a dodge press in the recovery of a swing dodges', () => {
+  const w = tonic();
+  untilPhase(w, 'recovery');
+  run(w, 1 / 60, { pressed: { avenge: true }, held: { avenge: true } });
+  eq(w.player.state, 'dodge', 'dodging');
+});
+
+test('a dodge press while charging a ball charge dodges and drops the charge', () => {
+  const w = tonic('ballAndChain');
+  run(w, 1 / 60, { pressed: { light: true }, held: { light: true } });
+  run(w, 0.4, { held: { light: true } });
+  ok(w.player.attack && w.player.attack.charging, 'charging');
+  const events = run(w, 1 / 60, { pressed: { avenge: true }, held: { avenge: true } });
+  eq(w.player.state, 'dodge', 'dodging out of the charge');
+  ok(events.some((x) => x.type === 'chargeCancel'), 'the charge is reported as dropped');
+});
+
+test('a dodge press made up to 0.15 s before she can act still comes out', () => {
+  const w = tonic();
+  tap(w, { avenge: true });
+  for (let i = 0; i < 200 && !(w.player.state === 'free' && w.player.dodgeRecover > 0); i++) run(w, 1 / 60, {});
+  for (let i = 0; i < 200 && w.player.dodgeRecover > 0.1; i++) run(w, 1 / 60, {});
+  ok(w.player.dodgeRecover > 0 && w.player.dodgeRecover <= 0.1, 'about 0.1 s of recovery left');
+  tap(w, { avenge: true });
+  let started = false;
+  for (let i = 0; i < 30 && !started; i++) { run(w, 1 / 60, {}); started = w.player.state === 'dodge'; }
+  ok(started, 'the press was remembered and the dodge starts when the recovery ends');
+});
+
+test('dodgeStart is emitted once per dodge', () => {
+  const w = tonic();
+  const events = run(w, 1 / 60, { pressed: { avenge: true }, held: { avenge: true } });
+  const rest = run(w, 0.6, {});
+  eq(dodgeStarts(events) + dodgeStarts(rest), 1, 'one dodgeStart');
+});
+
+test('outside Tempest Tonic a press mid-swing does not dodge or break the swing off', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  untilPhase(w, 'startup');
+  run(w, 1 / 60, { pressed: { avenge: true }, held: { avenge: true } });
+  ok(w.player.state !== 'dodge', 'no dodge');
+  ok(!!w.player.attack, 'the swing goes on');
+});

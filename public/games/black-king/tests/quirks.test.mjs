@@ -8,6 +8,7 @@ import { antagonize } from '../sim/rage.js';
 import { startAbuse } from '../sim/abuse.js';
 import { v } from '../sim/vec.js';
 import { QUIRKS } from '../data/quirks.js';
+import { TUNING } from '../data/tuning.js';
 
 const fresh = (seed = 7, god = false) => {
   const w = createWorld({ seed, scenario: 'empty' });
@@ -226,7 +227,7 @@ test('12 enemies for 60 s: no NaN, no acting enemy holds a token, nobody leaves 
       if (bad) break;
       const finite = [e.pos.x, e.pos.y, e.pos.z, e.vel.x, e.vel.y, e.vel.z, e.hp].every(Number.isFinite);
       if (!finite) bad = `${e.type} ${e.state} numbers`;
-      if (Math.abs(e.pos.x) > 40 || Math.abs(e.pos.z) > 40) bad = `${e.type} left the arena`;
+      if (Math.abs(e.pos.x) > TUNING.arena.half || Math.abs(e.pos.z) > TUNING.arena.half) bad = `${e.type} left the arena`;
       if (e.state === 'act') { acting++; if (e.hasToken) bad = `${e.type} acting with a token`; }
     }
     return {};

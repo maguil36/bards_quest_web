@@ -1,7 +1,7 @@
 // hud.js: the on-screen interface. Reads the world and its events, never changes them. Writes to the DOM only when a
 // value changes. The pure view functions at the top are testable in Node.
 import { TUNING } from '../data/tuning.js';
-import { FRAYMOTIFS } from '../data/fraymotifs.js';
+import { FRAYMOTIFS, RITARDANDO } from '../data/fraymotifs.js';
 import { MOTIFS } from '../sim/motifs/index.js';
 import { findBroken } from '../sim/abuse.js';
 import { rageFor } from '../sim/rage.js';
@@ -12,6 +12,7 @@ import { WEAPON_ORDER } from '../data/weapons.js';
 import { COMBO_NAMES } from './deckData.js';
 import { createStrifeDeck } from './strifeDeck.js';
 import { createVials } from './vials.js';
+import { createSylladexHud, cardPrompt, cardToast } from './sylladexHud.js';
 import { fill, label } from '../input/bindings.js';
 
 // A control's key as a prompt names it: capitals, and the left mouse button as CLICK.
@@ -101,6 +102,73 @@ export function counterCue(world) {
   if (!r || world.time > r.until || !p.grounded || (p.state !== 'block' && p.state !== 'free')) return null;
   const e = (world.enemies || []).find((x) => x.id === r.id);
   return isAlive(e) && dist(e.pos, p.pos) <= TUNING.avenge.riposteRange ? 'open' : null;
+}
+
+// The cue (motifCue): the key of a button that does something new now, with its verb beside it.
+const CUE_MOTIFS = new Set(['tempest-tonic', 'raucous-ritardando']);
+const CUE_BIG_SECONDS = 3;   // the cue is huge in the middle this long after the motif starts
+const BLOW_STATES = new Set(['windup', 'strike', 'charge']);
+const DODGE_LEAD = 0.3;      // s: a blow or shot this close to landing counts as now
+const DODGE_LATE = -0.05;    // s: a blow this long past its time still counts
+
+// True when a blow is about to land on her (a dodge now), or a shot not hers flies at her and lands within DODGE_LEAD.
+export function dodgeNow(world) {
+  const p = world.player;
+  for (const e of world.enemies || []) {
+    if (!isAlive(e) || !BLOW_STATES.has(e.state) || !e.ai || !e.ai.told || e.ai.hitDone) continue;
+    const left = e.ai.blowAt - world.time;
+    if (!(left >= DODGE_LATE && left <= DODGE_LEAD)) continue;
+    if (dist(e.pos, p.pos) <= TUNING.parry.range) return true;
+  }
+  for (const pr of world.projectiles || []) {
+    if (pr.owner === 'player') continue;
+    const speed = Math.hypot(pr.vel.x, pr.vel.y, pr.vel.z);
+    if (speed < 1e-6) continue;
+    const to = { x: p.pos.x - pr.pos.x, y: p.pos.y - pr.pos.y, z: p.pos.z - pr.pos.z };
+    if (pr.vel.x * to.x + pr.vel.y * to.y + pr.vel.z * to.z <= 0) continue;
+    if (dist(pr.pos, p.pos) / speed <= DODGE_LEAD) return true;
+  }
+  return false;
+}
+
+// Raucous Ritardando's Abuse is Annihilate while she has the Rage, the blade is out, or in its ending: the Abuse prompt waits.
+export function annihilating(world) {
+  const m = world.motif;
+  if (!m || m.id !== 'raucous-ritardando') return false;
+  return !!m.ending || !!(m.data && m.data.blade) || (world.player.rage || 0) >= RITARDANDO.bladeCost;
+}
+
+// The blade mode's controls, as the cue lists them: [key, text] rows.
+function bladeRows(gamepad) {
+  if (gamepad) {
+    return [['RIGHT STICK', 'TURN THE LINE, LET GO TO CUT'], [promptKey('light', true), 'CUT ALONG IT'],
+      [promptKey('heavy', true), 'CUT DOWN'], ['LEFT STICK', 'LOOK']];
+  }
+  const moves = ['forward', 'left', 'back', 'right'].map((id) => label(id).toUpperCase());
+  const keys = moves.every((k) => k.length === 1) ? moves.join('') : moves.join('/');
+  return [['MOUSE', 'TURN THE LINE, SWING ACROSS TO CUT'], [promptKey('light'), 'CUT ALONG IT'],
+    [promptKey('heavy'), 'CUT DOWN'], [keys, 'LOOK']];
+}
+
+// The cue for the running fraymotif, or null: none for the other motifs, with no motif, when she is dead, and in
+// Raucous Ritardando's ending. state: 'ready', 'hot' (do it now) or 'off'. rows: [key, text] pairs, only in blade mode.
+export function motifCue(world, gamepad) {
+  const m = world.motif, p = world.player;
+  if (!m || p.state === 'dead') return null;
+  if (m.id === 'tempest-tonic') {
+    return {
+      state: dodgeNow(world) ? 'hot' : 'ready', key: promptKey('avenge', gamepad), verb: 'DODGE',
+      note: m.armed && !m.ending ? 'AT THE LAST MOMENT: TIME SLOWS DOWN' : 'JUST BEFORE THE BLOW LANDS', rows: [],
+    };
+  }
+  if (m.id !== 'raucous-ritardando' || m.ending) return null;
+  if (m.data && m.data.blade) return { state: 'ready', key: '', verb: '', note: '', rows: bladeRows(gamepad) };
+  if ((p.rage || 0) < RITARDANDO.bladeCost) {
+    return { state: 'off', key: '', verb: 'NO RAGE TO ANNIHILATE', note: 'ABUSE SOMEONE TO GET SOME', rows: [] };
+  }
+  const key = promptKey('abuse', gamepad);
+  if (m.armed) return { state: 'hot', key, verb: 'ANNIHILATE THEM ALL', note: 'ONE SLASH, EVERYONE', rows: [] };
+  return { state: 'ready', key, verb: 'ANNIHILATE', note: 'TAP: ONE CUT   HOLD: BLADE MODE', rows: [] };
 }
 
 // The lock-on marker: the locked enemy if it is alive, else null.
@@ -241,6 +309,15 @@ export function createHud(root) {
   q.arrows = h('div', 'bk-prompt bk-arrows', '');
   q.heal = h('div', 'bk-prompt bk-heal', '');
   q.counter = h('div', 'bk-prompt bk-counter', '');
+  // The cue: the key that does something new, with its verb (motifCue). Huge in the middle while new, small under it after.
+  q.cue = h('div', 'bk-cue');
+  q.cueMain = h('div', 'bk-cue-main');
+  q.cueKey = h('span', 'bk-cue-key', '');
+  q.cueVerb = h('span', 'bk-cue-verb', '');
+  q.cueMain.append(q.cueKey, q.cueVerb);
+  q.cueNote = h('div', 'bk-cue-note', '');
+  q.cueRows = h('div', 'bk-cue-rows');
+  q.cue.append(q.cueMain, q.cueNote, q.cueRows);
   q.lock = h('div', 'bk-lock');
   q.banner = h('div', 'bk-banner', '');
   q.toast = h('div', 'bk-toast', '');
@@ -254,12 +331,15 @@ export function createHud(root) {
   q.vials = createVials(document);
   root.append(
     q.tint, q.vials.el, top, topRight, bottom, motif, q.callout, q.ready,
-    q.abuse, q.arrows, q.heal, q.counter, q.lock, q.banner, q.toast, q.note,
+    q.abuse, q.arrows, q.heal, q.counter, q.cue, q.lock, q.banner, q.toast, q.note,
   );
+
+  q.sylladex = createSylladexHud(root);
 
   let projector = null, headProjector = null;
   let usingGamepad = false;
   let bannerTime = 0, toastTime = 0, bannerPersist = false, prevDeath = false;
+  let cueNewTime = 0;   // s the cue stays huge in the middle
   let calloutTime = 0, calloutLow = null;
   let noteTime = 0;
   const notes = [];   // quest step notices waiting to show: { head, name }
@@ -293,6 +373,8 @@ export function createHud(root) {
   // Events become banners and toasts. Only the latest one wins.
   function readEvents(events) {
     for (const e of events || []) {
+      const card = cardToast(e);
+      if (card) setToast(...card);
       switch (e.type) {
         case 'waveStart': setBanner(`WAVE ${e.n}`, 1.6); break;
         case 'waveClear': setBanner(`WAVE ${e.n} CLEARED`, 2.2); break;
@@ -301,8 +383,13 @@ export function createHud(root) {
         case 'status':
           if (e.actorId === 0 && e.on && e.id === 'hex') setToast('HEXED: SLOW AND WEAK', 1.8);
           break;
-        case 'motifStart': setBanner(MOTIF_NAMES[e.id] || e.id, 1.8); break;
-        case 'motifArmed': setToast(ARMED_TEXT[e.id] || 'READY', 2); break;
+        case 'motifStart':
+          setBanner(MOTIF_NAMES[e.id] || e.id, 1.8);
+          if (CUE_MOTIFS.has(e.id)) cueNewTime = CUE_BIG_SECONDS;
+          break;
+        case 'noRage': setToast('NO RAGE', 1); break;
+        // A motif with a cue says it there, big again.
+        case 'motifArmed': if (CUE_MOTIFS.has(e.id)) cueNewTime = CUE_BIG_SECONDS; else setToast(ARMED_TEXT[e.id] || 'READY', 2); break;
         // The ending starts the ability: the prompt goes at once, and so does the name banner if it is still up.
         case 'motifEnding':
           setToast('', 0);
@@ -381,19 +468,17 @@ export function createHud(root) {
       put(cache, 'motifCond', q.motifCond, (el, t) => { el.textContent = t; }, condText);
       put(cache, 'motifCondFill', q.motifCondFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.progressFrac);
       put(cache, 'motifEnd', motif, (el, on) => { el.classList.toggle('bk-ending', on); }, mv.ending);
-      const counterText = tempest ? `COUNTER ${Math.round(mv.counterDamage)}`
-        : mv.id === 'raucous-ritardando' ? (mv.ending ? '' : usingGamepad
-          ? `HOLD ${promptKey('abuse', true)}: ${promptKey('light', true)} CUT, ${promptKey('heavy', true)} CROSS CUT, STICK TILTS`
-          : `HOLD ${promptKey('abuse')}: ${promptKey('light')} CUT, ${promptKey('heavy')} CROSS CUT, ${label('left')}/${label('right')} TILT`)
-        : '';
+      const counterText = tempest ? `COUNTER ${Math.round(mv.counterDamage)}` : '';
       put(cache, 'motifCounter', q.motifCounter,
         (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, counterText);
     }
 
-    const target = abuseTarget(world);
+    const target = annihilating(world) ? null : abuseTarget(world);
     put(cache, 'abuse', q.abuse, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
       target ? `${promptKey('abuse', usingGamepad)}  ABUSE` : '');
-    const arrowText = axeView(world, usingGamepad, !!target) || arrowsView(world, usingGamepad, !!target).text;
+    const arrowText = axeView(world, usingGamepad, !!target) || arrowsView(world, usingGamepad, !!target).text
+      || cardPrompt(world, usingGamepad, !!target || annihilating(world));
+    q.sylladex.update(world, events, dt, usingGamepad);
     put(cache, 'arrows', q.arrows, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, arrowText);
     const cue = counterCue(world);
     put(cache, 'counter', q.counter, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
@@ -401,6 +486,16 @@ export function createHud(root) {
     const heal = healView(world);
     const healText = heal.show ? `HOLD ${promptKey('abuse', usingGamepad)} TO HEAL  +${Math.round(heal.gain)} HP` : '';
     put(cache, 'heal', q.heal, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, healText);
+
+    // The cue. The new one stays huge until its time is up, or until the blade comes out or the motif ends.
+    const cueNow = motifCue(world, usingGamepad);
+    const bladeOut = !!(world.motif && world.motif.data && world.motif.data.blade);
+    // The name's banner makes room for the blade.
+    if (bladeOut && bannerTime > 0 && !bannerPersist && q.banner.textContent === MOTIF_NAMES[world.motif.id]) setBanner('', 0);
+    put(cache, 'cueBlade', q.cue, (el, on) => { el.classList.toggle('is-blade', on); }, bladeOut);
+    if (!cueNow || bladeOut) cueNewTime = 0;
+    else if (cueNewTime > 0) cueNewTime -= dt;
+    updateCue(cueNow);
 
     updateLock(world);
 
@@ -425,6 +520,26 @@ export function createHud(root) {
       prevDeath = dead;
       if (dead) setBanner('DEFEATED', 0, true); else setBanner('', 0);
     }
+  }
+
+  // The cue (motifCue): shown, hot, off and new as classes; the rows are rebuilt only when their text changes.
+  function updateCue(c) {
+    const rows = c ? c.rows : [];
+    put(cache, 'cueOn', q.cue, (el, on) => { el.classList.toggle('bk-show', on); }, !!c);
+    put(cache, 'cueHot', q.cue, (el, on) => { el.classList.toggle('is-hot', on); }, !!c && c.state === 'hot');
+    put(cache, 'cueOff', q.cue, (el, on) => { el.classList.toggle('is-off', on); }, !!c && c.state === 'off');
+    put(cache, 'cueNew', q.cue, (el, on) => { el.classList.toggle('is-new', on); }, cueNewTime > 0);
+    put(cache, 'cueKey', q.cueKey, (el, t) => { el.textContent = t; el.style.display = t ? '' : 'none'; }, c ? c.key : '');
+    put(cache, 'cueVerb', q.cueVerb, (el, t) => { el.textContent = t; }, c ? c.verb : '');
+    put(cache, 'cueNote', q.cueNote, (el, t) => { el.textContent = t; }, c ? c.note : '');
+    const rowsText = rows.map((r) => r.join('\t')).join('\n');
+    put(cache, 'cueRows', q.cueRows, (el) => {
+      el.replaceChildren(...rows.map(([key, text]) => {
+        const row = h('span', 'bk-cue-row');
+        row.append(h('span', 'bk-cue-cap', key), text);
+        return row;
+      }));
+    }, rowsText);
   }
 
   // Lock-on marker: drawn where the projector puts the enemy. No projector, no marker.
@@ -455,6 +570,7 @@ export function createHud(root) {
       q.vials.reset();
       calloutTime = 0;
       q.callout.classList.remove('bk-show');
+      cueNewTime = 0;
       prevDeath = false;
     },
     // fn(pos) -> { x, y, visible } in root pixels. Supplied by the renderer.

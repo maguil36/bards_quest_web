@@ -12,7 +12,7 @@ import { dualKnife } from '../data/weapons/dualKnife.js';
 // Move keys as the data has them now (data/weapons/*.js). Polearm and dual knife differ from the axe's table.
 const KEYS = {
   polearm: ['L1', 'L2', 'L3', 'L4', 'S1', 'W1', 'F1', 'C1', 'V1', 'H1', 'H2', 'H3', 'LA', 'A1', 'A2', 'A3', 'RS', 'AD', 'FL', 'AS', 'SW', 'CO', 'R1', 'U1', 'X1', 'Z1'],
-  dualKnife: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'X1', 'X2', 'X3', 'Q1', 'X4', 'X5', 'Z1', 'H1', 'H2', 'LA', 'A1', 'A2', 'A3', 'A4', 'RS', 'AD', 'FL', 'AS', 'SW', 'CO', 'E1', 'R1', 'S1', 'Y1']
+  dualKnife: ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'X1', 'X2', 'X3', 'Q1', 'X4', 'X5', 'Z1', 'H1', 'H2', 'A1', 'A2', 'A3', 'A4', 'RS', 'AD', 'FL', 'AS', 'SW', 'CO', 'E1', 'R1', 'S1', 'Y1']
 };
 
 // A pawn with the contract's shape, frozen so only her attacks move things.
@@ -36,7 +36,7 @@ test('every move key, clip, next and start link of the polearm and dual knife re
     for (const k of KEYS[w.id]) {
       const d = w.moves[k];
       ok(d, `${w.id} missing ${k}`);
-      eq(d.clip, k === 'E1' ? 'dualKnife_LA' : `${w.id}_${k}`, `${w.id} ${k} clip name`);   // Elevator is the launcher's blow
+      eq(d.clip, `${w.id}_${k}`, `${w.id} ${k} clip name`);
       ok(CLIPS[d.clip], `${d.clip} is not in CLIPS`);
       for (const next of Object.values(d.next)) ok(w.moves[next], `${w.id} ${k} next ${next} missing`);
     }

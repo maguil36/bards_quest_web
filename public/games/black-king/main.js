@@ -9,6 +9,7 @@ import { BUDGET } from './data/visuals.js';
 import { CLIPS } from './anims/index.js';
 import { createScene } from './render/scene.js';
 import { createCamera } from './render/camera.js';
+import { createCinema } from './render/cinema.js';
 import { createSkaia } from './render/skaia.js';
 import { addLights } from './render/toon.js';
 import * as rig from './render/rig.js';
@@ -20,6 +21,9 @@ import { createStuckArrows } from './render/stuckArrows.js';
 import { createTempestFx } from './render/tempestFx.js';
 import { createRitardandoFx } from './render/ritardandoFx.js';
 import { createFugueFx } from './render/fugueFx.js';
+import { createFieldFx } from './render/fieldFx.js';
+import { createCardFx } from './render/cardFx.js';
+import { syncHills } from './render/hills.js';
 import { createVibratoFx } from './render/vibratoFx.js';
 import { createCrescendoFx } from './render/crescendoFx.js';
 import { createHudPoints } from './render/hudPoints.js';
@@ -62,11 +66,14 @@ async function boot() {
   addLights(view.scene);
   const skaia = await createSkaia(view.scene);
   const camera = createCamera(view.camera);
+  const cinema = createCinema(view.camera);   // the big endings take the picture over
   const effects = createEffects(view.scene, view.camera, { numbers: params.get('numbers') === '1', domLayer: byId('fx-layer') });
   const trails = createTrails(view.scene);
   const tempestFx = createTempestFx(view.scene);
   const ritardando = createRitardandoFx(view.scene, view.camera);
-  const fugueFx = createFugueFx(view.scene);
+  const fugueFx = createFugueFx(view.scene, effects.pools);
+  const fieldFx = createFieldFx(view.scene, effects.pools);   // statues and launch pads
+  const cardFx = createCardFx(view.scene, effects.pools);     // the cards of her sylladex
   const vibratoFx = createVibratoFx(view.scene);
   const stuckArrows = createStuckArrows(view.scene);
   const actors = createActors({ scene: view.scene, rig, animator: createAnimator, clips: CLIPS });
@@ -123,7 +130,7 @@ async function boot() {
     victory.hidden = true;
     for (const part of [
       actors, overkill, crosshair, pageStrife, effects, stuckArrows, trails,
-      tempestFx, ritardando, fugueFx, vibratoFx, crescendoFx, camera, hud
+      tempestFx, ritardando, fugueFx, fieldFx, cardFx, vibratoFx, crescendoFx, camera, cinema, hud
     ]) part.reset();
     resumeMusic();
     return world;
@@ -152,6 +159,9 @@ async function boot() {
     }
     effects.handle(events, world);
     trails.handle(events, world);
+    fugueFx.handle(events);
+    fieldFx.handle(events, world);
+    cardFx.handle(events, world);
     camera.handle(events);
     ritardando.handle(events, world, actors);   // before the actors, so a cut body is held before its death starts
     actors.step(world, events);
@@ -218,7 +228,7 @@ async function boot() {
     const moves = ['forward', 'left', 'back', 'right'].map((id) => label(id));
     const moveText = moves.join(moves.every((s) => s.length === 1) ? '' : ', ');
     startBtn.querySelector('span').textContent = fill(`${moveText} move, mouse look, {light} and {heavy} attack, `
-      + '{light} toward an attacker on its red glint parries, {jump} jumps, {abuse} abuses, 1 to 7 weapons. '
+      + '{light} toward an attacker on its red glint parries, {jump} jumps, {abuse} abuses and picks up, {item} uses the sylladex, 1 to 7 weapons. '
       + '{pause}: settings. {deck}: stats and combos. {quests}: quests.');
   }
 
@@ -260,6 +270,8 @@ async function boot() {
     const scale = pace.sample(frameMs, busyMs, realDt, view.scale);
     if (scale !== view.scale) view.setScale(scale);
 
+    // The devices swap places in blade mode (the mouse draws the blade), so the input needs to know it first.
+    input.setBlade(!paused && !!world.motif?.data?.blade);
     const look = input.lookDelta();   // read while paused too, so it does not pile up
     if (!paused) {
       camera.rotate(look.x, look.y);
@@ -282,17 +294,22 @@ async function boot() {
   function paint(alpha, dt, now, animDt) {
     camera.setBody(world.player.abuse ? actors.bodyPos(world.player.abuse.enemyId) : null);
     camera.update(world, dt, alpha);
+    cinema.update(world, dt);
     crosshair.update(world, dt);
     chargeRing.update(world);
     overkill.update(dt, world);
+    syncHills(world);
     skaia.update(dt, view.camera.position);
     actors.render(alpha, dt, now / 1000, animDt, view.camera);
     effects.update(dt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
+    effects.drain(animDt, world, actors.draining);
     stuckArrows.update(world);
     trails.update(dt, world);
     tempestFx.update(dt, world, actors);
     ritardando.update(animDt, world, view.camera, actors);
     fugueFx.update(dt, world, view.camera);
+    fieldFx.update(animDt, world, cinema.hidden);
+    cardFx.update(animDt, world);
     vibratoFx.update(dt, world);
     crescendoFx.update(dt, world, actors);
     skaia.prepare(view.renderer, view.camera);
@@ -347,7 +364,7 @@ async function boot() {
     get world() { return world; },
     get paused() { return paused; },
     set paused(on) { setPaused(on); },
-    view, camera, actors, effects, skaia, quests, debugFlags,
+    view, camera, cinema, actors, effects, skaia, quests, debugFlags,
     step(n = 1) { for (let i = 0; i < n; i++) simStep(); return world; },
     pause() { setPaused(true); },
     resume() { setPaused(false); },

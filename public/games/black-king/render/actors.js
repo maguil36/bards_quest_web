@@ -6,6 +6,7 @@ import * as THREE from '../vendor/three.module.js';
 import { toonMaterial, outlineMaterial, blobShadowTexture } from './toon.js';
 import { orientQuat } from './trails.js';
 import { PLAYER_COLOR, COLORS, CLIP_NAMES, ENEMY_CLIPS, FIGURES } from '../data/visuals.js';
+import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
 import { HAND } from '../data/weapons.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
@@ -13,23 +14,28 @@ import { dress } from './foeDress.js';
 import { createPoser } from './poser.js';
 import { createWeaponSwap } from './weaponSwap.js';
 import { detailFor, figureDistance, setView, touches } from './figureView.js';
+import { drape } from './hills.js';
+import { groundAt } from '../sim/ground.js';
 
 const tetherAt = new THREE.Vector3();
 const DOWN_TIME = 0.7;   // s on the floor and getting up after a launch
 const DISARMED_CLIPS = { stare: 'pawn_empty', run: 'pawn_fetch', pick: 'pawn_pickUp' };
 const INTERRUPTED = new Set(['confused', 'flinch', 'launched', 'stagger', 'broken', 'dazed', 'enraged', 'towed', 'disarmed']);
 
-const EYE_CLEAR = 0.9; // m from the camera to an enemy's surface before it is hidden
+// Enemies in the hands of a Fury Fugue ending: looking on, thrown about, lying in the heap, or cut and not yet aware of it.
+const FUGUE_POSES = { stare: 'pawn_idle', flail: 'pawn_launched2', down: 'pawn_towed', cut: 'pawn_flinch2' };
+const EYE_CLEAR = 0.9, FILM_CLEAR = 1.7; // m from the camera to an enemy's surface before it is hidden; in a film (cinema.js)
 const INK = new THREE.Color(COLORS.inkOutline);
 const PURPLE = new THREE.Color(COLORS.brokenOutline), PALE = new THREE.Color(COLORS.brokenPale);
 const RED = new THREE.Color(COLORS.antagonized);
+const CUT_MARK = new THREE.Color(COLORS.cutMark), WHITE = new THREE.Color(0xffffff);
 const GOLD = new THREE.Color(COLORS.invincible);
 const tmpV = new THREE.Vector3();
 const tmpQ = new THREE.Quaternion();
 const tmpE = new THREE.Euler();
 const FLAT_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const tmpC = new THREE.Color();
-const shadowGeo = new THREE.PlaneGeometry(1, 1);
+const shadowGeo = new THREE.PlaneGeometry(1, 1, 5, 5);   // parts enough to lie on a slope
 let shadowMat = null;
 const OUTLINE = 0.022;
 const SHADOW_CAP = 64;   // blob shadows drawn per frame (one instanced mesh)
@@ -37,9 +43,9 @@ const tmpM = new THREE.Vector3();
 
 function getShadowMat() {
   if (!shadowMat) {
-    shadowMat = new THREE.MeshBasicMaterial({
+    shadowMat = drape(new THREE.MeshBasicMaterial({
       map: blobShadowTexture(), transparent: true, depthWrite: false, opacity: 0.55,
-    });
+    }));
   }
   return shadowMat;
 }
@@ -50,7 +56,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   const pool = new Map(); // pool key -> [visual]
   let stamp = 0;
   let worldTime = 0, axeOut = false;   // axeOut: she threw it (render/axeFx.js draws it)
-  let enemyTimeScale = 1;
+  let enemyTimeScale = 1, here = {};   // here: the world of the last step, for the height of the floor
   let frames = 0;   // render frames so far
   let phaseCount = 0;   // 0 or 1 for each new visual: far figures are posed on alternate frames, odd and even mixed
   const frustum = new THREE.Frustum();
@@ -105,7 +111,8 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       roll: 0, downUntil: 0, fallDead: null, overrideName: null, overrideUntil: 0,
       clip: null, token: 0, prevPos: new THREE.Vector3(), curPos: new THREE.Vector3(),
       curUp: new THREE.Vector3(0, 1, 0), curFacing: new THREE.Vector3(0, 0, 1), ent: null,
-      stamp: 0, lastRed: -1, lastGold: 0, wasBroken: false,
+      stamp: 0, lastRed: -1, lastGold: 0, wasBroken: false, wasMarked: false,
+      still: 0, fidget: null, fidgetAt: 0, fidgetEnd: 0, stillWith: null, draining: false,
       cutHold: false, cutPending: false,
       overUntil: 0, chargeAt: 0, swat: 0,  // upper-body layer: when its reaction ends, seconds into the charge, which hand swats next
       swap: null, putAway: [],            // weapon swap (render/weaponSwap.js)
@@ -175,6 +182,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       vis.clip = null;
       vis.lastRed = -1;
       vis.wasBroken = false;
+      vis.wasMarked = false;
       for (const m of vis.outlineMats) m.color.setHex(COLORS.inkOutline);   // the last one may have died broken
       vis.cutHold = false;
       vis.cutPending = false;
@@ -184,6 +192,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       vis.state = '';
       vis.downUntil = 0;
       vis.fallDead = null;
+      vis.stillWith = null;   // the wait for a fidget starts over (poser.js stand)
       vis.root.scale.setScalar(1);
       vis.squash = 0;
       applyDetail(vis, 0);
@@ -329,9 +338,19 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
         if (vis && ENEMIES[vis.type]?.squad) setOverride(vis, ENEMY_CLIPS.flinch.clip[0], 0.36);
         break;
       }
+      // An ending of Fury Fugue: a loop goes on until the next clip takes over.
+      case 'fugueClip':
+        if (player) { setOverride(player, e.clip, e.loop ? undefined : e.duration); if (player.overrideName) player.overrideUntil = e.loop ? Infinity : worldTime + e.duration + 0.1; }
+        break;
+      case 'motifEnd': if (player && player.overrideUntil === Infinity) clearOverride(player); break;
+      case 'cardTaken': case 'cardFetched': case 'cardStored': if (player) react(player, 'cardTake', 0.42); break;
+      case 'cardThrown': if (player) react(player, 'cardThrow', 0.44); break;
+      case 'cardEaten': if (player) react(player, 'cardEat', 0.7); break;
       case 'taunt': if (player) setOverride(player, e.clip, e.duration); break;
       case 'tauntEnd': if (player && !e.done && /_taunt_/.test(player.overrideName || '')) clearOverride(player); break;
       case 'dodge': if (player) setOverride(player, CLIP_NAMES.dodge, 0.35); break;
+      // A Tempest Tonic dodge shows at once, even out of a swing whose clip is still playing.
+      case 'dodgeStart': if (player) setOverride(player, CLIP_NAMES.dodge, TUNING.dodge.time); break;
       case 'land':
         if (player && e.speed > 6 && world.player.state === 'free' && !world.player.ninja && !player.swap
           && horizSpeed(player.ent) < 3) {
@@ -346,10 +365,13 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
         break;
       case 'cut': {
         if (!player) break;
-        if (e.final) setOverride(player, 'annihilate_slash', 0.9);
+        // The last slash was drawn before it lands (slashDraw).
+        if (e.final) player.overrideUntil = worldTime + 3;
         else setOverride(player, 'annihilate_cut', 0.3);
         break;
       }
+      // Its first quarter is the draw, so the strike falls on the cut.
+      case 'slashDraw': if (player) setOverride(player, 'axe_lastSlash', e.duration * 4); break;
       default: break;
     }
   }
@@ -392,6 +414,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   const DEATH_LIE = 0.35, DEATH_FADE = 0.3;   // s: how long a body lies there after its death clip, and how long it takes to go
   function startDying(vis) {
     vis.thrown = isPaired(vis);
+    if (vis.ent.popped) { vis.root.visible = false; vis.dying = 0.01; vis.thrown = true; return; }   // burst: nothing is left of it
     if (vis.thrown) { vis.dying = 0.12; return; }
     vis.overrideName = null;
     vis.clip = null;
@@ -416,8 +439,9 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   function step(world, events) {
     stamp++;
     worldTime = world.time;
-    axeOut = !!world.axe;
+    axeOut = !!(world.axe || world.motif?.data?.finish?.fly);
     enemyTimeScale = world.enemyTimeScale;
+    here = world;
 
     // Player.
     let pv = live.get('player');
@@ -461,6 +485,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
     const look = ENEMY_LOOK[ent.type] || {};
     if (ent.state === 'act' && ent.ai?.act) return ent.ai.act.clip;
     if (ent.state === 'towed' && ent.carried) return ent.carried;
+    if (ent.state === 'abused' && ent.pose) return FUGUE_POSES[ent.pose];
     if (ent.state === 'dazed' && ent.fuse) return 'pawn_holds';
     if (ent.state === 'disarmed' && ent.dropped) return DISARMED_CLIPS[ent.dropped.phase];
     const own = (ent.ai?.shieldBroken && look.brokenClips) || look.clips;
@@ -483,7 +508,8 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
 
   // Where the end of her whip is held: a small one by the ankle, a big one round the chest (sim/tow.js).
   function tetherOf(p) {
-    if (p.tetherId != null) return live.get(p.tetherId)?.root.position || null;
+    if (p.tetherAt) return tetherAt.copy(p.tetherAt);
+    if (p.tetherId != null) return (p.staged && bodyPos(p.tetherId)) || live.get(p.tetherId)?.root.position || null;
     const v = p.tow ? live.get(p.tow.id) : null;
     if (!v) return null;
     const b = v.rig?.bones?.[p.tow.anchor ? 'chest' : 'foot.L'];
@@ -530,13 +556,20 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       vis.lastRed = red;
       vis.lastGold = gold;
     }
-    if (broken || vis.wasBroken) {
+    // A marked enemy (a cut in reach) pulses hot pink, over its purple. When the mark goes, the outline comes back.
+    const marked = !isPlayer && !!cutIds && cutIds.has(vis.id);
+    if (marked) {
+      tmpC.copy(CUT_MARK).lerp(WHITE, 0.15 + 0.15 * Math.sin(now * 14));
+      for (const om of vis.outlineMats) om.color.copy(tmpC);
+      vis.wasMarked = true;
+    } else if (broken || vis.wasBroken || vis.wasMarked) {
       // It fights on, so the outline never goes back to ink: it pulses between purple and a pale
       // one. A bishop is purple itself: pale only.
       if (broken) tmpC.copy(PURPLE).lerp(PALE, (ent.type === 'bishop' ? 0.75 : 0.25) + 0.25 * Math.sin(now * 8));
       else tmpC.copy(INK);
       for (const om of vis.outlineMats) om.color.copy(tmpC);
       vis.wasBroken = broken;
+      vis.wasMarked = false;
     }
   }
 
@@ -561,7 +594,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       if (vis.seen) counts.inView++;
       draw(vis, alpha, dt, now, animDt);
       // An enemy with the camera inside it would fill the view, so it is not drawn. Out of view, it is not drawn either.
-      if (view && vis.kind === 'enemy' && !vis.cutHold) vis.root.visible = vis.seen && mid.distanceTo(eye) > EYE_CLEAR + vis.radius;
+      if (view && vis.kind === 'enemy' && !vis.cutHold) vis.root.visible = vis.seen && mid.distanceTo(eye) > (here?.motif?.film ? FILM_CLEAR : EYE_CLEAR) + vis.radius;
     }
     // Dying visuals stay in `live` until they finish.
     for (const vis of [...live.values()]) {
@@ -630,11 +663,12 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       else vis.quat.slerp(tmpQ, 1 - Math.exp(-dt * 25));
     }
     vis.root.quaternion.copy(vis.quat);
-    // The shadow stays on the floor below anyone in the air, and shrinks with height, so height can be read.
+    // The shadow stays on the floor below anyone in the air, and shrinks with height, so height can be read. Its own
+    // height is that of the flat board: the material lifts it onto the hills.
+    const upright = ent.up.y > 0.9, floor = upright ? groundAt(here, tmpV.x, tmpV.z) : 0;
     if (vis.shadow) {
-      const above = ent.up.y > 0.9 ? Math.max(0, vis.root.position.y) : 0;
-      vis.shadow.position.set(0, 0.02 - above, 0);
-      vis.shadow.scale.setScalar(vis.radius * 4.5 * Math.max(0.35, 1 - above / 24));
+      vis.shadow.position.set(0, 0.025 - (upright ? vis.root.position.y : 0), 0);
+      vis.shadow.scale.setScalar(vis.radius * 4.5 * Math.max(0.35, 1 - Math.max(0, upright ? vis.root.position.y - floor : 0) / 24));
     }
     if (vis.kind === 'player') tumble(vis, ent, animDt); else squash(vis, animDt);
     if (vis.overrideName && worldTime >= vis.overrideUntil) vis.overrideName = null;
@@ -658,6 +692,8 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       }
       if (vis.animator) walkLegs(vis, ent, clips[name], animDt);
     }
+    // Not standing about: the wait starts over (a swap is posed above, and rests after it).
+    if (vis.kind === 'player' && (vis.overrideName || vis.dying > 0 || vis.swap)) poser.rest(vis);
     // Nothing to draw in her hand when she fights without a weapon, or in the moment after the axe has left it (render/axeFx.js).
     if (vis.rig && vis.rig.setWeapon) {
       vis.rig.setWeapon(vis.kind === 'player' ? (held === HAND || (held === 'axe' && axeOut) ? null : held)
@@ -681,14 +717,19 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       if (pose) {
         keepOffFloor(vis.rig, vis.curUp, vis.overrideName === '__pair' ? null
           : ent.grounded ? vis.root.position.dot(vis.curUp)
-          : vis.curUp.y > 0.9 ? 0 : null);
+          : vis.curUp.y > 0.9 ? floor : null);
         // Her whip is tied to the enemy she swings (Vengeful Vibrato).
         if (vis.kind === 'player') vis.rig.tether = tetherOf(ent);
+        vis.rig.floor = floor;
         if (vis.rig.update) vis.rig.update(poseDt, vis.animator); // the whip's rope, the ball's chain
       }
     }
     updateTints(vis, ent, now);
   }
+
+  // Enemy ids that a cut can reach now (a Set), or null. They get the cut outline.
+  let cutIds = null;
+  function mark(ids) { cutIds = ids || null; }
 
   // Cut bodies. 'hold': frozen in place, still shown. 'hide': out of sight, no death animation. 'die': the normal
   // death, for a body that cannot be cut. Returns false when the enemy has no visual.
@@ -716,6 +757,8 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
     step,
     render,
     markCut,
+    mark,
+    get draining() { const p = live.get('player'); return !!(p && p.draining); },
     stats() {
       return {
         visuals: live.size, pooled: [...pool.values()].reduce((n, l) => n + l.length, 0),

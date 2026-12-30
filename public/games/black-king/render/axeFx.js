@@ -4,6 +4,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { weaponParts } from './rig.js';
 import { toonMaterial } from './toon.js';
+import { drape } from './hills.js';
+import { groundAt } from '../sim/ground.js';
 
 const GOLD = 0xffd23f, WHITE = 0xffffff, ORANGE = 0xff8a2a, DUST = 0xd9c9ae;
 const AXE_SCALE = 1.25;
@@ -44,7 +46,7 @@ export function createAxeFx(scene, shared) {
   // Quake rings: white inside, orange outside, grown and faded over 0.45 s.
   const quakes = [];
   for (let i = 0; i < QUAKES; i++) {
-    const outer = new THREE.Mesh(ringGeo, basic(ORANGE)), inner = new THREE.Mesh(ringGeo, basic(WHITE));
+    const outer = new THREE.Mesh(ringGeo, drape(basic(ORANGE))), inner = new THREE.Mesh(ringGeo, drape(basic(WHITE)));
     outer.visible = inner.visible = false; outer.renderOrder = inner.renderOrder = 6;
     scene.add(outer, inner);
     quakes.push({ outer, inner, t: 0, radius: 2, active: false });
@@ -70,15 +72,16 @@ export function createAxeFx(scene, shared) {
 
   const free = (list) => list.find((x) => !x.active) || list.reduce((a, b) => (a.t >= b.t ? a : b));
 
-  function spawnQuake(pos, radius) {
+  function spawnQuake(pos, radius, world) {
     const q = free(quakes);
     q.active = true; q.t = 0; q.radius = radius;
+    const y = groundAt(world, pos.x, pos.z) + FLOOR_Y;   // the rings are draped: they start from the flat board
     q.outer.position.set(pos.x, FLOOR_Y, pos.z); q.inner.position.set(pos.x, FLOOR_Y, pos.z);
     q.outer.visible = q.inner.visible = true;
     // Dust all round the ring's edge.
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2, r = radius * (0.7 + Math.random() * 0.3);
-      shared.dust(pos.x + Math.cos(a) * r, 0.1, pos.z + Math.sin(a) * r,
+      shared.dust(pos.x + Math.cos(a) * r, y + 0.05, pos.z + Math.sin(a) * r,
         Math.cos(a) * 2.5, 1 + Math.random(), Math.sin(a) * 2.5, 0.5, DUST);
     }
   }
@@ -116,7 +119,7 @@ export function createAxeFx(scene, shared) {
   // The hum of a blade that has just stopped.
   const hum = () => Math.sin(still * 40) * 0.16 * Math.exp(-still * 6);
 
-  function drawAxe(x, dt) {
+  function drawAxe(x, dt, floor) {
     axe.visible = true;
     for (const r of halo) r.visible = false;
     if (!!x.nailed !== nailed) { nailed = !!x.nailed; if (nailed) still = 0; }   // Nail It: it hums again
@@ -134,8 +137,8 @@ export function createAxeFx(scene, shared) {
       return;
     }
     if (x.state === 'floor') {   // head down in the floor, handle up
-      placeAxe({ x: x.pos.x, y: 0.62, z: x.pos.z }, DOWN, 0.24 + hum());
-      for (const r of halo) { r.visible = true; r.position.set(x.pos.x, FLOOR_Y, x.pos.z); r.scale.setScalar(1 + Math.sin(clock * 5) * 0.12); }
+      placeAxe({ x: x.pos.x, y: floor + 0.62, z: x.pos.z }, DOWN, 0.24 + hum());
+      for (const r of halo) { r.visible = true; r.position.set(x.pos.x, floor + FLOOR_Y, x.pos.z); r.scale.setScalar(1 + Math.sin(clock * 5) * 0.12); }
       return;
     }
     placeAxe(x.pos, x.dir, -(x.spin || 0) - (x.fall || 0) * 0.8);
@@ -148,16 +151,16 @@ export function createAxeFx(scene, shared) {
   }
 
   return {
-    handle(e) {
+    handle(e, world) {
       switch (e.type) {
         case 'axeThrow': shared.ring(e.pos, GOLD, 0.8, 0.2); break;
         case 'axeStuck': shared.star(e.pos, WHITE, 1, { time: 0.2 }); shared.ring(e.pos, ORANGE, 1.2, 0.25); break;
         case 'axeDown':
           call = 0;
-          for (let i = 0; i < 8; i++) shared.dust(e.pos.x, 0.1, e.pos.z, (Math.random() - 0.5) * 3, 1 + Math.random(), (Math.random() - 0.5) * 3, 0.4, DUST);
+          for (let i = 0; i < 8; i++) shared.dust(e.pos.x, e.pos.y + 0.1, e.pos.z, (Math.random() - 0.5) * 3, 1 + Math.random(), (Math.random() - 0.5) * 3, 0.4, DUST);
           break;
         case 'axeTaken': shared.star(e.pos, GOLD, 0.8, { time: 0.18 }); shared.ring(e.pos, GOLD, 1, 0.25); break;
-        case 'quake': spawnQuake(e.pos, e.radius || 3); break;
+        case 'quake': spawnQuake(e.pos, e.radius || 3, world); break;
         case 'cleanCut': spawnSlash(e.pos); shared.star(e.pos, GOLD, 0.9, { time: 0.18 }); break;
         case 'shieldTaken': spawnShield(e.pos, e.dir || { x: 0, z: 1 }); break;
         default: break;
@@ -165,7 +168,8 @@ export function createAxeFx(scene, shared) {
     },
     update(dt, world, cam) {
       clock += dt;
-      if (world.axe) drawAxe(world.axe, dt);
+      const flying = world.axe || world.motif?.data?.finish?.fly;   // hers, or an ending's (sim/motifs/fugueEndings.js)
+      if (flying) drawAxe(flying, dt, groundAt(world, flying.pos.x, flying.pos.z));
       else { axe.visible = halo[0].visible = halo[1].visible = false; trail = still = 0; }
       for (const q of quakes) {
         if (!q.active) continue;

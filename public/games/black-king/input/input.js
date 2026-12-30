@@ -6,6 +6,9 @@ import { onBindings, isBindablePad } from './bindings.js';
 
 const MOUSE_SENSITIVITY = 0.0025; // radians per pixel of mouse movement
 const PAD_LOOK_SPEED = 2.8; // radians per second at full right stick
+// Blade mode (Raucous Ritardando) swaps the devices: the mouse draws the blade, the move keys turn the view.
+const BLADE_PIXELS = 110;   // mouse movement from the middle to the rim of the blade stick
+const BLADE_LOOK_SPEED = 2.2; // radians a second the move keys turn the view in blade mode
 
 const clamp1 = (v) => Math.max(-1, Math.min(1, v));
 
@@ -17,6 +20,7 @@ export function createActionState() {
   const sources = {};
   let move = { x: 0, y: 0 };
   return {
+    get move() { return move; },
     press(name) { pending[name] = true; },
     // Drops the presses not yet sampled (the menu mode changed).
     dropPressed() { pending = {}; },
@@ -52,6 +56,9 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
   let usingGamepad = false;
   let padLook = { x: 0, y: 0 };
   let padMove = { x: 0, y: 0 };
+  let blade = false;                      // blade mode on (set by main.js each frame)
+  let bladeStick = { x: 0, y: 0 };        // the mouse's blade stick, x right, y up, length at most 1
+  let running = { x: 0, y: 0 };           // the way she was already going when the blade came out: that is not a look
   let lastLookTime = nowSec();
   const padHeldNames = new Set();
   const padClock = { t: 0 };
@@ -125,7 +132,12 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
     // One input object for one sim step. cameraForward is the camera's world forward vector.
     sample(cameraForward) {
       pollPad();
-      return actions.sample(cameraForward, padMove);
+      const s = actions.sample(cameraForward, padMove);
+      // The blade stick: the pad's right stick with a pad, else the mouse's. Zero outside blade mode.
+      if (!blade) s.blade = { x: 0, y: 0 };
+      else if (usingGamepad) s.blade = { x: padLook.x, y: padLook.y };
+      else s.blade = { ...bladeStick };
+      return s;
     },
     // Camera turn since the last call: x is yaw (positive = turn right), y is pitch (positive = look up), in radians.
     lookDelta() {
@@ -134,9 +146,33 @@ export function createInput(canvas, win = globalThis.window, doc = globalThis.do
       lastLookTime = t;
       const m = kb.takeMouseLook();
       const locked = doc && doc.pointerLockElement === canvas;
+      if (blade) {
+        // The mouse draws the blade stick (taken every call, so the movement never piles up), and the move keys
+        // and left stick turn the view.
+        if (locked) {
+          bladeStick.x += m.x / BLADE_PIXELS;
+          bladeStick.y -= m.y / BLADE_PIXELS;
+          const n = Math.hypot(bladeStick.x, bladeStick.y);
+          if (n > 1) { bladeStick.x /= n; bladeStick.y /= n; }
+        }
+        const want = { x: clamp1(actions.move.x + padMove.x), y: clamp1(actions.move.y + padMove.y) };
+        for (const axis of ['x', 'y']) {
+          if (want[axis] * running[axis] <= 0) running[axis] = 0;   // let go, or turned round: from here on it counts
+          else want[axis] = 0;
+        }
+        return { x: want.x * BLADE_LOOK_SPEED * dt, y: want.y * BLADE_LOOK_SPEED * dt };
+      }
       const mx = locked ? m.x * MOUSE_SENSITIVITY : 0;
       const my = locked ? -m.y * MOUSE_SENSITIVITY : 0;
       return { x: mx + padLook.x * PAD_LOOK_SPEED * dt, y: my + padLook.y * PAD_LOOK_SPEED * dt };
+    },
+    // Blade mode on or off. Turning it on or off puts the mouse's blade stick back to the middle.
+    setBlade(on) {
+      on = !!on;
+      if (on === blade) return;
+      blade = on;
+      bladeStick = { x: 0, y: 0 };
+      running = { x: actions.move.x + padMove.x, y: actions.move.y + padMove.y };
     },
     get usingGamepad() { return usingGamepad; },
     onDeviceChange(fn) { deviceChanged = fn; },

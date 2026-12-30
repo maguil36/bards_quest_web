@@ -42,16 +42,20 @@ export const COLORS = {
   spiro: 0xffd76a,
   petal: 0xffb8d8,
   mote: 0xffe9a0,
-  tileWarm: 0xf6e7c0,
-  tileCool: 0xb4daf4,
+  tileWhite: 0xf1ede3,
+  tileBlack: 0x14151c,
+  veinOnWhite: 0x9a96a4,
+  veinOnBlack: 0x8f93a8,
   inlayGold: 0xffd45a,
   inlayHi: 0xfff4b8,
   wallPanel: 0xffe39a,
   castleGold: 0xffd76a,
   castleDark: 0x4b2f6b,
   castleBlack: 0x221a2e,
-  terrainA: 0xf2dea6,
-  terrainB: 0xa6d4ee,
+  statueWhite: 0xe9e4d6,
+  statueBlack: 0x2b2838,
+  terrainA: 0xf0ece0,
+  terrainB: 0x2a2c38,
   waterA: 0x7fd6f0,
   waterB: 0x3d9fd6,
   trunk: 0x9a7452,
@@ -61,18 +65,23 @@ export const COLORS = {
   pennantPurple: 0x7a4cc0,
   kerb: 0xf7f3ea,
   emblemGold: 0xffd45a,
-  smoke: 0xd9d4cc
+  smoke: 0xd9d4cc,
+  cutMark: 0xff4fd8
 };
 
 export const CAMERA = {
   distance: 6.5, height: 1.4, pitch: 0.28, minPitch: -1.1, maxPitch: 0.9, floor: 0.35,   // floor: m the view stays above the ground, by moving in
   fov: 55, near: 0.1, far: 900, lag: 9,
   pullMaxExtra: 3.5, pullEnemies: 12, pullRadius: 12,
-  lockYawRate: 6, shakeMax: 0.45, shakeDecay: 2.6
+  lockYawRate: 6, shakeMax: 0.45, shakeDecay: 2.6,
+  // Blade mode (Raucous Ritardando): the view tilts to nearly level, so a level cut goes through bodies and not into the
+  // floor. bladeEase is the s it takes to get there.
+  bladePitch: 0.06, bladeEase: 0.3
 };
 
 // Impulse per event for the camera shake (0..1, scaled by CAMERA.shakeMax).
-export const SHAKE = { heavyHit: 0.35, hit: 0.1, playerHurt: 0.3, explosion: 0.6, abuseHit: 0.4, land: 0.12, parry: 0.2, shock: 0.45 };
+export const SHAKE = { heavyHit: 0.35, hit: 0.1, playerHurt: 0.3, explosion: 0.6, abuseHit: 0.4, land: 0.12, parry: 0.2, shock: 0.45,
+  quake: 0.5, statueBreak: 0.4, hillMove: 0.3, fugueCoil: 0.3, fuguePop: 1, fugueFling: 0.7, fugueSmash: 1, fugueFall: 0.7, slashFall: 0.8 };
 
 // Alexis's clip names in anims/index.js.
 export const CLIP_NAMES = {
@@ -121,17 +130,18 @@ export const SKY = {
 // picture may drift before it is taken again. picturesPerFrame is how many pictures are taken in one frame.
 export const SCENERY = { maxError: 1.5, pictureFrom: 100, pictureBack: 92, pictureError: 1.5, picturesPerFrame: 1 };
 
-// Floor: tile size, the gold inlay, the emblem in the middle and the kerb (metres).
+// Floor: the chessboard's square, the gold inlay, the emblem in the middle and the kerb (metres). gloss: how much the
+// polish mirrors the sky, 0 to 1.
 export const FLOOR = {
-  tile: 8, inlayWidth: 0.22,
-  emblemSize: 22, emblemOpacity: 0.55, scuffs: 0.1, fresnel: 0.35, kerbHeight: 0.3, kerbWidth: 1.0
+  tile: 4, inlayWidth: 0.07,
+  emblemSize: 24, emblemOpacity: 0.8, gloss: 1, kerbHeight: 0.3, kerbWidth: 1.0
 };
 
 // Walls and ceiling: seen up to fadeFar metres from the focus point; opacity at rest and while she is on one.
 export const WALLS = { fadeFar: 8, idleAlpha: 0.02, activeAlpha: 0.5 };
 
 // Light motes drifting through the arena.
-export const PETALS = { speed: 0.5, drift: 0.2, size: 0.35, spread: 70, height: 26, count: 60 };
+export const PETALS = { speed: 0.5, drift: 0.2, size: 0.35, spread: 90, height: 28, count: 90 };
 
 // Projectile looks, one InstancedMesh per type.
 export const PROJECTILE_VISUALS = {
@@ -140,7 +150,8 @@ export const PROJECTILE_VISUALS = {
   blaster: { color: 0x7de8ff, length: 0.7 },
   spell: { color: 0xc77dff, length: 0.5 },
   hex: { color: 0x1fbf6b, length: 0.8 },
-  shot: { color: 0xf2f2f2, length: 0.4 }
+  shot: { color: 0xf2f2f2, length: 0.4 },
+  card: { color: 0xff5a86 }   // drawn by render/cardFx.js
 };
 
 // Spell name -> cast colour. Unknown spells use the default.
@@ -148,3 +159,8 @@ export const SPELL_COLORS = { bolt: 0xc77dff, hex: 0x7dffb0, default: 0xffe066 }
 
 // The sparkles that rise round an actor with a status on it (the bishop's blessing).
 export const AURA_COLOR = 0xffffff;
+
+// Standing about (render/poser.js), in seconds. fidget: doing nothing this long, she fidgets with her weapon, and again this long
+// after each one. drain: standing this long while her Rage fades (player.rageFading: no fight for a while), she slumps as it leaves her.
+// blend: in and out of the slump.
+export const IDLE = { fidget: 6, drain: 2, blend: 0.5 };

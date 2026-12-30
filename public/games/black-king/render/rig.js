@@ -368,7 +368,7 @@ function createChain(rig, id) {
     seg: (spec.length / (n - 1)) * (spec.rest ?? 1), full: spec.length / (n - 1), out: spec.rest ?? 1, mesh, ball,
     P: new Float64Array(n * 3), Q: new Float64Array(n * 3), L: new Float64Array(n * 3),
     anchor: new Float64Array(3), target: new Float64Array(3), last: new Float64Array(3), from: new Float64Array(3),
-    clip: null, blend: 0, w: 0, ready: false,
+    clip: null, blend: 0, w: 0, ready: false, floor: 0,
     local: new THREE.Vector3(), track: { x: 0, y: 0, z: 0 },
   };
 }
@@ -459,9 +459,9 @@ function hangChain(c, ax, ay, az, fx, fz) {
     P[o] = x; P[o + 1] = y; P[o + 2] = z;
     Q[o] = x; Q[o + 1] = y; Q[o + 2] = z;
     const floor = i + 1 === n - 1 && spec.ballR ? spec.ballR : spec.radius;
-    if (y - seg >= floor) y -= seg;
+    if (y - seg >= c.floor + floor) y -= seg;
     else {
-      x += fx * seg; z += fz * seg; y = floor;
+      x += fx * seg; z += fz * seg; y = c.floor + floor;
       if (spec.curl) {
         const a = (spec.curl * (0.6 + (0.8 * i) / n) * Math.PI) / 180, s = Math.sin(a), k = Math.cos(a);
         const nx = fx * k + fz * s;
@@ -513,7 +513,7 @@ function stepChain(c, h, ax, ay, az, pinned) {
   if (spec.soft) relax(c, !pinned && c.w <= 0);
   for (let i = 1; i < n; i++) {
     const o = i * 3;
-    const floor = i === n - 1 && ballR ? ballR : spec.radius;
+    const floor = c.floor + (i === n - 1 && ballR ? ballR : spec.radius);
     if (P[o + 1] < floor) {
       P[o + 1] = floor;
       Q[o] = P[o] - (P[o] - Q[o]) * 0.5; Q[o + 2] = P[o + 2] - (P[o + 2] - Q[o + 2]) * 0.5; // friction on the floor
@@ -526,6 +526,7 @@ function updateChain(rig, c, dt, anim) {
   const root = rig.root;
   const wb = rig.bones['weapon.R'];
   if (!wb) return;
+  c.floor = rig.floor || 0;   // the height of the floor she stands over (actors.js)
   root.updateMatrixWorld(true);
   _a.set(c.spec.anchor * rig.grown, 0, 0);   // the end of the handle, also while a swap grows it
   wb.localToWorld(_a);

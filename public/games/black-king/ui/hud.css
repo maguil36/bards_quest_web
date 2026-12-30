@@ -125,6 +125,39 @@
 /* Arrows she can take: gold, the same place as the Abuse prompt (only one shows). */
 .bk-arrows { background: var(--gold); color: var(--ink); }
 
+/* The cue: the key of a button that does something new, with its verb. Small under the middle; huge in the middle while
+   new (is-new, font-size on the box so every child scales). Nothing else moves. */
+.bk-cue {
+  left: 50%; bottom: 11%; transform: translateX(-50%); display: none; max-width: 92vw;
+  text-align: center; white-space: nowrap; pointer-events: none; font-size: 1em;
+}
+.bk-cue.bk-show { display: block; }
+.bk-cue-main { display: flex; align-items: center; justify-content: center; gap: 0.45em; line-height: 1; }
+.bk-cue-key {
+  display: inline-block; font-size: 1.1em; line-height: 1.1; padding: 0.1em 0.5em; text-shadow: none;
+  color: var(--ink); background: var(--paper); border: 0.16em solid var(--ink); border-radius: 0.3em;
+  box-shadow: 0 0.22em 0 var(--gold-dk);
+}
+.bk-cue-verb { font-family: Impact, "Arial Narrow", sans-serif; font-size: 1.7em; color: var(--paper); }
+.bk-cue-note { font-size: 0.85em; color: var(--gold); margin-top: 0.3em; }
+.bk-cue-note:empty { display: none; }
+.bk-cue-rows {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25em 1.2em; max-width: 92vw;
+  margin-top: 0.4em; font-size: 0.85em;
+}
+.bk-cue-rows:empty { display: none; }
+.bk-cue-row { display: inline-flex; align-items: center; gap: 0.4em; }
+.bk-cue-cap {
+  color: var(--ink); background: var(--paper); border: 0.12em solid var(--ink); border-radius: 0.25em;
+  padding: 0 0.4em; box-shadow: 0 0.14em 0 var(--gold-dk); text-shadow: none;
+}
+.bk-cue.is-hot .bk-cue-key { background: var(--gold); }
+.bk-cue.is-hot .bk-cue-main { animation: bk-pulse 0.18s ease-in-out infinite alternate; }
+.bk-cue.is-off .bk-cue-verb { color: #b9b0c6; }
+.bk-cue.is-new { top: 54%; bottom: auto; font-size: 2.1em; animation: bk-cue-pop 0.3s ease-out; }
+.bk-cue.is-new .bk-cue-key { animation: bk-pulse 0.45s ease-in-out infinite alternate; }
+@keyframes bk-cue-pop { from { opacity: 0; scale: 0.6; } to { opacity: 1; scale: 1; } }
+
 /* Lock-on marker: a diamond with ink edges, purple when the target is broken */
 .bk-lock {
   left: 0; top: 0; width: 1.6em; height: 1.6em; margin: -0.8em 0 0 -0.8em; display: none;
@@ -165,6 +198,9 @@
   .bk-motif { width: 32vw; }
   .bk-banner { top: 51%; }          /* below the fraymotif panel */
   .bk-toast { top: 62%; }
+  .bk-cue.is-new { top: 59%; font-size: 1.8em; }   /* below the banner */
+  .bk-cue.is-blade { left: 62%; max-width: 62vw; }  /* right of the strife deck (the sylladex is away) */
+  .bk-cue.is-blade .bk-cue-rows { max-width: 62vw; font-size: 1em; }
 }
 
 /* Combo and Link callouts: right side, under the wave count; the Link is bigger and gold. Pushed under the fraymotif panel. */
@@ -210,7 +246,35 @@
 .bk-boost.bk-fading { opacity: 0.6; }
 @media (prefers-reduced-motion: reduce) {
   .bk-quest-note.bk-show { animation: none; }
+  .bk-cue.is-hot .bk-cue-main, .bk-cue.is-new, .bk-cue.is-new .bk-cue-key { animation: none; }
   .bk-rage.bk-fading .bk-rage-fill { animation: none; background-image: linear-gradient(#8f7fa6, #4a3c5e); }
   .bk-rage.bk-fading .bk-rage-fill::before,
   .bk-rage.bk-fading .bk-rage-fill::after { display: none; }
 }
+
+/* A big ending (render/cinema.js): the HUD steps aside and black bars close in, as in a film. */
+.hud, .fx-layer { transition: opacity 0.2s; }
+.bk-film .hud, .bk-film .fx-layer { opacity: 0; }
+html::before, html::after {
+  content: ''; position: fixed; left: 0; right: 0; height: 9vh; z-index: 4; pointer-events: none;
+  background: #000; transform: scaleY(0); transition: transform 0.25s ease-out;
+}
+html::before { top: 0; transform-origin: top; }
+html::after { bottom: 0; transform-origin: bottom; }
+.bk-film::before, .bk-film::after { transform: scaleY(1); }
+
+/* The final slash of Raucous Ritardando (render/ritardandoFx.js): a line of light runs across the whole picture, burns, and
+   closes while everybody stands there cut. */
+.bk-slit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; }
+.bk-slit i {
+  position: absolute; left: -10%; width: 120%; top: 50%; height: 1.3vh; margin-top: -0.65vh; rotate: -7deg; transform-origin: 0 50%;
+  background: linear-gradient(90deg, transparent, #fff 12%, #fff 88%, transparent); clip-path: polygon(0 50%, 30% 0, 70% 0, 100% 50%, 70% 100%, 30% 100%);
+  filter: drop-shadow(0 0 0.8vh #ff4fd8) drop-shadow(0 0 2.4vh #ff4fd8);
+}
+.bk-slit.is-on { opacity: 1; background: transparent; animation: bk-slit-flash 0.3s ease-out, bk-slit-end var(--hold, 1.5s) linear forwards; }
+.bk-slit.is-on i { animation: bk-slit-cut 0.11s cubic-bezier(0.2, 0.9, 0.3, 1), bk-slit-close calc(var(--hold, 1.5s) * 0.62) ease-in forwards; }
+@keyframes bk-slit-cut { from { clip-path: polygon(0 50%, 0 0, 0 0, 2% 50%, 0 100%, 0 100%); } }
+@keyframes bk-slit-close { 0%, 35% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
+@keyframes bk-slit-flash { 0% { background: rgba(255, 255, 255, 0.85); } 100% { background: rgba(255, 255, 255, 0); } }
+@keyframes bk-slit-end { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .bk-slit.is-on { animation: bk-slit-end var(--hold, 1.5s) linear forwards; } .bk-slit.is-on i { animation: bk-slit-close calc(var(--hold, 1.5s) * 0.62) ease-in forwards; } }

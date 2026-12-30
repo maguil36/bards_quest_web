@@ -9,6 +9,8 @@ import { endMotif } from './motifs/flow.js';
 import { refillAmmo } from './ammo.js';
 import { v, copy } from './vec.js';
 import { emit, clampTo } from './common.js';
+import { toGround } from './ground.js';
+import { layoutFor } from './field.js';
 
 // world.wave = { n, active, queue, breakTime, restartIn, spawnTimer, won }. n is the wave being fought (or just
 // cleared). fresh: a full refill (the bow and the arrows in the arena too). A break between waves passes fresh false.
@@ -17,6 +19,7 @@ export function startWave(world, n, { fresh = true } = {}) {
   const queue = [];
   for (const group of WAVES[n - 1]) for (let i = 0; i < group.count; i++) queue.push(group.type);
   world.wave = { n, active: true, queue, breakTime: 0, restartIn: 0, spawnTimer: 0, won: false };
+  if (world.field) layoutFor(world, n, fresh);   // after a break the hills are there already
   refillAmmo(world, { arrows: fresh });   // a new wave refills the rockets; the bow and arrows only when fresh
   emit(world, 'waveStart', { n });
 }
@@ -71,7 +74,8 @@ export function updateWaves(world, dt) {
     spawnEnemy(world, w.queue.shift(), ringPoint(world));
     w.spawnTimer = WAVE_TIMING.spawnGap;
   }
-  if (w.active && w.queue.length === 0 && countAlive(world) === 0) clearWave(world, w);
+  // A fraymotif's ending plays to its end first, also when it has killed the last one.
+  if (w.active && !world.motif?.film && w.queue.length === 0 && countAlive(world) === 0) clearWave(world, w);
 }
 
 function clearWave(world, w) {
@@ -83,6 +87,7 @@ function clearWave(world, w) {
     endMotif(world, false);
   } else if (!w.single) {
     w.breakTime = WAVE_TIMING.breakTime;
+    if (world.field) layoutFor(world, w.n + 1);   // the board moves while nobody fights on it
   }
 }
 
@@ -100,11 +105,11 @@ function ringPoint(world) {
   for (let i = 0; i < 16; i++) {
     const a = r.range(0, Math.PI * 2), d = r.range(T.spawnMin, T.spawnMax);
     const x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
-    if (Math.abs(x) <= lim && Math.abs(z) <= lim) return v(x, 0, z);
+    if (Math.abs(x) <= lim && Math.abs(z) <= lim) return toGround(world, v(x, 0, z));
   }
   // Fallback when she is against the edge: spawn toward the arena centre.
   let dx = -p.x, dz = -p.z;
   const l = Math.hypot(dx, dz);
   if (l < 1e-6) { dx = 0; dz = 1; } else { dx /= l; dz /= l; }
-  return v(clampTo(p.x + dx * T.spawnMin, lim), 0, clampTo(p.z + dz * T.spawnMin, lim));
+  return toGround(world, v(clampTo(p.x + dx * T.spawnMin, lim), 0, clampTo(p.z + dz * T.spawnMin, lim)));
 }

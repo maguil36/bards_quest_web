@@ -1,11 +1,11 @@
-// battlefield.js: the land beyond the arena. One displaced grid with a checker in the shader (cream and sky blue,
+// battlefield.js: the land beyond the arena. One displaced grid with a checker in the shader (black and white,
 // 12 m squares), smooth hills, a winding river drawn in the same shader, cloud shadows, and fading into mist.
 // The grid is cut into 10 x 10 tiles (46 m square), so those out of view or behind a hill are not drawn. The cells under
 // the arena floor are left out. Also the low-poly tree clusters and the pennants, one item each.
 import * as THREE from '../../vendor/three.module.js';
 import { COLORS } from '../../data/visuals.js';
 import {
-  HALF, TERRAIN_HALF, TERRAIN_SEG, RIVER_W, MIST_NEAR, MIST_FAR, CASTLE_SITES, heightAt, riverZ, seeded, makePiece,
+  HALF, TERRAIN_HALF, TERRAIN_SEG, RIVER_W, MIST_NEAR, MIST_FAR, CASTLE_SITES, heightAt, riverZ, outside, seeded, makePiece,
   GLSL_NOISE,
 } from './layout.js';
 import { makeItem, weld } from './scenerySet.js';
@@ -158,10 +158,9 @@ function terrainTiles(G) {
   const items = [], T = TERRAIN_SEG / TILE;
   for (let tj = 0; tj < T; tj++) {
     for (let ti = 0; ti < T; ti++) {
-      items.push({
-        ...makeItem(`tile_${ti}_${tj}`, 'tile', [tileGeometry(G, ti, tj)], [0]),
-        parts: tileParts(G, ti, tj),
-      });
+      const parts = tileParts(G, ti, tj);
+      if (!parts.length) continue;   // all of it is under the arena floor
+      items.push({ ...makeItem(`tile_${ti}_${tj}`, 'tile', [tileGeometry(G, ti, tj)], [0]), parts });
     }
   }
   return items;
@@ -198,7 +197,7 @@ function sceneryItems(rand) {
     let x = 0, z = 0, ok = false;
     for (let tries = 0; tries < 8 && !ok; tries++) {
       const a = rand() * Math.PI * 2, r = 75 + Math.pow(rand(), 0.7) * 150;
-      x = Math.cos(a) * r; z = Math.sin(a) * r;
+      [x, z] = outside(Math.cos(a) * r, Math.sin(a) * r, 9);
       ok = Math.abs(z - riverZ(x)) > 10 && !nearCastle(x, z);
     }
     if (!ok) continue;
@@ -210,7 +209,7 @@ function sceneryItems(rand) {
   const flags = [COLORS.pennantGold, COLORS.pennantPurple];
   for (let i = 0; i < 18; i++) {
     const a = rand() * Math.PI * 2, r = 60 + rand() * 120;
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const [x, z] = outside(Math.cos(a) * r, Math.sin(a) * r, 4);
     if (Math.abs(z - riverZ(x)) < 8 || nearCastle(x, z)) continue;
     const parts = [];
     pennant(parts, rand, x, z, flags[i % 2]);

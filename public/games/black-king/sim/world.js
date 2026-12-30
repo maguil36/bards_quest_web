@@ -17,12 +17,15 @@ import { updateProjectiles } from './projectiles.js';
 import { updateMotifs } from './motifs/index.js';
 import { updateWaves } from './waves.js';
 import { applyScenario } from './scenarios.js';
+import { createField, updateField } from './field.js';
+import { createSylladex, updateSylladex } from './sylladex.js';
 
 export const DT = 1 / 60;
 
 export function emptyInput() {
   // move: x right, y forward, -1..1. look: camera forward (world). pressed: true only on the step a button goes down.
-  return { move: { x: 0, y: 0 }, look: v(0, 0, -1), pressed: {}, held: {} };
+  // blade: the blade stick in blade mode (Raucous Ritardando), x right, y up, -1..1; zero outside it.
+  return { move: { x: 0, y: 0 }, look: v(0, 0, -1), pressed: {}, held: {}, blade: { x: 0, y: 0 } };
 }
 
 function createPlayer() {
@@ -33,7 +36,7 @@ function createPlayer() {
     buffer: null, lockId: null,
     invuln: 0, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0,
     rageFading: false, anthem: 0, flying: false,
-    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0,
+    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0, dodgeUntil: -1,
     canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, safeFall: false,
     tetherId: null, guard: 1, stance: null, guardDown: false, flow: 0, stick: null,
     targetId: null, lasso: null, healed: 0, taunt: null, tauntAt: -1, lastTaunts: [],
@@ -48,7 +51,7 @@ export function createWorld({ seed = 1, scenario = 'sandbox', motifDurations = {
     enemies: [], projectiles: [], startEvents: [],
     motif: null, motifDurations: { ...motifDurations }, wave: null, hitstop: 0,
     timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
-    debug: { god: false, freezeAI: false }, scenario,
+    debug: { god: false, freezeAI: false }, scenario, field: createField(), sylladex: createSylladex(seed),
   };
   world.player.weapon = WEAPONS[weapon] ? weapon : 'whip';
   applyScenario(world, scenario);
@@ -74,6 +77,7 @@ export function step(world, input) {
   const enemyDt = dt * world.enemyTimeScale;
   world.time += dt;
   bufferPress(world, input);
+  updateField(world, dt);
   updateMotifs(world, input, dt);
   updateRage(world, input, dt);
   updateTaunt(world, input, dt);
@@ -86,6 +90,7 @@ export function step(world, input) {
   updateEnemies(world, enemyDt);
   updateProjectiles(world, enemyDt);
   updateWaves(world, dt);
+  updateSylladex(world, input, dt);
   return world;
 }
 

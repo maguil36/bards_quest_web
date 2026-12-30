@@ -10,6 +10,7 @@ import { spawnProjectile } from '../projectiles.js';
 import { applyStatus, statusFactor } from '../statusEffects.js';
 import { startAct, endAct, updateAct, farAct } from './acts.js';
 import { emit, clamp, clampTo, planar } from '../common.js';
+import { groundAt, heightOver, toGround } from '../ground.js';
 
 const B = BISHOP_AI;
 const lim = () => TUNING.arena.half - 2;
@@ -37,7 +38,7 @@ function init(world, e) {
   ai.landFrom = 0; ai.hoverTarget = null;
   ai.actT = r.range(ACTS.bishop.every[0], ACTS.bishop.every[1]); ai.tutUntil = null;
   e.state = 'float';
-  e.pos.y = 0;
+  toGround(world, e.pos);
 }
 
 function update(world, e, dt) {
@@ -57,7 +58,7 @@ function update(world, e, dt) {
     case 'act': updateAct(world, e, dt); break;
     default: float(world, e, dt); break;
   }
-  if (ai.flying) hover(e, dt, ai.hoverTarget ?? ai.flyH);
+  if (ai.flying) hover(e, dt, groundAt(world, e.pos.x, e.pos.z) + (ai.hoverTarget ?? ai.flyH));
 }
 
 // A bishop does not flinch. Whatever stunned it for a frame is undone and the spell or move goes on.
@@ -132,7 +133,7 @@ function fly(world, e, dt) {
   if (planar(e.pos, p) <= B.blinkRange && ai.blinkCd <= 0) { startBlink(world, e); return; }
   if (ai.castCd <= 0) { startSpell(world, e, chooseSpell(world, e)); return; }
   if (ai.flyT >= ai.flyFor) {
-    ai.landFrom = e.pos.y;
+    ai.landFrom = Math.max(0, heightOver(world, e.pos));
     e.state = 'land';
   }
 }
@@ -146,7 +147,7 @@ function land(world, e, dt) {
   if (e.stateTime >= B.landTime) {
     ai.flying = false;
     ai.flyCd = world.rng.range(B.flyCd[0], B.flyCd[1]);
-    e.pos.y = 0; e.vel.y = 0;
+    toGround(world, e.pos); e.vel.y = 0;
     e.state = 'float';
   }
 }
