@@ -46,11 +46,12 @@ function markMesh(points) {
   const s = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
   const m = new THREE.InstancedMesh(
     new THREE.ShapeGeometry(s),
-    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true }),
     MARKS * 2
   );
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   m.count = 0; m.frustumCulled = false; m.renderOrder = 9;
+  m.visible = false;   // drawn only while an enemy wears this mark
   return m;
 }
 
@@ -59,7 +60,7 @@ export function createFoeFx(scene, shared) {
   const geos = {}, down = new Map();   // enemy id -> { mesh, stuck }
   const marker = new THREE.Mesh(
     markerGeometry(),
-    new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, depthTest: false, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, depthTest: false, side: THREE.DoubleSide, forceSinglePass: true })
   );
   marker.visible = false; marker.renderOrder = 9; marker.frustumCulled = false;
   scene.add(marker);
@@ -101,6 +102,7 @@ export function createFoeFx(scene, shared) {
     }
     for (const { mesh } of marks) {
       mesh.count = n * 2;
+      mesh.visible = n > 0;
       if (n) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; }
     }
   }
@@ -225,7 +227,7 @@ export function createFoeFx(scene, shared) {
     reset() {
       for (const d of down.values()) scene.remove(d.mesh);
       down.clear(); fresh.clear();
-      for (const { mesh } of marks) mesh.count = 0;
+      for (const { mesh } of marks) { mesh.count = 0; mesh.visible = false; }
       marker.visible = false;
     }
   };

@@ -253,6 +253,7 @@ export function createCamera(threeCamera) {
     setBody(pos) { st.body = pos; },
     get yaw() { return st.yaw; },
     get pitch() { return st.pitch; },
+    get shake() { return st.shake; },
     reset() {
       st.ready = false; st.home = null; st.free = 1; st.shake = 0; st.blade = false; st.bladeIn = 0;
       st.swing = 0; st.close = 0; st.back = 0;

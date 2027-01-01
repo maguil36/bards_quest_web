@@ -101,7 +101,7 @@ test('the picked clip matches the held weapon', () => {
   ok(w.player.abuse.clip.startsWith('abuse_axe_'), w.player.abuse.clip);
 });
 
-test('a full Abuse kills the enemy as abused, gives a calm enemy its share of abuse.rage and heals 3', () => {
+test('a full Abuse kills the enemy as abused, gives a calm enemy its share of abuse.rage and no health', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.hp = 50;
   const e = foe(w);
@@ -111,7 +111,8 @@ test('a full Abuse kills the enemy as abused, gives a calm enemy its share of ab
   eq(died.abused, true);
   eq(e.state, 'dead');
   near(w.player.rage, TUNING.abuse.rage * TUNING.rage.calm, 0.01, 'rage');   // not enraged: a calm one gives a quarter
-  eq(w.player.hp, 53, 'healed 3');
+  eq(w.player.hp, 50, 'no health back');
+  ok(!ev.some((x) => x.type === 'heal'), 'no heal event');
   ok(ev.some((x) => x.type === 'abuseEnd'), 'abuseEnd event');
   eq(w.player.state, 'free');
   eq(w.player.abuse, null);
@@ -123,14 +124,6 @@ test('an antagonized enemy gives double Rage', () => {
   startAbuse(w, e);
   run(w, LONG, {});
   near(w.player.rage, 2 * TUNING.abuse.rage, 0.01);
-});
-
-test('the Abuse heal never goes above max health', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  w.player.hp = w.player.maxHp - 1;
-  startAbuse(w, foe(w));
-  run(w, LONG, {});
-  eq(w.player.hp, w.player.maxHp);
 });
 
 test('she cannot be damaged during an Abuse', () => {

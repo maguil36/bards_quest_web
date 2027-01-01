@@ -2,23 +2,24 @@
 // game's own (switch/map/sylladex/binary.js, pure functions): 18 slots in a ring under an XOR gate, so a card comes out only
 // while exactly one of the slots beside it holds a card.
 //
-// The Abuse button beside a card takes it (abuse.js): into a free hand, else into the first empty slot. The item button,
-// tapped, eats the card in her hand if it is food and throws it if it is not; with empty hands it fetches the next card the
-// gate lets out. Held, it puts the card in her hand back. A deck with cards and none that can come out has jammed: all of
-// them fly out onto the field and hit whoever is in the way. A hard blow shakes a card or two loose.
+// The Abuse button beside a card takes it (abuse.js): into the first empty slot. The item button, tapped, eats the card in her
+// hand if it is food and throws it if it is not; with empty hands it fetches the next card the gate lets out. Held, it puts
+// the card in her hand back. The Sylladex page does the same and more (deckAction). With a card in her hands she can hold no
+// weapon (hands.js). A deck with cards and none that can come out has jammed: all of them fly out onto the field and hit
+// whoever is in the way. No blow and no enemy takes a card out of her hand or her slots.
 //
-// State: world.sylladex = { deck: { slots, prevBits, hand }, nextUid, cards: [{ id, item, pos, vel, landed, since }], ... }.
-// It has dice of its own, so the cards change nothing about what the enemies do.
+// State: world.sylladex = { deck: { slots, prevBits, hand }, nextUid, pickupTo, log, cards: [{ id, item, pos, vel, landed,
+// since }], ... }. It has dice of its own, so the cards change nothing about what the enemies do.
 import { SYLLADEX_ITEMS, START_DECKS } from '../../switch/map/sylladex/items.js';
 import { SYLLADEX_CAPACITY, SYLLADEX_GATE } from '../../switch/map/sylladex/modi.js';
 import {
   startDeckOf, pickup, fetchSlot, fetchableIndices, isJammed, jamDeck, takeFromHand, captchalogueFromHand,
-  cloneDeck, emptySlot, emptyIndex
+  emptyIndex, fetchChanges, logLine
 } from '../../switch/map/sylladex/binary.js';
 import { CARDS, THROWN, FALLING } from '../data/cards.js';
 import { TUNING } from '../data/tuning.js';
 import { v, add, scale } from './vec.js';
-import { emit, alive, clampTo, findEnemy } from './common.js';
+import { emit, alive, clampTo, findEnemy, betweenSteps } from './common.js';
 import { createRng } from './rng.js';
 import { groundAt } from './ground.js';
 import { inReach } from './arrows.js';
@@ -32,8 +33,11 @@ export const itemName = (item) => (SYLLADEX_ITEMS[item] ? SYLLADEX_ITEMS[item].n
 export const healOf = (item) => (SYLLADEX_ITEMS[item] && SYLLADEX_ITEMS[item].use ? SYLLADEX_ITEMS[item].use.heal || 0 : 0);
 
 export function createSylladex(seed = 1) {
-  const { deck, nextUid } = startDeckOf(SYLLADEX_CAPACITY.alexis, START_DECKS.alexis);
-  return { deck, nextUid, cards: [], nextCard: 1, rng: createRng(seed * 7919 + 13), press: 0, down: false, tapAt: -1 };
+  const start = startDeckOf(SYLLADEX_CAPACITY.alexis, START_DECKS.alexis);
+  // She comes to a fight with her hands free: the card the Switch game puts in them goes into a slot.
+  let deck = start.deck;
+  while (deck.hand.length) deck = captchalogueFromHand(deck, 0, emptyIndex(deck)).deck;
+  return { deck, nextUid: start.nextUid, pickupTo: 'slot', log: '', cards: [], nextCard: 1, rng: createRng(seed * 7919 + 13), press: 0, down: null, tapAt: -1, busyUntil: 0 };
 }
 
 // ---------- cards on the field ----------
@@ -87,11 +91,12 @@ export function cardNear(world) {
   return best;
 }
 
-// Into a free hand, else into the first empty slot. False when there is nothing to take, or no room for it.
+// Into the first empty slot, else into a free hand (the other way round when the modus guide on the page is set so). False
+// when there is nothing to take.
 export function takeCard(world) {
   const s = world.sylladex, c = cardNear(world);
   if (!c) return false;
-  const res = pickup(s.deck, { uid: s.nextUid, item: c.item }, 'hand');
+  const res = pickup(s.deck, { uid: s.nextUid, item: c.item }, s.pickupTo);
   if (!res.ok) { emit(world, 'sylladexFull', {}); return true; }
   s.nextUid++;
   s.deck = res.deck;
@@ -109,16 +114,19 @@ export const nextFetch = (deck) => fetchableIndices(GATE, deck)[0] ?? -1;
 
 export const fetchable = (deck) => fetchableIndices(GATE, deck);
 
+// True when it has jammed. The event carries what was in the slots, for the row on the screen.
 function jamCheck(world) {
   const s = world.sylladex, p = world.player;
-  if (!isJammed(GATE, s.deck)) return;
+  if (!isJammed(GATE, s.deck)) return false;
+  const slots = s.deck.slots.map((slot) => slot.item);
   const { deck, spilled } = jamDeck(s.deck), B = CARDS.burst, turn = s.rng.range(0, Math.PI * 2);
   s.deck = deck;
-  emit(world, 'sylladexJam', { count: spilled.length, pos: { ...p.pos } });
+  emit(world, 'sylladexJam', { count: spilled.length, slots, pos: { ...p.pos } });
   spilled.forEach((card, i) => {
     const a = turn + (i / spilled.length) * Math.PI * 2;
     shoot(world, card.item, v(Math.cos(a) * B.speed, B.up, Math.sin(a) * B.speed), { damage: B.damage, knock: B.knock, gravity: B.gravity, plain: true });
   });
+  return true;
 }
 
 // A card in the air that hurts: hers to throw, or out of a jam (plain: whatever is on it, it only hits). Where it ends it
@@ -127,7 +135,7 @@ function shoot(world, item, vel, { damage, knock, gravity, plain = false }) {
   const p = world.player, T = plain ? {} : THROWN[item] || {};
   const pr = spawnProjectile(world, {
     owner: 'player', type: 'card', pos: add(p.pos, scale(p.up, HAND)), vel, radius: 0.3, gravity, life: 3, knock,
-    damage: damage * rageFactor(p, TUNING.rage.damageMax), blast: T.blast ? { ...T.blast } : null
+    damage: damage * rageFactor(p, TUNING.rage.damageMax) * (p.motifDamage ?? 1), blast: T.blast ? { ...T.blast } : null
   });
   pr.item = item;
   pr.onEnd = (w, shot, at) => {
@@ -142,17 +150,21 @@ function shoot(world, item, vel, { damage, knock, gravity, plain = false }) {
   };
 }
 
+// Eats a card that is out of the deck already. Returns the health it gave.
+function eat(world, item) {
+  const p = world.player, gain = Math.min(p.maxHp - p.hp, p.maxHp * healOf(item));
+  p.hp += gain;
+  emit(world, 'cardEaten', { item });
+  emit(world, 'heal', { amount: gain });
+  return gain;
+}
+
 function useHand(world) {
   const s = world.sylladex, p = world.player, i = s.deck.hand.length - 1, item = s.deck.hand[i].item, heal = healOf(item);
   if (heal && p.hp >= p.maxHp) { emit(world, 'cardRefused', { item, why: 'full' }); return; }
   s.deck = takeFromHand(s.deck, i).deck;
-  if (heal) {
-    const gain = Math.min(p.maxHp - p.hp, p.maxHp * heal);
-    p.hp += gain;
-    emit(world, 'cardEaten', { item });
-    emit(world, 'heal', { amount: gain });
-    return;
-  }
+  s.busyUntil = world.time + (heal ? CARDS.after.eaten : CARDS.after.thrown);
+  if (heal) { eat(world, item); return; }
   const T = THROWN[item] || {}, dir = quickDir(world, p, p.look || p.facing);
   const flat = Math.hypot(dir.x, dir.z);
   if (flat > 1e-3 && p.up.y > 0.9) p.facing = v(dir.x / flat, 0, dir.z / flat);
@@ -171,37 +183,57 @@ function fetch(world) {
 
 function putBack(world) {
   const s = world.sylladex, slot = emptyIndex(s.deck);
-  if (!s.deck.hand.length || slot < 0) return;
+  if (slot < 0) { emit(world, 'sylladexFull', {}); return; }
   const res = captchalogueFromHand(s.deck, s.deck.hand.length - 1, slot);
   s.deck = res.deck;
+  s.busyUntil = world.time + CARDS.after.stored;
   emit(world, 'cardStored', { item: res.card.item, slot });
   jamCheck(world);
 }
 
-// One card out of her hand, or out of any slot (no gate asks when it is knocked out of her).
-function shakeLoose(world, n) {
-  const s = world.sylladex, p = world.player;
-  let count = 0;
-  for (; count < n; count++) {
-    let item = null;
-    if (s.deck.hand.length) {
-      const res = takeFromHand(s.deck, s.deck.hand.length - 1);
-      s.deck = res.deck; item = res.card.item;
-    } else {
-      const full = s.deck.slots.flatMap((slot, i) => (slot.item ? [i] : []));
-      if (!full.length) break;
-      const i = s.rng.pick(full), deck = cloneDeck(s.deck);
-      item = deck.slots[i].item;
-      deck.slots[i] = emptySlot();
-      s.deck = deck;
-    }
-    const a = s.rng.range(0, Math.PI * 2), away = s.rng.range(2.5, 4.5);
-    layCard(world, item, add(p.pos, scale(p.up, 1)), v(Math.cos(a) * away, 5, Math.sin(a) * away));
+// A button of the Sylladex page (ui/pages/sylladex.js), while the fight stands still behind it: 'fetch' { slot }, 'use' and
+// 'drop' { slot } or { hand }, 'captchalogue' { hand, slot }, 'setPickupTo' { to }. The rules and the words are the Switch
+// game's (map/sylladex/sylladexState.js); a dropped card lies on the board, and a jam bursts when the fight goes on.
+// Returns { ok, message, log }.
+export const deckAction = (world, action, args = {}) => betweenSteps(world, () => pageAction(world, action, args));
+
+function pageAction(world, action, args) {
+  const s = world.sylladex, p = world.player, before = s.deck, inHand = args.hand !== undefined && args.hand !== null;
+  const say = (ok, message) => ({ ok, message, log: s.log });
+  if (action === 'setPickupTo') {
+    s.pickupTo = args.to === 'hand' ? 'hand' : 'slot';
+    return say(true, s.pickupTo === 'hand' ? 'Pickups go to a hand first.' : 'Pickups go to the first empty slot first.');
   }
-  if (!count) return;
-  emit(world, 'cardsLoose', { count });
-  if (p.state !== 'dead') jamCheck(world);   // what is left may have no way out any more
+  const card = inHand ? before.hand[args.hand] : before.slots[args.slot];
+  if (!card?.item) return say(false, 'Nothing there.');
+  const name = itemName(card.item);
+  let res = null, verb = '';
+  if (action === 'captchalogue') res = captchalogueFromHand(before, args.hand, args.slot);
+  else if (action === 'fetch') { verb = 'fetched'; res = fetchSlot(GATE, before, args.slot); }
+  else if (action === 'use' || action === 'drop') {
+    if (action === 'use' && !healOf(card.item)) return say(false, `There is nothing to do with the ${name}.`);
+    if (action === 'use' && p.state === 'dead') return say(false, 'Too late for that.');
+    if (action === 'use' && p.hp >= p.maxHp) return say(false, 'Not hungry: her health is full.');
+    verb = action === 'use' ? 'ate' : 'dropped';
+    res = inHand ? takeFromHand(before, args.hand) : fetchSlot(GATE, before, args.slot, { toHand: false });
+  } else return say(false, 'Nothing happens.');
+  if (!res.ok) return say(false, res.reason);
+  s.deck = res.deck;
+  s.log = logLine(verb || (res.displaced ? 'swapped in' : 'captchalogued'), name, res.slot, res.from, res.to, fetchChanges(GATE, before, res.deck));
+  let text = `Captchalogued the ${name} into [${res.slot}].${res.displaced ? ` The ${itemName(res.displaced.item)} went back to your hand.` : ''}`;
+  if (action === 'fetch') text = `Fetched the ${name} into a hand. Fistkind only while it is there.`;
+  else if (action === 'use') text = `Ate the ${name} (+${Math.round(eat(world, card.item))} HP).`;
+  else if (action === 'drop') {
+    layCard(world, card.item, add(p.pos, scale(p.up, 1)), v(p.facing.x * 2, 1, p.facing.z * 2));
+    text = `Dropped the ${name} at your feet.`;
+  }
+  // Short, or the page's one line cuts it off.
+  if (jamCheck(world)) { s.log += '; jammed'; text = `${text.split('. ')[0].replace(/\.$/, '')}. Jammed! Every card in the slots flies out.`; }
+  return say(true, text);
 }
+
+// The game is paused: the item button may be let go meanwhile, and that is no tap.
+export const forgetPress = (world) => { world.sylladex.down = null; };
 
 const freeHanded = (p) => p.state === 'free' && !p.attack && !p.staged && !p.motifHold;
 
@@ -213,17 +245,18 @@ export function updateSylladex(world, input, dt) {
     const e = world.events[i];
     if (e.type === 'waveStart') { rainCards(world, s.rained ? CARDS.perWave : CARDS.start); s.rained = true; }
     else if (e.type === 'statueBreak') layCard(world, s.rng.pick(FALLING), v(e.pos.x, e.pos.y + 2, e.pos.z), v(s.rng.range(-2, 2), 6, s.rng.range(-2, 2)));
-    else if (e.type === 'playerHurt') shakeLoose(world, CARDS.loose.filter((least) => e.amount >= least).length);
-    else if (e.type === 'guardBreak' && p.state !== 'dead') shakeLoose(world, 1);
   }
   moveCards(world, dt);
-  // A tap acts when the button is let go, a hold as soon as it is long enough. With empty hands there is nothing to put
-  // back, so a press fetches at once.
-  if (input.pressed.item) { s.down = true; s.press = 0; if (!s.deck.hand.length) { s.down = false; s.tapAt = world.time; } }
-  if (s.down) {
+  // A tap acts when the button is let go. A hold acts as soon as it is long enough and she is free: it waits out a swing,
+  // even when the button is let go by then. With empty hands there is nothing to put back, so a press fetches at once.
+  // `down`: the card the press is about; when that one is gone (moved on the page, or used up), it is over.
+  const card = s.deck.hand.at(-1)?.uid ?? null;
+  if (input.pressed.item) { s.down = card; s.press = 0; if (card === null) s.tapAt = world.time; }
+  if (s.down !== card) s.down = null;
+  if (s.down !== null) {
     s.press += dt;
-    if (s.press >= CARDS.hold) { s.down = false; if (freeHanded(p)) putBack(world); }
-    else if (!input.held.item) { s.down = false; s.tapAt = world.time; }
+    if (s.press < CARDS.hold) { if (!input.held.item) { s.down = null; s.tapAt = world.time; } }
+    else if (freeHanded(p)) { s.down = null; putBack(world); }
   }
   if (s.tapAt >= 0 && world.time - s.tapAt > CARDS.buffer) s.tapAt = -1;
   if (s.tapAt < 0 || !freeHanded(p)) return;

@@ -24,7 +24,8 @@ Every move is code: a short list of keys in `public/games/black-king/anims/`. Th
 | `anims/foes.js` | Enemy attacks, and enraged, dazed, beaten and dying rooks and bishops |
 | `anims/foesActs.js` | Enemies on the whip, on a weapon, without a weapon, and their quirks |
 | `anims/foesBody.js` | How enemies stand, run, get hit, fall, flee and die. Pawns have several versions of most of these |
-| `anims/locomotion.js`, `flight.js`, `annihilate.js` | Older clips, and the ones for the fraymotifs |
+| `anims/locomotion.js`, `flight.js` | Older clips. The dodge is a low dash with a clip for each way she goes (`dodge` left, `dodgeRight`, `dodgeAhead`, `dodgeBack`; `poser.js` `dodgeClip` picks it) |
+| `anims/annihilate.js` | Blade mode. `annihilate_stance`: low on spread legs, the axe wound up at the end of the drawn line. Its time is that end's angle (0 up, 0.25 her left, 0.5 down, 0.75 her right), and `poser.js` turns it to the end the axe is nearer to (`bladeEnd`). `annihilate_cut_0` to `_7`: a cut from each eighth of the circle through to the other end, where she turns the axe over (`ahead` in `choreo.js`) and the stance goes on. When the axe is far from where a cut begins it swings round there first, in about 0.05 s (`bladeCut` in `actors.js`) |
 
 Names: `<weapon>_<move>` (`axe_L1`), `<weapon>_<state>` (`bow_guard`), `abuse_<weapon>_<n>`, `<enemy>_<move>`. A number at the end of an enemy clip is a variant; `ENEMY_CLIPS` in `data/visuals.js` and `ENEMY_LOOK` in `data/enemyLook.js` say which state picks from which list.
 

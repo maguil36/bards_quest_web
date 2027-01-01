@@ -174,28 +174,99 @@ test('motifDuration only reads: it makes no audio element', () => withFakeAudio(
   eq(fakes.els.length, 0, 'no element made');
 }));
 
-// Thirty frames of one kind on a fresh pace, from scale `scale`. Returns the scale after them.
-const thirty = (interval, busy, scale) => {
-  const p = createPace(BUDGET);
+// Frames of one kind on a fresh pace, from scale `scale`. Returns the scale after them.
+const frames = (p, scale, interval, busy, count) => {
   let s = scale;
-  for (let i = 0; i < 30; i++) s = p.sample(interval, busy, 0.02, s);
+  for (let i = 0; i < count; i++) s = p.sample(interval, busy, interval / 1000, s);
   return s;
 };
 
-test('the pace: down when the picture is slow and the processor is not, up again when fast', () => {
-  near(thirty(25, 5, 1), 0.95, 1e-9, 'slow frames, idle processor: the resolution drops');
-  near(thirty(25, 22, 1), 1, 1e-9, 'slow frames the processor is busy for: it stays');
-  near(thirty(12, 3, 0.9), 0.95, 1e-9, 'fast frames: it goes up');
-  near(thirty(12, 3, 1), 1, 1e-9, 'at the top it stays');
+test('the pace: slow frames with an idle processor go down, a busy one holds, steady fast frames go up', () => {
+  near(frames(createPace(BUDGET), 1, 25, 5, 45), 0.9, 1e-9, 'slow frames, idle processor: the resolution drops one step');
+  near(frames(createPace(BUDGET), 1, 25, 22, 45), 1, 1e-9, 'slow frames the processor is busy for: it stays');
+  near(frames(createPace(BUDGET), 0.9, 12, 3, 45), 1, 1e-9, 'fast frames: it goes up');
+  near(frames(createPace(BUDGET), 1, 12, 3, 45), 1, 1e-9, 'at the top it stays');
 });
 
-test('the pace: a cooldown holds the resolution between changes', () => {
+test('the pace: nothing changes until a full window of frames has come after the last change', () => {
+  const p = createPace(BUDGET);
+  let s = frames(p, 1, 25, 5, 45);
+  near(s, 0.9, 1e-9, 'first step down');
+  s = frames(p, s, 25, 5, 44);
+  near(s, 0.9, 1e-9, 'the window starts empty: 44 more slow frames change nothing');
+  s = frames(p, s, 25, 5, 1);
+  near(s, 0.8, 1e-9, 'the 45th does');
+});
+
+test('the pace: one 600 ms frame among good ones changes nothing', () => {
+  const window = (from) => {
+    let s = from;
+    const p = createPace(BUDGET);
+    for (let i = 0; i < 45; i++) s = p.sample(i === 20 ? 600 : 16.7, 3, i === 20 ? 0.6 : 0.0167, s);
+    return s;
+  };
+  near(window(1), 1, 1e-9, 'a hiccup does not lower it');
+  near(window(0.8), 0.9, 1e-9, 'and does not keep it from going up');
+});
+
+test('the pace: frames faster than about 120 a second are not chased', () => {
   const p = createPace(BUDGET);
   let s = 1;
-  for (let i = 0; i < 30; i++) s = p.sample(25, 5, 0.02, s);
-  near(s, 0.95, 1e-9, 'first step down');
-  for (let i = 0; i < 30; i++) s = p.sample(25, 5, 0.02, s);   // 0.6 s: inside the 1 s cooldown
-  near(s, 0.95, 1e-9, 'held during the cooldown');
+  for (let i = 0; i < 300; i++) s = p.sample(i % 2 ? 8.4 : 4.2, 2, 0.006, s);
+  near(s, 1, 1e-9, 'a 240 Hz screen that gets 120 to 240 keeps its sharpness');
+});
+
+test('the pace: a steady 33 ms frame with an idle processor goes down', () => {
+  near(frames(createPace(BUDGET), 1, 33, 5, 45), 0.9, 1e-9, 'slow');
+});
+
+test('the pace: a mix of 8.3 and 16.7 ms frames goes down, and never below 0.75', () => {
+  const p = createPace(BUDGET);
+  let s = 1, low = 1;
+  for (let i = 0; i < 300; i++) {
+    s = p.sample(i % 2 ? 16.7 : 8.3, 3, (i % 2 ? 16.7 : 8.3) / 1000, s);
+    low = Math.min(low, s);
+  }
+  near(s, 0.75, 1e-9, 'the fast screen floor');
+  near(low, 0.75, 1e-9, 'it went down and never under the floor');
+});
+
+test('the pace: steady 8.3 ms frames go up from the floor', () => {
+  let s = frames(createPace(BUDGET), 0.5, 8.3, 0, 45);
+  near(s, 0.6, 1e-9, 'first step up');
+  const p = createPace(BUDGET);
+  s = frames(p, 0.5, 8.3, 0, 1500);
+  near(s, 1, 1e-9, 'and on to the top');
+});
+
+test('the pace: steady 16.7 ms frames are not slow', () => {
+  near(frames(createPace(BUDGET), 1, 16.7, 3, 135), 1, 1e-9, 'at the top they change nothing');
+});
+
+test('the pace: busy frames never lower it', () => {
+  near(frames(createPace(BUDGET), 1, 33, 30, 135), 1, 1e-9, 'the processor is the slow part');
+});
+
+test('the pace: a step up taken back within 10 s doubles the wait before the next one', () => {
+  const p = createPace(BUDGET);
+  const changes = [];
+  let t = 0, s = 0.5;
+  const run = (interval, busy, seconds) => {
+    const end = t + seconds;
+    while (t < end) {
+      const next = p.sample(interval, busy, interval / 1000, s);
+      if (next !== s) changes.push({ at: t, from: s, to: next });
+      s = next; t += interval / 1000;
+    }
+  };
+  run(8.3, 0, 2);     // the window fills and the first step up comes
+  run(33, 5, 2.5);    // slow and idle: the step up is taken back, well inside 10 s
+  run(8.3, 0, 15);    // fast again: the next step up
+  const ups = changes.filter((c) => c.to > c.from), downs = changes.filter((c) => c.to < c.from);
+  eq(downs.length, 1, 'one step down');
+  ok(ups.length >= 2, 'a step up, then another');
+  const gap = ups[1].at - downs[0].at;
+  ok(gap >= 4.8 && gap <= 5.4, `the wait after the regretted step is doubled to 5 s, got ${gap.toFixed(2)}`);
 });
 
 test('the pace: paused draws at most 30 times a second, and the first frame after a change is drawn', () => {

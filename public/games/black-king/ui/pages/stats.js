@@ -1,12 +1,14 @@
 // stats.js: the Stats page, as the Switch game's Stats area: her picture with the still health vial over its corner,
-// under it the wave and the current quest; on the right what she is doing now, and what each number means.
-import { statNow, statTexts, waveNow } from '../pageData.js';
+// under it the wave and the current quest; on the right the five bars, and under them how the picked bar is filled and what it is for.
+import { statBars, waveNow } from '../pageData.js';
 import { stillVial } from '../vials.js';
 import { fill } from '../../input/bindings.js';
 import { el } from '../../../shared/dom.js';
 import { img } from '../strifeCard.js';
 
 const PIC = new URL('../../../switch/images/characters/alexis/talk_1.png', import.meta.url).href;
+// The bar picked last. It stays when the pointer leaves, and over redraws.
+let picked = 'rage';
 
 export function draw(ctx) {
   const w = ctx.world, p = w.player, pad = !!ctx.pad;
@@ -32,22 +34,65 @@ export function draw(ctx) {
   }
 
   const right = el('section', 'bk-st-right');
-  right.dataset.scroll = 'stats';
-  right.append(el('div', 'bk-pf-heading', 'Right now'));
-  const grid = el('div', 'bk-st-grid');
-  for (const [k, v] of statNow(w)) grid.append(cellOf(k, v));
-  right.append(grid, el('div', 'bk-pf-heading', 'What it means'));
-  for (const [name, text] of statTexts()) {
-    const item = el('p', 'bk-st-item');
-    item.append(el('strong', '', name), ` ${fill(text, pad)}`);
-    right.append(item);
+  const bars = statBars(w);
+  const detail = el('div', 'bk-st-detail');
+  detail.setAttribute('aria-live', 'polite');
+  const buttons = new Map();
+  const pick = (id) => {
+    picked = id;
+    for (const [bid, b] of buttons) b.classList.toggle('is-picked', bid === id);
+    const bar = bars.find((x) => x.id === id);
+    detail.replaceChildren(...rowsOf(bar, pad));
+  };
+  for (const bar of bars) {
+    const b = barOf(bar, pad);
+    b.addEventListener('mouseenter', () => pick(bar.id));
+    b.addEventListener('focus', () => pick(bar.id));
+    b.addEventListener('click', () => pick(bar.id));
+    buttons.set(bar.id, b);
+    right.append(b);
   }
+  right.append(detail);
+  pick(picked);
   root.append(left, right);
   return root;
 }
 
-function cellOf(k, v) {
-  const c = el('div', 'bk-st-cell');
-  c.append(el('div', 'bk-st-k', k), el('div', 'bk-st-v', v));
-  return c;
+// One bar: its name and now, the bar itself (or its five steps), and its line.
+function barOf(bar, pad) {
+  const b = el('button', `bk-st-bar is-${bar.id}`);
+  b.type = 'button';
+  b.dataset.nav = `stat-${bar.id}`;
+  const top = el('div', 'bk-st-btop');
+  top.append(el('span', 'bk-st-bname', bar.name), el('span', 'bk-st-bnow', bar.now));
+  const track = el('div', 'bk-st-track');
+  if (bar.steps) {
+    track.classList.add('is-steps');
+    for (let i = 0; i < bar.steps.of; i++) track.append(el('span', i < bar.steps.on ? 'bk-st-step is-on' : 'bk-st-step', ''));
+  } else {
+    const bit = el('div', 'bk-st-fill');
+    bit.style.width = `${Math.round(bar.frac * 100)}%`;
+    track.append(bit);
+  }
+  b.append(top, track, el('div', 'bk-st-bline', fill(bar.line, pad)));
+  return b;
+}
+
+// The detail box: each row's label (left empty when it is the same as the row above), the key and the text, and the cost.
+function rowsOf(bar, pad) {
+  const out = [];
+  let last = null;
+  for (const r of bar.rows) {
+    const row = el('div', 'bk-st-row');
+    row.append(el('div', 'bk-st-rlabel', r.label === last ? '' : r.label));
+    last = r.label;
+    const text = el('div', 'bk-st-rtext');
+    const key = pad && r.padKey ? r.padKey : r.key;
+    if (key) text.append(el('kbd', 'bk-st-rkey', fill(key, pad)));
+    text.append(fill(r.text, pad));
+    row.append(text);
+    if (r.cost) row.append(el('div', 'bk-st-rcost', fill(r.cost, pad)));
+    out.push(row);
+  }
+  return out;
 }

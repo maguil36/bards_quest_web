@@ -19,14 +19,14 @@ export function qMul(a, b) {
 export function qConj(q) { return [-q[0], -q[1], -q[2], q[3]]; }
 
 export function qNorm(q) {
-  const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
+  const l = Math.sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]) || 1;
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
 }
 
 export function qDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]; }
 
 function qFromAxisAngle(axis, angleRad) {
-  const l = Math.hypot(axis[0], axis[1], axis[2]) || 1;
+  const l = Math.sqrt(axis[0] * axis[0] + axis[1] * axis[1] + axis[2] * axis[2]) || 1;
   const s = Math.sin(angleRad / 2) / l;
   return [axis[0] * s, axis[1] * s, axis[2] * s, Math.cos(angleRad / 2)];
 }
@@ -75,7 +75,7 @@ export function slerpInto(out, oo, a, ao, b, bo, t) {
   }
   const x = a[ao] * s0 + b[bo] * s1, y = a[ao + 1] * s0 + b[bo + 1] * s1;
   const z = a[ao + 2] * s0 + b[bo + 2] * s1, w = a[ao + 3] * s0 + b[bo + 3] * s1;
-  const l = Math.hypot(x, y, z, w) || 1;
+  const l = Math.sqrt(x * x + y * y + z * z + w * w) || 1;
   out[oo] = x / l; out[oo + 1] = y / l;
   out[oo + 2] = z / l; out[oo + 3] = w / l;
   return out;
@@ -103,7 +103,7 @@ export function qFromTo(from, to) {
 export function qTwist(dir, deg) { return qFromAxisAngle(vNorm(dir), deg * DEG); }
 
 function vNorm(v) {
-  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  const l = Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
 }
 

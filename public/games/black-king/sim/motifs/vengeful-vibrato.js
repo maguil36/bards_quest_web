@@ -1,21 +1,24 @@
 // vengeful-vibrato.js: she takes no damage while it runs. A melee hit on the guard Abuses a pawn (or staggers a rook
 // or bishop, as a parry does), and a blocked shot goes back as a parry does. The full blocked damage counts toward
-// the goal. At the goal the next Abuse becomes the special: the victim is swung through a circle and hits the others.
+// the goal. With the goal met, one last counter in the finale, and a well-timed one (a click inside her weapon's guard
+// window), is the special: a film in which everybody near is hurt, and the one she countered is flung across the board into
+// the wall, where it takes the most (vibratoCounter.js).
 // Numbers: data/fraymotifs.js. Spec: docs/game-black-king.md section 7.
-import { FRAYMOTIFS } from '../../data/fraymotifs.js';
+import { COUNTER } from '../../data/fraymotifs.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { TUNING } from '../../data/tuning.js';
-import { v, sub, dot, cross, dist, clone } from '../vec.js';
-import { emit, alive, findEnemy, planeDir } from '../common.js';
+import { v, clone, dist } from '../vec.js';
+import { emit, alive, findEnemy } from '../common.js';
 import { setState } from '../player.js';
 import { addRage } from '../rage.js';
-import { damageEnemy, killEnemy } from '../combat.js';
-import { startAbuse, findBroken } from '../abuse.js';
-import { arm, disarm, beginEnding } from './flow.js';
-
-const F = FRAYMOTIFS['vengeful-vibrato'];
-const SETTLE = 0.3;   // s for the victim to be drawn from where it stood onto the swing circle
-const TAU = Math.PI * 2;
+import { damageEnemy, killEnemy, cancelAttack } from '../combat.js';
+import { startAbuse } from '../abuse.js';
+import { guardOf } from '../avenge.js';
+import { setUp } from '../gravity.js';
+import { toGround, groundAt } from '../ground.js';
+import { disarm, beginEnding } from './flow.js';
+import { stepEnding } from './fugueEndings.js';
+import { planCounter } from './vibratoCounter.js';
 
 // Staggers an enemy as a parry does: a flinch and a counter window for her.
 function stagger(world, e) {
@@ -24,48 +27,15 @@ function stagger(world, e) {
   world.player.counter = TUNING.avenge.counterTime;
 }
 
-// The special: the victim is held and swung. It starts in the ending, so the countdown does not end it.
-function startSpecial(world, m, victim) {
-  const p = world.player;
-  if (m.ending || p.state === 'abuse' || p.state === 'dead') return false;
-  disarm(world);
-  const f = planeDir(p.facing, p.up) || v(0, 0, -1);
-  const b = cross(p.up, f);
-  const rel = sub(victim.pos, p.pos);
-  const x = dot(rel, f), y = dot(rel, b);
-  Object.assign(m.data, {
-    victimId: victim.id, f, b, h: dot(rel, p.up), d0: Math.hypot(x, y), theta0: Math.atan2(y, x), touched: [],
-    // The victim's own up and facing, put back on release. The swing turns them (see updateEnding).
-    victimUp: victim.up, victimFacing: victim.facing
-  });
-  // The swing is a whip Abuse whatever she holds. The weapon is put back in finish (no weaponSwap event).
-  m.data.prevWeapon = p.weapon;
-  p.weapon = 'whip';
-  victim.state = 'abused';
-  victim.stateTime = 0;
-  victim.vel = v();
-  victim.hasToken = false;
-  p.attack = null;
-  p.idleTime = 0;
-  p.motifHold = m.id;
-  p.tetherId = victim.id;
-  setState(p, 'abuse');
-  world.stats.abuses++;
-  emit(world, 'abuseStart', { enemyId: victim.id, clip: 'motif_carousel', duration: F.swingTime });
-  beginEnding(world, F.swingTime);
-  return true;
-}
-
 // A blocked hit. Counts the full amount, then answers 'parried' so no damage lands.
 function block(world, m, hit) {
   const p = world.player;
   const pos = clone(hit.from || p.pos);
-  // Armed before this hit: this hit is the special. A hit that reaches the goal only arms; the next Abuse is the special.
-  const armedBefore = m.armed;
   if (hit.amount > 0) m.progress += hit.amount;
   emit(world, 'blocked', { pos, amount: hit.amount });
-  if (m.progress >= m.goal) arm(world);
+  const well = m.armed && p.blockTime < guardOf(p).window;   // in the finale: the last one. It begins with the next step
   if (hit.projectile) {
+    if (well) m.data.counter = hit.sourceId ?? null;   // whoever shot it pays for it
     // A shot goes back the way a parry sends it (projectiles.js reads 'parried').
     emit(world, 'parry', { enemyId: hit.sourceId ?? null, pos });
     return 'parried';
@@ -74,117 +44,115 @@ function block(world, m, hit) {
   if (!e || !alive(e) || e.state === 'abused') return 'parried';
   const rule = (ENEMIES[e.type] || {}).parry ?? 'counter';
   emit(world, 'parry', { enemyId: e.id, pos: clone(e.pos) });
-  if (rule === 'abuse') {
-    if (armedBefore && startSpecial(world, m, e)) return 'parried';
-    if (startAbuse(world, e, { forced: true })) return 'parried';
+  if (m.armed) {
+    // Clicked too early she only stops the blow: no Abuse, so that she is free to try again.
+    if (well) m.data.counter = e.id;
+    stagger(world, e);
+    return 'parried';
   }
+  if (rule === 'abuse' && startAbuse(world, e, { forced: true })) return 'parried';
   // Rook, bishop, or a pawn that could not be Abused: staggered as by a parry.
   stagger(world, e);
   return 'parried';
 }
 
-// Damage to the enemies the victim touches as it swings.
-function touch(world, d, victim) {
-  // Measured at floor height: the victim flies at chest height, and it hits whoever stands under its path.
-  const up = world.player.up, l = d.lift || 0;
-  const low = v(victim.pos.x - up.x * l, victim.pos.y - up.y * l, victim.pos.z - up.z * l);
-  for (const o of world.enemies) {
-    if (o === victim || !alive(o) || o.state === 'abused' || d.touched.includes(o.id)) continue;
-    if (dist(o.pos, low) > (victim.radius || 0.4) + (o.radius || 0.4) + F.touchGap) continue;
-    d.touched.push(o.id);
-    damageEnemy(world, o, {
-      amount: F.touchDamage, kind: 'abuse', knock: F.touchKnock, lift: F.touchLift, from: victim.pos, hitstop: 0, canKill: true
-    });
+// What the film does to one of them: damage, and off its feet. One that dies of it goes the way an Abuse kill does.
+function hurt(world, m, e, amount, vel) {
+  if (!m.data.held.includes(e.id)) return;
+  m.data.held = m.data.held.filter((id) => id !== e.id);
+  e.pose = null;
+  if (e.state === 'abused') { e.state = 'flinch'; e.stateTime = 0; }
+  if (!alive(e)) return;
+  if (amount >= e.hp) {
+    killEnemy(world, e, true);
+    e.vel = vel;
+    e.grounded = false;
+    addRage(world, TUNING.abuse.rage * (e.antagonized ? TUNING.abuse.antagonizedFactor : 1), e);
+  } else {
+    damageEnemy(world, e, { amount, kind: 'abuse', knock: Math.hypot(vel.x, vel.z), lift: vel.y, from: m.data.finish.at, hitstop: 0, canKill: false });
   }
 }
 
-// The end of the swing: the victim takes its damage. A kill counts as an Abuse kill for Rage.
-function resolve(world, m) {
-  const victim = findEnemy(world, m.data.victimId);
-  if (victim && alive(victim)) {
-    const lethal = victim.hp <= F.victimDamage;
-    damageEnemy(world, victim, { amount: F.victimDamage, kind: 'abuse', canKill: false, hitstop: 0 });
-    if (lethal) {
-      killEnemy(world, victim, true);
-      addRage(world, TUNING.abuse.rage * (victim.antagonized ? TUNING.abuse.antagonizedFactor : 1), victim);
+// The film begins: everybody it reaches is held, and nobody else moves until she strikes back.
+function startCounter(world, m, victim) {
+  const p = world.player;
+  disarm(world);
+  cancelAttack(p, world);
+  p.buffer = null;
+  p.stance = null;
+  p.parrying = null;
+  p.idleTime = 0;
+  if (p.up.y < 0.99) setUp(p, v(0, 1, 0));
+  toGround(world, p.pos);
+  p.vel = v();
+  p.grounded = true;
+  const others = world.enemies.filter((e) => e !== victim && alive(e) && dist(e.pos, p.pos) <= COUNTER.radius);
+  m.data.held = [victim, ...others].map((e) => e.id);
+  for (const e of [victim, ...others]) {
+    e.state = 'abused';
+    e.stateTime = 0;
+    e.vel = v();
+    e.hasToken = false;
+  }
+  p.motifHold = m.id;
+  p.staged = true;
+  setState(p, 'abuse');
+  world.enemyTimeScale = 0;
+  world.projectiles = world.projectiles.filter((s) => s.owner === 'player');
+  world.stats.abuses++;
+  m.film = true;
+  m.data.finish = planCounter(world, victim, others, (w, e, amount, vel) => hurt(w, m, e, amount, vel));
+  beginEnding(world, m.data.finish.dur);
+}
+
+// Lets go of everybody the film still holds. Safe to call more than once.
+function release(world, m) {
+  for (const id of m.data.held || []) {
+    const e = findEnemy(world, id);
+    if (e) e.pose = null;
+    if (e && e.state === 'abused') {
+      e.state = 'flinch'; e.stateTime = 0;
+      // Let go in the air (a flight cut short), it falls: gravity only acts on what is not grounded.
+      if (e.pos.y > groundAt(world, e.pos.x, e.pos.z) + 0.05) e.grounded = false;
     }
   }
-  release(world, m);
-}
-
-// Lets go of the victim. Safe to call more than once.
-function release(world, m) {
-  const victim = findEnemy(world, m.data.victimId);
-  if (victim) {
-    // Stood up again, whatever happened (a dead body must not stay lying on its side).
-    if (m.data.victimUp) victim.up = m.data.victimUp;
-    if (m.data.victimFacing) victim.facing = m.data.victimFacing;
-    if (victim.state === 'abused') { victim.state = 'flinch'; victim.stateTime = 0; }
-  }
-  m.data.victimUp = null;
-  m.data.victimFacing = null;
-  m.data.victimId = null;
-  world.player.tetherId = null;
+  m.data.held = [];
 }
 
 export default {
   start(world, m) {
-    m.data.victimId = null;
-    m.data.touched = [];
+    m.data.held = [];
+    m.data.counter = null;   // the one she has just countered in the finale
   },
 
-  // The swing. The victim moves round a circle of F.radius about her, drawn in over SETTLE s.
+  update(world, m) {
+    const e = m.data.counter === null ? null : findEnemy(world, m.data.counter);
+    m.data.counter = null;
+    if (e && alive(e) && m.armed) startCounter(world, m, e);
+  },
+
   updateEnding(world, m, input, dt) {
-    const p = world.player;
-    const d = m.data;
-    p.idleTime = 0;
-    const elapsed = Math.min(F.swingTime, m.endingDuration - m.endingTime);
-    const victim = findEnemy(world, d.victimId);
-    if (victim && alive(victim) && d.f) {
-      const k = Math.min(1, elapsed / SETTLE);
-      const r = d.d0 + (F.radius - d.d0) * k;
-      const a = d.theta0 + TAU * (elapsed / F.swingTime);
-      const c = r * Math.cos(a), s = r * Math.sin(a);
-      d.lift = F.swingHeight * k;   // off the floor
-      const h = d.h + d.lift;
-      victim.pos = v(
-        p.pos.x + p.up.x * h + d.f.x * c + d.b.x * s,
-        p.pos.y + p.up.y * h + d.f.y * c + d.b.y * s,
-        p.pos.z + p.up.z * h + d.f.z * c + d.b.z * s
-      );
-      victim.vel = v();
-      // Lying along the circle: its up points outward (feet toward her), its facing along the motion.
-      const co = Math.cos(a), so = Math.sin(a);
-      victim.up = v(d.f.x * co + d.b.x * so, d.f.y * co + d.b.y * so, d.f.z * co + d.b.z * so);
-      victim.facing = v(-d.f.x * so + d.b.x * co, -d.f.y * so + d.b.y * co, -d.f.z * so + d.b.z * co);
-      touch(world, d, victim);
-    }
-    if (m.endingTime <= 0) resolve(world, m);
+    world.player.idleTime = 0;
+    const on = stepEnding(world, m.data.finish, dt);
+    m.endingTime = Math.max(on ? 1e-3 : 0, m.data.finish.dur - m.data.finish.t);
   },
 
   hook(world, m, name, data) {
-    if (name === 'judge') {
-      const p = world.player;
-      // A dodge stays a dodge (judgeHit scores it and no damage lands).
-      if (p.state === 'dodge') return undefined;
-      // Only a hit on the guard is blocked. Every other hit is harmless and does not stagger her.
-      if (p.state !== 'block') return 'immune';
-      return block(world, m, data.hit);
-    }
-    if (name === 'abusePress') {
-      if (!m.armed || m.ending) return undefined;
-      const target = findBroken(world);
-      if (!target) return undefined;
-      return startSpecial(world, m, target);
-    }
-    return undefined;
+    if (name !== 'judge') return undefined;
+    const p = world.player;
+    // A dodge stays a dodge (judgeHit scores it and no damage lands).
+    if (p.state === 'dodge') return undefined;
+    // Only a hit on the guard is blocked. Every other hit is harmless and does not stagger her.
+    if (p.state !== 'block') return 'immune';
+    return block(world, m, data.hit);
   },
 
-  // Runs on every end, including a death or a restart: the victim is let go and she is free.
+  // Runs on every end, including a death or a restart: everybody is let go and she is free.
   finish(world, m) {
     release(world, m);
     const p = world.player;
-    if (m.data.prevWeapon) { p.weapon = m.data.prevWeapon; m.data.prevWeapon = null; }
+    if (m.film) { world.timeScale = 1; world.enemyTimeScale = 1; }
+    p.staged = false;
     if (p.motifHold === m.id) {
       p.motifHold = null;
       if (p.state === 'abuse') setState(p, 'free');

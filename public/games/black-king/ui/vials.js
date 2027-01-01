@@ -1,6 +1,6 @@
 // vials.js: the health vials over heads, ported from the Switch game's HEALTH VIAL
 // (public/games/switch/battle/battleVial.js). Two of them: hers, always (hidden while she is dead, gel #6600ff), and
-// the enemy her next attack would go for (black gel). Geometry is in reference pixels of the Switch vial's 160 px
+// the enemy her next attack would go for (black gel). Both pulse, as hers does there. Geometry is in reference pixels of the Switch vial's 160 px
 // box, each times --vu (one CSS length per reference pixel, set in vials.css). Pure functions first (testable in
 // Node); the DOM part is createVials, which writes only when a value changes.
 import { autoTarget } from '../sim/autoTarget.js';

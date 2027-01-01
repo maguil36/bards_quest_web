@@ -117,7 +117,7 @@ test('the Take arrows row names the Abuse key', () => {
 
 // The cue: motifCue and dodgeNow (ui/hud.js).
 import { motifCue, dodgeNow, annihilating } from '../ui/hud.js';
-import { RITARDANDO } from '../data/fraymotifs.js';
+import { RITARDANDO, FRAYMOTIFS, FINALE } from '../data/fraymotifs.js';
 import { label } from '../input/bindings.js';
 import { fraymotifTexts } from '../ui/pageData.js';
 
@@ -140,7 +140,7 @@ test('tempest tonic cue: ready with the dodge key, hot only when a blow is due',
   const w = cueWorld({ id: 'tempest-tonic', data: {} });
   const c = motifCue(w, false);
   eq(c.state, 'ready'); eq(c.key, key('avenge')); eq(c.verb, 'DODGE');
-  eq(c.note, 'JUST BEFORE THE BLOW LANDS'); eq(c.rows.length, 0);
+  eq(c.note, 'ANY TIME. A BLOW THAT MISSES COUNTS'); eq(c.rows.length, 0);
   eq(motifCue(w, true).key, key('avenge', true), 'controller key');
   const hot = { state: 'strike', hp: 50, pos: { x: 0, y: 0, z: -2 }, ai: { told: true, hitDone: false, blowAt: 10.1 } };
   w.enemies = [hot];
@@ -149,12 +149,13 @@ test('tempest tonic cue: ready with the dodge key, hot only when a blow is due',
 
 test('tempest tonic cue: armed and not ending names the slow time; the ending does not', () => {
   const w = cueWorld({ id: 'tempest-tonic', armed: true });
-  eq(motifCue(w, false).note, 'AT THE LAST MOMENT: TIME SLOWS DOWN');
+  eq(motifCue(w, false).verb, ARMED_TEXT['tempest-tonic'], 'the finale verb');
+  eq(motifCue(w, false).note, 'AND TIME SLOWS DOWN');
   w.motif.ending = true;
-  eq(motifCue(w, false).note, 'JUST BEFORE THE BLOW LANDS', 'ending');
+  eq(motifCue(w, false).note, 'ANY TIME. A BLOW THAT MISSES COUNTS', 'ending');
 });
 
-test('raucous cue with Rage: ready with the abuse key, then armed says annihilate them all', () => {
+test('raucous cue with Rage: ready with the abuse key, then armed names the final cut', () => {
   const w = cueWorld({});
   const c = motifCue(w, false);
   eq(c.state, 'ready'); eq(c.key, key('abuse')); eq(c.verb, 'ANNIHILATE');
@@ -162,13 +163,27 @@ test('raucous cue with Rage: ready with the abuse key, then armed says annihilat
   eq(motifCue(w, true).key, key('abuse', true), 'controller key');
   w.motif.armed = true;
   const a = motifCue(w, false);
-  eq(a.state, 'hot'); eq(a.verb, 'ANNIHILATE THEM ALL'); eq(a.note, 'ONE SLASH, EVERYONE');
+  eq(a.state, 'hot'); eq(a.verb, ARMED_TEXT['raucous-ritardando'], 'the finale verb'); eq(a.note, 'CUT ONE, CUT THEM ALL');
 });
 
 test('raucous cue with less Rage than one annihilate: off, with no key', () => {
   const w = cueWorld({}, RITARDANDO.bladeCost - 1);
   const c = motifCue(w, false);
   eq(c.state, 'off'); eq(c.key, ''); eq(c.verb, 'NO RAGE TO ANNIHILATE'); eq(c.note, 'ABUSE SOMEONE TO GET SOME');
+});
+
+test('raucous cue with a card in her hands: off, and how to get rid of it, armed or not; a broken enemy can be Abused', () => {
+  const w = cueWorld({}, 100);
+  w.sylladex.deck.hand = [{ uid: 900, item: 'sprayPaint' }];
+  for (const armed of [false, true]) {
+    w.motif.armed = armed;
+    const c = motifCue(w, false);
+    eq(c.state, 'off'); eq(c.key, ''); eq(c.verb, 'HANDS FULL');
+    eq(c.note, `HOLD ${key('item')} TO PUT THE SPRAY PAINT AWAY`);
+  }
+  eq(annihilating(w), false, 'the button is an ordinary Abuse');
+  w.sylladex.deck.hand = [];
+  eq(annihilating(w), true, 'and Annihilate with free hands');
 });
 
 test('raucous cue with the blade out: rows, keyboard', () => {
@@ -203,17 +218,27 @@ test('no cue for the other motifs, with no motif, when she is dead, or in the en
   eq(motifCue(cueWorld({ ending: true }), false), null, 'raucous ending');
 });
 
-test('dodgeNow: true just before a told blow, false for one a second away or out of range', () => {
+test('dodgeNow: true for a blow in reach, false when it is out of range or not coming', () => {
   const w = cueWorld({ id: 'tempest-tonic' });
   const foe = (blowAt, z = -2) => ({ state: 'windup', hp: 50, pos: { x: 0, y: 0, z }, ai: { told: true, hitDone: false, blowAt } });
   w.enemies = [foe(10.2)];
   eq(dodgeNow(w), true, 'a blow due in 0.2 s');
-  w.enemies = [foe(11)];
-  eq(dodgeNow(w), false, 'a blow due in 1 s');
   w.enemies = [foe(10.2, -20)];
   eq(dodgeNow(w), false, 'out of range');
   w.enemies = [{ ...foe(10.2), ai: { told: false, hitDone: false, blowAt: 10.2 } }];
-  eq(dodgeNow(w), false, 'not told');
+  eq(dodgeNow(w), true, 'not told yet: a wind-up is enough, no glint needed');
+  w.enemies = [{ ...foe(10.2), state: 'idle' }];
+  eq(dodgeNow(w), false, 'an idle enemy');
+  w.enemies = [{ ...foe(10.2), ai: { told: true, hitDone: true, blowAt: 10.2 } }];
+  eq(dodgeNow(w), false, 'its blow has already hit');
+  w.enemies = [{ ...foe(10.2), ai: { told: true, hitDone: false, blowAt: 10.2, spell: 'bless' } }];
+  eq(dodgeNow(w), false, 'a bishop blessing is no attack, even in reach');
+});
+
+test('dodgeNow: a told blow counts from its tell, not from its time', () => {
+  const w = cueWorld({ id: 'tempest-tonic' });
+  w.enemies = [{ state: 'windup', hp: 50, pos: { x: 0, y: 0, z: -2 }, ai: { told: true, hitDone: false, blowAt: 11 } }];
+  eq(dodgeNow(w), true, 'told, a second away');
 });
 
 test('dodgeNow: a shot not hers that flies at her and lands soon', () => {
@@ -236,4 +261,59 @@ test('annihilating: the Abuse prompt waits with the Rage, the blade, or in the e
 
 test('no page text says the blade tilts with left and right', () => {
   for (const f of fraymotifTexts()) ok(!/tilt/i.test(f.text), f.text);
+});
+
+// ---------- the finale, the film, the panel's wait, Rage Mode and the empty Tempest cue ----------
+
+test('the finale cue of each of the five motifs names its ARMED_TEXT', () => {
+  for (const id of Object.keys(MOTIF_NAMES)) {
+    const c = motifCue(cueWorld({ id, armed: true }), false);
+    ok(!!c, `${id} has a cue`);
+    eq(c.verb, ARMED_TEXT[id], id);
+  }
+});
+
+test('no cue while a motif plays its film, for any of the five', () => {
+  for (const id of Object.keys(MOTIF_NAMES)) {
+    eq(motifCue(cueWorld({ id, armed: true, film: true }), false), null, `${id} in its film`);
+  }
+});
+
+test('the panel waits for the finale: the seconds left to it once the goal is met, else 0', () => {
+  const goal = FRAYMOTIFS['tempest-tonic'].goal;
+  const m = { id: 'tempest-tonic', duration: 30, time: 10, goal, progress: goal };
+  near(motifView(m).wait, 30 - 10 - FINALE, 1e-9, 'goal met: seconds to the finale');
+  m.progress = goal - 1;
+  eq(motifView(m).wait, 0, 'goal not met');
+  m.progress = goal;
+  m.time = 26;
+  eq(motifView(m).wait, 0, 'in the finale');
+});
+
+test('the Rage badge in Rage Mode: damage times motifDamage, and the doubled speed', () => {
+  const mode = FRAYMOTIFS['discordant-crescendo'];
+  const b = rageBoost({ rage: TUNING.rage.max, weapon: 'whip', rageMode: true, motifDamage: mode.rageDamage });
+  eq(b.damage, `x${TUNING.rage.damageMax * mode.rageDamage} DAMAGE`, 'damage');
+  eq(b.speed, `x${1 + (TUNING.rage.attackSpeedMax - 1) * mode.rageSpeed} SPEED`, 'speed');
+});
+
+test('the Tempest Tonic cue is off with less Rage than a dodge costs, armed or not', () => {
+  for (const armed of [false, true]) {
+    const c = motifCue(cueWorld({ id: 'tempest-tonic', armed }, TUNING.dodge.cost - 1), false);
+    eq(c.state, 'off', `armed ${armed}: off`);
+    eq(c.key, '', 'no key');
+    eq(c.verb, 'NO RAGE TO DODGE', 'verb');
+    eq(c.note, 'ABUSE SOMEONE TO GET SOME', 'note');
+  }
+});
+
+test('the Tempest Tonic cue says DODGE with exactly TUNING.dodge.cost Rage, and with no Rage in debug mode', () => {
+  const full = motifCue(cueWorld({ id: 'tempest-tonic' }, TUNING.dodge.cost), false);
+  eq(full.verb, 'DODGE', 'verb at the cost');
+  ok(full.state !== 'off', 'not off at the cost');
+  const w = cueWorld({ id: 'tempest-tonic' }, 0);
+  w.debug = { freeDodge: true };
+  const free = motifCue(w, false);
+  eq(free.verb, 'DODGE', 'verb in debug mode');
+  ok(free.state !== 'off', 'not off in debug mode');
 });

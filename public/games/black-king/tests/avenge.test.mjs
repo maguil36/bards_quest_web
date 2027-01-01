@@ -1,24 +1,13 @@
-// Avenge: the guard and what it does to blows and shots, the counter after a parry, and the Tempest Tonic dodge.
-// The parry itself is in parry.test.mjs.
+// Avenge: the guard and what it does to blows and shots, the counter after a parry, and the Tempest Tonic press.
+// The parry itself is in parry.test.mjs, the dodge in dodge.test.mjs.
 import { test, eq, ok, near, run, inStance, clickOnGlint, stickAt } from './kit.mjs';
-import { createWorld, step, emptyInput } from '../sim/world.js';
+import { foe, tonicWorld, once, input, dodgeStarts } from './dodgeKit.mjs';
+import { createWorld, step } from '../sim/world.js';
 import { WEAPONS } from '../data/weapons.js';
 import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer, startMove } from '../sim/combat.js';
 
-function foe(world, o = {}) {
-  world.debug.freezeAI = true;
-  const e = {
-    kind: 'enemy', id: world.nextId++, type: 'pawn', pos: v(0, 0, -3), vel: v(), up: v(0, 1, 0), facing: v(0, 0, 1),
-    hp: 100, maxHp: 100, state: 'idle', stateTime: 0, grounded: true, morale: 70, antagonized: false, broken: false,
-    cooldown: 0, hasToken: false, shield: 0, targetId: 0, radius: 0.4, height: 1.6, speed: 4.5, prevState: 'idle', wantsToken: false, deathNoted: false, wobble: 0, ai: { lastHp: o.hp ?? 100 }, ...o
-  };
-  world.enemies.push(e);
-  return e;
-}
-const once = (w, o) => run(w, 1 / 60, o);   // one step
-const input = (o) => ({ ...emptyInput(), ...o });
 const PARRY = TUNING.avenge.parryTime + TUNING.avenge.parryStop + 0.05;
 
 test('a blow on the stance that empties the meter breaks the guard: she reels, and the meter comes back before the guard does', () => {
@@ -94,8 +83,7 @@ test('in Tempest Tonic a click toward a glinting attacker is an attack, not a st
 });
 
 test('in Tempest Tonic a stance that was up when it began ends', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  w.motif = { id: 'tempest-tonic' };
+  const w = tonicWorld();
   inStance(w, 5);
   run(w, 0.05);
   ok(w.player.state !== 'block', 'released');
@@ -239,15 +227,13 @@ test('the glint comes a fixed time before the blow, also from a pawn that waits 
 });
 
 test('the Tempest Tonic dodge is not the guard: a dodge has no stance', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  w.motif = { id: 'tempest-tonic' };
+  const w = tonicWorld();
   run(w, 0.02, { pressed: { avenge: true }, held: { avenge: true } });
   eq(w.player.state, 'dodge');
 });
 
 test('in Tempest Tonic, avenge dodges on press and never blocks', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  w.motif = { id: 'tempest-tonic' };
+  const w = tonicWorld();
   run(w, 0.02, { pressed: { avenge: true }, held: { avenge: true } });
   eq(w.player.state, 'dodge');
   run(w, 0.1, { held: { avenge: true } });
@@ -255,8 +241,7 @@ test('in Tempest Tonic, avenge dodges on press and never blocks', () => {
 });
 
 test('a hit during the dodge is dodged, and a quick one counts as perfect', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  w.motif = { id: 'tempest-tonic' };
+  const w = tonicWorld();
   run(w, 0.02, { pressed: { avenge: true } });
   eq(hurtPlayer(w, { amount: 50, from: v(0, 0, -3) }), 'dodged');
   eq(w.player.hp, w.player.maxHp);
@@ -265,8 +250,7 @@ test('a hit during the dodge is dodged, and a quick one counts as perfect', () =
 });
 
 test('the dodge ends after its time and the late hit lands', () => {
-  const w = createWorld({ seed: 1, scenario: 'empty' });
-  w.motif = { id: 'tempest-tonic' };
+  const w = tonicWorld();
   run(w, 0.02, { pressed: { avenge: true } });
   run(w, 0.5, {});
   eq(w.player.state, 'free');
@@ -284,13 +268,8 @@ test('the counter window runs down over time', () => {
 
 // ---------- the Tempest Tonic dodge answers the press (sim/avenge.js) ----------
 
-const tonic = (weapon = 'whip') => {
-  const w = createWorld({ seed: 1, scenario: 'empty', weapon });
-  w.motif = { id: 'tempest-tonic' };
-  return w;
-};
+const tonic = (weapon = 'whip') => tonicWorld(1, 'empty', weapon);
 const tap = (w, pressed) => run(w, 1 / 60, { pressed, held: pressed });
-const dodgeStarts = (events) => events.filter((x) => x.type === 'dodgeStart').length;
 // Steps until the attack is in the phase asked for (a swing), or fails the test.
 function untilPhase(w, phase, presses = { light: true }) {
   run(w, 1 / 60, { pressed: presses, held: { light: true } });
@@ -350,10 +329,12 @@ test('dodgeStart is emitted once per dodge', () => {
   eq(dodgeStarts(events) + dodgeStarts(rest), 1, 'one dodgeStart');
 });
 
-test('outside Tempest Tonic a press mid-swing does not dodge or break the swing off', () => {
+test('in Tempest Tonic a press mid-swing dodges too, and breaks the swing off', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
+  w.player.rage = 50;
+  w.motif = { id: 'tempest-tonic' };
   untilPhase(w, 'startup');
   run(w, 1 / 60, { pressed: { avenge: true }, held: { avenge: true } });
-  ok(w.player.state !== 'dodge', 'no dodge');
-  ok(!!w.player.attack, 'the swing goes on');
+  eq(w.player.state, 'dodge', 'dodging');
+  eq(w.player.attack, null, 'the swing is broken off');
 });

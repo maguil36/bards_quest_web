@@ -37,6 +37,7 @@ export async function strip({ scene, keys = [], from = 0, to = 2, n = 20, zoom =
         if (how === 'tap') todo.unshift([t + 0.04, 'up', code]), todo.sort((a, b) => a[0] - b[0]);
       }
       if (shot < n && t >= from + ((to - from) * shot) / Math.max(1, n - 1)) {
+        game.view.render();   // the canvas is empty again when this runs before the game's own frame
         const sh = src.height / zoom, sw = (sh * w) / h;
         g.drawImage(src, src.width * cx - sw / 2, src.height * cy - sh / 2, sw, sh, (shot % cols) * w, Math.floor(shot / cols) * h, w - 2, h - 2);
         g.fillStyle = '#fff'; g.font = '12px monospace';

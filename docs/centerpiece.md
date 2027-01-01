@@ -118,6 +118,8 @@ Throws `Error: Unknown game type: {gameType}` if the key is not present.
 
 The URL comes from the `gameFiles` map in `GameEmbed.astro` — it is not derived mechanically from `gameType`. The pattern `/games/{gameType}/index.html` happens to be correct for the `switch` entry, but custom entries in the map can use any path.
 
+**Debug mode:** `?debug=1` on the comic page is passed on to the game in the frame, so `/read/1/15?debug=1` opens that game's debug mode.
+
 ```
 {gameFiles[gameType]}?seed={seed}[&chapter={chapter.id}][&page={page}][&grist={name}:{n},{name}:{n}]
 ```
@@ -131,6 +133,8 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Rub
 **Live strife portfolio:** the game posts `{ type: 'SWITCH_STRIFE', ... }` with the playing character's strife cards whenever they change. `src/components/GameStrifeBridge.astro` (placed after `GameEmbed`, only when a game is shown) keeps them in `window.__switchGameStrife`, so the rage sprite shows the game's portfolio. Its `window.__switchStrifeSet(weaponId)` posts `SWITCH_STRIFE_SET` to the iframe when the reader drops a weapon on PRIMARY; the game refuses during a strife and the folio shows why. Messages are described in `docs/game-switch-map-characters.md`.
 
 **Live sylladex:** the same bridge (`map/mapStrifeBridge.js` in the game) also posts `{ type: 'SWITCH_SYLLADEX', character, modus, capacity, items, potions }`, the playing character's captchalogue deck, whenever it changes. `GameStrifeBridge.astro` keeps it in `window.__switchGameSylladex`, so the doom sprite (`SylladexSprite.astro`) shows the game's deck in that character's modus colours (the modus is kept when it is a short lowercase word, else `stack`; the capacity is capped at 200).
+
+**The Black King game** sends both too (`public/games/black-king/ui/pageSprites.js`): her deck and the grist she holds in the fight, on load, when they change (at most every 300 ms) and as the answer to `SWITCH_STRIFE_REQUEST`. It also answers `SWITCH_SYLLADEX_ACTION`, so the sprite's FETCH, USE, DROP and CAPTCHALOGUE work on the fight's deck.
 
 **Live health:** the same bridge also posts `{ type: 'SWITCH_HEALTH', character, name, color, hp, maxHp }`, the playing character's HP, on change and on request. `GameStrifeBridge.astro` keeps it in `window.__switchGameHealth` and in localStorage `mspa:switch-health`, and the life sprite (`docs/sprites-data.md`) draws it as the HEALTH VIAL.
 

@@ -229,7 +229,8 @@ function updateJump(world, input, dir, dt) {
   }
 }
 
-// Shift in the air glides: the fall eases to glideSpeed and the landing is soft.
+// Shift held in the air glides: the fall eases to glideSpeed and the landing is soft. In Tempest Tonic the press also
+// dodges (avenge.js).
 function updateGlide(world, input) {
   const p = world.player;
   const air = !p.grounded && !p.flying && p.state !== 'dodge' && p.state !== 'dead' && p.state !== 'abuse';
@@ -267,7 +268,8 @@ export function updatePlayer(world, input, dt) {
   updateNinja(world, input, mag > 0.1, dt);
   updateGlide(world, input);
 
-  if (p.flying) flyStep(p, input, dir, mag, dt);
+  // A dodge in flight keeps its own speed (avenge.js), so flight does not steer it.
+  if (p.flying && p.state !== 'dodge') flyStep(p, input, dir, mag, dt);
   else if (!p.drifting) steer(world, p, dir, mag, dt);
   // A glide eases the fall to glideSpeed at once. A jump on its way up is not touched, nor is a drift.
   if (p.gliding && !p.drifting && dot(p.vel, p.up) < -TUNING.player.glideSpeed) setUpSpeed(p, -TUNING.player.glideSpeed);

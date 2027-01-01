@@ -221,7 +221,7 @@ export function createAnimator(rig) {
       // local = inv(parentRest) * delta * restWorld
       mulTo(_tmp, Q, i * 4, restW, i * 4);
       mulTo(_out, parentRestInv, i * 4, _tmp, 0);
-      const l = Math.hypot(_out[0], _out[1], _out[2], _out[3]) || 1;
+      const l = Math.sqrt(_out[0] * _out[0] + _out[1] * _out[1] + _out[2] * _out[2] + _out[3] * _out[3]) || 1;
       b.quaternion.set(_out[0] / l, _out[1] / l, _out[2] / l, _out[3] / l);
     }
     if (hipsObj) {

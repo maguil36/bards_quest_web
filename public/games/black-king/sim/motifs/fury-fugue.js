@@ -1,5 +1,5 @@
-// fury-fugue.js: enemies near her are antagonized and Rage fills while they are close. Each finished Abuse counts; at
-// the goal the next Abuse press takes on every enemy in the radius at once, in her weapon's own way (fugueEndings.js).
+// fury-fugue.js: enemies near her are antagonized and Rage fills while they are close. Each finished Abuse counts. With the
+// goal met, one last Abuse in the finale takes on every enemy in the radius at once, in her weapon's own way (fugueEndings.js).
 // Pawns die of it, a rook or bishop loses half its health (or dies if broken). Numbers: data/fraymotifs.js and
 // data/fugue.js. Spec: docs/game-black-king.md section 7.
 import { FRAYMOTIFS } from '../../data/fraymotifs.js';
@@ -9,8 +9,8 @@ import { emit, alive, findEnemy } from '../common.js';
 import { setState } from '../player.js';
 import { addRage, antagonize } from '../rage.js';
 import { killEnemy, damageEnemy } from '../combat.js';
-import { isBroken } from '../abuse.js';
-import { arm, disarm, beginEnding } from './flow.js';
+import { isBroken, findBroken } from '../abuse.js';
+import { disarm, beginEnding } from './flow.js';
 import { setUp } from '../gravity.js';
 import { toGround } from '../ground.js';
 import { planEnding, stepEnding, endingOf } from './fugueEndings.js';
@@ -26,13 +26,9 @@ function inRadius(world) {
   return out;
 }
 
-// The rewards of a killed enemy, as a normal Abuse gives them.
+// The Rage of a killed enemy, as a normal Abuse gives it.
 function reward(world, e) {
-  const p = world.player;
   addRage(world, TUNING.abuse.rage * (e.antagonized ? TUNING.abuse.antagonizedFactor : 1), e);
-  const before = p.hp;
-  p.hp = Math.min(p.maxHp, p.hp + TUNING.abuse.heal);
-  if (p.hp > before) emit(world, 'heal', { amount: p.hp - before });
 }
 
 // What the ending does to one of them in the end: a pawn dies, a rook or bishop dies if it is broken and loses half its
@@ -118,18 +114,19 @@ export default {
     if (!on) for (const id of [...m.data.held]) { const e = findEnemy(world, id); if (e) finishOff(world, m, e, v(0, 4, 0)); }
   },
 
-  hook(world, m, name) {
+  hook(world, m, name, data) {
     if (name === 'abuse') {
-      // Every finished Abuse counts. The goal arms the motif.
-      m.progress += 1;
-      if (m.progress >= m.goal) arm(world);
+      m.progress += 1;   // every finished Abuse counts
       return undefined;
     }
-    if (name === 'abusePress') {
+    // The last Abuse, by a press or out of a parry: the one she takes, and everyone in the radius with it.
+    if (name === 'abusePress' || name === 'abuseBegin') {
       if (!m.armed || m.ending) return undefined;
+      const first = name === 'abuseBegin' ? data.enemy : findBroken(world);
+      if (!first) return undefined;
       const targets = inRadius(world);
-      // Nobody in the radius: the press does nothing, and the motif stays armed.
-      if (targets.length) startMass(world, m, targets);
+      if (!targets.includes(first)) targets.push(first);
+      startMass(world, m, targets);
       return true;
     }
     return undefined;

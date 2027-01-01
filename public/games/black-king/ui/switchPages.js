@@ -2,11 +2,9 @@
 // modules load once, on demand; until they are in, a page shows an empty box and asks for a redraw when they are.
 //
 // The Switch game's state (GameState) is made here as a stand-in that can never touch the player's save: its save,
-// load, reset and wipe methods do nothing, and it posts nothing to the comic page. Nothing can be done with it: every
-// action answers that it cannot be done here. Its only effects are what the pages show when clicked (a card's text, a modus
-// guide).
+// load, reset and wipe methods do nothing, and it posts nothing to the comic page. Every action on it answers that it
+// cannot be done here; the Sylladex page puts the fight's own in place of that (pages/sylladex.js).
 import { el } from '../../shared/dom.js';
-import { fill } from '../input/bindings.js';
 
 const SW = (path) => new URL(`../../switch/${path}`, import.meta.url).href;
 const MODULES = [
@@ -65,7 +63,8 @@ export function nameCanvas(text, color) {
 const noSave = () => {};
 const notHere = () => ({ ok: false, reason: 'Not in this fight' });
 
-// A GameState for Alexis alone, with the starting grist on her. It writes and reads nothing and posts nothing.
+// A GameState for Alexis alone. It writes and reads nothing and posts nothing. Her grist is the fight's: ui/pages/grist.js
+// copies it in before each draw.
 function stillGameState(GameState) {
   const gs = new GameState();
   Object.assign(gs, {
@@ -76,17 +75,14 @@ function stillGameState(GameState) {
     broadcastGrist: noSave,
     currentCharacter: 'alexis',
     unlockedCharacters: new Set(['alexis']),
-    sylladexAction: () => ({ ok: false, message: fill('Only in the fight itself: {item}, and {abuse} beside a card.'), spilled: [], log: '' }),
-    sylladexPreview: () => ({ ok: false }),
+    sylladexAction: () => ({ ok: false, message: 'Not in this fight' }),
     startGristTransfer: notHere,
     pauseGristTransfer: notHere,
     resumeGristTransfer: notHere,
     cancelGristTransfer: notHere
   });
-  // The starting grist is Opal's in the Switch game: it is Alexis's here.
-  const opal = gs.grist.opal;
-  gs.grist.alexis = { ...opal };
-  gs.grist.opal = Object.fromEntries(Object.keys(opal).map((id) => [id, 0]));
+  // Opal's starting grist is not Alexis's here: the fight's grist is hers, and Opal holds none.
+  gs.grist.opal = Object.fromEntries(Object.keys(gs.grist.opal).map((id) => [id, 0]));
   return gs;
 }
 

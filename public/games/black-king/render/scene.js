@@ -2,9 +2,12 @@
 import * as THREE from '../vendor/three.module.js';
 import { CAMERA, COLORS, BUDGET } from '../data/visuals.js';
 
-export function createScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+export function createScene(canvas, { checkShaders = false } = {}) {
+  // The stencil buffer: the scenery marks its pixels in it (render/worldFx.js), for the fraymotif looks.
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  // Reading the driver's link log stops the frame until the driver is done, so it is only read in debug mode (?debug=1).
+  renderer.debug.checkShaderErrors = !!checkShaders;
   renderer.setClearColor(COLORS.skyHorizon, 1);
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(COLORS.fog, 150, 330);

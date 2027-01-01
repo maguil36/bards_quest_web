@@ -8,7 +8,7 @@ import { CHARGE, MOVES } from '../data/ranged.js';
 import { LINK } from '../data/links.js';
 import { setState } from './player.js';
 import { judgeHit } from './avenge.js';
-import { rageFor, rageFactor } from './rage.js';
+import { rageFor, rageSpeed } from './rage.js';
 import { statusFactor } from './statusEffects.js';
 import { noteDeath } from './squad.js';
 import { storeLook, aimSteer, aimedDir, airTarget, fireOnActive } from './ranged.js';
@@ -19,7 +19,7 @@ import { lunge, lungeOf, moveBehind, haul, hop, holdAir, holdSlam, drive, cling,
 import { flowPress, flowChain, flowWait, flowFactor, updateFlow } from './flow.js';
 import { wound, deepen, felledFactor, cleanCut, quake } from './feller.js';
 import { throwAxe, updateAxe, axeVictim } from './throwAxe.js';
-import { canHold, handsFor, ready, updateHands, toHands, cycle } from './hands.js';
+import { canHold, handsFor, handsFull, ready, refuse, updateHands, toHands, cycle } from './hands.js';
 import { spendAmmo } from './ammo.js';
 import { hookTarget, canSling, takeHold, reelIn, isAnchor, updateTow, windSling, sling, faceSling } from './tow.js';
 import { carryKey } from './strings.js';
@@ -54,11 +54,11 @@ function chargeMult(def, charge) {
 }
 
 export function attackSpeed(world, weapon = world.player.weapon) {
-  return rageFor(world.player, TUNING.rage.attackSpeedMax, weapon);
+  return rageSpeed(world.player, TUNING.rage.attackSpeedMax, weapon);
 }
 
 export function swapSpeed(world) {
-  return rageFactor(world.player, TUNING.rage.swapSpeedMax);
+  return rageSpeed(world.player, TUNING.rage.swapSpeedMax);
 }
 
 // Multiplier on damage she deals: the weapon's base and `power` (weaponPower),
@@ -122,6 +122,7 @@ function updateWeaponInput(world, input) {
   if (pr['weapon' + (WEAPON_ORDER.length + 1)]) { swapWeapon(world, HAND); return; }
   const step = pr.weaponNext ? 1 : pr.weaponPrev ? -1 : 0;
   if (!step) return;
+  if (handsFull(world)) { refuse(world, null); return; }   // the wheel has nowhere to go
   const p = world.player;
   swapWeapon(world, cycle(world, (p.attack && p.attack.pendingSwap) || p.weapon, step));
 }
@@ -171,7 +172,7 @@ function instantSwap(world, id) {
 export function swapWeapon(world, id) {
   const p = world.player;
   if (!WEAPONS[id] || id === p.weapon) return false;
-  if (!canHold(world, id)) { emit(world, 'locked', { weapon: id }); return false; }
+  if (!canHold(world, id)) { refuse(world, id); return false; }
   if (id === HAND) p.handFor = handsFor(world);
   if (p.instantSwap != null) return instantSwap(world, id);
   if (p.state === 'dead' || p.state === 'abuse' || p.state === 'block') return false;
@@ -406,6 +407,8 @@ export function updateCombat(world, input, dt) {
     || p.state === 'hurt')) {
     p.chain = null;
   }
+  // A card has come into her hands: she lets go of the blow she was winding up.
+  if (p.attack && p.attack.weapon !== HAND && (p.attack.charging || p.attack.phase === 'startup') && handsFull(world)) cancelAttack(p, world);
   if (p.attack && p.attack.charging) { updateCharge(world, input, dt); return; }
   if (p.attack) { updateAttack(world, dt, input); return; }
   updateHands(world);
@@ -441,8 +444,8 @@ function updateCharge(world, input, dt) {
   }
   if (a.slide && a.slid < C.slide && p.grounded) slideOn(p, a, dt);
   else if (!p.drifting) aimSteer(p, input, look, dt, w.chargeWalk);
-  // An air charge hovers; the ball's falls slowly.
-  if (a.air && !p.grounded && !p.flying && !p.drifting) {
+  // An air charge hovers; the ball's falls slowly, and with the bow and the RPG (`falls`) she falls as always.
+  if (a.air && !w.falls && !p.grounded && !p.flying && !p.drifting) {
     const floor = -(w.chargeOnly ? CHARGE.airSink : 0);
     const vy = dot(p.vel, p.up);
     if (vy < floor) p.vel = add(p.vel, scale(p.up, floor - vy));
@@ -531,7 +534,7 @@ function updateAttack(world, dt, input) {
   // Heavy still held as a launcher lands, or jump at any time in it: she goes up with the one she launched. (Asked
   // again in the step it lands, below: hit-stop follows.)
   if (!inStartup && !a.rises) a.rises = canRise(world, a, w, input);
-  if (a.rises && a.time >= activeEnd) {
+  if (a.rises && !empty && a.time >= activeEnd) {
     if (p.buffer && p.buffer.button === 'jump') p.buffer = null;
     beginMove(world, w.start.rise, a.weapon, { heavy: true, depth: a.depth + 1 });
     return;
@@ -924,7 +927,7 @@ export function hurtPlayer(world, hit) {
       setState(p, 'hurt');
     }
     p.invuln = TUNING.player.hurtInvuln;
-    emit(world, 'playerHurt', { amount, stands });
+    emit(world, 'playerHurt', { amount, stands, by: findEnemy(world, hit.sourceId)?.type ?? null });
   }
   if (p.hp <= 0) {
     cancelAttack(p, world);

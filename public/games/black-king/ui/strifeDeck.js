@@ -45,6 +45,9 @@ export function cardStates(heldWeapon, doneIds = [], goneIds = []) {
   return states;
 }
 
+// The same list of ids in the same order.
+const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
+
 // parent: the HUD's bottom-left box. Returns { update(heldWeapon, doneIds, player, goneIds), dispose() }.
 export function createStrifeDeck(parent) {
   const root = el('div', 'bk-deck');
@@ -81,8 +84,17 @@ export function createStrifeDeck(parent) {
   let scaled = false;
   window.addEventListener('resize', scaleToHud);
 
+  // Every card and chip with the keys its marks are cached under, made once here.
+  const markList = [];
+  for (const w of CARDS) {
+    for (const node of marked[w] || []) {
+      markList.push({ w, node, held: `held-${w}-${node.tagName}`, done: `done-${w}-${node.tagName}`, gone: `gone-${w}-${node.tagName}` });
+    }
+  }
+
   const cache = {};
   let held = null;
+  let seen = null;   // the held weapon and the lists the marks were last written for
   return {
     update(heldWeapon, doneIds = [], player = null, goneIds = []) {
       if (!scaled) { scaled = true; scaleToHud(); }
@@ -97,12 +109,13 @@ export function createStrifeDeck(parent) {
       put(cache, 'flowZero', pips, (n, on) => { n.classList.toggle('is-zero', on); }, lit === 0);
       pipNodes.forEach((pip, i) => put(cache, `pip${i}`, pip, (n, on) => { n.classList.toggle('is-on', on); }, i < lit));
 
-      const states = cardStates(heldWeapon, doneIds, goneIds);
-      for (const w of CARDS) {
-        for (const node of marked[w] || []) {
-          put(cache, `held-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('is-held', on); }, states[w].held);
-          put(cache, `done-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('bk-done', on); }, states[w].done);
-          put(cache, `gone-${w}-${node.tagName}`, node, (n, on) => { n.classList.toggle('bk-gone', on); }, states[w].gone);
+      // The marks only change when the held weapon or one of the lists does, so the cards are walked only then.
+      if (!seen || seen.held !== heldWeapon || !sameList(seen.done, doneIds) || !sameList(seen.gone, goneIds)) {
+        seen = { held: heldWeapon, done: doneIds.slice(), gone: goneIds.slice() };
+        for (const m of markList) {
+          put(cache, m.held, m.node, (n, on) => { n.classList.toggle('is-held', on); }, m.w === heldWeapon);
+          put(cache, m.done, m.node, (n, on) => { n.classList.toggle('bk-done', on); }, doneIds.includes(m.w));
+          put(cache, m.gone, m.node, (n, on) => { n.classList.toggle('bk-gone', on); }, goneIds.includes(m.w));
         }
       }
       // A swap: the card that came up slides in from the left for a moment.

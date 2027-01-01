@@ -31,12 +31,17 @@ const SYNTH = {
   flow: [[1040, 1040, 0.05, 'triangle', 0.07], [1560, 1560, 0.08, 'triangle', 0.06, 0.04]],
   locked: [[1400, 900, 0.03, 'square', 0.08], [700, 500, 0.04, 'square', 0.06, 0.05]],
   pickup: [[880, 1320, 0.09, 'triangle', 0.1]],
+  // Grist taken: a short, quiet, high tick. Many pieces come at once, so it is kept well under the pickup.
+  grist: [[2100, 2800, 0.025, 'triangle', 0.03]],
   confused: [[620, 380, 0.16, 'sine', 0.12], [380, 660, 0.16, 'sine', 0.12, 0.16], [660, 330, 0.24, 'sine', 0.12, 0.32]],
   wound: [[210, 90, 0.12, 'square', 0.12], [1700, 700, 0.05, 'triangle', 0.08]],
   felled: [[160, 38, 0.6, 'sawtooth', 0.16], [520, 90, 0.22, 'square', 0.08]],
   // The big endings, the board and its statues.
-  coil: [[300, 1500, 0.5, 'sawtooth', 0.06], [90, 140, 0.6, 'square', 0.06, 0.1]],
-  pop: [[120, 32, 0.7, 'sawtooth', 0.22], [1800, 120, 0.25, 'square', 0.12], [900, 2400, 0.3, 'triangle', 0.1, 0.05]],
+  rip: [[90, 900, 0.32, 'sawtooth', 0.12], [60, 30, 0.5, 'square', 0.12, 0.05]],
+  lash: [[3400, 500, 0.06, 'square', 0.07], [700, 160, 0.09, 'sawtooth', 0.08, 0.01]],
+  hush: [[1400, 1420, 0.7, 'sine', 0.05], [70, 180, 0.7, 'sawtooth', 0.06]],
+  crack: [[5200, 300, 0.09, 'square', 0.2], [2600, 60, 0.3, 'sawtooth', 0.16, 0.01], [90, 24, 0.9, 'square', 0.16, 0.03]],
+  boom: [[140, 24, 1.2, 'sawtooth', 0.26], [70, 20, 1.4, 'square', 0.14, 0.04], [1800, 90, 0.35, 'square', 0.1], [900, 2400, 0.4, 'triangle', 0.08, 0.12]],
   crumble: [[150, 45, 0.5, 'square', 0.14], [240, 60, 0.3, 'sawtooth', 0.1, 0.08], [110, 38, 0.45, 'square', 0.1, 0.2]],
   grind: [[46, 62, 1.6, 'sawtooth', 0.1], [70, 52, 1.8, 'square', 0.04, 0.15]],
   pad: [[330, 1320, 0.3, 'triangle', 0.16], [660, 1980, 0.35, 'sine', 0.12, 0.05]],
@@ -46,6 +51,17 @@ const SYNTH = {
   flick: [[2600, 700, 0.1, 'triangle', 0.12]],
   jam: [[220, 60, 0.35, 'sawtooth', 0.16], [1400, 300, 0.3, 'square', 0.06, 0.04], [2400, 500, 0.4, 'triangle', 0.1, 0.1]],
   sever: [[3200, 500, 0.12, 'triangle', 0.16], [1600, 1650, 1.2, 'sine', 0.05, 0.05]],
+  // Rage Mode: it winds up under her for as long as she gathers it, and goes off.
+  rageGather: [[55, 440, 1.25, 'sawtooth', 0.1], [82, 660, 1.25, 'square', 0.04], [1400, 3600, 1.2, 'sine', 0.05, 0.05]],
+  rageBurst: [[150, 28, 1.1, 'sawtooth', 0.26], [2200, 90, 0.35, 'square', 0.12], [330, 330, 0.9, 'sawtooth', 0.09, 0.06], [415, 415, 0.9, 'sawtooth', 0.08, 0.06], [494, 494, 1.1, 'sawtooth', 0.08, 0.06], [988, 988, 0.8, 'triangle', 0.08, 0.1]],
+  // Vengeful Vibrato's last counter: a clang, two notes a little apart that beat against each other, and all of it at once.
+  vibratoCatch: [[1900, 1880, 0.9, 'triangle', 0.16], [2850, 2840, 0.6, 'sine', 0.1], [140, 60, 0.25, 'square', 0.14]],
+  vibratoHum: [[196, 392, 1.15, 'sawtooth', 0.07], [205, 409, 1.15, 'sawtooth', 0.07], [392, 1568, 1.15, 'triangle', 0.05], [401, 1590, 1.15, 'triangle', 0.05]],
+  vibratoBurst: [[190, 30, 1, 'sawtooth', 0.26], [1568, 392, 0.8, 'triangle', 0.14], [1590, 380, 0.9, 'triangle', 0.12, 0.02], [2600, 90, 0.3, 'square', 0.12]],
+  // The crash into the wall: a low blow, and the glass going.
+  vibratoCrash: [[90, 24, 0.9, 'sawtooth', 0.26], [3600, 900, 0.5, 'triangle', 0.12], [4400, 1300, 0.7, 'triangle', 0.08, 0.05], [5200, 700, 0.4, 'square', 0.04, 0.02]],
+  dodged: [[880, 1760, 0.08, 'triangle', 0.13], [1320, 1320, 0.1, 'triangle', 0.08, 0.06]],
+  finale: [[392, 392, 0.1, 'square', 0.08], [523, 523, 0.1, 'square', 0.08, 0.1], [784, 784, 0.3, 'square', 0.09, 0.2]],
   order: [[1175, 1175, 0.08, 'square', 0.05], [1568, 1568, 0.2, 'square', 0.05, 0.1]]
 };
 
@@ -88,6 +104,14 @@ const EVENT_SFX = {
   // A dodge starts (the renderer plays the dodge on it); noRage: a press that cannot pay for Annihilate.
   dodgeStart: () => 'ninja',
   noRage: () => 'locked',
+  dodge: () => 'dodged',
+  motifArmed: () => 'finale',
+  vibratoCatch: () => 'vibratoCatch',
+  vibratoHum: () => 'vibratoHum',
+  vibratoBurst: () => 'vibratoBurst',
+  vibratoCrash: () => 'vibratoCrash',
+  rageGather: () => 'rageGather',
+  rageBurst: () => 'rageBurst',
   arrowPickup: () => 'pickup',
   confused: () => 'confused',
   wound: () => 'wound',
@@ -104,15 +128,18 @@ const EVENT_SFX = {
   shieldTaken: () => 'guardBreak',
   // The endings of Fury Fugue and Raucous Ritardando.
   fugueHit: () => 'hit-heavy',
-  fugueCoil: () => 'coil',
-  fuguePop: () => 'pop',
+  fugueRip: () => 'rip',
+  fugueLash: () => 'lash',
+  fugueHush: () => 'hush',
+  fugueCrack: () => 'crack',
+  fugueBurst: () => 'boom',
   fugueFling: () => 'swing-heavy',
   fugueFall: () => 'felled',
   fugueSmash: () => 'explosion',
   fugueCatch: () => 'parry',
   slashDraw: () => 'draw',
-  slashFall: () => 'felled',
-  cut: (e) => (e.final ? 'sever' : null),
+  slashBlast: () => 'sever',
+  cut: (e) => (e.final ? 'felled' : null),
   // The board.
   hillMove: () => 'grind',
   padJump: () => 'pad',
@@ -128,7 +155,7 @@ const EVENT_SFX = {
   cardRefused: () => 'locked',
   sylladexFull: () => 'locked',
   sylladexJam: () => 'jam',
-  cardsLoose: () => 'flick'
+  gristTaken: () => 'grist'
 };
 
 // One synthesized cue: short oscillator notes with a quick attack and an exponential tail.

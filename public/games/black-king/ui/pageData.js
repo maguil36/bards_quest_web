@@ -2,41 +2,82 @@
 // Pure: no DOM, so Node tests read it. Every number comes from data/, read when it is asked for.
 // '{abuse}' and the like become the player's own keys (input/bindings.js fill) when drawn.
 import { TUNING } from '../data/tuning.js';
-import { FRAYMOTIFS, RITARDANDO, EXTEND } from '../data/fraymotifs.js';
+import { FRAYMOTIFS, RITARDANDO, EXTEND, FINALE, COUNTER } from '../data/fraymotifs.js';
 import { LINK } from '../data/links.js';
 import { AMMO } from '../data/ranged.js';
 import { WAVES } from '../data/waves.js';
-import { WEAPON_ORDER } from '../data/weapons.js';
-import { rageFor } from '../sim/rage.js';
+import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
+import { rageFor, rageSpeed } from '../sim/rage.js';
 import { ammoOf } from '../sim/ammo.js';
+import { inKit } from '../data/kit.js';
 
 // The pages in tab order (keys 1 to 6): the Switch game's six. The quests are a page of their own (ui/questPanel.js).
 // `about` is the line under her name while the page shows.
 export const PAGES = [
-  { id: 'stats', tab: 'Stats', about: 'How she is doing, and what each number means.' },
+  { id: 'stats', tab: 'Stats', about: 'How full each bar is, and what it is for.' },
   { id: 'strife', tab: 'Strife Options', about: 'The six things she can do in a strife.' },
   { id: 'fraymotifs', tab: 'Fraymotifs', about: 'Fill Anthem, play one, do its task in time.' },
-  { id: 'sylladex', tab: 'Sylladex', about: 'What she carries right now. Use it in the fight itself.' },
+  { id: 'sylladex', tab: 'Sylladex', about: 'With a card in her hands she has only her fists.' },
   { id: 'portfolio', tab: 'Strife Portfolio', about: 'Pick a weapon to see its combos.' },
-  { id: 'grist', tab: 'Grist', about: 'Her grist cache. Not used in this fight.' }
+  { id: 'grist', tab: 'Grist', about: 'Break the statues, then walk up to what falls out.' }
 ];
 
 const pct = (x) => `${Math.round(x * 100)}%`;
 const times = (x) => `x${Math.floor(x * 10 + 1e-6) / 10}`;
 const thousands = (n) => String(n).replace(/\B(?=(\d{3})+$)/g, ',');
 
-// STATS: the numbers now.
-export function statNow(world) {
-  const p = world.player, r = TUNING.rage;
+// STATS: the five bars, in this order: health, rage, anthem, guard, timing. Each has how full it is (frac, 0 to 1),
+// its line, and rows: what fills it, what uses it, what it loses. Numbers come from data/, read when they are asked for.
+export function statBars(world) {
+  const p = world.player, r = TUNING.rage, g = TUNING.guard, f = TUNING.flow;
+  const clamp = (x) => Math.min(1, Math.max(0, x));
+  const rage = p.rage || 0, flow = p.flow || 0;
+  const damage = times(rageFor(p, r.damageMax) * (p.motifDamage || 1));
+  const speed = `x${Math.floor(rageSpeed(p, r.attackSpeedMax, p.weapon) * 100 + 1e-6) / 100}`;   // to the hundredth, as the HUD
+  const c = WEAPONS[p.weapon].guard.cost, big = Math.min(1, TUNING.parry.big * c / TUNING.parry.block);
+  const anthem = (p.anthem || 0) / 100;   // the sim keeps the anthem in percent
   return [
-    ['Damage', times(rageFor(p, r.damageMax) * (p.motifDamage || 1))],
-    ['Attack speed', times(rageFor(p, r.attackSpeedMax))],
-    ['Rage', `${Math.floor(p.rage || 0)} / ${r.max}`],
-    ['Anthem', pct((p.anthem || 0) / 100)],
-    ['Guard', pct(p.guard == null ? 1 : p.guard)],
-    ['Timing', `${p.flow || 0} / ${TUNING.flow.max}`]
+    { id: 'health', name: 'Health', now: `${Math.max(0, Math.round(p.hp))} / ${p.maxHp}`,
+      frac: clamp(p.maxHp ? p.hp / p.maxHp : 0), line: 'At 0 she falls, and the wave starts over.',
+      rows: [
+        { label: 'Fill', key: 'Hold {abuse}', text: `Between waves: a full Rage bar gives back ${pct(r.healPerRage)}` },
+        { label: 'Fill', key: '{item}', text: 'Any time: fetch food from the sylladex, and again to eat it' }
+      ] },
+    { id: 'rage', name: 'Rage', now: `${Math.floor(rage)} / ${r.max}`, frac: clamp(rage / r.max),
+      line: `${damage} damage and ${speed} attack speed. Full: x${r.damageMax} and x${r.attackSpeedMax}.`,
+      rows: [
+        { label: 'Fill', text: `Abuses and Links, x${Math.round(1 / r.calm)} from an antagonized enemy ({antagonize})` },
+        { label: 'Use', key: 'Double-tap a direction and hold', padKey: 'Hold RT', text: 'Sprint', cost: `${TUNING.ninja.rage} a second` },
+        { label: 'Use', key: '{avenge}', text: 'Dodge, in Tempest Tonic', cost: `${TUNING.dodge.cost}` },
+        { label: 'Use', key: '{invincible}', text: 'Nothing can hurt her', cost: `${r.invincibleDrain} a second`, kit: 'invincible' },
+        { label: 'Use', key: '{extend}', text: `${EXTEND.countdown} s more for a fraymotif`, cost: `${EXTEND.cost}` },
+        { label: 'Use', key: 'Hold {abuse}', text: 'Heal, between waves', cost: `${r.max} for ${pct(r.healPerRage)}` },
+        { label: 'Lose', text: `After ${r.idleBefore} s without a hit it drains, ${r.idleDrain} a second` }
+      ].filter(inKit) },
+    { id: 'anthem', name: 'Anthem', now: pct(anthem), frac: clamp(anthem),
+      line: 'Full, it plays one fraymotif.',
+      rows: [
+        { label: 'Fill', text: `The damage she deals, ${thousands(TUNING.anthem.full)} in all. Not while a fraymotif runs` },
+        { label: 'Use', key: 'Hold {anthem}, then 1 to 5', padKey: 'Hold {anthem}, then A, B, X, Y or RB', text: 'Play it', cost: 'all of it' }
+      ] },
+    { id: 'guard', name: 'Guard', now: pct(p.guard == null ? 1 : p.guard), frac: clamp(p.guard == null ? 1 : p.guard),
+      line: 'What her blocks can take. Empty, it breaks and she reels.',
+      rows: [
+        { label: 'Fill', text: `By itself, ${g.wait} s after the last blow. A parry fills it at once` },
+        { label: 'Use', key: 'Toward the attacker + {light}', text: 'Block', cost: `${pct(c)}` },
+        { label: 'Lose', text: `A blow of a rook or a bishop takes ${pct(big)}` }
+      ] },
+    { id: 'timing', name: 'Timing', now: `${flow} / ${f.max}`, frac: clamp(flow / f.max),
+      steps: { on: flow, of: f.max },
+      line: `+${pct(flow * f.damage)} damage now. Each clean blow in a row adds ${pct(f.damage)}.`,
+      rows: [
+        { label: 'Fill', text: 'Press the next attack just as a blow lands' },
+        { label: 'Lose', text: `A mashed blow comes late and does ${pct(1 - f.sloppy)} less` },
+        { label: 'Lose', text: `Gone after ${f.fade} s without an attack` }
+      ] }
   ];
 }
+
 // The wave box under her picture.
 export function waveNow(world) {
   const n = (world.wave && world.wave.n) || 0;
@@ -45,24 +86,6 @@ export function waveNow(world) {
     title: n ? `Wave ${n} of ${WAVES.length}` : 'Skaia',
     text: left ? `${left} left on the field` : 'Nobody left on the field',
   };
-}
-// What the numbers mean.
-export function statTexts() {
-  const { rage: r, flow: f, parry: g, abuse: a } = TUNING;
-  return [
-    ['Health',
-      `Each Abuse gives back ${a.heal}. Between waves, hold {abuse} to turn Rage into health: a full bar restores ${pct(r.healPerRage)}.`],
-    ['Rage',
-      `Makes her hit up to x${r.damageMax} as hard and x${r.attackSpeedMax} as fast. Abuses and Links fill it, but a calm enemy gives only ${pct(r.calm)}: antagonize it first. After ${r.idleBefore} s without a hit it drains, so use it. The RPG gets nothing from it.`],
-    ['Spending Rage',
-      `Sprinting takes ${TUNING.ninja.rage} a second, and without Rage she cannot sprint. {invincible} makes her untouchable for ${r.invincibleDrain} Rage a second. {extend} gives a fraymotif ${EXTEND.countdown} s more for ${EXTEND.cost}. Annihilate takes ${RITARDANDO.bladeCost} a press.`],
-    ['Anthem',
-      `Fills with the damage she deals. ${thousands(TUNING.anthem.full)} fills it, and that plays one fraymotif.`],
-    ['Guard',
-      `A block that comes too early wears it: ${pct(g.block)}, or ${pct(g.big)} from a rook or a bishop. Empty, it breaks and she reels.`],
-    ['Timing',
-      `Press the next attack as a blow lands. Each clean one adds ${pct(f.damage)} damage, ${f.max} at most. Mashing makes the next blow late and weak.`]
-  ];
 }
 
 // STRIFE OPTIONS: the Switch game's six for Alexis, in its order: the keys, and what they do.
@@ -90,22 +113,22 @@ export function strifeOptions() {
 }
 
 // FRAYMOTIFS, in the order of keys 1 to 5: what the controls do meanwhile, the task,
-// and what doing it brings.
+// and what doing it brings. The last part of each waits for the finale, the last FINALE seconds.
 export function fraymotifTexts() {
   const F = FRAYMOTIFS;
   const ff = F['fury-fugue'], tt = F['tempest-tonic'], vv = F['vengeful-vibrato'];
   const rr = F['raucous-ritardando'], dc = F['discordant-crescendo'];
   return [
     { id: 'fury-fugue',
-      text: `Everyone near her loses their temper, and Rage fills by itself. Abuse ${ff.goal} of them, and the next {abuse} takes everyone within ${ff.radius} m at once.` },
+      text: `Everyone near her loses their temper, and Rage fills by itself. Abuse ${ff.goal} of them. Then, in the last ${FINALE} seconds, Abuse one more, and everyone within ${ff.radius} m goes with it.` },
     { id: 'tempest-tonic',
-      text: `{avenge} dodges, also in the middle of a swing, and whoever misses her is open to a counter. Dodge at the last moment in the last ${tt.lastWindow} seconds, and time slows down for ${tt.endingTime} seconds. Not for her.` },
+      text: `Needs ${tt.rage} Rage to start. Meanwhile {avenge} dodges, for ${TUNING.dodge.cost} Rage each. Whoever misses her is open to a counter, and it counts. Dodge ${tt.goal} attacks. Then dodge one more in the last ${FINALE} seconds, and time slows down for ${tt.endingTime} seconds. Not for her.` },
     { id: 'vengeful-vibrato',
-      text: `Nothing hurts her, and a pawn whose blow she blocks is Abused on the spot. Block ${vv.goal} damage, and the next {abuse} swings its victim round through the others.` },
+      text: `Nothing hurts her, and a pawn whose blow she blocks is Abused on the spot. Block ${vv.goal} damage. Then, in the last ${FINALE} seconds, counter one more blow just as it lands: whoever swung it takes ${COUNTER.victimDamage}, and everyone within ${COUNTER.radius} m ${COUNTER.damage}.` },
     { id: 'raucous-ritardando',
-      text: `Tap {abuse} for one cut, or hold it and time almost stops: the mouse (right stick) turns the line, and a swing across cuts. {light} cuts along it, {heavy} straight down. It takes ${RITARDANDO.bladeCost} Rage, and ${RITARDANDO.bladeDrain} a second. Pawns fall apart at once, rooks and bishops at ${pct(TUNING.abuse.brokenAt)} health. Deal ${rr.goal} damage, and the next one is one slash through everyone within ${RITARDANDO.slashRange} m.` },
+      text: `Needs ${rr.rage} Rage. {abuse} cuts once. Hold it and time almost stops: the mouse (right stick) turns the line, a swing across it cuts. {light} cuts along it, {heavy} straight down. A press takes ${RITARDANDO.bladeCost} Rage, holding ${RITARDANDO.bladeDrain} a second. Deal ${rr.goal} damage. Then cut one more down in the last ${FINALE} seconds, and that line runs on through everyone ahead of her.` },
     { id: 'discordant-crescendo',
-      text: `She flies, and weapons swap in no time. Deal ${dc.perWeapon} damage with each of the ${WEAPON_ORDER.length} weapons, and when the music ends she gets Rage Mode for ${dc.rageTime} seconds: x${dc.rageDamage} damage dealt, ${pct(dc.rageTaken)} taken.` }
+      text: `She flies, and weapons swap in no time. Deal ${dc.perWeapon} damage with each of the ${WEAPON_ORDER.length} weapons. Then swap once more in the last ${FINALE} seconds and hit someone: Rage Mode, for ${dc.rageTime} seconds. Full Rage that nothing drains and that does double, {abuse} on anyone, and ${pct(dc.rageTaken)} of the damage taken.` }
   ];
 }
 

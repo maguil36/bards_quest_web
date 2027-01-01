@@ -145,6 +145,7 @@ export function createOverkill(parent, doc = globalThis.document) {
           clear();
           s.name = String(e.name || (a && a.name) || '');
         } else if (e.type === 'abuseHit') {
+          if (e.overkill === undefined) continue;   // Fury Fugue's ending, which counts nothing
           if (a && a.hitCount != null) s.hits = a.hitCount; else s.hits += 1;
           setTo(e.overkill);
           showCounter();

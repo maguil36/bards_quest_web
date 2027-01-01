@@ -147,8 +147,9 @@ export function createBindings(table, { allow = [], deny = [], mouse = true } = 
   }
 
   // Applies a saved set. Unknown ids, wrong slots, codes that may not be bound and fixed controls are skipped. The
-  // table may have moved a key since the save: a control the save does not name, whose key a saved control now uses,
-  // takes the first free key of the saved controls' table keys, else the first free letter. (Never a mouse button: a
+  // table may have moved a key since the save, or a slot may have been added since: a control the save does not name,
+  // or a slot of a saved control the save does not name, whose key a named slot of a saved control now uses, takes
+  // the first free key of the saved controls' table keys, else the first free letter. (Never a mouse button: a
   // click must not open a page.) A set that still leaves a key or a button on two controls is dropped whole. Returns
   // true when the saved set was kept.
   function loadBindings(saved) {
@@ -157,19 +158,23 @@ export function createBindings(table, { allow = [], deny = [], mouse = true } = 
     const sk = saved && typeof saved.keys === 'object' && saved.keys ? saved.keys : {};
     const sp = saved && typeof saved.pad === 'object' && saved.pad ? saved.pad : {};
     const savedIds = [];
+    const named = {};   // saved control id -> how many of its slots the save names
     for (const id of Object.keys(sk)) {
       const c = BY_ID[id], arr = sk[id];
       if (!c || fixedKey(c) || !Array.isArray(arr)) continue;
       savedIds.push(id);
+      named[id] = Math.min(arr.length, next.keys[id].length);
       arr.forEach((code, slot) => {
         if (slot < next.keys[id].length && isBindableCode(code)) next.keys[id][slot] = code;
       });
     }
     const used = () => new Set(Object.values(next.keys).flat());
+    const namedKeys = () => savedIds.flatMap((id) => next.keys[id].slice(0, named[id]));
     for (const c of table) {
-      if (savedIds.includes(c.id) || fixedKey(c)) continue;
+      if (fixedKey(c)) continue;
       next.keys[c.id].forEach((code, slot) => {
-        if (!savedIds.some((id) => next.keys[id].includes(code))) return;
+        if (slot < (named[c.id] || 0)) return;
+        if (!namedKeys().includes(code)) return;
         const taken = used();
         const freed = table.filter((o) => savedIds.includes(o.id)).flatMap((o) => o.keys || []);
         const give = [...freed, ...LETTERS].find((k) => !taken.has(k) && isBindableCode(k) && !/^Mouse/.test(k));

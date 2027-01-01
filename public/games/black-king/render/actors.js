@@ -11,7 +11,7 @@ import { ENEMIES } from '../data/enemies.js';
 import { HAND } from '../data/weapons.js';
 import { ENEMY_LOOK } from '../data/enemyLook.js';
 import { dress } from './foeDress.js';
-import { createPoser } from './poser.js';
+import { createPoser, bladeEnd, BLADE_REST } from './poser.js';
 import { createWeaponSwap } from './weaponSwap.js';
 import { detailFor, figureDistance, setView, touches } from './figureView.js';
 import { drape } from './hills.js';
@@ -56,6 +56,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   const pool = new Map(); // pool key -> [visual]
   let stamp = 0;
   let worldTime = 0, axeOut = false;   // axeOut: she threw it (render/axeFx.js draws it)
+  let line;   // in blade mode the angle of the line she cuts along, else undefined
   let enemyTimeScale = 1, here = {};   // here: the world of the last step, for the height of the floor
   let frames = 0;   // render frames so far
   let phaseCount = 0;   // 0 or 1 for each new visual: far figures are posed on alternate frames, odd and even mixed
@@ -193,6 +194,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       vis.downUntil = 0;
       vis.fallDead = null;
       vis.stillWith = null;   // the wait for a fidget starts over (poser.js stand)
+      vis.bladeCut = null;
       vis.root.scale.setScalar(1);
       vis.squash = 0;
       applyDetail(vis, 0);
@@ -241,6 +243,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
     const clip = clips[name];
     if (!clip || !vis.animator) { vis.overrideName = null; return; }
     vis.overrideName = name;
+    vis.bladeCut = null;   // a cut that was still waiting gives way
     vis.overrideUntil = worldTime + Math.max(0.05, duration || clip.duration || 0.3);
     vis.clip = name;
     vis.overUntil = 0;
@@ -250,6 +253,12 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   }
 
   function clearOverride(vis) { vis.overrideName = null; }
+
+  // Blade mode: the cut that is waiting. The stance goes on where it ends.
+  function startCut(vis) {
+    setOverride(vis, vis.bladeCut, 0.3);
+    vis.bladeAt = vis.bladeFrom + 180;
+  }
 
   function playPair(vis, pair, duration) {
     if (!pair || !vis.animator) return;
@@ -348,9 +357,8 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
       case 'cardEaten': if (player) react(player, 'cardEat', 0.7); break;
       case 'taunt': if (player) setOverride(player, e.clip, e.duration); break;
       case 'tauntEnd': if (player && !e.done && /_taunt_/.test(player.overrideName || '')) clearOverride(player); break;
-      case 'dodge': if (player) setOverride(player, CLIP_NAMES.dodge, 0.35); break;
-      // A Tempest Tonic dodge shows at once, even out of a swing whose clip is still playing.
-      case 'dodgeStart': if (player) setOverride(player, CLIP_NAMES.dodge, TUNING.dodge.time); break;
+      // A dodge shows at once, even out of a swing whose clip is still playing. ('dodge' only counts it, later.)
+      case 'dodgeStart': if (player) setOverride(player, poser.dodgeClip(player.ent), TUNING.dodge.time); break;
       case 'land':
         if (player && e.speed > 6 && world.player.state === 'free' && !world.player.ninja && !player.swap
           && horizSpeed(player.ent) < 3) {
@@ -364,12 +372,17 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
         if (player) swap.start(player, e.from, e.to);
         break;
       case 'cut': {
-        if (!player) break;
-        // The last slash was drawn before it lands (slashDraw).
-        if (e.final) player.overrideUntil = worldTime + 3;
-        else setOverride(player, 'annihilate_cut', 0.3);
+        // A final cut (the blast's) does nothing here: her pose is held by slashBlast.
+        if (!player || e.final) break;
+        const k = Math.round(bladeEnd(player.bladeAt ?? BLADE_REST, e.angle) / 45);
+        player.bladeCut = `annihilate_cut_${((k % 8) + 8) % 8}`;
+        player.bladeFrom = k * 45;
+        // Her axe is somewhere else, and she is not in the middle of a cut: it goes there first (poser.js wind).
+        if (line === undefined || player.overrideName || Math.abs(player.bladeAt - player.bladeFrom) < 25) startCut(player);
         break;
       }
+      // The blast of the last slash: she holds her pose while it runs out over the board.
+      case 'slashBlast': if (player) player.overrideUntil = worldTime + 3; break;
       // Its first quarter is the draw, so the strike falls on the cut.
       case 'slashDraw': if (player) setOverride(player, 'axe_lastSlash', e.duration * 4); break;
       default: break;
@@ -439,6 +452,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   function step(world, events) {
     stamp++;
     worldTime = world.time;
+    line = world.motif?.data?.blade?.angle;
     axeOut = !!(world.axe || world.motif?.data?.finish?.fly);
     enemyTimeScale = world.enemyTimeScale;
     here = world;
@@ -524,7 +538,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   function walkLegs(vis, ent, clip, dt) {
     const A = vis.animator;
     if (!clip || !clip.speed) { A.speed = 1; A.legYaw = 0; return; }
-    const f = ent.facing, vx = ent.vel.x, vz = ent.vel.z, v = Math.hypot(vx, vz);
+    const f = ent.facing, vx = ent.vel.x, vz = ent.vel.z, v = Math.sqrt(vx * vx + vz * vz);
     let a = v > 0.3 ? Math.atan2(vx * f.z - vz * f.x, vx * f.x + vz * f.z) : 0, back = 1;
     if (Math.abs(a) > 1.7) { a -= Math.sign(a) * Math.PI; back = -1; }
     A.speed = back * Math.max(0.5, Math.min(1.8, v / clip.speed));
@@ -535,7 +549,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
   function horizSpeed(ent) {
     const d = dotUp(ent);
     const x = ent.vel.x - ent.up.x * d, y = ent.vel.y - ent.up.y * d, z = ent.vel.z - ent.up.z * d;
-    return Math.hypot(x, y, z);
+    return Math.sqrt(x * x + y * y + z * z);
   }
 
   function updateTints(vis, ent, now) {
@@ -546,7 +560,7 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
     } else if (ent.antagonized) {
       red = 0.45;
     }
-    const broken = !isPlayer && (ent.broken || ent.state === 'broken');
+    const broken = !isPlayer && (ent.broken || ent.state === 'broken' || (!!here?.player.rageMode && ent.hp > 0));   // in Rage Mode she may Abuse anybody
     if (red !== vis.lastRed || gold > 0 || vis.lastGold !== 0) {
       for (const m of vis.mats) {
         if (red > 0) { m.emissive.copy(RED); m.emissiveIntensity = red; }
@@ -679,7 +693,8 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
     if (vis.kind === 'player' && vis.overrideName && ent.state === 'free' && !ent.taunt && horizSpeed(ent) > 1.5) vis.overrideName = null;
     if (vis.kind === 'player' && vis.overrideName && ent.state === 'attack' && ent.attack?.charging) vis.overrideName = null;
     const held = vis.kind === 'player' ? swap.update(vis, ent, animDt) : null;
-    if (vis.kind === 'player' && !vis.overrideName && vis.dying <= 0 && vis.animator && ent.weapon) poser.pose(vis, ent, animDt);
+    if (vis.kind === 'player' && vis.bladeCut && vis.dying <= 0 && (line === undefined || Math.abs(vis.bladeAt - vis.bladeFrom) < 10)) startCut(vis);
+    if (vis.kind === 'player' && !vis.overrideName && vis.dying <= 0 && vis.animator && ent.weapon) poser.pose(vis, ent, animDt, line);
     else if (vis.dying <= 0 && !vis.overrideName) {
       const name = clipFor(vis);
       if (vis.clip !== name) {
@@ -758,7 +773,6 @@ export function createActors({ scene, rig: rigApi, animator: makeAnimator, clips
     render,
     markCut,
     mark,
-    get draining() { const p = live.get('player'); return !!(p && p.draining); },
     stats() {
       return {
         visuals: live.size, pooled: [...pool.values()].reduce((n, l) => n + l.length, 0),

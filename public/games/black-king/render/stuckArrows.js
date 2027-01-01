@@ -35,6 +35,7 @@ export function createStuckArrows(scene) {
   spikes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   spikes.frustumCulled = false;
   spikes.count = 0;
+  spikes.visible = false;   // drawn only while a free arrow is in reach
   scene.add(spikes);
   function drawSpikes(list, now) {
     let n = 0;
@@ -46,6 +47,7 @@ export function createStuckArrows(scene) {
       spikes.setMatrixAt(n++, m.compose(p.set(a.pos.x, a.pos.y, a.pos.z), q, s));
     }
     spikes.count = n;
+    spikes.visible = n > 0;
     if (n) spikes.instanceMatrix.needsUpdate = true;
   }
 
@@ -93,6 +95,7 @@ export function createStuckArrows(scene) {
     },
     reset() {
       spikes.count = 0;
+      spikes.visible = false;
       mesh.count = 0;
       mesh.visible = false;
       lastCount = -1;

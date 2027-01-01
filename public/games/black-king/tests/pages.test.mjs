@@ -1,8 +1,8 @@
 // pages.test.mjs: the settings window's texts and numbers (ui/pageData.js, ui/pages/) against the controls table and the data.
 import { readFileSync, existsSync } from 'node:fs';
-import { test, eq, ok } from './kit.mjs';
+import { test, eq, ok, near } from './kit.mjs';
 import { CONTROLS, TRICKS } from '../data/controls.js';
-import { PAGES, statNow, statTexts, waveNow, strifeOptions, fraymotifTexts, ammoItems, SHIELD_TEXT } from '../ui/pageData.js';
+import { PAGES, statBars, waveNow, strifeOptions, fraymotifTexts, ammoItems, SHIELD_TEXT } from '../ui/pageData.js';
 import { fill, label } from '../input/bindings.js';
 import { createWorld } from '../sim/world.js';
 import { WAVES } from '../data/waves.js';
@@ -14,7 +14,13 @@ import { shieldRule } from '../sim/shield.js';
 // Every text the pages show, the keyboard's and the controller's alike (the braces are read by fill).
 function allTexts(world) {
   const out = [...PAGES.map((p) => p.about)];
-  for (const [, t] of statTexts()) out.push(t);
+  for (const b of statBars(world)) {
+    out.push(b.name, b.now, b.line);
+    for (const r of b.rows) {
+      out.push(r.text);
+      for (const k of [r.key, r.padKey, r.cost]) if (k) out.push(k);
+    }
+  }
   for (const o of strifeOptions()) {
     out.push(o.keys, o.name, o.text);
     if (o.pad) out.push(o.pad);
@@ -59,16 +65,43 @@ test('every strife option has its picture file', () => {
   }
 });
 
-test('statNow at full Rage reads x4 and x1.5, and x1 with the RPG', () => {
+test('statBars: the rage line at full Rage names x4 and x1.5, and x1 with the RPG', () => {
   const w = createWorld({ seed: 1 });
   w.player.rage = TUNING.rage.max;
   w.player.weapon = 'whip';
-  const get = (name) => statNow(w).find(([k]) => k === name)[1];
-  eq(get('Damage'), 'x4', 'damage');
-  eq(get('Attack speed'), 'x1.5', 'attack speed');
+  const line = () => statBars(w).find((b) => b.id === 'rage').line;
+  ok(line().startsWith('x4 damage and x1.5 attack speed'), line());
+  ok(line().includes('Full: x4 and x1.5'), line());
   w.player.weapon = 'rpg';
-  eq(get('Damage'), 'x1', 'damage with the RPG');
-  eq(get('Attack speed'), 'x1', 'attack speed with the RPG');
+  ok(line().startsWith('x1 damage and x1 attack speed'), line());
+});
+
+test('statBars: five bars in order, each fill from 0 to 1, whatever the numbers are', () => {
+  const w = createWorld({ seed: 1 });
+  eq(statBars(w).map((b) => b.id).join(','), 'health,rage,anthem,guard,timing');
+  for (const [hp, rage, anthem, guard, flow] of [[-5, 0, 0, 0, 0], [9999, TUNING.rage.max * 3, 250, 2, 99], [null, null, null, null, null]]) {
+    w.player.hp = hp ?? w.player.maxHp;
+    w.player.rage = rage ?? 0;
+    w.player.anthem = anthem ?? 0;
+    w.player.guard = guard;
+    w.player.flow = flow ?? 0;
+    for (const b of statBars(w)) ok(b.frac >= 0 && b.frac <= 1, `${b.id} frac ${b.frac}`);
+  }
+  for (const b of statBars(w)) eq(!!b.steps, b.id === 'timing', `steps only on timing: ${b.id}`);
+});
+
+test('statBars: timing has its steps, one for each step of the flow, and the bar fills the same share', () => {
+  const w = createWorld({ seed: 1 });
+  w.player.flow = 2;
+  const t = statBars(w).find((b) => b.id === 'timing');
+  eq(t.steps.on, 2, 'on');
+  eq(t.steps.of, TUNING.flow.max, 'of');
+  near(t.frac, 2 / TUNING.flow.max, 1e-9, 'frac');
+});
+
+test('the Raucous Ritardando text fits its bar: under 400 characters', () => {
+  const text = fraymotifTexts().find((f) => f.id === 'raucous-ritardando').text;
+  ok(text.length < 400, `${text.length} characters`);
 });
 
 test('waveNow names the wave and the enemies left', () => {

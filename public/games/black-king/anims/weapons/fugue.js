@@ -2,6 +2,7 @@
 // The sim says when each of them plays and for how long (event fugueClip), and moves and turns her; the clips only act.
 import { choreo } from '../choreo.js';
 import { KITS } from './kits.js';
+import { FUGUE } from '../../data/fugue.js';
 
 // free: her left hand lets go of the weapon (and az2 el2 ext2 say where it is).
 const make = (kit, clips) => Object.fromEntries(Object.entries(clips).map(([name, { time, keys = [], free, ...opts }]) =>
@@ -15,22 +16,61 @@ const whip = make('whip', {
   Lash: { time: 0.5, keys: [[0.24, { az: -130, el: 46, ext: 0.52, wz: 0, we: 20, yaw: -30, lean: -10, feet: 'readyR' }], [0.52, { az: 4, el: 4, ext: 0.62, wz: 0, we: 0, yaw: 10, lean: 28, hy: 0.76, feet: 'lungeR' }], [0.8, { ...HAUL, lean: -8, hy: 0.78 }]], end: { ...HAUL, lean: -22, hy: 0.76, feet: 'square' } },
   Swing: { time: 0.44, loop: true, from: { ...HAUL, lean: -26, hy: 0.76, head: 10, feet: STEPS[0] }, keys: [[0.25, { side: 6, hy: 0.79 }], [0.5, { feet: STEPS[1], hy: 0.76 }], [0.75, { side: -6, hy: 0.79 }]] },
   Slam: { time: 0.8, from: { ...HAUL, lean: -26, hy: 0.76, feet: 'square' }, keys: [[0.36, { el: 100, az: 0, ext: 0.6, el2: 96, ext2: 0.56, lean: -34, hy: 0.94, head: -14, feet: 'square' }], [0.7, { el: -16, ext: 0.6, el2: -22, ext2: 0.54, lean: 52, hy: 0.6, head: -24, feet: 'deepR' }]], end: { ...HAUL, el: -14, el2: -20, lean: 40, hy: 0.64, feet: 'deepR' } },
-  // The rope goes round and round them.
-  Coil: { time: 0.7, from: { ...HAUL, lean: 24, hy: 0.72, feet: 'lungeR' }, keys: [[0.12, { az: -40, el: 40, ext: 0.6, side: -8 }], [0.24, { az: 0, el: 62, side: 0 }], [0.36, { az: 40, el: 40, side: 8 }], [0.48, { az: 0, el: 14, side: 0 }], [0.6, { az: -40, el: 40, side: -8 }], [0.72, { az: 0, el: 62, side: 0 }], [0.86, { az: 30, el: 30 }]], end: { ...HAUL, lean: -10, hy: 0.74, feet: 'lungeL' } },
-  // Heels in, and heave.
-  Pull: { time: 0.36, loop: true, from: { az: -6, el: -10, ext: 0.4, wz: 6, we: 6, az2: 4, el2: -4, ext2: 0.52, yaw: -26, lean: -34, hy: 0.64, hz: -0.12, head: 16, feet: [[0.17, 0.07, 0.5], [-0.24, 0.07, 0.26]] }, keys: [[0.5, { ext: 0.3, ext2: 0.44, yaw: -38, lean: -46, hy: 0.58, hz: -0.22, side: 4 }]] },
-  // It gives all at once: she stumbles back, finds her feet, and dusts off her hands.
-  Pop: { time: 1.25, from: { az: -6, el: -10, ext: 0.3, yaw: -38, lean: -46, hy: 0.58, hz: -0.22, az2: 4, el2: -4, ext2: 0.44, feet: [[0.17, 0.07, 0.5], [-0.24, 0.07, 0.26]] },
-    keys: [[0.1, { az: -80, el: 30, ext: 0.56, az2: 84, el2: 30, ext2: 0.56, lean: -50, hy: 0.62, hz: -0.5, feet: [[0.2, 0.3, 0.1], [-0.22, 0.07, -0.55]] }], [0.24, { hz: -0.62, lean: -12, hy: 0.8, feet: [[0.17, 0.07, -0.35], [-0.2, 0.07, -0.75]] }], [0.42, { az: -14, el: -6, ext: 0.32, wz: -40, az2: 10, el2: 0, ext2: 0.34, lean: 4, hy: 0.88, head: 8 }], [0.5, { el2: -16 }], [0.58, { el2: 4 }], [0.66, { el2: -16 }], [0.8, { az2: 70, el2: -40, ext2: 0.34, head: -14, lean: -8, side: 8 }]], end: { hz: -0.62, feet: [[0.17, 0.07, -0.79], [-0.15, 0.07, -0.45]] } }
+  // One low lash along the floor, from far behind her right side, and up with it: both arms and her whole back in it.
+  Rip: { time: 0.82, from: { ...HAUL, el: -14, el2: -20, lean: 40, hy: 0.64, feet: 'deepR' }, keys: [
+    [0.2, { az: -120, el: -30, ext: 0.58, wz: -20, we: 0, az2: 60, el2: 10, ext2: 0.5, yaw: -58, lean: 34, side: -6, hy: 0.52, head: -20, feet: 'deepL' }],
+    [0.39, { az: 0, el: -24, ext: 0.62, wz: 0, we: 0, az2: 84, el2: 24, ext2: 0.56, yaw: 4, lean: 40, side: 0, hy: 0.54, feet: 'deepL' }],
+    [0.6, { az: 14, el: 96, ext: 0.64, wz: 0, we: 14, az2: 96, el2: -30, ext2: 0.56, yaw: 26, lean: -26, hy: 0.95, head: -34, feet: 'lungeL' }]],
+  end: { az: -30, el: 70, ext: 0.56, wz: 0, we: 0, az2: 80, el2: -10, ext2: 0.5, yaw: -14, lean: -18, hy: 0.84, head: -34, feet: 'wide' } },
+  // Left and right over her head, again and again, eyes on the sky.
+  Storm: { time: 0.34, loop: true, from: { az: -64, el: 62, ext: 0.56, wz: 0, we: 24, az2: 74, el2: -16, ext2: 0.5, yaw: -40, lean: -20, side: -8, hy: 0.8, head: -36, feet: 'wide' }, keys: [
+    [0.24, { az: 10, el: 44, ext: 0.64, we: 0, yaw: 6, lean: -4, side: 0, hy: 0.74 }], [0.5, { az: 72, el: 56, ext: 0.56, we: 24, az2: -40, el2: -20, yaw: 44, lean: -20, side: 8, hy: 0.8 }],
+    [0.74, { az: 0, el: 40, ext: 0.64, we: 0, az2: 40, yaw: 0, lean: -4, side: 0, hy: 0.74 }]] },
+  // All the way back, low and still, with her free hand laid on them like a sight.
+  Draw: { time: 0.62, from: { az: -64, el: 62, ext: 0.56, wz: 0, we: 24, az2: 74, el2: -16, ext2: 0.5, yaw: -40, lean: -20, hy: 0.8, head: -36, feet: 'wide' }, keys: [
+    [0.34, { az: -140, el: 60, ext: 0.58, wz: -20, we: 20, az2: 20, el2: 30, ext2: 0.54, yaw: -60, lean: -20, hy: 0.74 }],
+    [0.66, { az: -166, el: 6, ext: 0.62, wz: -10, we: -6, az2: 6, el2: 46, ext2: 0.62, yaw: -78, lean: -16, side: -6, hy: 0.58, headYaw: 40, head: -24, feet: 'deepL' }]],
+  end: { az: -170, el: 2, ext: 0.64, wz: -10, we: -8, az2: 6, el2: 47, ext2: 0.63, yaw: -82, lean: -18, side: -7, hy: 0.55, headYaw: 42, head: -26, feet: 'deepL' } },
+  // Everything at once, and she holds the end of it.
+  Crack: { time: 0.62, from: { az: -120, el: 60, ext: 0.62, wz: 0, we: 20, az2: 30, el2: 20, ext2: 0.5, yaw: -40, lean: -6, hy: 0.66, head: -20, feet: 'deepL' }, keys: [
+    [0.14, { az: 6, el: 44, ext: 0.66, wz: 0, we: 4, az2: 130, el2: -10, ext2: 0.58, yaw: 40, lean: 22, side: 6, hy: 0.6, head: -34, feet: 'deepR' }],
+    [0.62, { az: 8, el: 42, ext: 0.66, az2: 134, el2: -14, yaw: 42, lean: 24, hy: 0.59 }]],
+  end: { az: 8, el: 30, ext: 0.6, wz: 0, we: 0, az2: 120, el2: -30, ext2: 0.5, yaw: 30, lean: 16, hy: 0.66, head: -24, feet: 'deepR' } },
+  // Her back to it before the last of them is down. Two loops of the whip over her hand, and a flick of the head.
+  Done: { time: 1.1, from: { az: 8, el: 30, ext: 0.6, wz: 0, we: 0, az2: 120, el2: -30, ext2: 0.5, yaw: 30, lean: 16, hy: 0.66, head: -24, feet: 'deepR' }, keys: [
+    [0.3, { az: -34, el: -30, ext: 0.4, wz: -30, we: 0, az2: 30, el2: -10, ext2: 0.36, yaw: -6, lean: 0, hy: 0.87, head: 4, feet: 'readyR' }],
+    [0.42, { az: -24, el: -4, ext: 0.42, az2: 20, el2: -20 }], [0.52, { az: -40, el: -30, ext: 0.38 }], [0.62, { az: -24, el: -4, ext: 0.42 }],
+    [0.74, { az: -46, el: -46, ext: 0.4, az2: 78, el2: -50, ext2: 0.34, side: 7, hx: 0.04, head: -10, headYaw: 14, lean: -5 }]],
+  end: { az: -50, el: -50, ext: 0.42, wz: -30, we: 0, az2: 78, el2: -50, ext2: 0.34, yaw: -6, side: 8, hx: 0.05, head: -4, headYaw: 20, lean: -6, hy: 0.87, feet: 'readyR' } }
 });
 
+// The polearm goes round over her head from the first moment to the last, in one clip as long as the film: a loop would stop
+// for a blink at its seam on every turn. wz is how far it has gone round, in degrees; it drives on through the slow motion of
+// the throw, and only comes to rest as she stands up behind the blade.
 const OVER = { az: -10, el: 84, ext: 0.62, we: -82, grip: 0.24, yaw: 0, lean: -4, head: -26, side: 0 };   // the shaft level, above her cap
-const polearm = make('polearm', {
-  Raise: { time: 0.4, keys: [[0.3, { hy: 0.62, lean: 24, wz: 120 }], [0.7, { ...OVER, wz: 260, hy: 0.92, feet: 'square' }]], end: { ...OVER, wz: 360, hy: 0.96, feet: 'hang' } },
-  Spin: { time: 0.36, loop: true, from: { ...OVER, wz: 0, hy: 0.9, feet: 'hang' }, end: { wz: 360 }, keys: [[0.25, { wz: 90, side: 5, hx: 0.03 }], [0.5, { wz: 180, feet: [[0.14, 0.34, 0.12], [-0.12, 0.16, -0.1]], side: 0, hx: 0 }], [0.75, { wz: 270, side: -5, hx: -0.03 }]] },
-  // Down on one knee behind the blade, and up with the shaft over her shoulders.
-  Land: { time: 1.1, from: { ...OVER, wz: 0, hy: 0.9, feet: 'hang' }, keys: [[0.2, { wz: 200, hy: 0.94, feet: 'tuck' }], [0.5, { az: -40, el: -6, ext: 0.44, wz: 420, we: 6, lean: 38, hy: 0.52, head: -30, feet: 'kneelR' }], [0.66, { hy: 0.5, lean: 40 }]], end: { wz: 422 } }
-});
+function whirl() {
+  const P = FUGUE.polearm, up = P.raise, out = up + P.draw + P.spin, slowed = out + P.slowFor, down = out + P.land, end = down + P.after, rest = end - 0.42;
+  const f = (s) => s / end, turn = 360 * P.whirl;   // degrees a second
+  const wz = [[0, 0], [up * 0.5, turn * up * 0.3]];
+  let at = turn * up * 0.72;
+  wz.push([up, at]);
+  for (const [from, to, rate] of [[up, out, 1], [out, slowed, 0.8 / P.slow], [slowed, down, 1], [down, rest, 0.95]]) {
+    const n = Math.max(1, Math.round((to - from) / 0.12));
+    for (let i = 1; i <= n; i++) wz.push([from + ((to - from) * i) / n, at + (turn * rate * (to - from) * i) / n]);
+    at += turn * rate * (to - from);
+  }
+  const last = Math.ceil((at + 90 - 62) / 360) * 360 + 62;   // the way she holds it at the end is 62 degrees round
+  const HANG = [[[0.12, 0.2, -0.08], [-0.13, 0.32, 0.1]], [[0.14, 0.34, 0.12], [-0.12, 0.16, -0.1]]];
+  const body = [[up * 0.3, { hy: 0.62, lean: 24 }], [up * 0.7, { ...OVER, hy: 0.92, feet: 'square' }], [up, { hy: 0.96, feet: 'hang' }]];
+  for (let s = up + 0.18, i = 0; s < out; s += 0.18, i++) body.push([s, { side: i % 2 ? -5 : 5, hx: i % 2 ? -0.03 : 0.03, feet: HANG[i % 2], hy: 0.9 }]);
+  body.push([out, { ...OVER, hx: 0, lean: -10 }], [out + P.land * 0.6, { feet: 'tuck', hy: 0.94 }],
+    // Down on one knee with the blade still going round over her, up, and she stops it dead beside her.
+    [down + 0.03, { ...OVER, lean: 22, hy: 0.52, head: -34, feet: 'kneelR' }], [down + 0.3, { lean: 20, hy: 0.53 }], [rest, { ...OVER, lean: 2, hy: 0.84, head: -14, feet: 'wide' }],
+    [rest + 0.2, { az: -40, el: -6, ext: 0.44, we: 6, lean: 12, hy: 0.8, head: -12, feet: 'readyR' }]);
+  const keys = [...wz.slice(1).map(([s, z]) => [f(s), { wz: z }]), ...body.map(([s, k]) => [f(s), k]), [f(rest + 0.24), { wz: last }]].sort((x, y) => x[0] - y[0]);
+  return { time: end, keys, end: { wz: last }, samples: Math.round(end * 40) };
+}
+const polearm = make('polearm', { Whirl: whirl() });
 
 const dualKnife = make('dualKnife', {
   Crouch: { time: 0.3, keys: [[0.6, { az: -70, el: -34, ext: 0.5, wz: -20, we: 0, az2: 70, el2: -34, ext2: 0.5, wz2: 20, we2: 0, lean: 52, hy: 0.5, head: -40, feet: 'lungeL' }]], end: { az: -80, el: -30, ext: 0.56, az2: 80, el2: -30, ext2: 0.56, lean: 58, hy: 0.52, head: -44, feet: 'lungeL' } },

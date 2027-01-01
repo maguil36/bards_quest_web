@@ -6,9 +6,9 @@ import { v } from '../sim/vec.js';
 import { hurtPlayer, damageEnemy } from '../sim/combat.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMotif, abortMotif, MOTIFS } from '../sim/motifs/index.js';
-import { endMotif, arm } from '../sim/motifs/flow.js';
-import { planeFor, crossesPlane, inCutReach, lineAngle, swing } from '../sim/motifs/raucous-ritardando.js';
-import { RITARDANDO as R, FRAYMOTIFS } from '../data/fraymotifs.js';
+import { endMotif } from '../sim/motifs/flow.js';
+import { planeFor, crossesPlane, inCutReach, lineAngle, swing, blastReach, blastTime } from '../sim/motifs/raucous-ritardando.js';
+import { RITARDANDO as R, FRAYMOTIFS, FINALE } from '../data/fraymotifs.js';
 import { WAVES } from '../data/waves.js';
 import { TUNING } from '../data/tuning.js';
 
@@ -43,9 +43,10 @@ const pulse = (w, pressed, extra = {}) => run(w, DT, { pressed, held: { abuse: t
 
 // ---------- start and the blade ----------
 
-test('the motif starts from the press of motif4 with a full Anthem', () => {
+test('the motif starts from the press of motif4 with a full Anthem and the Rage it needs', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.anthem = 100;
+  w.player.rage = FRAYMOTIFS['raucous-ritardando'].rage;
   run(w, DT, { pressed: { motif4: true } });
   eq(w.motif && w.motif.id, 'raucous-ritardando', 'motif running');
 });
@@ -57,7 +58,7 @@ test('Abuse during the countdown enters blade mode without a broken enemy, and c
   eq(w.player.weapon, 'axe', 'weapon is the axe');
   eq(w.player.state, 'attack', 'she is held still');
   eq(w.enemyTimeScale, R.enemySlow, 'enemies slow down');
-  near(w.player.rage, TUNING.rage.max - R.bladeCost, 0.5, 'the press took bladeCost of Rage');
+  near(w.player.rage, TUNING.rage.max - R.bladeCost, 1e-6, 'the press took bladeCost of Rage');
 });
 
 test('the blade is entered on the press even when a normal Abuse would not start (no broken enemy)', () => {
@@ -68,14 +69,22 @@ test('the blade is entered on the press even when a normal Abuse would not start
   eq(count(events, 'abuseStart'), 0, 'no normal Abuse');
 });
 
-test('no Rage and nobody broken: no blade, noRage is emitted, Rage is unchanged', () => {
+test('less than bladeCost and nobody broken: no blade, noRage is emitted, Rage is unchanged', () => {
   const w = ritard();
-  w.player.rage = 5;
+  w.player.rage = R.bladeCost / 2;
   const events = pressAbuse(w);
   eq(w.motif.data.blade, null, 'no blade');
   eq(count(events, 'noRage'), 1, 'noRage');
   eq(w.player.weapon, 'whip', 'weapon unchanged');
-  eq(w.player.rage, 5, 'Rage unchanged');
+  eq(w.player.rage, R.bladeCost / 2, 'Rage unchanged');
+});
+
+test('a press at exactly bladeCost is enough for a blade, and leaves none', () => {
+  const w = ritard();
+  w.player.rage = R.bladeCost;
+  pressAbuse(w);
+  ok(w.motif.data.blade, 'blade on');
+  near(w.player.rage, 0, 1e-9, 'no Rage left');
 });
 
 test('no Rage and a broken pawn in reach: an ordinary Abuse starts, and the press does not make a blade', () => {
@@ -405,12 +414,12 @@ test('the press works on the first step of a swing start-up: the blade comes out
 
 // ---------- Rage ----------
 
-test('holding drains bladeDrain Rage a second', () => {
+test('holding the blade one second costs bladeDrain Rage on top of the press', () => {
   const w = ritard();
   pressAbuse(w);
   const r0 = w.player.rage;
   holdFor(w, 1);
-  near(w.player.rage, r0 - R.bladeDrain, 0.2, 'one second costs bladeDrain');
+  near(r0 - w.player.rage, R.bladeDrain, 0.01, 'one second costs bladeDrain');
 });
 
 test('Rage running out puts the blade away, restores everything, and a press that made no cut still makes one', () => {
@@ -429,29 +438,30 @@ test('Rage running out puts the blade away, restores everything, and a press tha
 
 // ---------- progress and arming ----------
 
-test('damage dealt while the motif runs counts to progress; reaching 600 arms once', () => {
+test('damage dealt while the motif runs counts to progress; the goal met early does not arm it', () => {
   const w = ritard();
   const e = foe(w, { x: 0, y: 0, z: -3 }, 'rook');
   e.hp = 1e6;   // long enough to take every cut, and never broken
   e.maxHp = 1e6;
-  // Rage drains through the cuts, so the damage per cut falls a little; the first cut is the biggest.
   pressAbuse(w);
   let armed = 0;
-  let cutsMade = 0;
-  let per = 0;
-  while (!w.motif.armed && cutsMade < 40) {
-    const hp0 = e.hp;
+  for (let i = 0; i < 60 && w.motif.progress < FRAYMOTIFS['raucous-ritardando'].goal; i++) {
     armed += count(pulse(w, { light: true }), 'motifArmed');
-    if (!per) per = hp0 - e.hp;
-    cutsMade++;
     run(w, R.cutInterval, { held: { abuse: true } });
   }
-  ok(w.motif.armed, 'armed once damage reached the goal');
-  const goal = FRAYMOTIFS['raucous-ritardando'].goal;
-  const least = Math.ceil(goal / per);
-  ok(cutsMade >= least - 1 && cutsMade <= least + 3, `cuts to reach the goal: ${cutsMade}, at most ${per} each`);
-  ok(w.motif.progress >= goal, `progress ${w.motif.progress}`);
-  // Still in the blade, so keep holding; a second arm does not fire again.
+  ok(w.motif.progress >= FRAYMOTIFS['raucous-ritardando'].goal, `progress ${w.motif.progress}`);
+  eq(w.motif.armed, false, 'not armed: the goal came well before the finale');
+  eq(armed, 0, 'no motifArmed yet');
+});
+
+test('the goal met, then the finale opens while she is still in the blade: armed at once, once', () => {
+  const w = ritard();
+  foe(w, { x: 0, y: 0, z: -3 }, 'rook').hp = 1e6;
+  w.motif.progress = FRAYMOTIFS['raucous-ritardando'].goal;
+  pressAbuse(w);
+  w.motif.time = w.motif.duration - FINALE;
+  let armed = count(run(w, DT, { held: { abuse: true } }), 'motifArmed');
+  ok(w.motif.armed, 'armed in the finale');
   armed += count(run(w, 0.5, { held: { abuse: true } }), 'motifArmed');
   eq(armed, 1, 'motifArmed fired once');
 });
@@ -473,52 +483,57 @@ test('progress comes from all damage, not only cuts', () => {
 
 // ---------- final slash ----------
 
+// Armed the way the finale arms it: the goal met, and the countdown in its last FINALE seconds. A step arms it.
 function armedWorld(seed = 1) {
   const w = ritard(seed);
   w.motif.progress = FRAYMOTIFS['raucous-ritardando'].goal;
-  arm(w);
+  w.motif.time = w.motif.duration - FINALE;
+  run(w, DT, {});
+  ok(w.motif.armed, 'armed');
   return w;
 }
 
-test('armed: the next Annihilate press is one slash that kills pawns and hits rook and bishop for 250', () => {
+// Presses Abuse, then lets go: the blade's one cut is a tap, which is the last deed when it kills. Returns all the events.
+const tapCut = (w) => pressAbuse(w).concat(run(w, DT, { held: {} }));
+
+test('armed: the tap that kills begins one slash that kills pawns and hits rook and bishop for 250', () => {
   const w = armedWorld();
   const pawn = foe(w, { x: 0, y: 0, z: -3 });
-  const shield = foe(w, { x: 2, y: 0, z: -4 }, 'shieldPawn');
+  const shield = foe(w, { x: 2, y: 0, z: -9 }, 'shieldPawn');
   const rook = foe(w, { x: -3, y: 0, z: -5 }, 'rook');
   const bishop = foe(w, { x: 0, y: 0, z: -8 }, 'bishop');
-  const hp = rook.hp;
-  // The cut comes slashDraw s after the press, so run past it before looking at who died.
-  const events = pressAbuse(w).concat(run(w, R.slashDraw + 0.05, {}));
-  const c = cuts(events)[0];
-  ok(c && c.final, 'a final cut');
-  eq(c.freeze, R.slashFreeze, 'the freeze time');
+  // The tap itself reaches the rook (it is in the cut's range), so the health is read after the tap, before the slash.
+  const tap = tapCut(w);
+  const hp = rook.hp, bishopHp = bishop.hp;
+  // The blast reaches the last of them slashDraw + slashFly s after the kill at the latest: run past all of it. Each final
+  // cut is one body, so the killed list is the sum of them.
+  const events = tap.concat(run(w, R.slashDraw + R.slashFly + 0.05, {}));
+  const finals = cuts(events).filter((x) => x.final);
+  ok(finals.length > 0, 'final cuts');
+  const c = { killed: finals.flatMap((x) => x.killed) };
   eq(pawn.state, 'dead', 'pawn dead');
   eq(shield.state, 'dead', 'shield pawn dead (its shield does not stop it)');
-  near(rook.hp, hp - R.slashBossDamage, 1e-9, 'rook takes 250');
-  near(bishop.hp, Math.max(0, 120 - R.slashBossDamage), 1e-9, 'bishop takes 250');
-  eq(bishop.state, 'dead', 'bishop dies to 250 with 120 health');
-  ok(c.killed.includes(pawn.id) && c.killed.includes(shield.id) && c.killed.includes(bishop.id), 'killed ids');
+  near(rook.hp, hp - R.slashBossDamage, 1e-9, 'rook takes slashBossDamage');
+  near(bishop.hp, Math.max(0, bishopHp - R.slashBossDamage), 1e-9, 'bishop takes slashBossDamage');
+  ok(bishopHp <= R.slashBossDamage, 'the bishop has less health than the slash');
+  eq(bishop.state, 'dead', 'bishop dies to the slash');
+  // The pawn was killed by the tap that began the slash, so the slash's own list is the shield pawn and the bishop.
+  ok(c.killed.includes(shield.id) && c.killed.includes(bishop.id) && !c.killed.includes(pawn.id), 'killed ids');
   eq(count(events, 'motifEnding'), 1, 'the ending begins');
 });
 
-test('the final slash reaches 40 m on any side and not beyond', () => {
+test('the final slash ends the motif with success after the draw, the blast and the fall', () => {
   const w = armedWorld();
-  const near40 = foe(w, { x: 0, y: 0, z: -38 });
-  const behind = foe(w, { x: 0, y: 0, z: 30 });
-  pressAbuse(w);
-  run(w, R.slashDraw + 0.05, {});
-  eq(near40.state, 'dead', 'in reach, in front');
-  eq(behind.state, 'dead', 'in reach, behind');
-});
-
-test('an enemy beyond 40 m is not reached by the final slash', () => {
-  const w = armedWorld();
-  const far = foe(w, { x: 0, y: 0, z: -41 });   // just out of reach
-  const hp = far.hp;
-  pressAbuse(w);
-  run(w, R.slashDraw + 0.05, {});
-  eq(far.hp, hp, 'untouched');
-  ok(far.state !== 'dead', 'alive');
+  foe(w, { x: 0, y: 0, z: -3 });
+  const start = tapCut(w).find((e) => e.type === 'slashDraw').time;
+  const total = R.slashDraw + R.slashFly + R.slashFall;
+  const seen = untilMotifEnd(w);
+  const end = seen.find((e) => e.type === 'motifEnd');
+  ok(end, 'motifEnd');
+  eq(end.success, true, 'success');
+  eq(w.motif, null, 'no motif left');
+  // Measured in world time, which the slowed fall stretches in steps.
+  near(end.time - start, total, DT + 1e-6, 'draw + freeze + fall of world time');
 });
 
 test('the final slash costs bladeCost of Rage too', () => {
@@ -531,25 +546,11 @@ test('the final slash costs bladeCost of Rage too', () => {
   ok(!w.motif.ending, 'not ending');
 });
 
-test('the final slash ends the motif with success after the draw, the freeze and the fall', () => {
-  const w = armedWorld();
-  foe(w, { x: 0, y: 0, z: -3 });
-  const press = pressAbuse(w);
-  const start = press.find((e) => e.type === 'slashDraw').time;
-  const total = R.slashDraw + R.slashFreeze + R.slashFall;
-  const seen = untilMotifEnd(w);
-  const end = seen.find((e) => e.type === 'motifEnd');
-  ok(end, 'motifEnd');
-  eq(end.success, true, 'success');
-  eq(w.motif, null, 'no motif left');
-  // Measured in world time, which the slowed fall stretches in steps.
-  near(end.time - start, total, DT + 1e-6, 'draw + freeze + fall of world time');
-});
-
 test('during the ending Abuse presses do nothing: no blade, no normal Abuse', () => {
   const w = armedWorld();
   foe(w, { x: 0, y: 0, z: -3 });
-  pressAbuse(w);
+  tapCut(w);
+  ok(w.motif.ending, 'the ending is on');
   const events = run(w, DT * 3, { pressed: { abuse: true }, held: HELD });
   eq(w.motif.data.blade, null, 'no blade in the ending');
   eq(count(events, 'abuseStart'), 0, 'no normal Abuse');
@@ -569,9 +570,8 @@ test('the slash draws first: she holds the axe and is immune, nobody is hurt bef
   foe(w, { x: 0, y: 0, z: -3 });
   const rook = foe(w, { x: 2, y: 0, z: -6 }, 'rook');
   const hp = rook.hp;
-  const press = pressAbuse(w);
-  const draw = press.find((e) => e.type === 'slashDraw');
-  ok(draw, 'slashDraw on the press');
+  const draw = tapCut(w).find((e) => e.type === 'slashDraw');
+  ok(draw, 'slashDraw on the release');
   near(draw.duration, R.slashDraw, 1e-9, 'the draw lasts slashDraw s');
   eq(w.player.weapon, 'axe', 'holds the axe');
   eq(hurtPlayer(w, { amount: 50, from: v(0, 0, -2), sourceId: null }), 'immune', 'immune while she draws');
@@ -579,10 +579,12 @@ test('the slash draws first: she holds the axe and is immune, nobody is hurt bef
   eq(count(early, 'cut'), 0, 'no cut while she draws');
   eq(count(early, 'hit') + count(early, 'enemyDied') + count(early, 'abuseHit'), 0, 'nobody hurt before the cut');
   eq(rook.hp, hp, 'rook untouched');
-  const rest = run(w, 0.2, {});
+  // The rook is the only one on the line: the blast reaches it blastTime(d) s after the draw is over.
+  const d = Math.hypot(rook.pos.x - w.player.pos.x, rook.pos.z - w.player.pos.z);
+  const rest = run(w, R.slashFly + 0.2, {});
   const cut = cuts(rest).find((c) => c.final);
   ok(cut, 'the final cut');
-  near(cut.time - draw.time, R.slashDraw, DT + 1e-6, 'the cut comes slashDraw s after the draw');
+  near(cut.time - draw.time, R.slashDraw + blastTime(d), DT + 1e-6, 'the cut comes when the blast reaches it');
 });
 
 test('enemies do not move while she draws, nor while the cut bodies hold still: their AI is on, but time is stopped for them', () => {
@@ -592,11 +594,11 @@ test('enemies do not move while she draws, nor while the cut bodies hold still: 
   foe(w, { x: 0, y: 0, z: -30 });
   w.debug.freezeAI = false;   // they would walk if their time ran
   const snap = () => w.enemies.map((e) => `${e.pos.x},${e.pos.y},${e.pos.z}`).join('|');
-  pressAbuse(w);
+  tapCut(w);
   const still = snap();
   let moved = 0;
-  // Up to a hair before the fall, which is when the bodies come apart.
-  const steps = Math.floor((R.slashDraw + R.slashFreeze - 0.05) / DT);
+  // Up to the blast's first reach: the nearest of them is 5 m off, and the blast gets to it after blastTime(5) s.
+  const steps = Math.floor((R.slashDraw + blastTime(5)) / DT);
   for (let i = 0; i < steps; i++) {
     run(w, DT, {});
     if (snap() !== still) moved++;
@@ -604,37 +606,10 @@ test('enemies do not move while she draws, nor while the cut bodies hold still: 
   eq(moved, 0, 'no step moved anybody');
 });
 
-test('each body has a plane of its own: every body in the cut has a unit normal, and no two normals are the same line', () => {
-  const w = armedWorld();
-  const bodies = [
-    foe(w, { x: 0, y: 0, z: -3 }),
-    foe(w, { x: 2, y: 0, z: -5 }),
-    foe(w, { x: -3, y: 0, z: -6 }, 'rook'),
-    foe(w, { x: 4, y: 0, z: -4 }, 'shieldPawn')
-  ];
-  pressAbuse(w);
-  const c = cuts(run(w, R.slashDraw + 0.05, {})).find((x) => x.final);
-  ok(c, 'the final cut');
-  eq(Object.keys(c.planes).length, c.enemyIds.length, 'one plane per body in the cut');
-  for (const e of bodies) {
-    const p = c.planes[e.id];
-    ok(p, `plane for ${e.type} ${e.id}`);
-    near(Math.hypot(p.normal.x, p.normal.y, p.normal.z), 1, 1e-6, `unit normal for ${e.type}`);
-    ok(Math.hypot(p.origin.x - e.pos.x, p.origin.z - e.pos.z) < 1, `plane goes through the ${e.type}`);
-  }
-  for (let i = 0; i < bodies.length; i++) {
-    for (let j = i + 1; j < bodies.length; j++) {
-      const a = c.planes[bodies[i].id].normal, b = c.planes[bodies[j].id].normal;
-      // |dot| below 1 means not the same line (a flip of the sign is the same line, so it is taken as well).
-      ok(Math.abs(a.x * b.x + a.y * b.y + a.z * b.z) < 0.999, `planes ${i} and ${j} differ`);
-    }
-  }
-});
-
 test('Extend during the slash does nothing and costs no Rage', () => {
   const w = armedWorld();
   foe(w, { x: 0, y: 0, z: -3 });
-  pressAbuse(w);
+  tapCut(w);
   run(w, 0.3, {});
   const rage = w.player.rage, dur = w.motif.endingDuration;
   const events = run(w, DT, { pressed: { extend: true } });
@@ -653,10 +628,12 @@ test('the last wave: waveClear and gameWon come only after motifEnd, when the sl
   w.player.rage = TUNING.rage.max;
   ok(startMotif(w, 'raucous-ritardando'), 'the motif starts');
   w.motif.progress = FRAYMOTIFS['raucous-ritardando'].goal;
-  arm(w);
+  w.motif.time = w.motif.duration - FINALE;
   foe(w, { x: 0, y: 0, z: -3 });
+  run(w, DT, {});
+  ok(w.motif.armed, 'armed');
   // A little past motifEnd, so the wave's own step (which waits for the film to end) has run.
-  const events = pressAbuse(w);
+  const events = tapCut(w);
   events.push(...untilMotifEnd(w), ...run(w, 0.3, {}));
   const end = events.findIndex((e) => e.type === 'motifEnd');
   const clear = events.findIndex((e) => e.type === 'waveClear' && e.n === last);
@@ -672,8 +649,9 @@ test('abort in the middle of the slash, while she draws or after the cut, restor
     const w = armedWorld();
     w.player.weapon = 'polearm';
     const pawn = foe(w, { x: 0, y: 0, z: -3 });
+    const far = foe(w, { x: 0, y: 0, z: -12 });
     pressAbuse(w);
-    run(w, t, {});
+    run(w, t, {});   // the first step lets go: the tap kills the pawn and the slash begins
     abortMotif(w);
     eq(w.motif, null, `${t}: motif gone`);
     eq(w.timeScale, 1, `${t}: time scale back`);
@@ -684,7 +662,8 @@ test('abort in the middle of the slash, while she draws or after the cut, restor
     eq(w.player.state, 'free', `${t}: free`);
     const after = run(w, 3, {});
     eq(count(after, 'cut'), 0, `${t}: no cut after the abort`);
-    if (t < R.slashDraw) ok(pawn.state !== 'dead' && pawn.hp > 0, `${t}: the cut never came`);
+    eq(pawn.state, 'dead', `${t}: the pawn the tap killed stays dead`);
+    if (t < R.slashDraw) ok(far.state !== 'dead' && far.hp > 0, `${t}: the slash never came`);
   }
 });
 
@@ -799,6 +778,8 @@ test('scenario motif-raucous-ritardando starts the motif at once with six pawns 
 test('scenario motif-ritardando-armed is armed at 600 with ten enemies, one rook and one bishop', () => {
   const w = createWorld({ seed: 1, scenario: 'motif-ritardando-armed' });
   eq(w.motif.id, 'raucous-ritardando', 'running');
+  // The scenario sets the goal and the finale; the arming comes with the first step of the finale.
+  run(w, DT, {});
   ok(w.motif.armed, 'armed');
   eq(w.motif.progress, FRAYMOTIFS['raucous-ritardando'].goal, 'progress at the goal');
   eq(w.enemies.length, 10, 'ten enemies');
@@ -814,6 +795,66 @@ test('the annihilate clips are well formed: ascending times from 0 to 1, with po
     eq(c.keys[c.keys.length - 1].t, 1, `${name} ends at 1`);
     for (let i = 1; i < c.keys.length; i++) ok(c.keys[i].t > c.keys[i - 1].t, `${name} keys ascend`);
     ok(c.keys.every((k) => k.pose && k.pose['chest']), `${name} keys carry a chest pose`);
+  }
+});
+
+test('blade mode: she stands low on spread legs with the axe at the end of the drawn line, and a cut goes to the other end', async () => {
+  const { ANNIHILATE_CLIPS } = await import('../anims/annihilate.js');
+  const { createPoser, bladeEnd, BLADE_REST } = await import('../render/poser.js');
+  const { fkKey } = await import('../anims/fk.js');
+  eq(bladeEnd(270, 90), 270, 'level: the axe stays on her right');
+  eq(bladeEnd(270, 45), 225, 'the nearer end');
+  eq(bladeEnd(0, 350), -10, 'the short way over the top');
+  const at = ANNIHILATE_CLIPS.annihilate_stance, key = (t) => at.keys.reduce((a, b) => (Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a));
+  for (let k = 0; k < 8; k++) {
+    const P = fkKey(key(k / 8)).P, a = k * Math.PI / 4;
+    ok(P['foot.L'][0] - P['foot.R'][0] > 0.6, `legs apart at ${k}: ${P['foot.L'][0] - P['foot.R'][0]}`);
+    ok(P.hips[1] < 0.8, `low at ${k}: ${P.hips[1]}`);
+    // Her hands are on the side of the line's end: up at 0, her left (+x) at a quarter.
+    const h = [(P['hand.L'][0] + P['hand.R'][0]) / 2 - P.chest[0], (P['hand.L'][1] + P['hand.R'][1]) / 2 - P.chest[1]];
+    ok(h[0] * Math.sin(a) + h[1] * Math.cos(a) > 0.05, `the hands at the end of the line at ${k}: ${h}`);
+    // A cut starts at its own end and ends where the stance goes on.
+    const cut = ANNIHILATE_CLIPS[`annihilate_cut_${k}`], far = (A, B) => Math.hypot(...A.map((x, i) => x - B[i]));
+    ok(far(fkKey(cut.keys[0]).P['hand.R'], P['hand.R']) < 0.08, `cut ${k} starts in the stance`);
+    ok(far(fkKey(cut.keys[cut.keys.length - 1]).P['hand.R'], fkKey(key(((k + 4) % 8) / 8)).P['hand.R']) < 0.08, `cut ${k} ends in the stance`);
+  }
+  // The poser turns the stance to the line, from her right.
+  let sought = 0;
+  const animator = { play() {}, seek(t) { sought = t; }, stopOver() {}, legYaw: 0, speed: 1 }, vis = { animator, clip: '' };
+  const ent = { weapon: 'axe', state: 'attack', attack: null, grounded: true, rage: 50, vel: v(0, 0, 0), up: v(0, 1, 0), facing: v(0, 0, 1) };
+  const poser = createPoser(ANNIHILATE_CLIPS);
+  poser.pose(vis, ent, 1 / 60, 90);
+  near(vis.bladeAt, BLADE_REST, 1e-6, 'level: on her right');
+  for (let i = 0; i < 60; i++) poser.pose(vis, ent, 1 / 60, 45);
+  near(vis.bladeAt, 225, 0.5, 'turned to the line');
+  ok(Math.abs(sought / at.duration - 225 / 360) < 0.02, `the stance is there: ${sought}`);
+  eq(animator.speed, 0, 'its time does not run');
+});
+
+test('blade mode: the axe and her arms never flip, in the stance, in a cut, or from a cut to the stance', async () => {
+  const { ANNIHILATE_CLIPS } = await import('../anims/annihilate.js');
+  const { fkKey } = await import('../anims/fk.js');
+  const turned = (a, b) => 2 * Math.acos(Math.min(1, Math.abs(a.reduce((n, x, i) => n + x * b[i], 0)))) * 180 / Math.PI;
+  const BONES = ['hand.R', 'hand.L', 'upperArm.R', 'upperArm.L'], at = ANNIHILATE_CLIPS.annihilate_stance.keys;
+  const near8 = (k) => at.reduce((a, b) => (Math.abs(b.t - k / 8) < Math.abs(a.t - k / 8) ? b : a));
+  const same = (a, b, say) => { const A = fkKey(a).Q, B = fkKey(b).Q; for (const n of BONES) ok(turned(A[n], B[n]) < (n.startsWith('hand') ? 5 : 50), `${say}: ${n} ${turned(A[n], B[n]).toFixed(0)} degrees off`); };
+  for (const [name, c] of Object.entries(ANNIHILATE_CLIPS)) {
+    for (let i = 1; i < c.keys.length; i++) {
+      const A = fkKey(c.keys[i - 1]).Q, B = fkKey(c.keys[i]).Q;
+      for (const n of BONES) ok(turned(A[n], B[n]) < 50, `${name}: ${n} turns ${turned(A[n], B[n]).toFixed(0)} degrees in one sample at ${c.keys[i].t.toFixed(2)}`);
+    }
+    const k = Number(/cut_(\d)/.exec(name)?.[1] ?? NaN);
+    if (k >= 0) { same(c.keys[0], near8(k), `${name} starts`); same(c.keys[c.keys.length - 1], near8((k + 4) % 8), `${name} ends`); }
+  }
+});
+
+test('a dodge has its own dash for each way she goes, as seen from her facing', async () => {
+  const { createPoser } = await import('../render/poser.js');
+  const { CLIPS } = await import('../anims/index.js');
+  const poser = createPoser(CLIPS), ent = { up: v(0, 1, 0), facing: v(0, 0, 1) };
+  for (const [x, z, name] of [[0, 16, 'dodgeAhead'], [0, -16, 'dodgeBack'], [16, 0, 'dodge'], [-16, 0, 'dodgeRight']]) {
+    eq(poser.dodgeClip({ ...ent, vel: v(x, 0, z) }), name, `going ${x}, ${z}`);
+    ok(CLIPS[name], `${name} is a clip`);
   }
 });
 

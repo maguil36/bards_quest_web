@@ -123,7 +123,7 @@ function cloudMesh(list, uniforms, rand, order) {
   g.setIndex(idx);
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
   }));
   mesh.renderOrder = order;
   mesh.frustumCulled = false;
@@ -276,7 +276,7 @@ export function visionMesh(biggest, uniforms, atlas) {
         gl_FragColor = vec4(tex.rgb, tex.a * fade * soft * 0.7);
         #include <colorspace_fragment>
       }`,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true
   });
   const mesh = new THREE.Mesh(g, mat);
   mesh.renderOrder = 2;

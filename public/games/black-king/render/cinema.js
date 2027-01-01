@@ -9,6 +9,7 @@
 // left out of the picture for that shot (`hidden`).
 import * as THREE from '../vendor/three.module.js';
 import { TUNING } from '../data/tuning.js';
+import { COUNTER } from '../data/fraymotifs.js';
 import { groundAt } from '../sim/ground.js';
 import { standing, statueHit } from '../sim/field.js';
 
@@ -26,15 +27,23 @@ const toward = (a, b, other) => { const x = b.x - a.x, z = b.z - a.z, l = Math.h
 
 const SHOTS = {
   whip(f) {
-    const { swing, slam, coil, squeeze, pop } = f.marks, c = f.at, way = toward(c, f.pile, f.fwd), mid = between(c, f.pile, 0.5);
-    const far = 2.6 + 0.8 * Math.hypot(f.pile.x - c.x, f.pile.z - c.z);   // m aside that has both her and the pile in the picture
+    const { swing, slam, rip, storm, hush, crack, burst, turn } = f.marks, c = f.at, P = f.pile, G = f.sky, way = f.way, near = mix(storm, hush, 0.5);
+    const mid = between(c, G, 0.5), back = { x: -way.x, z: -way.z };
     return [
       [0, swing, (g, u) => [...pt(c, f.fwd, -3 + u, 1.7, 1.3), ...pt(c, f.fwd, 4, 0, 1), 58, -0.05]],
       [swing, slam, (g, u) => [...pt(c, turned(f.fwd, 2.6 + u * 1.5), 10.5, 0, 6.8 - u * 2), ...pt(c, f.fwd, 0, 0, 1), 58, 0]],
-      [slam, coil, (g, u) => [...pt(f.pile, way, 1.6, 5.2, 0.55), ...pt(f.pile, way, -0.6, 0, mix(3.4, 1, rush(u))), 64, 0.08]],
-      [coil, squeeze, (g, u) => [...pt(f.pile, turned(way, 1.9 + ease(u) * 1.1), 5.4, 0, 2.6 - u), ...pt(mid, way, 0, 0, 1.2), 52, 0]],
-      [squeeze, pop, (g, u) => [...pt(mid, way, 0, mix(far + 1, far, ease(u)), 1.2), ...pt(mid, way, 0, 0, 1), mix(56, 46, u), 0.1 * u, 0.012 + 0.05 * u * u]],
-      [pop, f.dur, (g, u) => [...pt(mid, way, mix(0, -1.5, u), mix(far, far + 4, rush(u)), mix(1.4, 3.6, rush(u))), ...pt(mid, way, 0, 0, mix(1, 2, u)), mix(46, 56, rush(u)), 0]]
+      [slam, rip, (g, u) => [...pt(P, way, 1.6, 5.2, 0.55), ...pt(P, way, -0.6, 0, mix(3.4, 1, rush(u))), 64, 0.08]],
+      // From the floor beside the heap: the lash comes under it, and the view goes up after them.
+      [rip, storm, (g, u) => { const k = ease(Math.max(0, Math.min(1, (u - 0.36) * 2))); return [...pt(P, way, -0.6, mix(5.6, 7, k), mix(0.5, 0.4, k)), ...pt(P, way, mix(-1.6, -0.6, k), 0, mix(0.9, 6.4, k)), mix(56, 72, k), -0.07, 0.05 * k * (1 - u)]; }],
+      // Behind her, low, with the storm over her head. Then up into the middle of it.
+      [storm, near, (g, u) => [...pt(c, way, mix(-3.2, -2.6, u), 1.6, 0.5), ...pt(between(c, G, 0.62), way, 0, 0, 1), 72, mix(0.1, -0.04, u), 0.03]],
+      [near, hush, (g, u) => [...pt(G, turned(way, 1.1 + u * 1.5), mix(6.4, 4.9, u), 0, mix(-0.6, 1.8, u)), G.x, G.y + 0.9, G.z, mix(64, 50, u), 0.12 * Math.sin(u * 7), 0.04 + 0.07 * u]],
+      // Everything holds its breath: past her and the long line of the whip behind her, up at them.
+      [hush, crack, (g, u) => [...pt(c, way, mix(-5.4, -4.6, ease(u)), mix(2.4, 2, u), 0.55), ...pt(between(c, G, 0.45), way, 0, 0.4, 0.9), mix(60, 50, ease(u)), 0.05, 0.004]],
+      // The whole line of it from the side, and then the blast throws the view back.
+      [crack, turn, (g, u) => { const k = rush(Math.max(0, (u - (burst - crack) / (turn - crack)) * 1.15)); return [...pt(mid, turned(way, 0.25), mix(0.4, 0, k), mix(9.6, 13, k), mix(-1.8, -2.4, k)), ...pt(mid, way, mix(0.4, 0.9, k), 0, mix(1.7, 2.4, k)), mix(64, 72, k), -0.06 * (1 - k), 0.16 * k * (1 - k)]; }],
+      // Her face, and what is left of them coming down behind her.
+      [turn, f.dur, (g, u) => [...pt(c, back, mix(3.6, 2.9, ease(u)), 0.75, 0.5), ...pt(c, back, 0, -0.35, 1.45), mix(58, 52, u), -0.04]]
     ];
   },
   polearm(f) {
@@ -76,14 +85,49 @@ const SHOTS = {
     ];
   },
   slash(f) {
-    const { cut, fall } = f.marks, c = f.at;
+    const { cut, fall } = f.marks, c = f.at, back = toward(f.first, c, turned(f.fwd, Math.PI));
     return [
-      // The axe at her shoulder, everything else standing still.
-      [0, cut, (g, u) => [...pt(c, f.fwd, mix(2.5, 1.9, u), -1.2, mix(0.7, 0.95, u)), ...pt(c, f.fwd, 0, 0, 1.35), mix(46, 36, u), 0.09]],
-      // Out and up, all at once: the whole field, and a line through everybody on it.
-      [cut, fall, (g, u) => { const k = rush(Math.min(1, u * 1.6)); return [...pt(c, turned(f.fwd, -0.3 + 0.3 * u), mix(-3.4, -11.5, k), 0, mix(1.7, 7, k)), ...pt(c, f.fwd, mix(2, 2.5, k), 0, 0.7), mix(72, 58, k), 0]; }],
-      // Her face, low, and out again, slowly, while they come apart behind her and on both sides.
-      [fall, f.dur, (g, u) => { const k = rush(u); return [...pt(c, turned(f.fwd, 0.35 - 0.3 * u), mix(3, 9.5, k), 0, mix(0.6, 2.2, k)), ...pt(c, f.fwd, mix(0, -1, k), 0, mix(1.3, 0.9, k)), mix(50, 58, k), 0.07 * (1 - k)]; }]
+      // Past the last one she cut, to her: the axe at her shoulder, everything else standing still.
+      [0, cut, (g, u) => [...pt(f.first, back, mix(-1.9, -1.5, u), mix(1.15, 0.95, u), mix(1.15, 1.25, u)), ...pt(between(f.first, c, 0.55), back, 0, -0.1, 1.1), mix(58, 44, u), 0.07]],
+      // Behind her and up, pulling back quickly at first, as the blast runs out over the board: she and the way ahead stay in it.
+      [cut, fall, (g, u) => { const k = rush(Math.min(1, u * 1.8)); return [...pt(c, turned(f.fwd, -0.3 + 0.3 * u), mix(-3.2, -9.5, k), 0, mix(1.5, 5.6, k)), ...pt(c, f.fwd, mix(3, 9, k), 0, mix(1, 0.4, k)), mix(76, 62, k), 0]; }],
+      // Low beside her and the lowered axe, past her, while they come apart in front of her (the blast has reached them).
+      [fall, f.dur, (g, u) => { const k = rush(u); return [...pt(c, f.fwd, mix(-1.7, -4.2, k), mix(1.1, 1.7, k), mix(0.55, 1.1, k)), ...pt(c, f.fwd, mix(5, 9, k), mix(0.2, 0, k), mix(1.3, 1, k)), mix(66, 56, k), -0.08 * (1 - k)]; }]
+    ];
+  },
+  // f.fwd is the way he flies (sim/motifs/vibratoCounter.js); f.from is the way they met. Each shot is at least 0.25 s.
+  vibrato(f) {
+    const { hum, strike, hit, crash } = f.marks, c = f.at, mid = between(c, f.foe, 0.5), wayOf = f.fwd;
+    const fly = hit + COUNTER.slowFor, half = fly + COUNTER.flight * 0.42;
+    return [
+      // The two of them from the side, close: the blow and her weapon, and nothing moves. They stand where they met.
+      [0, hum, (g, u) => [...pt(mid, turned(f.from, 1.45), mix(4.1, 3.5, rush(u)), 0, 1.05), ...pt(mid, f.from, 0, 0, 1.1), mix(44, 34, rush(u)), 0.1, 0.05 * (1 - u) ** 2]],
+      // Out, round and up over their heads, as it takes hold of everybody: a little closer, so the stones fill the picture.
+      [hum, strike, (g, u) => { const k = rush(Math.min(1, u * 0.8)); return [...pt(c, turned(wayOf, 1.45 + 1.5 * ease(u)), mix(3.8, 7.5, ease(u)), 0, mix(0.8, 4, k)), ...pt(c, wayOf, 0.6, 0, 1), mix(54, 60, u), 0.04, 0.05 * u * u]; }],
+      // Low in front of her: the turn, and the blow comes at the lens.
+      [strike, fly, (g, u) => [...pt(c, turned(wayOf, 0.5), mix(4.4, 3.8, u), 0, 0.5), ...pt(c, wayOf, 0.3, 0, 1), 58, -0.08, 0.02]],
+      // Behind her, low, looking after him as he goes off over the floor.
+      [fly, half, (g, u, w) => [...pt(c, wayOf, mix(-2.6, -3.6, u), 1.1, 1.0), ...pt(f.end || c, wayOf, 0, 0, -0.3), mix(74, 52, u), 0, 0.06 * (1 - u)]],
+      // With him, from just behind him and to the side, as he flies. Computed from his place, not the lagging camera.
+      [half, crash - 0.02, (g, u) => [...pt(f.end || c, wayOf, -2.9, 1.3, 1.1), ...pt(f.end || c, wayOf, 2, 0, 0.5), 78, 0.12, 0.03]],
+      // At the wall, from inside the board, a little above the floor there, looking at the crash.
+      [crash - 0.02, crash + 0.95, (g, u, w) => { const k = Math.min(1, Math.max(0, u)), n = f.normal, cr = f.crashAt, base = { x: cr.x, y: groundAt(w, cr.x, cr.z), z: cr.z }; return [...pt(base, n, 11, 5, 2.2), ...pt(cr, n, 0, 0, -1 - k * 1.5), mix(58, 50, rush(k)), 0, 0.12 * (1 - k) ** 2]; }],
+      // Her, from low in front, as it is over.
+      [crash + 0.95, f.dur, (g, u) => [...pt(c, wayOf, mix(3.6, 2.9, ease(u)), 0.8, 0.5), ...pt(c, wayOf, 0, -0.2, 1.3), mix(52, 46, u), 0]]
+    ];
+  },
+  rage(f) {
+    const { burst, down } = f.marks, c = f.at, low = burst * 0.55;
+    const her = (w) => w.player.pos;
+    return [
+      // Her face, folded over whatever is coming.
+      [0, low, (g, u, w) => [...pt(her(w), f.fwd, mix(1.75, 1.35, u), 0.55, 0.62), ...pt(her(w), f.fwd, 0.15, 0, 1), mix(48, 38, u), 0.12, 0.004 + 0.012 * u]],
+      // Round her, closing in, as it all runs together and she leaves the floor.
+      [low, burst, (g, u, w) => [...pt(her(w), turned(f.fwd, 1.1 + u * 1.3), mix(6.2, 3.4, ease(u)), 0, mix(0.5, 0.2, u)), ...pt(her(w), f.fwd, 0, 0, 0.95), mix(56, 44, u), -0.06, 0.01 + 0.03 * u]],
+      // Out: thrown back with everybody else, and she hangs against the sky.
+      [burst, down, (g, u, w) => { const k = rush(Math.min(1, u * 1.15)); return [...pt(c, turned(f.fwd, 0.22 - 0.2 * u), mix(2.2, 9, k), 0, mix(1.1, 0.7, k)), ...pt(her(w), f.fwd, 0, 0, mix(1.2, 0.75, k)), mix(84, 54, k), 0.05 * (1 - k), 0.09 * (1 - k)]; }],
+      // Down on one knee in front of the lens, and up.
+      [down, f.dur, (g, u, w) => [...pt(c, turned(f.fwd, -0.35), mix(3.9, 3.1, ease(u)), 0.5, 0.5), ...pt(her(w), f.fwd, 0, 0, mix(0.7, 1.05, ease(u))), mix(56, 48, u), -0.05, 0.03 * Math.max(0, 1 - Math.abs(u - 0.4) * 6)]]
     ];
   }
 };
@@ -163,7 +207,8 @@ export function createCinema(threeCamera) {
     if (i !== index) {
       index = i;
       hidden.clear();
-      round = f.kind === 'axe' && i === 1 ? 0 : wayRound(world, f, at);   // on the axe's tail there is no other place
+      // On the axe's tail, and behind him on the wall shot, there is no other place round it.
+      round = (f.kind === 'axe' && i === 1) || (f.kind === 'vibrato' && i === 4) ? 0 : wayRound(world, f, at);
     }
     const s = at(f, Math.max(0, Math.min(1, (f.t - t0) / (t1 - t0 || 1))), world, chase);
     stand(world, s, round, pos);
@@ -184,7 +229,8 @@ export function createCinema(threeCamera) {
 
   return {
     // After camera.update: changes what it set. dt: real seconds.
-    update(world, dt) {
+    // shake: what the game's camera still has of the last blow (render/camera.js).
+    update(world, dt, shake = 0) {
       const f = still ? null : filmOf(world);
       clock += dt;
       if (f && f !== film) {
@@ -198,6 +244,7 @@ export function createCinema(threeCamera) {
         const k = ease(inT / IN);
         last.pos.lerpVectors(from.pos, pos, k); last.q.slerpQuaternions(from.q, q, k); last.fov = mix(from.fov, fov, k);
         cam.position.copy(last.pos); cam.quaternion.copy(last.q);
+        if (shake > 0.01) { cam.position.x += Math.sin(clock * 67) * shake * 0.14; cam.position.y += Math.sin(clock * 79) * shake * 0.14; }
         if (cam.fov !== last.fov) { cam.fov = last.fov; cam.updateProjectionMatrix(); }
         cam.updateMatrixWorld();
       } else if (outT > 0) {

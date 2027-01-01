@@ -5,12 +5,14 @@ import { test, eq, ok, near, run } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
-import { startMotif, abortMotif, arm } from '../sim/motifs/index.js';
+import { startMotif, abortMotif } from '../sim/motifs/index.js';
 import { groundAt } from '../sim/ground.js';
 import { TUNING } from '../data/tuning.js';
+import { FINALE } from '../data/fraymotifs.js';
 import { HILLS } from '../data/field.js';
 import { WAVES } from '../data/waves.js';
 import { CLIPS } from '../anims/index.js';
+import { pointAt } from '../anims/fk.js';
 
 const WEAPONS = ['whip', 'polearm', 'dualKnife', 'ballAndChain', 'axe'];
 const SIZES = [1, 2, 5, 12];
@@ -23,7 +25,6 @@ const CAP = 15;        // s: a run that has not ended by now is stuck
 const MAX_SPAN = 9;    // s: the ending ends by itself within this
 const SETTLE = 1;      // s after the end, to see that she stays where she should
 const GAP = 0.12;      // s allowed between one clip's end and the next clip's start
-const HEAL = TUNING.abuse.heal;
 const KILL_RAGE = TUNING.abuse.rage * TUNING.abuse.antagonizedFactor;   // what an antagonized kill gives
 
 const count = (events, type) => events.filter((e) => e.type === type).length;
@@ -42,10 +43,13 @@ function scene({ weapon, n, where = 'flat', seed = 1, scenario = 'empty', broken
   w.player.weapon = weapon;
   w.player.hp = 50;
   w.player.rage = 0;
-  if (clear) { w.enemies.length = 0; w.wave.queue.length = 0; }
   ok(startMotif(w, 'fury-fugue'), 'fury fugue starts');
-  w.motif.progress = 5;
-  arm(w);
+  // The goal met and the countdown in its last FINALE seconds: armed on the next step.
+  w.motif.progress = w.motif.goal;
+  w.motif.time = w.motif.duration - FINALE;
+  run(w, DT);
+  ok(w.motif.armed, 'armed in the finale');
+  if (clear) { w.enemies.length = 0; w.wave.queue.length = 0; }
   const p = w.player;
   if (where === 'hill') {
     const h = HILLS.find((o) => o.x === 31 && o.z === -27);
@@ -64,9 +68,14 @@ function scene({ weapon, n, where = 'flat', seed = 1, scenario = 'empty', broken
     // 2 to 11 m out, spread round her so that no two stand on the same line.
     const a = (i / n) * Math.PI * 2 + 0.3, d = 2 + ((i * 7) % 10);
     const x = inside(p.pos.x + Math.cos(a) * d), z = inside(p.pos.z + Math.sin(a) * d);
-    const e = spawnEnemy(w, MIX[i], v(x, groundAt(w, x, z), z));
+    // The first one is broken, so that the Abuse press has one in reach (abuse.js findBroken: 3 m). Out of the air, nobody
+    // on the floor is that close to her, so it hangs beside her at her own height.
+    const first = i === 0;
+    const y = first && where === 'air' ? p.pos.y - 0.5 : groundAt(w, x, z);
+    const e = spawnEnemy(w, MIX[i], v(x, y, z));
     e.vel = v();
     if (broken && HEAVY.has(e.type)) { e.hp = e.maxHp * TUNING.abuse.brokenAt; e.broken = true; }
+    if (first) { e.hp = e.maxHp * TUNING.abuse.brokenAt; e.broken = true; }
   }
   return w;
 }
@@ -188,12 +197,12 @@ test('fugue: each ending runs by itself within 9 s, succeeds, kills every pawn, 
   }
 });
 
-test('fugue: each kill gives the Rage and the heal an Abuse gives, and the Abuse counts once', () => {
+test('fugue: each kill gives the Rage an Abuse gives and no health, and the Abuse counts once', () => {
   for (const c of CASES) {
     const r = played(c), L = label(c);
     const kills = count(r.events.filter((e) => e.abused && e.type === 'enemyDied'), 'enemyDied');
     near(r.w.player.rage - r.rage0, kills * KILL_RAGE, 1e-6, `${L}: Rage for ${kills} kills`);
-    eq(r.w.player.hp, Math.min(r.w.player.maxHp, 50 + kills * HEAL), `${L}: heal for ${kills} kills`);
+    eq(r.w.player.hp, 50, `${L}: no health for ${kills} kills`);
     eq(r.w.stats.abuses, r.abuses0 + 1, `${L}: one abuse counted`);
   }
 });
@@ -321,20 +330,31 @@ test('fugue: same seed and input give the same positions, step by step, for ever
 
 // ---------- what each weapon promises ----------
 
-test('fugue whip: the tether is on the nearest enemy after the grab, and at the squeeze every held enemy is within 2.5 m of the heap', () => {
+test('fugue whip: the tether is on the nearest enemy after the grab; the heap is within 2.5 m, goes over 5 m up together, and nobody dies before the burst', () => {
   for (const c of CASES.filter((x) => x.weapon === 'whip')) {
     const r = played(c), L = label(c);
     const first = r.frames[0];
     const flat = (e) => Math.hypot(e.x - first.p.x, e.z - first.p.z);
     const nearest = first.enemies.filter((e) => r.held0.includes(e.id)).sort((a, b) => flat(a) - flat(b))[0];
-    const grab = r.frames.find((f) => f.ft != null && f.ft >= r.marks.grab);
+    const at = (name) => r.frames.find((f) => f.ft != null && f.ft >= r.marks[name]);
+    const grab = at('grab'), rip = at('rip'), hush = at('hush');
     ok(grab && grab.tetherId === nearest.id, `${L}: tether on ${grab && grab.tetherId}, the nearest is ${nearest.id}`);
-    const sq = r.frames.find((f) => f.ft != null && f.ft >= r.marks.squeeze);
-    ok(sq && sq.pile, `${L}: a heap at the squeeze`);
-    for (const e of sq.enemies) {
-      if (!r.held0.includes(e.id) || e.state !== 'abused') continue;
-      ok(dist3(e, sq.pile) <= 2.5, `${L}: ${e.type} ${e.id} is ${dist3(e, sq.pile).toFixed(2)} m from the heap`);
+    ok(rip && rip.pile && hush, `${L}: a heap, and a hush`);
+    for (const id of r.held0) {
+      const low = rip.enemies.find((e) => e.id === id), high = hush.enemies.find((e) => e.id === id);
+      ok(dist3(low, rip.pile) <= 2.5, `${L}: ${low.type} ${id} is ${dist3(low, rip.pile).toFixed(2)} m from the heap`);
+      eq(high.state, 'abused', `${L}: ${high.type} ${id} still held in the air`);
+      ok(high.y - rip.pile.y > 5, `${L}: ${high.type} ${id} is ${(high.y - rip.pile.y).toFixed(2)} m up`);
     }
+    for (const d of r.events.filter((e) => e.type === 'enemyDied' && e.abused)) ok(d.time - r.base >= r.marks.burst - DT, `${L}: ${d.enemyId} dies before the burst`);
+    // Off the floor in one movement: nobody jumps to another one's place in the heap.
+    const up = r.frames.filter((f) => f.ft != null && f.ft > r.marks.down + 0.1 && f.ft < r.marks.storm);
+    for (let i = 1; i < up.length; i++) for (const id of r.held0) {
+      const was = up[i - 1].enemies.find((e) => e.id === id), is = up[i].enemies.find((e) => e.id === id);
+      ok(dist3(was, is) < 0.75, `${L}: ${is.type} ${id} jumps ${dist3(was, is).toFixed(2)} m at ${up[i].ft.toFixed(2)} s`);
+    }
+    for (const type of ['fugueRip', 'fugueHush', 'fugueCrack', 'fugueBurst']) eq(count(r.events, type), 1, `${L}: one ${type}`);
+    ok(count(r.events, 'fugueLash') >= 10, `${L}: ${count(r.events, 'fugueLash')} lashes`);
   }
 });
 
@@ -346,6 +366,41 @@ test('fugue polearm: she rises over 1 m, and comes down onto the floor', () => {
     const last = lastFrame(r);
     near(last.p.y, last.ground, 0.02, `${L}: down on the floor`);
   }
+});
+
+test('fugue polearm: the whole ending is one clip, polearm_fugueWhirl, as long as the film', () => {
+  for (const c of CASES.filter((x) => x.weapon === 'polearm')) {
+    const r = played(c), L = label(c);
+    const clips = r.events.filter((e) => e.type === 'fugueClip');
+    eq(clips.length, 1, `${L}: one clip`);
+    eq(clips[0].clip, 'polearm_fugueWhirl', `${L}: the whirl`);
+    near(CLIPS.polearm_fugueWhirl.duration, r.dur, 1e-9, `${L}: the clip is as long as the film`);
+  }
+});
+
+test('fugue polearm: the pole never stops turning, over 700 degrees a second, always the same way round, from 0.4 s to 0.6 s before the end', () => {
+  const C = CLIPS.polearm_fugueWhirl, D = C.duration, DT_S = 1 / 120;
+  // The direction of the pole on the floor: from a point 0.2 m down the weapon of her right hand to one 2.8 m down it.
+  const heading = (s) => {
+    const a = pointAt(C, { hand: 'R', along: 0.2 }, s / D), b = pointAt(C, { hand: 'R', along: 2.8 }, s / D);
+    return Math.atan2(b[2] - a[2], b[0] - a[0]);
+  };
+  const rates = [];
+  let prev = heading(0);
+  for (let s = DT_S; s <= D - 0.6 + 1e-9; s += DT_S) {
+    const h = heading(s);
+    if (s >= 0.4) {
+      let d = h - prev;
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      rates.push((d / DT_S) * (180 / Math.PI));
+    }
+    prev = h;
+  }
+  ok(rates.length > 100, `${rates.length} stretches sampled`);
+  const sign = Math.sign(rates[0]);
+  const slow = rates.filter((r) => Math.abs(r) <= 700 || Math.sign(r) !== sign);
+  eq(slow.length, 0, `stretches not turning 700 deg/s the same way: first ${slow.slice(0, 3).map((r) => r.toFixed(0)).join(', ')}`);
 });
 
 test('fugue dualKnife: at least 3 hops, nobody dies before the fall, and every pawn dies on the same step', () => {

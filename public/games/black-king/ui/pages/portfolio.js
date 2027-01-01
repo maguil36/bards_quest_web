@@ -53,12 +53,16 @@ export function draw(ctx) {
     const r = el('div', 'bk-pt-combo');
     const top = el('div', 'bk-pt-ctop');
     top.append(el('span', 'bk-pt-cname', c.name), el('span', 'bk-pt-dmg', `Damage ${c.damage}`));
-    r.append(top, inputIcons(c.inputs, pad), el('div', 'bk-pt-ctext', c.text));
-    for (const x of c.conditions) {
-      const line = el('div', 'bk-pt-cond');
-      line.append(el('b', '', x.label), ` ${x.text}`);
-      r.append(line);
+    // Under the damage, right-aligned: one tag for each condition the combo inflicts.
+    const keys = el('div', 'bk-pt-keys');
+    keys.append(inputIcons(c.inputs, pad));
+    r.append(top, keys);
+    if (c.conditions.length) {
+      const tags = el('div', 'bk-pt-tags');
+      for (const x of c.conditions) tags.append(el('span', `bk-pt-tag is-${x.toLowerCase().replace(/ /g, '-')}`, x));
+      r.append(tags);
     }
+    r.append(el('div', 'bk-pt-ctext', c.text));
     list.append(r);
   }
   list.append(el('div', 'bk-pf-heading', 'Links'), el('div', 'bk-pt-ctext', LINK_EXPLAINER));

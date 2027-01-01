@@ -4,12 +4,15 @@ import { TUNING } from '../data/tuning.js';
 import { WEAPON_ORDER, HAND } from '../data/weapons.js';
 import { ABUSES } from '../data/abuses.js';
 import { SCENARIO_GROUP, WAVES } from '../data/waves.js';
+import { FINALE } from '../data/fraymotifs.js';
 import { QUIRKS } from '../data/quirks.js';
 import { spawnEnemy } from './enemies/index.js';
 import { startWave } from './waves.js';
-import { startMotif, arm, beginEnding } from './motifs/index.js';
+import { startMotif, beginEnding } from './motifs/index.js';
 import { antagonize } from './rage.js';
 import { rainCards } from './sylladex.js';
+import { dropGrist } from './grist.js';
+import { GRIST } from '../data/grist.js';
 import { v } from './vec.js';
 
 // Pawns on a ring around the player's floor position, all facing her.
@@ -25,13 +28,26 @@ function ring(world, count, dist) {
 
 const plain = (description, setup) => ({ description, setup });
 
-// Discordant Crescendo with all seven weapons done and the motif armed, as if it had been played.
+// The running fraymotif with its goal met and its finale just open.
+function finale(w) {
+  const m = w.motif;
+  m.progress = Math.max(m.progress, m.goal);
+  m.time = m.duration - FINALE;
+}
+
+// Broken, and confused for good, so that it stays put for the clips.
+function breakFor(e) {
+  e.hp = e.maxHp * TUNING.abuse.brokenAt;
+  e.broken = true;
+  e.confusedUntil = 1e9;
+}
+
+// Discordant Crescendo with all seven weapons done and in its finale, as if it had been played.
 function completeCrescendo(w) {
   const m = w.motif;
   for (const id of WEAPON_ORDER) m.data.byWeapon[id] = 60;
   m.data.done = [...WEAPON_ORDER];
-  m.progress = WEAPON_ORDER.length;
-  arm(w);
+  finale(w);
 }
 
 export const SCENARIOS = {
@@ -58,14 +74,16 @@ export const SCENARIOS = {
   }),
   'motif-tempest-tonic': plain('Anthem full, Tempest Tonic starts at once, three pawns to fight.', (w) => {
     w.player.anthem = 100;
+    w.player.rage = 50;
     ring(w, SCENARIO_GROUP.rage, 8);
     startMotif(w, 'tempest-tonic');
   }),
-  'motif-tempest-ending': plain('Tempest Tonic four seconds before its end, so it is already armed. Three pawns to fight.', (w) => {
+  'motif-tempest-ending': plain('Tempest Tonic with ten dodges, in its finale. Three pawns to fight.', (w) => {
     w.player.anthem = 100;
+    w.player.rage = 50;
     ring(w, SCENARIO_GROUP.rage, 8);
     startMotif(w, 'tempest-tonic');
-    w.motif.time = w.motif.duration - 4;
+    finale(w);
   }),
   'motif-raucous-ritardando': plain('Anthem and Rage full, Raucous Ritardando starts at once, six pawns close to fight.', (w) => {
     w.player.anthem = 100;
@@ -74,7 +92,7 @@ export const SCENARIOS = {
     startMotif(w, 'raucous-ritardando');
   }),
   'motif-ritardando-armed': plain(
-    'Raucous Ritardando at 600 damage, so it is armed, with Rage full. Ten enemies, one rook and one bishop among them.',
+    'Raucous Ritardando at 600 damage in its finale, with Rage full. Ten enemies, one rook and one bishop among them.',
     (w) => {
     w.player.anthem = 100;
     w.player.rage = TUNING.rage.max;
@@ -82,8 +100,7 @@ export const SCENARIOS = {
     spawnEnemy(w, 'rook', v(0, 0, -12));
     spawnEnemy(w, 'bishop', v(6, 0, -10));
     startMotif(w, 'raucous-ritardando');
-    w.motif.progress = w.motif.goal;
-    arm(w);
+    finale(w);
   }),
   'motif-discordant-crescendo': plain('Anthem full, Discordant Crescendo starts at once, six pawns to fight.', (w) => {
     w.player.anthem = 100;
@@ -91,15 +108,14 @@ export const SCENARIOS = {
     startMotif(w, 'discordant-crescendo');
   }),
   'motif-crescendo-armed': plain(
-    'Discordant Crescendo with all seven weapons done, 3 s left, so it is armed. Three pawns to fight.',
+    'Discordant Crescendo with all seven weapons done, in its finale. Three pawns to fight.',
     (w) => {
     w.player.anthem = 100;
     ring(w, SCENARIO_GROUP.rage, 8);
     startMotif(w, 'discordant-crescendo');
     completeCrescendo(w);
-    w.motif.time = w.motif.duration - 3;
   }),
-  'rage-mode': plain('Discordant Crescendo in Rage Mode, 15 s to go. Three pawns to fight.', (w) => {
+  'rage-mode': plain('Discordant Crescendo as Rage Mode is unlocked. Three pawns to fight.', (w) => {
     w.player.anthem = 100;
     ring(w, SCENARIO_GROUP.rage, 8);
     startMotif(w, 'discordant-crescendo');
@@ -108,33 +124,28 @@ export const SCENARIOS = {
   }),
   'motif-fury-fugue': plain('Anthem full, Fury Fugue starts at once, five pawns in its radius, two of them broken.', (w) => {
     w.player.anthem = 100;
-    // Confused for good, so they stay put for the clips (a broken enemy would fight on after abuse.reel).
-    for (const e of ring(w, 5, 6).slice(0, 2)) { e.hp = e.maxHp * TUNING.abuse.brokenAt; e.broken = true; e.confusedUntil = 1e9; }
+    ring(w, 5, 6).slice(0, 2).forEach(breakFor);
     startMotif(w, 'fury-fugue');
   }),
-  'motif-fury-armed': plain('Fury Fugue at 5 of 5 Abuses, so it is armed. Five pawns and a rook, all in its radius.', (w) => {
+  'motif-fury-armed': plain('Fury Fugue at 5 of 5 Abuses, in its finale. Five pawns, a broken one in reach, and a rook, all in its radius.', (w) => {
     w.player.anthem = 100;
     ring(w, 5, 6);
+    breakFor(spawnEnemy(w, 'pawn', v(0, 0, -2)));
     spawnEnemy(w, 'rook', v(0, 0, -8));
     startMotif(w, 'fury-fugue');
-    w.motif.progress = 5;
-    arm(w);
+    finale(w);
   }),
   'motif-vengeful-vibrato': plain('Anthem full, Vengeful Vibrato starts at once, five pawns to block.', (w) => {
     w.player.anthem = 100;
     ring(w, 5, 6);
     startMotif(w, 'vengeful-vibrato');
   }),
-  'motif-vibrato-armed': plain('Vengeful Vibrato at 150 blocked damage, so it is armed. Three pawns, one of them broken in reach.', (w) => {
+  'motif-vibrato-armed': plain('Vengeful Vibrato at 50 blocked damage, in its finale. Three pawns to counter, and a broken one in reach.', (w) => {
     w.player.anthem = 100;
     ring(w, 3, 6);
-    const broken = spawnEnemy(w, 'pawn', v(0, 0, -2));
-    broken.hp = broken.maxHp * TUNING.abuse.brokenAt;
-    broken.broken = true;
-    broken.confusedUntil = 1e9;   // stays put for the clips
+    breakFor(spawnEnemy(w, 'pawn', v(0, 0, -2)));
     startMotif(w, 'vengeful-vibrato');
-    w.motif.progress = 150;
-    arm(w);
+    finale(w);
   })
 };
 
@@ -198,6 +209,15 @@ SCENARIOS['enemy-dazed'] = plain('One pawn 2 m in front of her, dazed for 1.5 s.
   e.state = 'dazed';
   e.stateTime = 0;
   e.dazeTime = 1.5;
+});
+
+// Grist of every kind of statue, round her at 9 m, and no enemies: break them to see what falls out. No waves.
+SCENARIOS.grist = plain('Grist of every kind of statue lies about, 9 m round her. No enemies, no waves.', (w) => {
+  const p = w.player.pos, kinds = Object.keys(GRIST.drops);
+  kinds.forEach((kind, i) => {
+    const a = (i / kinds.length) * Math.PI * 2;
+    dropGrist(w, kind, v(p.x + Math.cos(a) * 9, 0, p.z + Math.sin(a) * 9));
+  });
 });
 
 SCENARIOS.sylladex = plain('Cards come down, three pawns to throw them at. No waves.', (w) => {

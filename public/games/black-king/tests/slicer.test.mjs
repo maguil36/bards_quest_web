@@ -1,6 +1,10 @@
-// slicer.test.mjs: cutting closed meshes by a plane (render/slicer.js, plain-array maths).
+// slicer.test.mjs: cutting closed meshes by a plane (render/slicer.js, plain-array maths), cutting the parts of a piece
+// again, and the pieces of Raucous Ritardando as they are cut and recut (render/pieces.js, render/ritardandoFx.js).
+import * as THREE from '../vendor/three.module.js';
 import { test, ok, near, eq } from './kit.mjs';
-import { cutMesh, meshVolume, isClosed } from '../render/slicer.js';
+import { cutMesh, cutPart, meshVolume, isClosed } from '../render/slicer.js';
+import { clusters, partOf } from '../render/pieces.js';
+import { createRitardandoFx } from '../render/ritardandoFx.js';
 
 // Prism from a CCW polygon (fan-capped, so the polygon must be star-shaped from its first vertex).
 function prism(poly, z0, z1) {
@@ -133,4 +137,167 @@ test('2,000 triangles cut in under 5 ms (best of 5 after warm-up)', () => {
     best = Math.min(best, dt);
   }
   ok(best < 5, `cut took ${best.toFixed(2)} ms`);
+});
+
+// ---------- cutting a cut again: the old faces are kept apart ----------
+
+// The triangles of a closed mesh as a part: every vertex a side, no index.
+function partOfMesh(m) {
+  const pos = new Float32Array(m.idx.length * 3);
+  m.idx.forEach((v, i) => { pos[i * 3] = m.pos[v * 3]; pos[i * 3 + 1] = m.pos[v * 3 + 1]; pos[i * 3 + 2] = m.pos[v * 3 + 2]; });
+  return { pos, sides: m.idx.length };
+}
+const volOfPart = (p) => meshVolume(p.pos, Array.from({ length: p.pos.length / 3 }, (_, i) => i));
+
+test('cutMesh with capFrom: a cube cut twice keeps its old cut face apart from the sides, and the volumes add up', () => {
+  const first = cutMesh(CUBE.pos, CUBE.idx, { n: [1, 0, 0], d: 0 }).front;
+  const second = cutMesh(first.positions, first.indices, { n: [0, 1, 0], d: 0 }, first.capStart);
+  ok(second, 'the second cut cuts');
+  // Triangles with all three corners on the old face (x = 0) in a range of the index list.
+  const onOld = (h, from, to) => {
+    let n = 0;
+    for (let t = from; t < to; t += 3) if ([0, 1, 2].every((k) => Math.abs(h.positions[h.indices[t + k] * 3]) < 1e-6)) n++;
+    return n;
+  };
+  for (const h of [second.front, second.back]) {
+    ok(isClosed(h.indices), 'the half is closed');
+    eq(onOld(h, 0, h.capStart), 0, 'no side lies on the old face');
+    ok(onOld(h, h.capStart, h.indices.length) > 0, 'the old face is among the cut faces');
+  }
+  near(meshVolume(second.front.positions, second.front.indices) + meshVolume(second.back.positions, second.back.indices), 0.5, 0.005, 'volumes add up');
+});
+
+test('cutPart: a part is cut in two, sides first; a plane that misses it gives null; a cut part is cut again', () => {
+  const p = partOfMesh(CUBE);
+  const r = cutPart(p, { n: [1, 0, 0], d: 0.2 });
+  ok(r && r.front && r.back, 'cut in two');
+  eq(r.front.pos.length % 9, 0, 'whole triangles');
+  ok(r.front.sides > 0 && r.front.sides < r.front.pos.length / 3, 'sides, then the cut face');
+  near(volOfPart(r.front) + volOfPart(r.back), volOfPart(p), 1e-3, 'the volumes add up');
+  eq(cutPart(p, { n: [0, 1, 0], d: 5 }), null, 'a plane that misses');
+  const again = cutPart(r.front, { n: [0, 1, 0], d: 0 });
+  ok(again && again.front && again.back, 'the half is cut again');
+  ok(again.front.sides < again.front.pos.length / 3, 'its old face is still a cut face');
+  near(volOfPart(again.front) + volOfPart(again.back), volOfPart(r.front), 1e-3, 'the second cut adds up');
+});
+
+// ---------- the pieces of a body, cut again (render/pieces.js, render/ritardandoFx.js) ----------
+
+test('clusters: boxes that touch hang together, transitively; boxes apart are two pieces', () => {
+  const box = (x) => { const g = new THREE.BoxGeometry(0.2, 0.2, 0.2).toNonIndexed(); g.translate(x, 0, 0); return partOf(g); };
+  eq(clusters([box(0), box(0.2)]).length, 1, 'touching: one piece');
+  eq(clusters([box(0.4), box(0), box(0.2)]).length, 1, 'a chain: one piece');
+  eq(clusters([box(0), box(0.25)]).length, 2, 'a gap of 5 cm: two pieces');
+});
+
+// A body standing on (x, 0, z): a capsule, or the box given, as the actors hand it to render/ritardandoFx.js.
+function bodyAt(scene, id, x, z, make = () => new THREE.CapsuleGeometry(0.4, 1.2, 4, 8), y = 0.8) {
+  const root = new THREE.Group(), m = new THREE.Mesh(make());
+  m.position.y = y;
+  root.add(m);
+  root.position.set(x, 0, z);
+  scene.add(root);
+  root.updateMatrixWorld(true);   // the slicer reads the world matrices, which the renderer would have set
+  return { id, root, color: 0xffffff, height: 1.6, radius: 0.4, ent: { pos: { x, y: 0, z }, up: { x: 0, y: 1, z: 0 } } };
+}
+const actorsOf = (bodies) => {
+  const byId = new Map(bodies.map((b) => [b.id, b]));
+  return { visual: (id) => byId.get(id) || null, markCut: () => true, mark() {} };
+};
+const fakeWorld = () => ({ motif: null, player: null, enemies: [], enemyTimeScale: 1, timeScale: 1 });
+const cutAt = (origin, normal, ids) => ({ type: 'cut', origin, normal, look: { x: 0, y: 0, z: -1 }, enemyIds: ids, killed: ids, heavy: false, final: false, hold: 0 });
+const frames = (fx, world, actors, n) => { for (let i = 0; i < n; i++) fx.update(1 / 60, world, null, actors); };
+const X = { x: 1, y: 0, z: 0 }, Y = { x: 0, y: 1, z: 0 }, Z = { x: 0, y: 0, z: 1 };
+const O = { x: 0, y: 1.2, z: -3 };
+
+test('ritardando pieces: a second and a third cut cut the pieces again, and raise their number', () => {
+  const scene = new THREE.Scene(), body = bodyAt(scene, 1, 0, -3);
+  const actors = actorsOf([body]), world = fakeWorld(), fx = createRitardandoFx(scene, null, null);
+  fx.handle([cutAt(O, X, [1])], world, actors);
+  frames(fx, world, actors, 10);
+  eq(fx.stats().pieces, 2, 'the body is two halves');
+  fx.handle([cutAt(O, Y, [])], world, actors);
+  frames(fx, world, actors, 10);
+  const second = fx.stats().pieces;
+  ok(second > 2, `a second cut: ${second} pieces`);
+  fx.handle([cutAt(O, Z, [])], world, actors);
+  frames(fx, world, actors, 10);
+  ok(fx.stats().pieces > second, `a third cut: ${fx.stats().pieces} pieces`);
+  ok(fx.stats().recuts >= 2, 'the recut pieces are counted');
+});
+
+test('ritardando pieces: a piece out of the cut\'s reach is left alone', () => {
+  const scene = new THREE.Scene(), near = bodyAt(scene, 1, 0, -3), far = bodyAt(scene, 2, 0, -12);
+  const actors = actorsOf([near, far]), world = fakeWorld(), fx = createRitardandoFx(scene, null, null);
+  fx.handle([cutAt(O, X, [1, 2])], world, actors);
+  frames(fx, world, actors, 10);
+  const farBefore = fx.pieces().filter((m) => m.position.z < -8);
+  eq(farBefore.length, 2, 'the far body is two halves');
+  fx.handle([cutAt(O, X, [])], world, actors);
+  frames(fx, world, actors, 10);
+  const farAfter = fx.pieces().filter((m) => m.position.z < -8);
+  eq(farAfter.length, 2, 'the far halves are still two');
+  ok(farAfter.every((m) => farBefore.includes(m)), 'and they are the same pieces, untouched');
+});
+
+test('ritardando pieces: crumbs (radius under 0.07 m) are not cut again', () => {
+  const scene = new THREE.Scene(), C = { x: 0, y: 0.03, z: -3 };
+  const crumb = bodyAt(scene, 1, 0, -3, () => new THREE.BoxGeometry(0.06, 0.06, 0.06), 0.03);
+  const actors = actorsOf([crumb]), world = fakeWorld(), fx = createRitardandoFx(scene, null, null);
+  fx.handle([cutAt(C, X, [1])], world, actors);
+  frames(fx, world, actors, 10);
+  const before = fx.pieces();
+  eq(before.length, 2, 'two halves');
+  fx.handle([cutAt(C, Y, [])], world, actors);
+  frames(fx, world, actors, 10);
+  const after = fx.pieces();
+  eq(after.length, 2, 'not cut again');
+  ok(after.every((m) => before.includes(m)), 'the same halves');
+});
+
+test('ritardando pieces: never more than 120 pieces fly at once', () => {
+  const scene = new THREE.Scene(), bodies = [];
+  for (let i = 0; i < 80; i++) bodies.push(bodyAt(scene, i + 1, i * 1.2 - 48, -20));
+  const actors = actorsOf(bodies), world = fakeWorld(), fx = createRitardandoFx(scene, null, null);
+  for (const b of bodies) fx.handle([cutAt({ x: b.ent.pos.x, y: 1.2, z: -20 }, X, [b.id])], world, actors);
+  frames(fx, world, actors, 200);
+  ok(fx.pieces().length <= 120, `${fx.pieces().length} pieces`);
+  eq(fx.pieces().length, 120, 'the pool is full');
+});
+
+test('ritardando pieces: the cutting of a frame takes its budget; the rest waits for the next frame', () => {
+  const scene = new THREE.Scene(), bodies = [];
+  // Twelve bodies straight ahead of her, all cut by one plane through her chest (x = 0), as a cut through the line does.
+  for (let i = 0; i < 12; i++) bodies.push(bodyAt(scene, i + 1, 0, -3 - i * 1.2));
+  const actors = actorsOf(bodies), world = fakeWorld(), fx = createRitardandoFx(scene, null, null);
+  // A clock that moves 1 ms each time it is read: the frame's budget (3 ms) runs out after a few bodies.
+  const clock = { t: 0 }, real = Object.getOwnPropertyDescriptor(globalThis, 'performance');
+  Object.defineProperty(globalThis, 'performance', { value: { now: () => (clock.t += 1) }, configurable: true, writable: true });
+  try {
+    fx.handle([cutAt(O, X, bodies.map((b) => b.id))], world, actors);
+    fx.update(1 / 60, world, null, actors);
+    ok(fx.stats().jobs > 0, `after one frame ${fx.stats().jobs} bodies wait`);
+    for (let i = 0; i < 200 && fx.stats().jobs > 0; i++) frames(fx, world, actors, 1);
+    eq(fx.stats().jobs, 0, 'all of them are cut in the end');
+    const p0 = fx.pieces().length;
+    // A cut across them now: the pieces in reach are cut again, a few parts a frame, so the recut takes more than one frame.
+    fx.handle([cutAt(O, Y, [])], world, actors);
+    fx.update(1 / 60, world, null, actors);
+    const p1 = fx.pieces().length;
+    frames(fx, world, actors, 30);
+    ok(p1 >= p0 && p1 < fx.pieces().length, `a recut takes more than one frame: ${p0}, ${p1}, ${fx.pieces().length}`);
+  } finally {
+    Object.defineProperty(globalThis, 'performance', real);
+  }
+});
+
+test('ritardando pieces: reset clears the pieces and the jobs', () => {
+  const scene = new THREE.Scene(), body = bodyAt(scene, 1, 0, -3);
+  const actors = actorsOf([body]), world = fakeWorld(), fx = createRitardandoFx(scene, null, null);
+  fx.handle([cutAt(O, X, [1])], world, actors);
+  frames(fx, world, actors, 10);
+  ok(fx.pieces().length > 0, 'pieces are flying');
+  fx.reset();
+  eq(fx.pieces().length, 0, 'no pieces');
+  eq(fx.stats().jobs, 0, 'no jobs');
 });

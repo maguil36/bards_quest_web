@@ -59,10 +59,10 @@
 .bk-vial.bk-vial-snap .bk-vial-rod,
 .bk-vial.bk-vial-snap .bk-vial-gel { transition: none; }
 
-/* Hero: pink-violet gel #6600ff, pulsing toward white and back (the Switch gel pulse, 440 ms a cycle). The capsule is tinted
-   with the same colour (a masked layer in colour blend mode, the glass's lightness kept). */
+/* Hero: pink-violet gel #6600ff. Both gels pulse toward white and back (the Switch gel pulse, 440 ms a cycle). Only hers
+   has the capsule tinted with its colour (a masked layer in colour blend mode, the glass's lightness kept). */
 .bk-vial-hero { --gel: #6600ff; }
-.bk-vial-hero .bk-vial-gel { animation: bk-vial-pulse 440ms step-end infinite; }
+.bk-vial .bk-vial-gel { animation: bk-vial-pulse 440ms step-end infinite; }
 .bk-vial-hero .bk-vial-capsule { isolation: isolate; }
 .bk-vial-hero .bk-vial-capsule::after {
   content: '';
@@ -87,7 +87,7 @@
   90%  { background-color: color-mix(in srgb, var(--gel), #fff 6%); }
 }
 
-/* Enemy: plain black gel, no pulse. */
+/* Enemy: black gel, with the same pulse (in the Switch game an enemy's is still). */
 .bk-vial-enemy { --gel: #000; }
 
 /* No health: the rod is out, then the capsule pops (8 steps of 48 ms) and is gone. */
@@ -108,9 +108,8 @@
 
 /* Reduced motion: no slide, no pulse, no pop movement (the capsule only fades). */
 @media (prefers-reduced-motion: reduce) {
-  .bk-vial-hero .bk-vial-gel { animation: none; }
-  .bk-vial .bk-vial-rod,
-  .bk-vial .bk-vial-gel { transition: none; }
+  .bk-vial .bk-vial-gel { transition: none; animation: none; }
+  .bk-vial .bk-vial-rod { transition: none; }
   .bk-vial.bk-vial-pop .bk-vial-capsule { animation: bk-vial-fade 200ms linear forwards; }
 }
 @keyframes bk-vial-fade { from { opacity: 1; } to { opacity: 0; } }

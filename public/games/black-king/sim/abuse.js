@@ -8,7 +8,7 @@ import { ABUSES } from '../data/abuses.js';
 import { WEAPONS } from '../data/weapons.js';
 import { setState } from './player.js';
 import { takeArrows } from './arrows.js';
-import { takeAxe } from './hands.js';
+import { takeAxe, handsFull } from './hands.js';
 import { takeCard } from './sylladex.js';
 import { addRage } from './rage.js';
 import { killEnemy, startMove } from './combat.js';
@@ -23,19 +23,21 @@ export function isBroken(e) {
   return e.state !== 'dead' && e.hp > 0 && (!!e.broken || e.hp / e.maxHp <= TUNING.abuse.brokenAt);
 }
 
-const canBeAbused = (e) => isBroken(e) && e.state !== 'abused';
+// In Rage Mode she takes anybody, whatever its health.
+export const openToAbuse = (world, e) => isBroken(e) || (world.player.rageMode && e.state !== 'dead' && e.hp > 0);
+const canBeAbused = (world, e) => openToAbuse(world, e) && e.state !== 'abused';
 
 // The broken enemy to abuse: the lock if it is in range, else the nearest that she faces.
 export function findBroken(world) {
   const p = world.player;
   const range = WEAPONS[p.weapon].abuseRange || TUNING.abuse.range;
   const lock = findEnemy(world, p.lockId);
-  if (lock && canBeAbused(lock) && dist(lock.pos, p.pos) <= range) return lock;
+  if (lock && canBeAbused(world, lock) && dist(lock.pos, p.pos) <= range) return lock;
   const fwd = planeDir(p.facing, p.up) || v(0, 0, -1);
   let best = null;
   let bestScore = Infinity;
   for (const e of world.enemies) {
-    if (!canBeAbused(e)) continue;
+    if (!canBeAbused(world, e)) continue;
     const rel = sub(e.pos, p.pos);
     const d = len(rel);
     if (d > range) continue;
@@ -50,8 +52,10 @@ export function findBroken(world) {
 export function startAbuse(world, enemy, { forced = false } = {}) {
   const p = world.player;
   if (!enemy || enemy.state === 'dead' || enemy.state === 'abused') return false;
-  if (!forced && !isBroken(enemy)) return false;
+  if (!forced && !openToAbuse(world, enemy)) return false;
   if (p.state === 'abuse' || p.state === 'dead') return false;
+  // In a fraymotif's finale this may be the last Abuse, the one its ending grows out of.
+  if (motifHook(world, 'abuseBegin', { enemy }) === true) return true;
   const pool = ABUSES[p.weapon];
   if (!pool || !pool.length) return false;
   // One she has not used on the last few.
@@ -76,8 +80,8 @@ export function startAbuse(world, enemy, { forced = false } = {}) {
   enemy.hasToken = false;
   enemy.wantsToken = false;
 
-  // A fraymotif is running against the clock: everything goes faster.
-  const k = world.motif && !world.motif.ending ? 1 / TUNING.abuse.motifRate : 1;
+  // A fraymotif is running against the clock, or Rage Mode is: everything goes faster.
+  const k = world.motif && (!world.motif.ending || p.rageMode) ? 1 / TUNING.abuse.motifRate : 1;
   p.abuse = {
     enemyId: enemy.id, clip: clip.clip, name: clip.name, time: 0, duration: clip.duration * k,
     hits: clip.hits.map((t) => t * k), next: 0, boom: clip.boom ?? -1,
@@ -125,9 +129,6 @@ function finishAbuse(world, enemy) {
   setState(p, 'free');
   killEnemy(world, enemy, true);
   addRage(world, gain, enemy);
-  const before = p.hp;
-  p.hp = Math.min(p.maxHp, p.hp + TUNING.abuse.heal);
-  if (p.hp > before) emit(world, 'heal', { amount: p.hp - before });
   p.idleTime = 0;
   emit(world, 'abuseEnd', { enemyId: id });
   motifHook(world, 'abuse', { enemy });
@@ -174,11 +175,11 @@ const canStart = (p) => p.state === 'free' || (p.state === 'attack' && !!p.attac
 
 // Raucous Ritardando's Annihilate comes out at once, even mid-swing, when there is Rage to pay for it.
 const annihilateNow = (world, p) => world.motif && world.motif.id === 'raucous-ritardando' && !world.motif.ending
-  && p.rage >= RITARDANDO.bladeCost && (p.state === 'attack' || p.state === 'block');
+  && p.rage >= RITARDANDO.bladeCost && (p.state === 'attack' || p.state === 'block') && !(handsFull(world) && findBroken(world));
 
 export function updateAbuse(world, input, dt) {
   const p = world.player;
-  // A fraymotif holds her in its own ability (fury-fugue's mass Abuse, vengeful-vibrato's swing). It ends it.
+  // A fraymotif holds her in its own ability (fury-fugue's mass Abuse, vengeful-vibrato's counter). It ends it.
   if (p.motifHold) return;
   if (!p.abuse) {
     if (p.state === 'abuse') setState(p, 'free');
@@ -192,8 +193,8 @@ export function updateAbuse(world, input, dt) {
       else if (target) startAbuse(world, target);
       if (target) p.buffer = null;
       // No one broken in reach: the press takes back the axe or the arrows in reach instead, or a card (hands.js, arrows.js,
-      // sylladex.js).
-      else if (takeAxe(world) || takeArrows(world) || takeCard(world)) p.buffer = null;
+      // sylladex.js). With full hands the axe comes last: it can only be refused.
+      else if ((!handsFull(world) && takeAxe(world)) || takeArrows(world) || takeCard(world) || takeAxe(world)) p.buffer = null;
     }
     if (p.lasso) reel(world, p);
     return;

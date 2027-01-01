@@ -7,6 +7,7 @@ import { spawnEnemy } from './enemies/index.js';
 import { setState } from './player.js';
 import { endMotif } from './motifs/flow.js';
 import { refillAmmo } from './ammo.js';
+import { handsFull } from './hands.js';
 import { v, copy } from './vec.js';
 import { emit, clampTo } from './common.js';
 import { toGround } from './ground.js';
@@ -41,8 +42,10 @@ function restartWave(world) {
   p.abuse = null;
   p.invuln = 0;
   world.axe = null;   // the axe she threw is hers again (sim/hands.js)
-  if (p.weapon === HAND) p.weapon = p.handFor || WEAPON_ORDER[0];
-  p.handFor = null;
+  if (!handsFull(world)) {   // with a card still in them it stays with her fists
+    if (p.weapon === HAND) p.weapon = p.handFor || WEAPON_ORDER[0];
+    p.handFor = null;
+  }
   for (const s of p.status || []) emit(world, 'status', { actorId: p.id, id: s.id, on: false });
   p.status = [];
   startWave(world, w.n);

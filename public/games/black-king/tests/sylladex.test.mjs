@@ -1,7 +1,7 @@
 // sylladex.test.mjs: the battlefield sylladex. The deck rules are the Switch game's (binary.js); these tests check what
 // the fight does with them: the cards that rain down, Abuse taking one, the item button eating, throwing, fetching and
-// putting back, jams, what a blow shakes loose, and that no card is lost or doubled.
-import { test, eq, ok, near, run } from './kit.mjs';
+// putting back, jams, that no blow takes a card, and that no card is lost or doubled.
+import { test, eq, ok, near, run, inStance } from './kit.mjs';
 import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { createRng } from '../sim/rng.js';
@@ -9,13 +9,16 @@ import { groundAt } from '../sim/ground.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { hurtPlayer } from '../sim/combat.js';
 import { hurtStatue } from '../sim/field.js';
-import { rainCards, updateSylladex, fetchable, nextFetch } from '../sim/sylladex.js';
+import { rainCards, updateSylladex, fetchable, nextFetch, forgetPress, deckAction } from '../sim/sylladex.js';
 import { CARDS, THROWN, FALLING } from '../data/cards.js';
+import { ENEMIES } from '../data/enemies.js';
 import { TUNING } from '../data/tuning.js';
+import { WEAPONS } from '../data/weapons.js';
 import { SYLLADEX_ITEMS, START_DECKS } from '../../switch/map/sylladex/items.js';
 import { SYLLADEX_CAPACITY, SYLLADEX_GATE } from '../../switch/map/sylladex/modi.js';
 import { startDeckOf, fetchSlot, isJammed, fetchableIndices, emptyIndex, newDeck } from '../../switch/map/sylladex/binary.js';
-import { sylladexView, cardPrompt, cardToast } from '../ui/sylladexHud.js';
+import { rowView, initials, cardPrompt, cardToast } from '../ui/sylladexHud.js';
+import { fill } from '../input/bindings.js';
 
 const GATE = SYLLADEX_GATE.alexis;
 const LIE = 0.06;   // m a landed card lies over the floor (sim/sylladex.js LIES)
@@ -47,6 +50,7 @@ const hold = (w) => playSteps(w, HOLD_STEPS + 1, HOLD);
 const abusePress = (w) => frame(w, { pressed: { abuse: true } });
 
 // Her deck, set by hand: the slots and the hand as START_DECKS writes them. Clears the field of anything it held.
+// (The fight starts her with the Switch deck, the jawbreaker in her hand moved into slot 1: setDeck gives the old 5 cards back.)
 function setDeck(w, slots, hand = []) {
   const { deck, nextUid } = startDeckOf(SYLLADEX_CAPACITY.alexis, { slots, hand });
   w.sylladex.deck = deck;
@@ -76,15 +80,19 @@ function brokenPawn(w, dist = 1.2) {
 
 // ---------- the deck and the field ----------
 
-test('a new world gives her the Switch starting deck and nothing lies on the field', () => {
+test('a new world gives her the Switch starting deck, with her hands free and nothing on the field', () => {
   const w = fresh();
   const { deck } = w.sylladex;
   eq(deck.slots.length, SYLLADEX_CAPACITY.alexis, 'one ring slot per deck place');
   eq(deck.slots.length, 18, 'a 6 by 3 grid');
+  // The Switch hand card (the jawbreaker) goes into the first empty slot, so her hands start empty.
+  const want = deck.slots.map((_, i) => START_DECKS.alexis.slots[i] ?? null);
+  want[1] = 'jawbreaker';
   for (let i = 0; i < deck.slots.length; i++) {
-    eq(deck.slots[i].item, START_DECKS.alexis.slots[i] ?? null, `slot ${i}`);
+    eq(deck.slots[i].item, want[i], `slot ${i}`);
   }
-  eq(deck.hand.map((c) => c.item).join(','), START_DECKS.alexis.hand.join(','), 'hand');
+  eq(deck.hand.length, 0, 'hands free');
+  eq(w.sylladex.pickupTo, 'slot', 'pickups go to a slot first');
   eq(w.sylladex.cards.length, 0, 'no card on the field in the empty arena');
   eq(flying(w).length, 0, 'nothing in the air');
 });
@@ -135,28 +143,51 @@ test('the rain uses the sylladex dice, so the world dice stay where they were', 
 });
 // ---------- Abuse takes a card ----------
 
-test('Abuse beside a landed card takes it into a free hand', () => {
+// Pickups go to the first empty slot first (the default): her free hands are left alone.
+test('Abuse beside a landed card takes it into the first empty slot, and her free hands are left alone', () => {
   const w = calm();
   inReachCard(w, 'coldPizza');
+  const slot = emptyIndex(w.sylladex.deck);
   const evs = frame(w, { pressed: { abuse: true } });
   const taken = ofType(evs, 'cardTaken');
   eq(taken.length, 1, 'one card taken');
-  eq(taken[0].where, 'hand', 'into a free hand');
-  eq(taken[0].item, 'coldPizza', 'the card that lay there');
-  eq(w.sylladex.cards.length, 0, 'it is off the field');
-  eq(w.sylladex.deck.hand.map((c) => c.item).join(','), 'jawbreaker,coldPizza', 'in her hand');
-});
-
-test('with her hands full, Abuse takes the card into the first empty slot', () => {
-  const w = calm();
-  inReachCard(w, 'coldPizza');
-  setHand(w, 'jawbreaker', 'herbalTea');
-  const slot = emptyIndex(w.sylladex.deck);
-  const taken = ofType(frame(w, { pressed: { abuse: true } }), 'cardTaken');
-  eq(taken.length, 1, 'taken');
   eq(taken[0].where, 'slot', 'into the sylladex');
   eq(taken[0].slot, slot, 'the first empty slot');
+  eq(taken[0].item, 'coldPizza', 'the card that lay there');
+  eq(w.sylladex.cards.length, 0, 'it is off the field');
   eq(w.sylladex.deck.slots[slot].item, 'coldPizza', 'in that slot');
+  eq(w.sylladex.deck.hand.length, 0, 'her hands stay empty');
+});
+
+test('with the sylladex full, Abuse takes the card into a free hand', () => {
+  const w = calm();
+  w.sylladex.deck = startDeckOf(SYLLADEX_CAPACITY.alexis, {
+    slots: Object.fromEntries(Array.from({ length: SYLLADEX_CAPACITY.alexis }, (_, i) => [i, 'coughDrop'])), hand: []
+  }).deck;
+  inReachCard(w, 'coldPizza');
+  const taken = ofType(frame(w, { pressed: { abuse: true } }), 'cardTaken');
+  eq(taken.length, 1, 'taken');
+  eq(taken[0].where, 'hand', 'into a free hand');
+  eq(w.sylladex.deck.hand.map((c) => c.item).join(','), 'coldPizza', 'in her hand');
+});
+
+test('with pickups set to the hand, Abuse takes the card into a free hand, and into a slot when both hands are full', () => {
+  const free = calm();
+  free.sylladex.pickupTo = 'hand';
+  inReachCard(free, 'coldPizza');
+  const t1 = ofType(frame(free, { pressed: { abuse: true } }), 'cardTaken');
+  eq(t1[0].where, 'hand', 'a free hand first');
+  eq(free.sylladex.deck.hand.map((c) => c.item).join(','), 'coldPizza', 'in her hand');
+
+  const full = calm();
+  full.sylladex.pickupTo = 'hand';
+  inReachCard(full, 'coldPizza');
+  setHand(full, 'jawbreaker', 'herbalTea');
+  const slot = emptyIndex(full.sylladex.deck);
+  const t2 = ofType(frame(full, { pressed: { abuse: true } }), 'cardTaken');
+  eq(t2[0].where, 'slot', 'hands full: into the sylladex');
+  eq(t2[0].slot, slot, 'the first empty slot');
+  eq(full.sylladex.deck.slots[slot].item, 'coldPizza', 'in that slot');
 });
 
 test('with the sylladex and both hands full, Abuse refuses and the card stays on the field', () => {
@@ -334,7 +365,7 @@ test('an empty deck refuses a fetch with why empty', () => {
 
 test('the starting deck jams when its first card is fetched: every card left spills out and lands', () => {
   const w = calm();
-  w.sylladex.deck.hand = [];
+  setDeck(w, START_DECKS.alexis.slots);   // the five slot cards, and empty hands
   const left = w.sylladex.deck.slots.filter((s) => s.item).length - 1;
   const evs = tap(w);
   eq(ofType(evs, 'cardFetched').length, 1, 'fetched');
@@ -349,9 +380,24 @@ test('the starting deck jams when its first card is fetched: every card left spi
   ok(w.sylladex.cards.every((c) => c.landed), 'all of them landed');
 });
 
+test('a jam says what was in the slots when it burst, so the row on the screen can show them', () => {
+  const w = calm();
+  setDeck(w, START_DECKS.alexis.slots);
+  const evs = tap(w);
+  const fetched = ofType(evs, 'cardFetched')[0];
+  const jam = ofType(evs, 'sylladexJam');
+  eq(jam.length, 1, 'a jam');
+  eq(jam[0].slots.length, SYLLADEX_CAPACITY.alexis, 'one entry per slot');
+  // The fetched card had already left its slot: the burst sees the rest, and an empty slot is null.
+  for (let i = 0; i < SYLLADEX_CAPACITY.alexis; i++) {
+    const want = i === fetched.slot ? null : START_DECKS.alexis.slots[i] ?? null;
+    eq(jam[0].slots[i], want, `slot ${i}`);
+  }
+});
+
 test('a spilled card hits an enemy standing in its way', () => {
   const w = calm();
-  w.sylladex.deck.hand = [];
+  setDeck(w, START_DECKS.alexis.slots);
   tap(w);
   const pr = flying(w)[0];
   ok(!!pr, 'a spilled card in the air');
@@ -393,6 +439,7 @@ test('holding the item button puts the card in hand into the first empty slot an
   const w = calm();
   const p = w.player;
   p.hp = p.maxHp * 0.5;
+  setHand(w, 'jawbreaker');
   const slot = emptyIndex(w.sylladex.deck);
   const evs = hold(w);
   const stored = ofType(evs, 'cardStored');
@@ -406,7 +453,47 @@ test('holding the item button puts the card in hand into the first empty slot an
   eq(p.hp, p.maxHp * 0.5, 'no health change');
 });
 
-// ---------- blows shake cards loose ----------
+// A light swing from step 0 with the item button held from the same step, let go on step `release` (or never). Returns the
+// step her swing ended on, and the events and the step each event came on.
+function swingWithHold(w, end, release) {
+  const log = [];
+  frame(w, { pressed: { light: true, item: true }, held: { light: true, item: true } });
+  for (let i = 1; i <= end + 60; i++) {
+    const held = release === null || i < release;
+    const evs = frame(w, held ? { held: { item: true } } : {});
+    for (const e of evs) log.push({ i, e });
+  }
+  return log;
+}
+
+test('a hold of the item button puts the card back on the step she is free, not during her swing', () => {
+  const { end } = swingEnd('jawbreaker');
+  const w = calm();
+  setHand(w, 'jawbreaker');
+  // The button is held long enough by step ~21, but she is busy until the swing ends: the card waits for her.
+  const stored = swingWithHold(w, end, null).filter((x) => x.e.type === 'cardStored');
+  eq(stored.length, 1, 'stored once');
+  ok(stored[0].i >= end, `not stored while swinging (step ${stored[0].i}, swing ends at ${end})`);
+  ok(stored[0].i - end <= 1, `stored as she is free (step ${stored[0].i}, swing ends at ${end})`);
+  eq(w.sylladex.deck.hand.length, 0, 'the card left her hand');
+});
+
+test('a hold long enough but let go in her swing still puts the card back once she is free, and is no tap', () => {
+  const { end } = swingEnd('jawbreaker');
+  const w = calm();
+  setHand(w, 'jawbreaker');
+  w.player.hp = w.player.maxHp * 0.5;   // a tap would eat it: that must not happen either
+  // Held past CARDS.hold (21 steps) and let go 3 steps before she is free: still in the swing.
+  ok(end - 3 > Math.ceil(CARDS.hold / DT), 'the button was held past CARDS.hold before she was free');
+  const log = swingWithHold(w, end, end - 3);
+  const stored = log.filter((x) => x.e.type === 'cardStored');
+  eq(stored.length, 1, 'stored once');
+  ok(stored[0].i >= end && stored[0].i - end <= 1, `as she is free (step ${stored[0].i}, swing ends at ${end})`);
+  eq(log.filter((x) => x.e.type === 'cardEaten' || x.e.type === 'cardThrown' || x.e.type === 'cardFetched').length, 0, 'no tap');
+  eq(w.sylladex.deck.hand.length, 0, 'out of her hand');
+});
+
+// ---------- no blow takes a card ----------
 
 // Her health hit by `amount`, then the sylladex reads it (world.events between steps is only seen by updateSylladex).
 function hurtBy(w, amount) {
@@ -420,38 +507,77 @@ function hurtBy(w, amount) {
   w.debug.god = true;
 }
 
-test('a hurt of CARDS.loose[0] shakes one card loose, CARDS.loose[1] two, and less none', () => {
-  const none = calm();
-  hurtBy(none, CARDS.loose[0] - 1);
-  eq(none.sylladex.cards.length, 0, 'a small hurt shakes none');
-
-  const one = calm();
-  hurtBy(one, CARDS.loose[0]);
-  eq(one.sylladex.cards.length, 1, 'one card');
-
-  // With her hands empty, both cards come from the slots. Ten in a row: two gone still leave a pair, so nothing jams.
-  const two = calm();
-  two.sylladex.deck = startDeckOf(SYLLADEX_CAPACITY.alexis, { slots: Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 'coughDrop'])), hand: [] }).deck;
-  const inSlots = two.sylladex.deck.slots.filter((s) => s.item).length;
-  hurtBy(two, CARDS.loose[1]);
-  eq(two.sylladex.cards.length, 2, 'two cards');
-  eq(two.sylladex.deck.slots.filter((s) => s.item).length, inSlots - 2, 'taken from the slots');
+test('no blow takes a card: a hurt of 20, 34 or 90 leaves every card in the slots and in her hand', () => {
+  for (const amount of [20, 34, 90]) {
+    const w = calm();
+    // Ten cards in the slots, and one in her hand.
+    setDeck(w, Object.fromEntries(Array.from({ length: 10 }, (_, i) => [i, 'coughDrop'])));
+    setHand(w, 'jawbreaker');
+    const before = cardsIn(w), slotsBefore = w.sylladex.deck.slots.filter((s) => s.item).length;
+    hurtBy(w, amount);
+    eq(ofType(w.events, 'playerHurt').length, 1, `a hurt of ${amount} lands`);
+    eq(cardsIn(w), before, `a hurt of ${amount}: every card stays`);
+    eq(w.sylladex.deck.slots.filter((s) => s.item).length, slotsBefore, `a hurt of ${amount}: the slots keep theirs`);
+    eq(w.sylladex.deck.hand.length, 1, `a hurt of ${amount}: the hand keeps its card`);
+    eq(w.sylladex.cards.length, 0, `a hurt of ${amount}: none on the board`);
+  }
 });
 
-test('the card in her hand goes first when a blow shakes cards loose', () => {
-  const w = calm();
-  hurtBy(w, CARDS.loose[1]);
-  eq(w.sylladex.cards[0].item, 'jawbreaker', 'the hand card is the first to fall');
-  eq(w.sylladex.cards.length, 2, 'and one more from the slots');
-  eq(w.sylladex.deck.hand.length, 0, 'her hand is empty');
+test('a hit of 40 from any enemy type takes no card', () => {
+  for (const type of Object.keys(ENEMIES)) {
+    const w = calm(), e = spawnEnemy(w, type, v(0, 0, -2));
+    setHand(w, 'jawbreaker');
+    const before = cardsIn(w);
+    w.player.invuln = 0;
+    w.debug.god = false;
+    w.events.length = 0;
+    hurtPlayer(w, { amount: 40, from: { ...e.pos }, sourceId: e.id });
+    eq(ofType(w.events, 'playerHurt').length, 1, `the ${type} hits her`);
+    updateSylladex(w, emptyInput(), DT);
+    eq(cardsIn(w), before, `the ${type}: every card stays`);
+    eq(w.sylladex.cards.length, 0, `the ${type}: none on the board`);
+  }
 });
 
-test('a broken guard shakes one card loose', () => {
+test('a guard broken by a pawn or by a rook takes no card', () => {
+  const broken = (type) => {
+    const w = calm(), e = spawnEnemy(w, type, v(0, 0, -2)), before = cardsIn(w), p = w.player;
+    w.debug.god = false;
+    inStance(w, 5);
+    p.blockTime = WEAPONS[p.weapon].guard.window;   // too late to parry
+    p.guard = 0.01;
+    w.events.length = 0;
+    hurtPlayer(w, { amount: 10, from: { ...e.pos }, sourceId: e.id });
+    eq(ofType(w.events, 'guardBreak').length, 1, `the ${type} breaks her guard`);
+    updateSylladex(w, emptyInput(), DT);
+    return [before - cardsIn(w), w.sylladex.cards.length];
+  };
+  for (const type of ['pawn', 'rook']) {
+    const [gone, board] = broken(type);
+    eq(gone, 0, `a ${type} breaks her guard: every card stays`);
+    eq(board, 0, `a ${type} breaks her guard: none on the board`);
+  }
+});
+
+test('her death by a blow takes no card either', () => {
   const w = calm();
-  w.events.length = 0;
-  w.events.push({ type: 'guardBreak', time: w.time });
-  updateSylladex(w, emptyInput(), DT);
-  eq(w.sylladex.cards.length, 1, 'one card');
+  setHand(w, 'jawbreaker');
+  const before = cardsIn(w);
+  w.player.hp = 1;
+  hurtBy(w, 40);
+  eq(w.player.state, 'dead', 'she dies');
+  eq(cardsIn(w), before, 'every card stays');
+  eq(w.sylladex.cards.length, 0, 'none on the board');
+});
+
+test('half a minute of a real rook hitting her takes no card', () => {
+  const w = fresh(), before = cardsIn(w);
+  spawnEnemy(w, 'rook', v(0, 0, -4));
+  let hard = 0;
+  playSteps(w, 30 / DT, () => { w.player.hp = w.player.maxHp; hard += ofType(w.events, 'playerHurt').filter((e) => e.by === 'rook' && e.amount >= 20).length; return {}; });
+  ok(hard >= 3, `it hit her hard ${hard} times`);
+  eq(cardsIn(w), before, 'every card is where it was');
+  eq(w.sylladex.cards.length, 0, 'and none lies on the board');
 });
 
 test('a statue breaking drops one card at the statue', () => {
@@ -464,21 +590,6 @@ test('a statue breaking drops one card at the statue', () => {
   ok(FALLING.includes(w.sylladex.cards[0].item), 'a card from the falling list');
   near(w.sylladex.cards[0].pos.x, s.x, 1.5, 'near the statue (x)');
   near(w.sylladex.cards[0].pos.z, s.z, 1.5, 'near the statue (z)');
-});
-
-test('a blow that shakes cards out of the slots never leaves the deck jammed without a burst', () => {
-  // The deck rule: a deck with cards and none that can come out has jammed, and jamming spills every card. Shaking a slot
-  // card out (no gate asks) can leave such a deck, so it must burst too. Checked over 20 seeds.
-  const silent = [];
-  for (let seed = 1; seed <= 20; seed++) {
-    const w = calm(seed);
-    w.sylladex.deck.hand = [];
-    hurtBy(w, CARDS.loose[1]);
-    const jammed = isJammed(GATE, w.sylladex.deck);
-    const burst = w.events.some((e) => e.type === 'sylladexJam');
-    if (jammed && !burst) silent.push(seed);
-  }
-  eq(silent.length, 0, `seeds with a silent jam: ${silent.join(', ')}`);
 });
 
 // ---------- the ledger ----------
@@ -559,8 +670,11 @@ test('no card is ever lost or doubled over a minute of random taps, holds, pick-
 // ---------- when she can use the item button ----------
 
 // The step index a light swing from a fresh world ends on (her attack leaves p.attack): the same seed gives the same swing.
-function swingEnd() {
+// With a card in her hands the swing is cut short once its hit is over (her hands take over, sim/combat.js), so it ends
+// earlier: `item` is the card, when there is one.
+function swingEnd(item = null) {
   const w = calm();
+  if (item) setHand(w, item);
   frame(w, { pressed: { light: true }, held: { light: true } });
   let i = 0, started = false;
   for (i = 1; i < 400; i++) {
@@ -572,7 +686,7 @@ function swingEnd() {
 }
 
 test('a press let go in the last CARDS.buffer of a swing comes out when she is free', () => {
-  const { end } = swingEnd();
+  const { end } = swingEnd('brassKnuckles');
   const w = calm();
   setHand(w, 'brassKnuckles');
   // The swing starts on step 0; the button is let go `lead` steps before it ends, within the buffer.
@@ -592,7 +706,7 @@ test('a press let go in the last CARDS.buffer of a swing comes out when she is f
 });
 
 test('a press let go too long before the end of a swing is dropped, not kept for later', () => {
-  const { end } = swingEnd();
+  const { end } = swingEnd('brassKnuckles');
   const w = calm();
   setHand(w, 'brassKnuckles');
   // Let go well before the buffer runs out.
@@ -656,50 +770,41 @@ test('she cannot use a card while a fraymotif holds her (motifHold or staged)', 
 
 // ---------- the HUD's pure helpers ----------
 
-test('the view names the verb: EAT for food, THROW for the rest, FETCH with an empty hand', () => {
-  const w = calm();
-  let view = sylladexView(w);
-  eq(view.verb, 'EAT', 'food in hand');
-  eq(view.name, SYLLADEX_ITEMS.jawbreaker.name, 'the name of the card in hand');
-  ok(view.idle, 'idle at full health');
-  w.player.hp = w.player.maxHp * 0.5;
-  ok(!sylladexView(w).idle, 'not idle when health is missing');
-
-  setHand(w, 'brassKnuckles');
-  view = sylladexView(w);
-  eq(view.verb, 'THROW', 'not food');
-
-  w.sylladex.deck.hand = [];
-  view = sylladexView(w);
-  eq(view.verb, 'FETCH', 'empty hands fetch');
-  eq(view.name, SYLLADEX_ITEMS.brassKnuckles.name, 'the next card the gate lets out');
+// The row on the screen: what went in or out of a slot on a step (rowView), and the letters a card shows (initials).
+test('the row shows a card that went into a slot, and nothing for a card that went into a hand', () => {
+  eq(rowView([{ type: 'cardTaken', where: 'slot', slot: 4, item: 'coldPizza' }]).way, 'in', 'taken into a slot');
+  eq(rowView([{ type: 'cardTaken', where: 'slot', slot: 4, item: 'coldPizza' }]).slot, 4, 'at that slot');
+  eq(rowView([{ type: 'cardTaken', where: 'hand', slot: null, item: 'coldPizza' }]), null, 'into a hand: no row');
+  eq(rowView([{ type: 'cardStored', slot: 2, item: 'jawbreaker' }]).way, 'in', 'stored back');
 });
 
-test('the view marks the jam: true for the starting deck with empty hands, false with a card in hand', () => {
-  const w = calm();
-  w.sylladex.deck.hand = [];
-  ok(sylladexView(w).jam, 'the starting deck jams on the next fetch');
-  setHand(w, 'jawbreaker');
-  ok(!sylladexView(w).jam, 'no jam while a card is in hand');
+test('the row shows a card that came out of a slot, and a jam shows what the slots held', () => {
+  const out = rowView([{ type: 'cardFetched', slot: 7, item: 'brassKnuckles' }]);
+  eq(out.way, 'out', 'fetched: out');
+  eq(out.item, 'brassKnuckles', 'the item');
+  eq(out.burst, null, 'no burst');
+  const slots = Array.from({ length: SYLLADEX_CAPACITY.alexis }, (_, i) => (i === 3 ? 'coughDrop' : null));
+  const jam = rowView([{ type: 'cardFetched', slot: 7, item: 'brassKnuckles' }, { type: 'sylladexJam', count: 1, slots }]);
+  eq(jam.burst, slots, 'the burst is what the slots held');
+  eq(rowView([{ type: 'sylladexJam', count: 1, slots }]), null, 'a jam alone shows no row');
 });
 
-test('the view marks each slot next, out, full or empty', () => {
+test('a card shows two letters: the first two of one name, or of the first two words', () => {
+  eq(initials('Jawbreaker'), 'JA', 'one word');
+  eq(initials('Spray Paint'), 'SP', 'two words');
+});
+
+test('a weapon reached for with hands full says so, and names the card to put away; other reasons say nothing', () => {
   const w = calm();
+  setHand(w, 'coldPizza');
+  const pad = {};
+  const [text, secs] = cardToast({ type: 'locked', weapon: 'axe', why: 'hands' }, w, pad);
+  eq(text, `HANDS FULL: FISTKIND ONLY\nHOLD ${fill('{item}', pad).toUpperCase()} TO PUT THE COLD PIZZA AWAY`, 'the words');
+  eq(secs, 2.2, 'shown for 2.2 s');
+  eq(cardToast({ type: 'locked', weapon: 'axe', why: 'missing' }, w, pad), null, 'missing: no toast');
+  eq(cardToast({ type: 'locked', weapon: null, why: 'missing' }, w, pad), null, 'the wheel, missing: no toast');
   w.sylladex.deck.hand = [];
-  const { deck } = w.sylladex;
-  const next = nextFetch(deck), out = fetchable(deck);
-  const view = sylladexView(w);
-  eq(view.slots.length, SYLLADEX_CAPACITY.alexis, 'one mark per slot');
-  deck.slots.forEach((s, i) => {
-    const want = !s.item ? '' : i === next ? 'next' : out.includes(i) ? 'out' : 'full';
-    eq(view.slots[i], want, `slot ${i}`);
-  });
-  ok(view.slots.includes('next'), 'one slot is next');
-  eq(view.slots[next], 'next', 'the next card is marked');
-  setHand(w, 'jawbreaker');
-  const with1 = sylladexView(w);
-  ok(!with1.slots.includes('next'), 'with a card in hand nothing is next');
-  ok(with1.slots.includes('out'), 'but the fetchable ones are out');
+  eq(cardToast({ type: 'locked', weapon: 'axe', why: 'hands' }, w, pad), null, 'hands empty: no toast');
 });
 
 test('the prompt names the card in reach and is empty while a motif is armed or ends, or she is busy', () => {
@@ -723,11 +828,78 @@ test('the prompt names the card in reach and is empty while a motif is armed or 
 
 test('each sylladex event has its toast, and the others have none', () => {
   eq(cardToast({ type: 'sylladexJam' })[0], 'SYLLADEX JAMMED!', 'jam');
-  eq(cardToast({ type: 'cardsLoose', count: 1 })[0], 'CARD KNOCKED LOOSE', 'one loose');
-  eq(cardToast({ type: 'cardsLoose', count: 2 })[0], 'CARDS KNOCKED LOOSE', 'two loose');
   eq(cardToast({ type: 'sylladexFull' })[0], 'SYLLADEX FULL', 'full');
   eq(cardToast({ type: 'cardRefused', why: 'full' })[0], 'NOT HUNGRY', 'refused, full');
   eq(cardToast({ type: 'cardRefused', why: 'empty' })[0], 'SYLLADEX EMPTY', 'refused, empty');
   eq(cardToast({ type: 'cardTaken' }), null, 'no toast for a pick-up');
   ok(cardToast({ type: 'sylladexJam' })[1] > 0, 'the toast lasts a while');
+});
+
+// ---------- a full sylladex, a paused press, and a card that leaves her hand ----------
+
+// Every one of the 18 slots holds a card.
+const fullSlots = () => Object.fromEntries(Array.from({ length: SYLLADEX_CAPACITY.alexis }, (_, i) => [i, 'coughDrop']));
+
+test('holding the item button with all 18 slots full says the sylladex is full, and the card stays in her hand', () => {
+  const w = calm();
+  setDeck(w, fullSlots(), ['jawbreaker']);
+  const evs = hold(w);
+  eq(ofType(evs, 'sylladexFull').length, 1, 'sylladexFull, once');
+  eq(w.sylladex.deck.hand.length, 1, 'the card stays in her hand');
+  eq(ofType(evs, 'cardStored').length, 0, 'not stored');
+});
+
+test('with her hands full and no slot free, the toast says to tap the button to eat or to throw the card', () => {
+  const pad = {};
+  const G = fill('{item}', pad).toUpperCase();
+  const w = calm();
+  setDeck(w, fullSlots(), ['coldPizza']);
+  eq(cardToast({ type: 'locked', weapon: 'axe', why: 'hands' }, w, pad)[0],
+    `HANDS FULL: FISTKIND ONLY\nTAP ${G} TO EAT THE COLD PIZZA`, 'food: eat');
+  setDeck(w, fullSlots(), ['brassKnuckles']);
+  eq(cardToast({ type: 'locked', weapon: 'axe', why: 'hands' }, w, pad)[0],
+    `HANDS FULL: FISTKIND ONLY\nTAP ${G} TO THROW THE BRASS KNUCKLES`, 'not food: throw');
+});
+
+test('a press that was on when the game paused is forgotten: letting go after it throws nothing and puts nothing back', () => {
+  // A tap: pressed, the game pauses, the button is let go.
+  const tapped = calm();
+  setHand(tapped, 'brassKnuckles');
+  frame(tapped, { pressed: { item: true }, held: { item: true } });
+  forgetPress(tapped);
+  const tapEvs = playSteps(tapped, 1 / DT);
+  eq(ofType(tapEvs, 'cardThrown').length, 0, 'the tap: nothing thrown');
+  eq(tapped.sylladex.deck.hand.length, 1, 'the tap: still in hand');
+
+  // A hold: pressed, held a little, the game pauses, held on past CARDS.hold, then let go.
+  const held = calm();
+  setHand(held, 'brassKnuckles');
+  frame(held, { pressed: { item: true }, held: { item: true } });
+  playSteps(held, 10, () => ({ held: { item: true } }));
+  forgetPress(held);
+  const holdEvs = playSteps(held, HOLD_STEPS, () => ({ held: { item: true } }));
+  eq(ofType(holdEvs, 'cardStored').length, 0, 'the hold: nothing put back');
+  eq(held.sylladex.deck.hand.length, 1, 'the hold: still in hand');
+});
+
+test('a press stays on the card it was made on: if that card leaves her hand, letting go does nothing', () => {
+  // The page moves the card away while the button is down.
+  const moved = calm();
+  setHand(moved, 'brassKnuckles');
+  frame(moved, { pressed: { item: true }, held: { item: true } });
+  eq(moved.sylladex.down, moved.sylladex.deck.hand[0].uid, 'the press is on the card in hand (its uid)');
+  deckAction(moved, 'drop', { hand: 0 });
+  const movedEvs = playSteps(moved, 1 / DT);
+  eq(ofType(movedEvs, 'cardThrown').length + ofType(movedEvs, 'cardFetched').length + ofType(movedEvs, 'cardStored').length, 0, 'moved: no act on release');
+  eq(moved.sylladex.deck.hand.length, 0, 'moved: the hand stays empty');
+
+  // Another card takes its place in the hand while the button is down.
+  const swapped = calm();
+  setHand(swapped, 'brassKnuckles');
+  frame(swapped, { pressed: { item: true }, held: { item: true } });
+  swapped.sylladex.deck.hand = [{ uid: 999, item: 'coldPizza' }];
+  const swapEvs = playSteps(swapped, 1 / DT);
+  eq(ofType(swapEvs, 'cardThrown').length, 0, 'swapped: the new card is not thrown');
+  eq(ofType(swapEvs, 'cardEaten').length, 0, 'swapped: the new card is not eaten');
+  eq(swapped.sylladex.deck.hand[0].item, 'coldPizza', 'swapped: the new card is still in hand');
 });

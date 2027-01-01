@@ -1,20 +1,26 @@
-// tempestFx.js: Tempest Tonic's look. Rain and wind streaks around her while the motif runs, and three afterimages
-// on each dodge. The streaks are one LineSegments (one draw call) and the afterimages are a pool of three copies of her pose.
-// Nothing is allocated per frame. It all hides as soon as the motif ends, and reset() clears it on restart.
+// tempestFx.js: Tempest Tonic's look, and the blue afterimages her dodges leave in the motif. Rain and wind
+// streaks around her while the motif runs, and afterimages behind her also when she only runs. Lightning: it opens the
+// storm, strikes whoever she slips past, and in the finale it walks round her. In the ending time stops: a bubble runs out
+// from her, the drops hang in the air, and bolts jump off her. The streaks are one LineSegments (one draw call) and the
+// afterimages are a pool of copies of her pose. Nothing is allocated per frame. The rain hides as soon as the motif ends,
+// the afterimages fade, and reset() clears it on restart. `shared`: the pools of effects.js, with `epic` (epic.js).
 import * as THREE from '../vendor/three.module.js';
 
-const STREAKS = 90;          // rain streaks
+const STREAKS = 170;         // rain streaks
 const BOX = 14;              // m: the streaks fill a square this wide around her
 const HEIGHT = 12;           // m: the streaks fill this much height above the floor
 const FALL = 16;             // m/s the rain falls
 const WIND = 4;              // m/s the wind pushes the rain sideways
 const LENGTH = 0.9;          // m: a streak's length
 const ENDING_FALL = 0.03;    // in the ending the drops hang almost still, so the fall is scaled down to this
-const GHOSTS = 3;            // afterimages in the pool
-const GHOST_LIFE = 0.35;     // s an afterimage lasts
-const GHOST_GAP = 0.1;       // s between afterimages while she dodges
+const GHOSTS = 6;            // afterimages in the pool
+const GHOST_LIFE = 0.42;     // s an afterimage lasts
+const GHOST_GAP = 0.07;      // s between afterimages while she dodges
+const GHOST_RUN = 0.16;      // the same while she only runs
+const STORM = 0x7db8ff, WHITE = 0xffffff, NIGHT = 0x06122e;
+const STRIKE_GAP = [0.55, 0.3];   // s between two bolts round her in the finale, and off her in the ending
 const COLOUR = 0xbfe6ff;
-const GHOST_COLOUR = 0x2f5bff;  // strong blue: reads on the pale floor
+const GHOST_COLOUR = 0x2f5bff;   // strong blue: it reads on the pale floor
 
 // Keeps v within span/2 of centre c, wrapping around.
 function wrap(v, c, span) {
@@ -23,7 +29,8 @@ function wrap(v, c, span) {
   return c + d;
 }
 
-export function createTempestFx(scene) {
+export function createTempestFx(scene, shared) {
+  const epic = shared && shared.epic;
   // Rain: each streak is a head (x, y, z) and a tail above it along the wind. Positions are world space.
   const sx = new Float32Array(STREAKS), sy = new Float32Array(STREAKS), sz = new Float32Array(STREAKS);
   for (let i = 0; i < STREAKS; i++) {
@@ -53,7 +60,7 @@ export function createTempestFx(scene) {
     ghosts.push({ mesh: null, src: null, mat, age: 0, active: false });
   }
   let nextGhost = 0;
-  let ghostClock = 0;
+  let ghostClock = 0, strikeClock = 0;
 
   function hideGhosts() {
     for (const g of ghosts) { g.active = false; if (g.mesh) g.mesh.visible = false; }
@@ -120,13 +127,46 @@ export function createTempestFx(scene) {
     }
   }
 
-  // Called once per rendered frame. Shows the effect only while Tempest Tonic runs.
+  const around = (p, r) => { const a = Math.random() * Math.PI * 2; return { x: p.x + Math.cos(a) * r, y: p.y, z: p.z + Math.sin(a) * r }; };
+  // A bolt out of the sky, and what it does to the floor.
+  function strike(at, wide = 0.2, time = 0.4) {
+    epic.bolt({ x: at.x + (Math.random() - 0.5) * 7, y: at.y + 24, z: at.z + (Math.random() - 0.5) * 7 }, at, STORM, wide, time);
+    epic.wave(at, STORM, 4, 0.4);
+    shared.star({ x: at.x, y: at.y + 0.3, z: at.z }, WHITE, 1.8, { time: 0.18 });
+    for (let i = 0; i < 12; i++) shared.spark(at.x, at.y + 0.2, at.z, (Math.random() - 0.5) * 10, 3 + Math.random() * 6, (Math.random() - 0.5) * 10, 0.5, i % 2 ? STORM : WHITE);
+  }
+
+  function handle(events, world) {
+    const p = world.player.pos;
+    for (const e of events) {
+      if (e.type === 'motifStart' && e.id === 'tempest-tonic') for (let i = 0; i < 5; i++) strike(around(p, 3 + i * 0.8), 0.24, 0.35 + i * 0.09);
+      if (!world.motif || world.motif.id !== 'tempest-tonic') continue;
+      if (e.type === 'dodge') {
+        const foe = world.enemies.find((x) => x.id === e.enemyId || x.id === e.sourceId);
+        strike(foe && foe.state !== 'dead' ? foe.pos : around(p, 2.5));
+        epic.shell({ x: p.x, y: p.y + 1, z: p.z }, STORM, 2.4, 0.35);
+        epic.lines(WHITE, 0.45, 0.3, { x: p.x, y: p.y + 1, z: p.z });
+      } else if (e.type === 'motifEnding') {
+        const chest = { x: p.x, y: p.y + 1, z: p.z };
+        epic.veil(NIGHT, 0.6, 1.6, { rise: 0.05, fall: 1.1 });
+        epic.shell(chest, WHITE, 26, 1.1); epic.shell(chest, STORM, 14, 0.8);
+        epic.wave(p, WHITE, 18, 0.7); epic.wave(p, STORM, 32, 1.2);
+        epic.pillar(p, STORM, 2.2, 60, 1);
+        epic.lines(STORM, 0.8, 0.8, chest);
+        for (let i = 0; i < 6; i++) strike(around(p, 4 + i * 1.3), 0.3, 0.45 + i * 0.12);
+      }
+    }
+  }
+
+  // Called once per rendered frame. Afterimages belong to the motif: outside it none are made, and those still there when
+  // it ends fade.
   function update(dt, world, actors) {
     const m = world.motif;
     const on = !!m && m.id === 'tempest-tonic';
     if (!on) {
       if (rain.visible) rain.visible = false;
-      hideGhosts();
+      ghostClock = 0;
+      updateGhosts(dt);
       return;
     }
     const p = world.player;
@@ -134,12 +174,18 @@ export function createTempestFx(scene) {
     rain.visible = true;
     rainMat.opacity = ending ? 0.85 : 0.4;
     updateRain(dt, p.pos, ending);
-    // She leaves an afterimage every GHOST_GAP while she dodges.
-    if (p.state === 'dodge') {
-      ghostClock -= dt;
-      if (ghostClock <= 0) { spawnGhost(actors); ghostClock = GHOST_GAP; }
-    } else {
-      ghostClock = 0;
+    // She leaves afterimages: thick while she dodges and all through the ending, thinner when she only runs.
+    const quick = p.state === 'dodge' || ending, moving = quick || p.vel.x * p.vel.x + p.vel.z * p.vel.z > 9;
+    ghostClock = moving ? ghostClock - dt : 0;
+    if (moving && ghostClock <= 0) { spawnGhost(actors); ghostClock = quick ? GHOST_GAP : GHOST_RUN; }
+    // Lightning by itself: round her in the finale, off her body in the ending.
+    if (epic && (m.armed || ending)) {
+      strikeClock -= dt;
+      if (strikeClock <= 0) {
+        strikeClock = STRIKE_GAP[ending ? 1 : 0] * (0.6 + 0.8 * Math.random());
+        if (ending) epic.bolt({ x: p.pos.x, y: p.pos.y + 1.2, z: p.pos.z }, { ...around(p.pos, 2.2), y: p.pos.y + Math.random() * 2.4 }, STORM, 0.07, 0.22);
+        else strike(around(p.pos, 4 + Math.random() * 5));
+      }
     }
     updateGhosts(dt);
   }
@@ -148,7 +194,8 @@ export function createTempestFx(scene) {
     rain.visible = false;
     hideGhosts();
     nextGhost = 0;
+    strikeClock = 0;
   }
 
-  return { update, reset };
+  return { handle, update, reset };
 }

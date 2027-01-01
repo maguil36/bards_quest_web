@@ -27,8 +27,9 @@ export function startWeapon(storage) {
   }
 }
 
-// Embedded only. getWorld() -> the world (or null); swap(world, id) -> the sim's swapWeapon; paused() -> true while paused.
-export function createPageStrife({ getWorld, swap, paused = () => false, win = window }) {
+// Embedded only. getWorld() -> the world (or null); swap(world, id) -> the sim's swapWeapon; refused(world, id): she cannot
+// hold the one picked on the page; paused() -> true while paused.
+export function createPageStrife({ getWorld, swap, refused = () => {}, paused = () => false, win = window }) {
   const embedded = !!win && win.parent !== win;
   let wanted = null;        // the weapon the page asked for and she does not hold yet
   let lastHeld = null;      // what she held at the last update
@@ -74,7 +75,7 @@ export function createPageStrife({ getWorld, swap, paused = () => false, win = w
       }
       lastHeld = held;
       if (wanted && held === wanted) wanted = null;
-      if (wanted && !canHold(world, wanted)) wanted = null;   // it is empty, or in somebody: the page goes back to what she holds
+      if (wanted && !canHold(world, wanted)) { refused(world, wanted); wanted = null; }   // the page goes back to what she holds
       const shown = wanted || held;
       if (shown !== sentWeapon) { sentWeapon = shown; send(shown); }
       if (wanted && !paused()) swap(world, wanted);

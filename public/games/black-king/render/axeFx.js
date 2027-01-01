@@ -20,7 +20,7 @@ const ringGeo = new THREE.RingGeometry(0.78, 1, 40).rotateX(-Math.PI / 2);
 const haloGeo = [[0.8, 1.06], [0.85, 1]].map(([a, b]) => new THREE.RingGeometry(a, b, 40).rotateX(-Math.PI / 2));
 const slashGeo = new THREE.PlaneGeometry(1, 0.05);
 const basic = (color, extra = {}) => new THREE.MeshBasicMaterial({
-  color, transparent: true, depthWrite: false, side: THREE.DoubleSide, ...extra
+  color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, ...extra
 });
 
 export function createAxeFx(scene, shared) {

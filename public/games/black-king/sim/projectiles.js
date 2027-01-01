@@ -93,7 +93,7 @@ function hitPlayer(world, pr) {
   const p = world.player;
   const hit = segmentHit(pr.prev, pr.pos, herCentre(p), TUNING.player.radius + pr.radius);
   if (!hit) return;
-  const result = hurtPlayer(world, { amount: pr.damage, from: copy(v(), pr.prev), sourceId: pr.owner, projectile: true });
+  const result = hurtPlayer(world, { amount: pr.damage, from: copy(v(), pr.prev), sourceId: pr.owner, projectile: true, shot: pr });
   if (result === 'parried') {
     // Sent back at whoever fired it: its chest if it is alive, else straight back. The shot now hits enemies and hits
     // harder.

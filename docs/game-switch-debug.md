@@ -4,7 +4,7 @@ Debug mode lets you (or the test runner) go anywhere in the map, start any battl
 
 ## Opening debug mode
 
-- Add `?debug=1` to the game URL: `/games/switch/index.html?debug=1`, or run `localStorage.switchDebug = '1'` once.
+- Add `?debug=1` to the game URL: `/games/switch/index.html?debug=1`, or run `localStorage.switchDebug = '1'` once. On the comic page `?debug=1` works too: `GameEmbed.astro` passes it on to the game.
 - Add `&preset=all` as well (`?debug=1&preset=all`) to look around: when the game is ready it unlocks everyone, Victor too (`unlockAll({victor: true})`), and turns God and No fights on. The panel's God and No fights buttons show as on. It changes the save like any debug call.
 - `game.js` then loads `debug/index.js` with a dynamic `import()` after the game is created. Without the flag nothing from `debug/` or `css/switch-debug.css` is fetched, so normal play is unchanged.
 - Press the backtick key (`` ` ``) to open or close the panel. While it is open real key presses do not reach the game (typing in its fields still works); Esc closes it. Shift+click on the map teleports to that tile.

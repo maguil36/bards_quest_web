@@ -1,0 +1,23 @@
+/* grist.css: the grist she takes, in the bottom right corner of the fight (ui/gristHud.js). Nothing is drawn until one is hers. */
+.bk-grist {
+  position: absolute; right: 1.2em; bottom: 1em; z-index: 3;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 0.25em;
+  pointer-events: none;
+  font-family: Impact, "Arial Narrow", "Trebuchet MS", sans-serif; text-transform: uppercase;
+}
+.bk-grist-line {
+  display: flex; align-items: center; gap: 0.4em;
+}
+/* An animation, not a transition: the lines are built anew when one changes, so there is no earlier state to go from. */
+.bk-grist-line.is-fading { animation: bk-grist-out 0.2s linear forwards; }
+@keyframes bk-grist-out { to { opacity: 0; } }
+.bk-grist-icon { height: 1.3em; width: auto; }
+.bk-grist-add, .bk-grist-held {
+  color: var(--paper, #fff7e0); -webkit-text-stroke: 0.12em var(--ink, #120a1c); paint-order: stroke fill;
+  text-shadow: 0.06em 0.06em 0 var(--ink, #120a1c);
+}
+.bk-grist-add { color: var(--gold, #f2c14e); font-size: 1.3em; }
+.bk-grist-held { font-size: 1em; }
+@media (prefers-reduced-motion: reduce) {
+  .bk-grist-line.is-fading { animation: none; opacity: 0; }
+}

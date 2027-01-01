@@ -60,7 +60,7 @@ export function updateEnemies(world, dt) {
     if ((e.lostUntil || 0) > world.time && e.state !== 'abused') { e.facing.x = x; e.facing.z = z; }   // she slipped behind it
     clockState(e, dt);
   }
-  separate(world);
+  if (world.enemyTimeScale > 0) separate(world);   // stopped time (a film) stops them all the way
   for (const e of list) if (e.state !== 'abused') clampArena(world, e);   // the push may have moved it past the edge
   for (let i = list.length - 1; i >= 0; i--) {
     const e = list[i];

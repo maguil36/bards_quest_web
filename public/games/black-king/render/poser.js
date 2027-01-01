@@ -8,7 +8,16 @@ const STILL = 0.7;       // m/s: slower than this she stands
 // Rage: over the second she moves in anger (the fierce clips, anims/weapons/gaits.js), until it falls under the first.
 const FIERCE = [44, 50];
 const DRIVE = 0.55;      // s: a sprint starts low and pushing, like out of the blocks, then she comes up into her stride
+export const BLADE_REST = 270;  // degrees, as the blade's line counts them: the axe starts on her right
 const LEG_TURN = 1.35;   // rad: the legs turn at most this far from the chest; past it she walks backwards
+
+const BLADE_TURN = 540, BLADE_RUSH = 1800;   // degrees a second her axe goes round at most: to the line, and to where a cut begins
+
+// The line she cuts along has two ends. This is the one her axe is nearer to (vis.bladeAt), within half a turn of it.
+export function bladeEnd(at, angle) {
+  const off = (((angle - at) % 180) + 180) % 180;
+  return at + (off > 90 ? off - 180 : off);
+}
 
 export function createPoser(clips) {
   const own = (w, name) => (clips[`${w}_${name}`] ? `${w}_${name}` : null);
@@ -24,11 +33,17 @@ export function createPoser(clips) {
     const d = vel.x * up.x + vel.y * up.y + vel.z * up.z;
     const x = vel.x - up.x * d, y = vel.y - up.y * d, z = vel.z - up.z * d;
     out.up = d;
-    out.speed = Math.hypot(x, y, z);
+    out.speed = Math.sqrt(x * x + y * y + z * z);
     // left = up x facing
     const lx = up.y * facing.z - up.z * facing.y, ly = up.z * facing.x - up.x * facing.z, lz = up.x * facing.y - up.y * facing.x;
     out.angle = out.speed > 0.2 ? Math.atan2(x * lx + y * ly + z * lz, x * facing.x + y * facing.y + z * facing.z) : 0;
     return out;
+  }
+
+  // The dash for the way she goes, in quarters round her facing.
+  function dodgeClip(ent) {
+    const a = motion(ent, M).angle, way = Math.abs(a) < Math.PI / 4 ? 'Ahead' : Math.abs(a) > Math.PI * 0.75 ? 'Back' : a < 0 ? 'Right' : '';
+    return CLIP_NAMES.dodge + way;
   }
 
   // The charge clip of the move she is holding.
@@ -45,7 +60,7 @@ export function createPoser(clips) {
     switch (ent.state) {
       case 'dead': return { base: CLIP_NAMES.dead };
       case 'hurt': return { base: pick(w, 'hurt') };
-      case 'dodge': return { base: CLIP_NAMES.dodge };
+      case 'dodge': return { base: dodgeClip(ent) };
       // Blade mode holds the attack state with no attack.
       case 'attack': return { base: ent.attack ? pick(w, 'idle') : 'annihilate_stance' };
       case 'abuse': return { base: pick(w, 'idle') };
@@ -87,8 +102,20 @@ export function createPoser(clips) {
     return vis.fidget || pick(w, 'idle');
   }
 
-  // Called each frame while no override is playing. `vis` is the actor's visual.
-  function pose(vis, ent, dt) {
+  // Blade mode: the stance's time is the end of the line her axe is wound up at, and it sways a little as she breathes.
+  // With a cut waiting (vis.bladeCut) the axe goes to where that begins, and actors.js starts it there.
+  function wind(vis, angle, dt) {
+    vis.bladeAt ??= BLADE_REST;
+    vis.bladeFor = (vis.bladeFor || 0) + dt;
+    const off = (vis.bladeCut ? vis.bladeFrom : bladeEnd(vis.bladeAt, angle)) - vis.bladeAt;
+    const most = (vis.bladeCut ? BLADE_RUSH : BLADE_TURN) * dt;
+    vis.bladeAt += Math.max(-most, Math.min(most, vis.bladeCut ? off : off * Math.min(1, dt * 16)));
+    const at = (vis.bladeAt + (vis.bladeCut ? 0 : 3 * Math.sin(vis.bladeFor * 2.4))) / 360;
+    vis.animator.seek((at - Math.floor(at)) * clips.annihilate_stance.duration, true);
+  }
+
+  // Called each frame while no override is playing. `vis` is the actor's visual. line: the blade's angle, in blade mode.
+  function pose(vis, ent, dt, line) {
     if ((ent.rage || 0) > FIERCE[1]) mood = true; else if ((ent.rage || 0) < FIERCE[0]) mood = false;
     vis.sprint = ent.ninja ? (vis.sprint || 0) + dt : 0;
     const A = vis.animator, m = motion(ent, M), c = choose(ent, m, vis.sprint);
@@ -105,6 +132,7 @@ export function createPoser(clips) {
       let fade = step ? 0.24 : 0.12;
       if (c.stand && (isDrain(c.base) || isDrain(was))) fade = IDLE.blend;
       else if (c.stand && (isFidget(c.base) || isFidget(was))) fade = 0.25;
+      else if (c.base === 'annihilate_stance' && /^annihilate_cut/.test(was)) fade = 0.05;   // it goes on where the cut ended
       if (clip) A.play(clip, { fade, sync: step, duration: held ? ent.attack.def.charge.full : undefined });
       if (held || (charging && !c.over)) A.seek(vis.chargeAt || 0, true);
     }
@@ -127,6 +155,7 @@ export function createPoser(clips) {
       yaw = Math.max(-LEG_TURN, Math.min(LEG_TURN, a));
       if (base.speed) speed = back * Math.max(0.55, Math.min(1.7, m.speed / base.speed));
     }
+    if (c.base === 'annihilate_stance') { wind(vis, line ?? BLADE_REST, dt); speed = 0; } else { vis.bladeAt = BLADE_REST; vis.bladeFor = 0; }
     A.speed = speed;
     A.legYaw += (yaw - A.legYaw) * Math.min(1, dt * 14);
     if (Math.abs(A.legYaw) < 0.002) A.legYaw = 0;
@@ -146,5 +175,5 @@ export function createPoser(clips) {
     return name;
   }
 
-  return { pose, react, pick, own, rest };
+  return { pose, react, pick, own, rest, dodgeClip };
 }

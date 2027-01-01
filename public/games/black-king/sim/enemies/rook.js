@@ -207,7 +207,9 @@ function charge(world, e) {
   e.vel.z = dir.z * def.speed;
   e.facing.x = dir.x; e.facing.z = dir.z; e.facing.y = 0;
   const p = world.player;
-  if (!ai.hitDone) tellWhenDue(world, e, (planar(e.pos, p.pos) - e.radius - TUNING.player.radius - def.reach) / def.speed);
+  // Once it has run past her nothing is due any more.
+  const ahead = (p.pos.x - e.pos.x) * dir.x + (p.pos.z - e.pos.z) * dir.z > 0;
+  if (!ai.hitDone && ahead) tellWhenDue(world, e, (planar(e.pos, p.pos) - e.radius - TUNING.player.radius - def.reach) / def.speed);
   if (!ai.hitDone && planar(e.pos, p.pos) <= e.radius + TUNING.player.radius + def.reach && Math.abs(p.pos.y - e.pos.y) <= 2.5) {
     ai.hitDone = true;
     hurt(world, e, def.damage, e.pos);

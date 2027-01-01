@@ -377,6 +377,125 @@ test('a normal Shift hold is not touched by mouse events', () => {
   ok(!heldNow(actions));
 });
 
+// Browsers that hide Shift (LibreWolf, Tor, Firefox with resistFingerprinting): no key event for Shift, only shiftKey
+// on mouse events. Until a Shift key event comes, the first mouse event with shiftKey presses the guard.
+// Counts the presses of one button, by wrapping actions.press.
+const countPresses = (actions, id) => {
+  const n = { n: 0 };
+  const press = actions.press;
+  actions.press = (b) => { if (b === id) n.n++; press(b); };
+  return n;
+};
+test('hidden Shift: a mouse move with shiftKey presses the guard once; more such moves press nothing; a move without lets go; the next presses again', () => {
+  const { win, actions } = bindKeys();
+  const n = countPresses(actions, 'avenge');
+  win.fire('mousemove', { shiftKey: true });
+  eq(n.n, 1, 'pressed once');
+  ok(heldNow(actions), 'held');
+  for (let i = 0; i < 10; i++) win.fire('mousemove', { shiftKey: true });
+  eq(n.n, 1, 'ten more moves press nothing');
+  ok(heldNow(actions), 'still held');
+  win.fire('mousemove', { shiftKey: false });
+  ok(!heldNow(actions), 'a move without shiftKey lets go');
+  win.fire('mousemove', { shiftKey: true });
+  eq(n.n, 2, 'the next move with shiftKey presses again');
+  ok(heldNow(actions), 'held again');
+});
+test('hidden Shift: a mouse button with shiftKey presses the guard too', () => {
+  const { canvas, win, actions } = bindKeys();
+  const n = countPresses(actions, 'avenge');
+  canvas.fire('mousedown', { button: 0, shiftKey: true });
+  eq(n.n, 1, 'pressed once by the click');
+  ok(heldNow(actions), 'held');
+  win.fire('mouseup', { button: 0 });
+  win.fire('mousemove', { shiftKey: false });
+  ok(!heldNow(actions), 'let go');
+});
+test('hidden Shift: key events with shiftKey true or false between mouse moves change nothing', () => {
+  const { win, actions, key, keyUp } = bindKeys();
+  const n = countPresses(actions, 'avenge');
+  win.fire('mousemove', { shiftKey: true });
+  key('KeyP', { shiftKey: true });
+  key('KeyP', { shiftKey: false });
+  keyUp('KeyP');
+  eq(n.n, 1, 'no extra press');
+  ok(heldNow(actions), 'still held: no release');
+  key('KeyP', { shiftKey: false });
+  keyUp('KeyP');
+  ok(heldNow(actions), 'a key with shiftKey false does not release it either');
+});
+test('after one real Shift key event, mouse events with shiftKey never press (they only hold)', () => {
+  const { win, actions, key, keyUp } = bindKeys();
+  key('ShiftLeft');
+  keyUp('ShiftLeft');
+  const n = countPresses(actions, 'avenge');
+  win.fire('mousemove', { shiftKey: true });
+  eq(n.n, 0, 'no press');
+  ok(heldNow(actions), 'held');
+  win.fire('mousemove', { shiftKey: false });
+  ok(!heldNow(actions), 'let go');
+});
+test('hidden Shift: a mouse event with metaKey, or in menu mode, does not press the guard', () => {
+  const { win, actions, kb } = bindKeys();
+  const n = countPresses(actions, 'avenge');
+  win.fire('mousemove', { shiftKey: true, metaKey: true });
+  eq(n.n, 0, 'metaKey: no press');
+  win.fire('mousemove', { shiftKey: false });
+  kb.setUi(true);
+  win.fire('mousemove', { shiftKey: true });
+  eq(n.n, 0, 'menu mode: no press');
+});
+
+// Hidden Shift from a letter (LibreWolf): with Shift down a held letter comes as a capital (W, not w), repeats too.
+const capsLock = { getModifierState: (k) => k === 'CapsLock' };
+test('hidden Shift: a held letter that turns from w to W presses the guard once, and turning back lets go', () => {
+  const { win, actions, key } = bindKeys();
+  const n = countPresses(actions, 'avenge');
+  key('KeyP', { key: 'p' });
+  key('KeyP', { key: 'p', repeat: true });
+  key('KeyP', { key: 'P', repeat: true });
+  eq(n.n, 1, 'pressed once when the letter came as W');
+  ok(heldNow(actions), 'held');
+  key('KeyP', { key: 'P', repeat: true });
+  eq(n.n, 1, 'a repeat of W presses nothing');
+  key('KeyP', { key: 'p', repeat: true });
+  ok(!heldNow(actions), 'back to w: let go');
+  win.fire('keyup', { code: 'KeyP', key: 'p' });
+  eq(n.n, 1, 'still one press');
+});
+test('hidden Shift: a letter that starts as W (Caps Lock on) presses nothing, and Caps Lock is no Shift', () => {
+  const { actions, key } = bindKeys();
+  const n = countPresses(actions, 'avenge');
+  key('KeyP', { key: 'P', ...capsLock });
+  key('KeyP', { key: 'P', repeat: true, ...capsLock });
+  key('KeyP', { key: 'p', repeat: true, ...capsLock });
+  eq(n.n, 0, 'no press');
+  ok(!heldNow(actions), 'not held');
+});
+test('hidden Shift: W on a fresh letter after w on another presses once; a mouse move with shiftKey in between presses no more', () => {
+  const { win, actions, key } = bindKeys();
+  const n = countPresses(actions, 'avenge');
+  key('KeyP', { key: 'p' });
+  key('KeyA', { key: 'A' });
+  eq(n.n, 1, 'W on another key presses once');
+  ok(heldNow(actions), 'held');
+  win.fire('mousemove', { shiftKey: true });
+  key('KeyP', { key: 'P', repeat: true });
+  key('KeyA', { key: 'A', repeat: true });
+  eq(n.n, 1, 'no second press after the mouse move');
+  ok(heldNow(actions), 'still held');
+});
+test('hidden Shift: after one real Shift key event, letters never press', () => {
+  const { actions, key, keyUp } = bindKeys();
+  key('ShiftLeft');
+  keyUp('ShiftLeft');
+  const n = countPresses(actions, 'avenge');
+  key('KeyP', { key: 'p' });
+  key('KeyP', { key: 'P' });
+  key('KeyP', { key: 'p' });
+  eq(n.n, 0, 'no press from letters');
+});
+
 // Rebinding, menu mode, the menu's pad reader and capture. Each test puts the bindings back to the table.
 const padSnap = (down = {}, axes = [0, 0, 0, 0]) => {
   const buttons = Array.from({ length: 16 }, (_, i) => !!down[i]);

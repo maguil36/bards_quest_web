@@ -151,7 +151,7 @@ export function createImpostors({ items, others, material, fog, lights }) {
         gl_FragColor = texture2D(map, vUv);
         if (gl_FragColor.a < 0.02) discard;
       }`,
-    transparent: true, premultipliedAlpha: true, side: THREE.DoubleSide
+    transparent: true, premultipliedAlpha: true, side: THREE.DoubleSide, forceSinglePass: true
   });
   const mesh = new THREE.Mesh(quadGeo, quadMat);
   mesh.frustumCulled = false;

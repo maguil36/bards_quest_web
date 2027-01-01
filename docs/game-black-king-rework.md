@@ -32,7 +32,7 @@ The numbers are in `data/weapons/*.js` (fields in `data/weapons/build.js`), `dat
 Since then, C opens the controls page and Q the quest log (both from Settings too), so Anthem moved to Z. LB does nothing. Flight in Discordant Crescendo is unchanged, except that Shift goes down. The current table is in `game-black-king.md`.
 
 **Ninja run:** 1.9x run speed, fast turns, jumps carry the speed. Shots from the front are deflected for free, 0 damage, at any time (event `deflect { mode: 'run' }`). Melee is not blocked. It needs Rage and ends when the Rage runs out. An attack ends it, and so does Avenge in the air. Not while charging.
-**Avenge:** the guard, as in Metal Gear Rising (`game-black-king-feel.md` section 6). Push the stick toward an attacker and click light once it glints red: she turns to it and stands ready until the blow is due. Clicked inside the weapon's `guard.window` of the blow it parries; earlier it only blocks. Holding Shift on the ground does nothing; in Tempest Tonic Avenge dodges on press. Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`).
+**Avenge:** the guard, as in Metal Gear Rising (`game-black-king-feel.md` section 6). Push the stick toward an attacker and click light once it glints red: she turns to it and stands ready until the blow is due. Clicked inside the weapon's `guard.window` of the blow it parries; earlier it only blocks. Shift dodges only in Tempest Tonic, for Rage (`TUNING.dodge`). Melee blocked: no damage, `blocked { weapon, pos, enemyId }`. **Shots blocked: no damage at all**, `deflect { mode: 'guard', weapon, pos }`; in the parry window the shot goes back to its shooter (`parry { projectile: true, weapon }`).
 
 ## 3. Enemies
 Keep the flee and regroup behaviour and the bishop's blink: the user likes them. **Only a leader's death (rook, bishop, lead pawn) scares a squad.** Quirks: `data/quirks.js`.
@@ -49,7 +49,7 @@ Keep the flee and regroup behaviour and the bishop's blink: the user likes them.
 ## 4. Interface
 - Weapon bar replaced by her **strife deck**, looking like the Switch game's: the same card art and portfolio frame (`public/images/rage/`), seven cards, keys 1-7, the held one raised; an eighth, her bare hands, while a weapon is missing.
 - **Esc** opens the settings panel, **I** the stats window straight from the fight: paused, styled as the Switch character window, with its six pages (`game-black-king.md` section 2).
-- **Strife Portfolio** (the combo page): the portfolio and the picked weapon's facts on the left; on the right every combo from `data/combos.js` with button icons for the active device, its damage and the conditions it inflicts (stun, confusion, speed, attack or defense down, disarmed, leashed: `comboConditions` in `ui/deckData.js`), then its Links from `data/links.js`.
+- **Strife Portfolio** (the combo page): the portfolio and the picked weapon's facts on the left; on the right every combo from `data/combos.js` with button icons for the active device, its damage and, under the damage, a tag for each condition it inflicts (stun, confusion, speed, attack or defense down, wounds, disarmed, leashed: `comboConditions` in `ui/deckData.js`), then its Links from `data/links.js`.
 - Landing a combo or a Link shows its name at the side for a second. The window is an overlay inside the game; the page never moves.
 
 ## 5. Skaia

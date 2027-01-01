@@ -8,7 +8,7 @@ const hold = (min, full) => ({ min, full, mult: 1 });   // from the hip: no aimi
 const fire = (rec, charge, shot, extras = {}) => [0.05, 0.06, rec, 0, 0, 360, 0, 0, 0, 0.06, { charge, shot, ...extras }];
 const STRAIGHT = { spread: 0, drift: 0 };
 export const rpg = {
-  id: 'rpg', name: 'RPG', power: 1.2, rage: false, ranged: true, cancel: 0.12, beat: 0.3, chargeWalk: 0.4, shield: 1, guard: { window: 0.13, cost: 0.4 },
+  id: 'rpg', name: 'RPG', power: 1.2, rage: false, ranged: true, falls: true, cancel: 0.12, beat: 0.3, chargeWalk: 0.4, shield: 1, guard: { window: 0.13, cost: 0.4 },
   start: { light: 'L1', heavy: 'H1', back: 'J1', airLight: 'A1', airHeavy: 'H1', swap: 'SW', sprint: 'FL', sprintHeavy: 'H1', driftLight: 'Z1' },
   moves: makeMoves('rpg', {
     L1: fire(1, { ...aim(0.4, 0.8), bonus: { glint: 0.2, mult: 1, count: 2, combo: 'rpg-double-postage' } }, rocket(), { combo: 'rpg-return-postage', next: {} }),

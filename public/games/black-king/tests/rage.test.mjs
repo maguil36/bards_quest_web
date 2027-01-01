@@ -1,12 +1,13 @@
 // Rage: scaling, idle drain, invincibility, antagonize, heal and the encounter rule.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, withKit } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
-import { rageFactor, addRage, spendRage, inEncounter } from '../sim/rage.js';
+import { rageFactor, rageSpeed, addRage, spendRage, inEncounter } from '../sim/rage.js';
 import { attackSpeed, swapSpeed, playerDamageFactor, damageEnemy, hurtPlayer, startMove } from '../sim/combat.js';
 import { TUNING } from '../data/tuning.js';
 import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { startMotif } from '../sim/motifs/index.js';
+import { FRAYMOTIFS } from '../data/fraymotifs.js';
 
 function foe(world, o = {}) {
   world.debug.freezeAI = true;
@@ -80,32 +81,33 @@ test('spendRage refuses when there is not enough, and takes it when there is', (
   eq(w.player.rage, 5);
 });
 
-test('invincibility turns on, drains 15 Rage per second, and turns off at zero', () => {
+test('invincibility turns on, drains TUNING.rage.invincibleDrain a second, and turns off at zero', () => withKit('invincible', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.rage = 30;
-  const ev = run(w, 3, { pressed: { invincible: true } });
-  const on = ev.find((x) => x.type === 'invincible' && x.on === true);
-  const off = ev.find((x) => x.type === 'invincible' && x.on === false);
-  ok(on, 'turned on');
+  const ev = run(w, 1, { pressed: { invincible: true } });
+  eq(w.player.invincible, true, 'on after a second');
+  near(30 - w.player.rage, TUNING.rage.invincibleDrain, 0.5, 'drain in one second');
+  const rest = run(w, 10, {});
+  const off = [...ev, ...rest].find((x) => x.type === 'invincible' && x.on === false);
   ok(off, 'turned off');
   eq(w.player.rage, 0);
   eq(w.player.invincible, false);
-});
+}));
 
-test('invincibility cannot turn on with no Rage', () => {
+test('invincibility cannot turn on with no Rage', () => withKit('invincible', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   run(w, 0.02, { pressed: { invincible: true } });
   eq(w.player.invincible, false);
-});
+}));
 
-test('pressing invincibility again turns it off', () => {
+test('pressing invincibility again turns it off', () => withKit('invincible', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.rage = 60;
   run(w, 0.02, { pressed: { invincible: true } });
   eq(w.player.invincible, true);
   run(w, 0.02, { pressed: { invincible: true } });
   eq(w.player.invincible, false);
-});
+}));
 
 const taunt = (w, s = 2) => run(w, s, (i) => (i === 0 ? { pressed: { antagonize: true } } : {}));
 
@@ -236,6 +238,7 @@ test('a blow a shield takes keeps the bar up; a confused swing does not', () => 
 test('a confused swing does not charge Anthem, count as damage, or count towards a running motif', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });
   w.player.anthem = 100;
+  w.player.rage = FRAYMOTIFS['raucous-ritardando'].rage;   // what it needs to start
   ok(startMotif(w, 'raucous-ritardando'), 'a motif runs');
   const e = foe(w, { hp: 1000, maxHp: 1000, pos: v(0, 0, -3) });
   const progress = w.motif.progress, damage = w.stats.damage, anthem = w.player.anthem;
@@ -271,4 +274,45 @@ test('a real axe L1 swing is 1.25 times as fast at 50 Rage and 1.5 times at 100'
   const base = startup(0);
   near(base / startup(50), 1.25, 0.01, 'half Rage');
   near(base / startup(100), 1.5, 0.01, 'full Rage');
+});
+
+// ---------- Rage Mode (Discordant Crescendo's ending: sim/rage.js, data/fraymotifs.js) ----------
+
+const RAGE_MODE = FRAYMOTIFS['discordant-crescendo'];
+// Rage Mode on, with the Rage given.
+function rageMode(rage = TUNING.rage.max) {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  w.player.rage = rage;
+  w.player.rageMode = true;
+  return w;
+}
+
+test('in Rage Mode spending Rage costs nothing', () => {
+  const w = rageMode(10);
+  eq(spendRage(w, 30), true, 'spend allowed');
+  eq(w.player.rage, 10, 'no Rage taken');
+});
+
+test('in Rage Mode the idle drain does not run, so Rage stays full and is not fading', () => {
+  const w = rageMode();
+  run(w, TUNING.rage.idleBefore + 2, {});
+  eq(w.player.rage, TUNING.rage.max, 'still full');
+  eq(w.player.rageFading, false, 'not fading');
+});
+
+test('in Rage Mode invincibility costs no Rage', () => withKit('invincible', () => {
+  const w = rageMode();
+  const ev = run(w, 2, { pressed: { invincible: true } });
+  eq(w.player.invincible, true, 'invincible on');
+  ok(ev.some((x) => x.type === 'invincible' && x.on === true), 'turned on');
+  eq(w.player.rage, TUNING.rage.max, 'no drain');
+}));
+
+test('in Rage Mode the speed Rage adds is doubled', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  w.player.rage = 50;
+  const normal = rageSpeed(w.player, TUNING.rage.attackSpeedMax);
+  w.player.rageMode = true;
+  const doubled = rageSpeed(w.player, TUNING.rage.attackSpeedMax);
+  near(doubled - 1, (normal - 1) * RAGE_MODE.rageSpeed, 1e-9, 'the added speed');
 });

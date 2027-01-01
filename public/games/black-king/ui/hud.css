@@ -85,6 +85,9 @@
   box-shadow: 0.25em 0.25em 0 var(--ink); text-align: center;
 }
 .bk-motif.bk-show { display: block; }
+/* The finale: the panel burns too, so nobody misses that it is now. */
+.bk-motif.bk-finale { background: var(--rage); animation: bk-pulse 0.3s ease-in-out infinite alternate; transform-origin: right top; }
+.bk-motif.bk-finale .bk-motif-time { color: var(--paper); }
 .bk-motif.bk-ending { animation: bk-flicker 0.2s steps(2) infinite; background: var(--gold); color: var(--ink); text-shadow: none; }
 .bk-motif.bk-ending .bk-motif-time, .bk-motif.bk-ending .bk-motif-name, .bk-motif.bk-ending .bk-motif-counter { color: var(--ink); }
 .bk-motif.bk-ending .bk-motif-fill { background: var(--ink); }
@@ -101,6 +104,9 @@
 .bk-tint { left: 0; top: 0; right: 0; bottom: 0; background: #6fb0ff; mix-blend-mode: multiply; opacity: 0; transition: opacity 0.4s; }
 .bk-tint.bk-on { opacity: 0.22; }
 .bk-tint.bk-end { opacity: 0.42; }
+/* Rage Mode: the edges of the picture burn. */
+.bk-tint.bk-rage-on { opacity: 1; mix-blend-mode: normal; background: radial-gradient(ellipse at center, transparent 58%, rgba(255, 30, 170, 0.34) 100%); animation: bk-rage-edge 0.5s ease-in-out infinite alternate; }
+@keyframes bk-rage-edge { from { opacity: 0.55; } to { opacity: 1; } }
 .bk-motif-counter { display: none; margin-top: 0.35em; font-size: 0.95em; color: var(--paper); }
 .bk-motif-counter.bk-show { display: block; }
 
@@ -139,7 +145,8 @@
   box-shadow: 0 0.22em 0 var(--gold-dk);
 }
 .bk-cue-verb { font-family: Impact, "Arial Narrow", sans-serif; font-size: 1.7em; color: var(--paper); }
-.bk-cue-note { font-size: 0.85em; color: var(--gold); margin-top: 0.3em; }
+.bk-cue-note { font-size: 1.1em; color: var(--gold); margin-top: 0.3em; }
+.bk-cue.is-new .bk-cue-note { font-size: 0.85em; }
 .bk-cue-note:empty { display: none; }
 .bk-cue-rows {
   display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25em 1.2em; max-width: 92vw;
@@ -175,7 +182,7 @@
 }
 .bk-banner:empty { display: none; }
 .bk-toast {
-  left: 50%; top: 58%; transform: translateX(-50%); font-size: 1.3em; color: var(--gold); white-space: nowrap;
+  left: 50%; top: 58%; transform: translateX(-50%); font-size: 1.3em; line-height: 1.25; color: var(--gold); white-space: pre; text-align: center;
 }
 .bk-toast:empty { display: none; }
 
@@ -195,11 +202,13 @@
 @keyframes bk-boost-pop { 0% { scale: 0.4; } 50% { scale: 1.6; } 100% { scale: 1; } }
 
 @media (max-width: 700px) {
-  .bk-motif { width: 32vw; }
+  .bk-motif { width: 32vw; font-size: 1em; }
   .bk-banner { top: 51%; }          /* below the fraymotif panel */
   .bk-toast { top: 62%; }
-  .bk-cue.is-new { top: 59%; font-size: 1.8em; }   /* below the banner */
-  .bk-cue.is-blade { left: 62%; max-width: 62vw; }  /* right of the strife deck (the sylladex is away) */
+  .bk-cue { left: 70%; max-width: 58vw; }           /* right of the strife deck */
+  .bk-cue.is-new { top: 73%; font-size: 1.8em; }   /* below the fraymotif panel */
+  .bk-cue.is-new .bk-cue-note { font-size: 0.7em; }
+  .bk-cue.is-blade { left: 62%; max-width: 62vw; }
   .bk-cue.is-blade .bk-cue-rows { max-width: 62vw; font-size: 1em; }
 }
 
@@ -263,18 +272,47 @@ html::before { top: 0; transform-origin: top; }
 html::after { bottom: 0; transform-origin: bottom; }
 .bk-film::before, .bk-film::after { transform: scaleY(1); }
 
-/* The final slash of Raucous Ritardando (render/ritardandoFx.js): a line of light runs across the whole picture, burns, and
-   closes while everybody stands there cut. */
-.bk-slit { position: fixed; inset: 0; pointer-events: none; overflow: hidden; opacity: 0; }
-.bk-slit i {
-  position: absolute; left: -10%; width: 120%; top: 50%; height: 1.3vh; margin-top: -0.65vh; rotate: -7deg; transform-origin: 0 50%;
-  background: linear-gradient(90deg, transparent, #fff 12%, #fff 88%, transparent); clip-path: polygon(0 50%, 30% 0, 70% 0, 100% 50%, 70% 100%, 30% 100%);
-  filter: drop-shadow(0 0 0.8vh #ff4fd8) drop-shadow(0 0 2.4vh #ff4fd8);
+/* RAGE MODE is unlocked (render/rageFx.js): a white flash, and the two words slam in from both sides, under her. */
+.bk-rage-title {
+  position: fixed; inset: 0; z-index: 5; pointer-events: none; overflow: hidden; opacity: 0; display: flex; align-items: flex-end; justify-content: center;
+  gap: 0.22em; padding-bottom: 11vh; font: italic 900 min(15vw, 30vh)/0.9 Impact, "Arial Narrow", sans-serif;
 }
-.bk-slit.is-on { opacity: 1; background: transparent; animation: bk-slit-flash 0.3s ease-out, bk-slit-end var(--hold, 1.5s) linear forwards; }
-.bk-slit.is-on i { animation: bk-slit-cut 0.11s cubic-bezier(0.2, 0.9, 0.3, 1), bk-slit-close calc(var(--hold, 1.5s) * 0.62) ease-in forwards; }
-@keyframes bk-slit-cut { from { clip-path: polygon(0 50%, 0 0, 0 0, 2% 50%, 0 100%, 0 100%); } }
-@keyframes bk-slit-close { 0%, 35% { transform: scaleY(1); } 100% { transform: scaleY(0); } }
-@keyframes bk-slit-flash { 0% { background: rgba(255, 255, 255, 0.85); } 100% { background: rgba(255, 255, 255, 0); } }
-@keyframes bk-slit-end { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .bk-slit.is-on { animation: bk-slit-end var(--hold, 1.5s) linear forwards; } .bk-slit.is-on i { animation: bk-slit-close calc(var(--hold, 1.5s) * 0.62) ease-in forwards; } }
+.bk-rage-title span { position: relative; display: inline-block; color: #fff; -webkit-text-stroke: 0.05em #1a0216; paint-order: stroke fill; filter: drop-shadow(0.05em 0.05em 0 #ff1fa8) drop-shadow(0.05em 0.05em 0 #4a0440); }
+.bk-rage-title.is-on { animation: bk-rage-flash 0.4s ease-out, bk-rage-gone 1.5s linear forwards; }
+.bk-rage-title.is-on span { animation: bk-rage-slam 0.3s 0.12s cubic-bezier(0.1, 0.9, 0.2, 1) backwards, bk-rage-shake 0.07s 0.42s steps(2) 5 alternate; --from: -90vw; }
+.bk-rage-title.is-on span + span { --from: 90vw; }
+@keyframes bk-rage-flash { from { background: rgba(255, 255, 255, 0.95); } to { background: rgba(255, 255, 255, 0); } }
+@keyframes bk-rage-gone { 0%, 82% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bk-rage-slam { from { translate: var(--from) 0; scale: 1.8; } to { translate: 0 0; scale: 1; } }
+@keyframes bk-rage-shake { from { translate: -0.02em 0.02em; } to { translate: 0.02em -0.02em; } }
+@media (prefers-reduced-motion: reduce) {
+  .bk-rage-title.is-on { animation: bk-rage-gone 1.5s linear forwards; }
+  .bk-rage-title.is-on span, .bk-tint.bk-rage-on, .bk-motif.bk-finale, .bk-motif.bk-ending { animation: none; }
+}
+
+/* A fraymotif begins (render/motifFx.js): its name slams in from both sides, on a slanted band in its own colours. */
+.bk-motif-title {
+  position: fixed; left: 0; right: 0; top: 30vh; pointer-events: none; opacity: 0; display: flex; justify-content: center; gap: 0.3em;
+  font: italic 900 min(8.6vw, 17vh)/1 Impact, "Arial Narrow", sans-serif; white-space: nowrap;
+}
+.bk-motif-title::before {
+  content: ''; position: absolute; left: -10vw; right: -10vw; top: 12%; bottom: 8%; rotate: -2.5deg; opacity: 0.82;
+  background: linear-gradient(90deg, transparent, var(--dark) 18%, var(--main) 50%, var(--dark) 82%, transparent);
+}
+.bk-motif-title span { position: relative; color: #fff; -webkit-text-stroke: 0.05em var(--dark); paint-order: stroke fill; filter: drop-shadow(0.05em 0.05em 0 var(--main)) drop-shadow(0.03em 0.03em 0 var(--hot)); }
+.bk-motif-title.is-on { animation: bk-title-gone 1.35s linear forwards; }
+.bk-motif-title.is-on::before { animation: bk-title-band 0.22s cubic-bezier(0.1, 0.9, 0.2, 1); }
+.bk-motif-title.is-on span { animation: bk-rage-slam 0.26s 0.05s cubic-bezier(0.1, 0.9, 0.2, 1) backwards, bk-rage-shake 0.07s 0.31s steps(2) 4 alternate; --from: -80vw; }
+.bk-motif-title.is-on span + span { --from: 80vw; }
+@keyframes bk-title-gone { 0%, 78% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -2vh; } }
+@keyframes bk-title-band { from { scale: 0 1; } to { scale: 1 1; } }
+/* Its finale: the edges of the picture burn in its colour. */
+.bk-motif-edge {
+  position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 60%, color-mix(in srgb, var(--main, #f00) 46%, transparent) 100%);
+}
+.bk-motif-edge.is-on { animation: bk-rage-edge 0.42s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion: reduce) {
+  .bk-motif-title.is-on::before, .bk-motif-title.is-on span, .bk-motif-edge.is-on { animation: none; }
+  .bk-motif-edge.is-on { opacity: 0.8; }
+}

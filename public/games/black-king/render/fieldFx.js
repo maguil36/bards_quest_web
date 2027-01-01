@@ -10,6 +10,7 @@ import { pieceGeometry } from './skaia/islands.js';
 import { emblemTexture } from './skaia/arena.js';
 import { drape } from './hills.js';
 import { groundAt } from '../sim/ground.js';
+import { asScenery } from './worldFx.js';
 
 const RISE = 1.6;             // s a statue takes to come up out of the floor
 const BLOCKS = 13, KEEP = 5;  // blocks a broken one falls into, and how many of them stay lying there
@@ -39,8 +40,8 @@ export function createFieldFx(scene, shared) {
   const sheet = new THREE.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2);
   const statues = STATUES.at.map((s, i) => {
     const kind = STATUES.kinds[s.kind], geo = pieceGeometry(s.kind, s.dark, kind.h);
-    const root = new THREE.Group(), body = new THREE.Mesh(geo, stone);
-    body.add(new THREE.Mesh(geo, ink));
+    const root = new THREE.Group(), body = asScenery(new THREE.Mesh(geo, stone));
+    body.add(asScenery(new THREE.Mesh(geo, ink)));
     root.add(body);
     root.position.set(s.x, 0, s.z);
     root.rotation.y = Math.atan2(-s.x, -s.z);   // they face the middle, and a knight shows it its side
@@ -66,6 +67,7 @@ export function createFieldFx(scene, shared) {
       blocks.setColorAt(i, tone.set(s.dark ? COLORS.statueBlack : COLORS.statueWhite).multiplyScalar(0.85 + 0.3 * ((k * 0.61) % 1)));
     }
   }
+  asScenery(blocks);
   scene.add(blocks);
 
   function shatter(s, e) {
@@ -157,7 +159,7 @@ export function createFieldFx(scene, shared) {
           gl_FragColor = vec4(uColor, up * rise * 0.55 * uOn);
           #include <colorspace_fragment>
         }`,
-      transparent: true, depthWrite: false, side: THREE.DoubleSide
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true
     }));
     for (const [m, order] of [[base, 2], [sign, 3], [shaft, 5]]) { m.renderOrder = order; scene.add(m); }
     base.position.set(x, 0.035, z); sign.position.set(x, 0.05, z); shaft.position.set(x, 0, z);

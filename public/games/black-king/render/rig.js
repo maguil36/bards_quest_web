@@ -407,7 +407,7 @@ function relax(c, resting) {
   }
   if (!resting) return;
   for (let i = 2; i < n; i++) {
-    const o = i * 3, dx = P[o - 3] - P[o - 6], dz = P[o - 1] - P[o - 4], l = Math.hypot(dx, dz);
+    const o = i * 3, dx = P[o - 3] - P[o - 6], dz = P[o - 1] - P[o - 4], l = Math.sqrt(dx * dx + dz * dz);
     if (P[o - 2] > 0.1 || l < seg * 0.3) continue;   // only what lies on the floor
     const a = (spec.curl * (0.6 + (0.8 * i) / n) * Math.PI) / 180, s = Math.sin(a) * (seg / l), k = Math.cos(a) * (seg / l);
     move(o, (P[o - 3] + dx * k + dz * s - P[o]) * 0.06, 0, (P[o - 1] - dx * s + dz * k - P[o + 2]) * 0.06);
@@ -496,7 +496,7 @@ function stepChain(c, h, ax, ay, az, pinned) {
     for (let i = 1; i < n; i++) {
       const a = (i - 1) * 3, b = i * 3;
       const dx = P[b] - P[a], dy = P[b + 1] - P[a + 1], dz = P[b + 2] - P[a + 2];
-      const l = Math.hypot(dx, dy, dz);
+      const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (l <= seg || l < 1e-9) continue; // rope: only stretch is corrected
       const f = (l - seg) / l;
       if (i === 1) { // the anchor is fixed
@@ -531,10 +531,11 @@ function updateChain(rig, c, dt, anim) {
   _a.set(c.spec.anchor * rig.grown, 0, 0);   // the end of the handle, also while a swap grows it
   wb.localToWorld(_a);
   const ax = _a.x, ay = _a.y, az = _a.z;
-  const dist = Math.hypot(ax - c.anchor[0], ay - c.anchor[1], az - c.anchor[2]);
+  const ddx = ax - c.anchor[0], ddy = ay - c.anchor[1], ddz = az - c.anchor[2];
+  const dist = Math.sqrt(ddx * ddx + ddy * ddy + ddz * ddz);
   if (!c.ready || dist > 3) { // first frame, or teleported
     const m = root.matrixWorld.elements;
-    const fl = Math.hypot(m[8], m[10]) || 1;
+    const fl = Math.sqrt(m[8] * m[8] + m[10] * m[10]) || 1;
     c.seg = c.full * c.out * Math.max(0.08, rig.line);
     hangChain(c, ax, ay, az, m[8] / fl, m[10] / fl);
   }
@@ -547,7 +548,7 @@ function updateChain(rig, c, dt, anim) {
     if (tied) _w.copy(tied);
     else { _w.set(_tr.x, _tr.y, _tr.z); root.localToWorld(_w); }
     let dx = _w.x - ax, dy = _w.y - ay, dz = _w.z - az;
-    const l = Math.hypot(dx, dy, dz);
+    const l = Math.sqrt(dx * dx + dy * dy + dz * dz);
     if (l > c.spec.length && !tied) {
       const s = c.spec.length / l;
       dx *= s; dy *= s; dz *= s;
@@ -572,7 +573,7 @@ function updateChain(rig, c, dt, anim) {
   if (rest < 1) {
     // `taut` on the clip (she holds someone with it): the line is only as long as the pull.
     const pull = tied || tracked && (c.spec.taut || (anim && anim.current && anim.current.taut && anim.track === anim.current));
-    if (pull) c.out = Math.max(c.spec.ballR ? 0.12 : 0.03, Math.hypot(c.last[0], c.last[1], c.last[2]) / c.spec.length);
+    if (pull) c.out = Math.max(c.spec.ballR ? 0.12 : 0.03, Math.sqrt(c.last[0] * c.last[0] + c.last[1] * c.last[1] + c.last[2] * c.last[2]) / c.spec.length);
     else if (c.spec.taut) c.out += (rest - c.out) * Math.min(1, dt * 4);
     else c.out = tracked ? Math.min(1, c.out + dt / 0.08) : Math.max(rest, c.out - dt / 0.5);
   }

@@ -9,6 +9,7 @@ import { HEAVY_ENEMIES, ROOK_AI } from '../data/enemies-heavy.js';
 import { rookBrain, startRookAttack, inArc } from '../sim/enemies/rook.js';
 import { bishopBrain, startSpell } from '../sim/enemies/bishop.js';
 import { applyStatus, updateStatus, statusFactor } from '../sim/statusEffects.js';
+import { newDeck } from '../../switch/map/sylladex/binary.js';
 
 const ticking = (fn) => fn || (() => ({}));
 import { damageEnemy } from '../sim/combat.js';
@@ -221,7 +222,7 @@ test('a charge runs at the player and hits for 24', () => {
 
 test('an enraged rook chains a sweep after a slam while she stays in reach', () => {
   const w = fresh();
-  w.sylladex.deck = { ...w.sylladex.deck, slots: w.sylladex.deck.slots.map(() => null) };   // a deck that bursts would hit the rook
+  w.sylladex.deck = newDeck(18);   // an empty deck: a deck that bursts would hit the rook
   const rook = spawnEnemy(w, 'rook', walk(0, -2));
   rook.antagonized = true;
   pl(w).facing = v(0, 0, -1);

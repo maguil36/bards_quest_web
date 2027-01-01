@@ -135,7 +135,7 @@ test('the bow and the axe say what the pick-up and the shield changes mean', () 
 });
 
 test('a combo states what it inflicts, with the numbers from the tables', () => {
-  const labels = (id) => comboConditions(COMBOS.find((c) => c.id === id)).map((x) => x.label).join(',');
+  const labels = (id) => comboConditions(COMBOS.find((c) => c.id === id)).join(',');
   eq(labels('axe-stump'), 'Stun,Attack down');
   eq(labels('axe-deadfall'), 'Stun,Defense down');
   eq(labels('axe-lumberjack'), 'Speed down');
@@ -145,14 +145,18 @@ test('a combo states what it inflicts, with the numbers from the tables', () => 
   eq(labels('whip-road-rash'), 'Leashed');
   eq(labels('axe-nail-it'), 'Wounds');
   eq(labels('whip-yo-yo'), '', 'yo-yo only opens for a Link');
-  const stun = comboConditions(COMBOS.find((c) => c.id === 'axe-stump'))[0];
-  ok(stun.text.includes(`${WEAPONS.axe.moves.E2.daze}\u00a0s`), 'the stun carries the daze of the move');
-  const rpgStun = comboConditions(COMBOS.find((c) => c.id === 'rpg-hold-this'))[0];
-  ok(rpgStun.text.includes('0.75\u00a0s'), 'the stun says 0.75 s for a rook or a bishop');
-  const leash = comboConditions(COMBOS.find((c) => c.id === 'whip-sticky-fingers'))[0];
-  ok(leash.text.includes('Not a rook') && !/bishop/.test(leash.text), 'the disarm says not a rook, and nothing of a bishop');
+  ok(WEAPONS.axe.moves.E2.daze > 0, 'the stun comes from the daze of the move');
   eq(weaponConditions('axe').slice().sort().join(), 'Attack down,Defense down,Speed down,Stun,Wounds', 'the box of the axe lists each once');
   for (const w of CARDS) ok(weaponConditions(w).length > 0, `${w} inflicts something`);
+});
+
+test('a condition is a plain label, the tag on the combo: no text with it', () => {
+  const LABELS = new Set(['Stun', 'Confusion', 'Speed down', 'Attack down', 'Defense down', 'Wounds', 'Disarmed', 'Leashed']);
+  for (const c of COMBOS) {
+    for (const x of comboConditions(c)) ok(LABELS.has(x), `${c.id}: ${JSON.stringify(x)}`);
+  }
+  for (const w of CARDS) for (const r of comboRows(w)) for (const x of r.conditions) ok(typeof x === 'string', `${r.id}`);
+  for (const w of CARDS) for (const x of weaponConditions(w)) ok(LABELS.has(x), `${w}: ${x}`);
 });
 
 test('no condition is left out: every move that inflicts one is the last move of a combo', () => {

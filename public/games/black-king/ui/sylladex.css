@@ -1,31 +1,27 @@
-/* sylladex.css: her sylladex on the HUD, bottom right (ui/sylladexHud.js). The slots are small red XOR cards; a lit one can
-   come out, the blinking one is next. Sized in em, so it reads at 680 x 425. */
-.bk-syl { position: absolute; right: 1em; bottom: 0.8em; font-size: 1.3em; text-align: right; pointer-events: none; transition: opacity 0.2s; --card: #ff1f5a; --card-dk: #a80f3c; }
-.bk-syl.is-away { opacity: 0; }
-.bk-syl-line { display: flex; align-items: center; justify-content: flex-end; gap: 0.4em; line-height: 1; }
-.bk-syl-key {
-  font-size: 0.95em; line-height: 1.1; padding: 0.05em 0.4em; text-shadow: none; color: var(--ink); background: var(--paper);
-  border: 0.14em solid var(--ink); border-radius: 0.28em; box-shadow: 0 0.16em 0 var(--gold-dk);
+/* sylladex.css: the row of her sylladex that comes up from the bottom edge when a card goes in or out (ui/sylladexHud.js).
+   The strip, the cards and the wires are the Switch game's own (../switch/css/switch-sylladex-kit.css and -binary.css), at
+   the size they have in the stats window (--fit). This file only places it and moves it. */
+.bk-syl {
+  --sw-font: 'Press Start 2P'; --down: calc(100% * var(--fit, 1) + 6px);
+  left: 54.5%; bottom: 0; pointer-events: none;   /* right of the strife deck */
+  transform: translate(-50%, var(--down)) scale(var(--fit, 1)); transform-origin: 50% 100%; visibility: hidden;
+  transition: transform 0.22s ease-in, visibility 0s 0.22s;
+  border: 2px solid var(--ink); border-bottom: 0; background: var(--kit-frame); color: #fff;
+  font: 7px/1.4 var(--sw-font), 'Courier New', monospace; text-transform: none; text-shadow: none; letter-spacing: normal;
 }
-.bk-syl-verb { font-size: 1.15em; color: var(--gold); }
-.bk-syl-name { font-size: 0.95em; line-height: 1.1; margin: 0.15em 0 0.35em; }
-.bk-syl.is-idle .bk-syl-line, .bk-syl.is-idle .bk-syl-name { opacity: 0.75; }
-.bk-syl.is-none .bk-syl-line, .bk-syl.is-none .bk-syl-name { visibility: hidden; }
-.bk-syl.is-jam .bk-syl-verb { color: #ff7d8e; }
-.bk-syl-row { display: flex; align-items: flex-end; justify-content: flex-end; gap: 0.6em; }
-.bk-syl-grid { display: grid; grid-template-columns: repeat(var(--cols, 6), 0.82em); gap: 0.18em; }
-.bk-syl-slot { height: 1.04em; background: rgba(18, 10, 28, 0.55); border: 0.08em solid rgba(255, 247, 224, 0.28); border-radius: 0.1em; }
-.bk-syl-slot.is-full { background: var(--card-dk); border-color: var(--ink); }
-.bk-syl-slot.is-out, .bk-syl-slot.is-next { background: var(--paper); border: 0.16em solid var(--card); }
-.bk-syl-slot.is-next { animation: bk-syl-next 0.5s steps(2) infinite; }
-.bk-syl-hands { display: flex; gap: 0.25em; }
-.bk-syl-palm {
-  width: 1.9em; height: 2.4em; display: flex; align-items: center; justify-content: center; text-shadow: none;
-  background: rgba(18, 10, 28, 0.45); border: 0.1em dashed rgba(255, 247, 224, 0.4); border-radius: 0.2em; color: var(--card-dk);
+.bk-syl.is-up { transform: translate(-50%, 0) scale(var(--fit, 1)); visibility: visible; transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+.bk-syl-window { height: 71px; overflow: hidden; }   /* one row of the deck: 6 px, the 59 px of a cell, and up to the next one */
+
+/* The card drops into its slot once the row is up. One on its way out jumps up off it; in a jam they all do. */
+.bk-syl .syl-bin-cell.is-in .syl-bin-card { animation: bk-syl-in 0.3s 0.14s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; }
+.bk-syl .syl-bin-cell .bk-syl-gone { position: absolute; left: 0; top: 8px; outline: 0; animation: bk-syl-out 0.35s 0.35s ease-in forwards; }
+.bk-syl .syl-bin-cell.is-burst .bk-syl-gone { animation: bk-syl-burst 0.4s 0.6s ease-in forwards; }
+.bk-syl .syl-bin-cell.is-burst:nth-child(odd) .bk-syl-gone { --turn: -50deg; }
+@keyframes bk-syl-in { from { transform: translateY(-72px); } }
+@keyframes bk-syl-out { to { transform: translateY(-72px); } }
+@keyframes bk-syl-burst { 25% { transform: translateY(5px) scale(1.12); } to { transform: translateY(-80px) rotate(var(--turn, 50deg)); } }
+@media (prefers-reduced-motion: reduce) {
+  .bk-syl, .bk-syl.is-up { transition: none; }
+  .bk-syl .syl-bin-cell.is-in .syl-bin-card { animation: none; }
+  .bk-syl .syl-bin-cell .bk-syl-gone, .bk-syl .syl-bin-cell.is-burst .bk-syl-gone { animation: none; display: none; }
 }
-.bk-syl-palm.is-full { background: var(--paper); border: 0.24em solid var(--card); box-shadow: 0 0 0 0.12em var(--ink); }
-.bk-syl.is-shaken .bk-syl-row { animation: bk-syl-shake 0.12s linear infinite; }
-@keyframes bk-syl-next { 50% { background: var(--gold); } }
-@keyframes bk-syl-shake { 25% { transform: translate(-0.25em, 0.15em); } 75% { transform: translate(0.25em, -0.15em); } }
-html.bk-film .bk-syl { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .bk-syl-slot.is-next { animation: none; background: var(--gold); } .bk-syl.is-shaken .bk-syl-row { animation: none; } }

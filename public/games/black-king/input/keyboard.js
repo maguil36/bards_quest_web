@@ -75,6 +75,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice,
   let swallowKey = null;     // key whose key-up is eaten after a capture took its key-down
   // until this clock time, a click, auxclick or contextmenu is eaten after a captured mouse button
   let swallowUntil = 0;
+  let shiftHidden = true;   // no key event of Shift has come yet: this browser may hide it
 
   const syncMove = () => actions.setMove(moveFromKeys(moveCodes));
   const syncNinja = () => {
@@ -86,14 +87,34 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice,
   // The guard follows the Shift key itself, not only its key-down: if focus was away while Shift went down (or was
   // held), the next key or mouse event over the game still says that it is down. A Mac sends no repeats for Shift. It
   // holds what ShiftLeft is bound to, unless that is a move direction (the key-down path does those).
+  // LibreWolf, Tor and Firefox with privacy.resistFingerprinting send no key event for Shift, only shiftKey on mouse
+  // events. So until a Shift key event comes, the first mouse event with shiftKey counts as the press, and key events
+  // (their shiftKey is made up there) are not asked. Those browsers do send the letters: with Shift down a letter comes
+  // as a capital, so shiftFromLetter reads Shift from that.
   let shiftSeen = false;
   const shiftKeyDown = () => heldKeys.has('ShiftLeft') || heldKeys.has('ShiftRight');
   const shiftButtons = () => (moveFor('ShiftLeft') ? [] : pressesFor('ShiftLeft'));
-  const syncShift = (e) => {
-    const down = !!e.shiftKey && !shiftKeyDown();
+  const setShift = (down, e) => {
     if (down === shiftSeen) return;
     shiftSeen = down;
-    for (const b of shiftButtons()) actions.setHeld(b, 'shift', down);
+    for (const b of shiftButtons()) {
+      if (down && shiftHidden && !menu && isBindable(e)) actions.press(b);
+      actions.setHeld(b, 'shift', down);
+    }
+  };
+  const syncShift = (e, mouse = false) => {
+    if (shiftHidden && !mouse) return;
+    setShift(!!e.shiftKey && !shiftKeyDown(), e);
+  };
+  let upper = null;   // whether the last letter came as a capital (hidden Shift only)
+  // Where Shift is hidden a letter gives it away: held, its repeats turn from w to W. Only a change counts, so Caps
+  // Lock is no Shift. Not in the menu and not during a capture.
+  const shiftFromLetter = (e) => {
+    if (menu || capturing || !shiftHidden || !/^Key[A-Z]$/.test(e.code)) return;
+    if ((e.key || '').length !== 1 || e.getModifierState?.('CapsLock')) return;
+    const was = upper;
+    upper = e.key !== e.key.toLowerCase();
+    if (was !== null && was !== upper) setShift(upper, e);
   };
 
   // Starts what a key or mouse button does. Moves, the double-tap that starts a ninja run, and the held buttons included.
@@ -147,6 +168,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice,
   };
 
   const onKeyDown = (e) => {
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') shiftHidden = false;
     swallowKey = null;
     if (capturing && takeKey(e)) return;
     if (menu) {
@@ -157,6 +179,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice,
       return;
     }
     if (!isBindable(e)) return;
+    shiftFromLetter(e);
     if (e.code !== 'ShiftLeft' && e.code !== 'ShiftRight') syncShift(e);
     if (PAGE_KEYS.has(e.code) || moveFor(e.code) || keyButtons(e.code, anthemHeld).length) e.preventDefault();
     pressCode(e.code, e.repeat, 'keyboard');
@@ -171,12 +194,13 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice,
     }
     releaseCode(e.code);
     if (shiftSeen) syncShift(e);
+    shiftFromLetter(e);
   };
 
   const onMouseDown = (e) => {
     if (menu) return;
     onDevice('keyboard');
-    syncShift(e);
+    syncShift(e, true);
     if (e.button === 1) e.preventDefault();
     const code = `Mouse${e.button}`;
     if (heldKeys.has(code)) releaseCode(code); // a lost mouse-up: this press starts again
@@ -210,7 +234,7 @@ export function attachKeyboard(win, doc, canvas, actions, onDevice,
     for (let i = 0; i < Math.abs(r.steps); i++) actions.press(r.steps > 0 ? 'weaponNext' : 'weaponPrev');
   };
   const onMouseMove = (e) => {
-    syncShift(e);
+    syncShift(e, true);
     if (doc.pointerLockElement !== canvas) return;
     lookX += e.movementX || 0;
     lookY += e.movementY || 0;

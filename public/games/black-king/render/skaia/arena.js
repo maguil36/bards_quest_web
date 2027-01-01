@@ -2,13 +2,15 @@
 // and sink (render/hills.js has the heights). The shader works out every pixel from its place: the squares, their veins,
 // a thin gold inlay along the seams, the spirograph in the middle, the light on the slopes, and the sky mirrored in the
 // polish, which is strongest on the black squares. The marble kerb is outside the walls, so it reads from above.
+// It fills half the screen, so its noise comes from a picture (layout.js) and what a pixel does not need is skipped: this
+// one surface was 40% of what a picture cost the graphics chip.
 import * as THREE from '../../vendor/three.module.js';
 import { mergeGeometries } from '../../vendor/addons/BufferGeometryUtils.js';
 import { COLORS, FLOOR, SKY } from '../../data/visuals.js';
 import { HILLS } from '../../data/field.js';
 import { toonMaterial } from '../toon.js';
 import { HILL_GLSL, hillUniforms } from '../hills.js';
-import { HALF, canvasTexture, GLSL_NOISE } from './layout.js';
+import { HALF, canvasTexture, GLSL_NOISE_BAKED, noiseTexture } from './layout.js';
 
 const FLOOR_VERT = `
 varying vec3 vW;
@@ -23,11 +25,11 @@ uniform vec3 uWhite, uBlack, uVeinW, uVeinB, uGold, uGoldHi, uSky, uHor, uSun, u
 uniform float uTime, uTile, uInlayW, uEmblemSize, uEmblemOp, uGloss;
 uniform sampler2D uEmblem;
 varying vec3 vW;
-${GLSL_NOISE}
+${GLSL_NOISE_BAKED}
 ${HILL_GLSL}
 void main() {
   vec2 p = vW.xz, q = p / uTile, cell = floor(q);
-  vec3 g = groundAt(p);
+  vec3 g = vW.y > 0.0002 ? groundAt(p) : vec3(0.0);   // flat ground: no hill to ask
   vec3 N = normalize(vec3(-g.y, 1.0, -g.z)), V = normalize(uCam - vW);
   float dist = distance(vW, uCam), near = 1.0 - smoothstep(22.0, 58.0, dist);
 
@@ -38,9 +40,12 @@ void main() {
 
   // Marble: every square is cut from another place in the stone, so the veins stop at its edges.
   vec2 stone = p + 41.0 * vec2(skHash(cell + 3.0), skHash(cell + 11.0));
-  float bend = skNoise(stone * 0.9) * 1.6 + skNoise(stone * 2.3) * 0.5;
-  float v1 = abs(skNoise(stone * 0.42 + bend) - 0.5), v2 = abs(skNoise(stone * 1.15 + bend * 1.4 + 9.0) - 0.5);
-  float vein = (1.0 - smoothstep(0.0, 0.05, v1)) * 0.75 + (1.0 - smoothstep(0.0, 0.035, v2)) * 0.35;
+  float vein = 0.0;
+  if (near > 0.0) {   // too far off to see a vein
+    float bend = skNoise(stone * 0.9) * 1.6 + skNoise(stone * 2.3) * 0.5;
+    float v1 = abs(skNoise(stone * 0.42 + bend) - 0.5), v2 = abs(skNoise(stone * 1.15 + bend * 1.4 + 9.0) - 0.5);
+    vein = (1.0 - smoothstep(0.0, 0.05, v1)) * 0.75 + (1.0 - smoothstep(0.0, 0.035, v2)) * 0.35;
+  }
   float cloudy = skNoise(stone * 0.3 + 5.0);
   vec3 w = mix(uWhite * (0.95 + 0.07 * cloudy), uVeinW, vein * 0.5 * near);
   vec3 b = mix(uBlack * (0.75 + 0.6 * cloudy), uVeinB, vein * 0.42 * near);
@@ -152,7 +157,8 @@ export function createArena(parent) {
     uGold: colour(COLORS.inlayGold), uGoldHi: colour(COLORS.inlayHi), uSky: colour(COLORS.skyTop), uHor: colour(COLORS.skyHorizon),
     uSun: { value: new THREE.Vector3(...SKY.sunDir).normalize() }, uCam: { value: new THREE.Vector3() }, uTime: { value: 0 },
     uTile: { value: FLOOR.tile }, uInlayW: { value: FLOOR.inlayWidth / 2 }, uGloss: { value: FLOOR.gloss },
-    uEmblemSize: { value: FLOOR.emblemSize }, uEmblemOp: { value: FLOOR.emblemOpacity }, uEmblem: { value: emblemTexture() }
+    uEmblemSize: { value: FLOOR.emblemSize }, uEmblemOp: { value: FLOOR.emblemOpacity }, uEmblem: { value: emblemTexture() },
+    uNoise: { value: noiseTexture() }
   };
   const floor = new THREE.Mesh(floorGeometry(), new THREE.ShaderMaterial({
     uniforms, vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG

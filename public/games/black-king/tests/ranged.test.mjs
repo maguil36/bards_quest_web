@@ -209,6 +209,55 @@ test('releasing a charged bow shot fires along the camera ray and hits what is u
   ok(e.hp < 100, `the arrow reached the target (${e.hp})`);
 });
 
+// Her at height y in the air, falling at 2 m/s; the input runs for `seconds`. Her height and speed upward at the end.
+function dropWith(weapon, seconds, input, start = () => {}) {
+  const w = fresh(weapon);
+  Object.assign(w.player, { grounded: false, pos: v(0, 20, 0), vel: v(0, -2, 0) });
+  start(w);
+  const states = new Set();
+  run(w, seconds, (i) => { if (w.player.attack) states.add(w.player.attack.charging ? 'draw' : 'shot'); return input(i, w); });
+  return { y: w.player.pos.y, vy: w.player.vel.y, states, w };
+}
+
+for (const weapon of ['bow', 'rpg']) {
+  test(`the ${weapon} does not hold her up: drawing and shooting in the air she falls as she does with nothing pressed`, () => {
+    const free = dropWith(weapon, 1, () => ({}));
+    const drawn = dropWith(weapon, 1, (i) => ({ pressed: i === 0 ? { light: true } : {}, held: { light: true } }));
+    ok(drawn.states.has('draw'), 'she drew');
+    near(drawn.y, free.y, 1e-6, 'drawn: as far');
+    near(drawn.vy, free.vy, 1e-6, 'drawn: as fast');
+    if (weapon === 'bow') {
+      const shot = dropWith('bow', 1, (i) => ({ pressed: i === 0 ? { light: true } : {}, held: { light: i < 30 } }));
+      ok(shot.states.has('shot'), 'she shot');
+      near(shot.y, free.y, 1e-6, 'shot: as far');
+    } else {
+      // The rocket pushes her straight back, so only the fall is compared.
+      const w = fresh('rpg');
+      Object.assign(w.player, { grounded: false, pos: v(0, 20, 0), vel: v(0, -2, 0) });
+      const fired = runUntil(w, 1.5, (i) => ({ pressed: i === 0 ? { light: true } : {}, held: { light: i < 30 } }), isShot('rocket'));
+      ok(fired, 'the rocket fired');
+      const T = w.time;
+      run(w, 0.3, {});
+      const at = dropWith('rpg', T + 0.3, () => ({}));
+      near(w.player.vel.y, at.vy, 0.5, 'shot: as fast as with nothing pressed');
+      near(w.player.pos.y, at.y, 0.3, 'shot: as far');
+    }
+    const knock = dropWith(weapon, 0.4, (i) => ({ pressed: i === 0 ? { heavy: true } : {} }));
+    ok(knock.vy < -5, `the knock with the ${weapon} too: ${knock.vy}`);
+  });
+
+  test(`the ${weapon} in zero gravity keeps her momentum, and with a drawn ${weapon} she drops as soon as it ends`, () => {
+    const r = dropWith(weapon, 0.5, (i) => ({ pressed: i === 0 ? { light: true } : {}, held: { light: true, jump: true } }),
+      (w) => { Object.assign(w.player, { drifting: true, jumpWas: true, vel: v(3, 0, 0) }); });
+    ok(r.w.player.drifting && r.w.player.attack?.charging, `drifting with the ${weapon} drawn`);
+    near(r.y, 20, 1e-6, 'no fall in zero gravity');
+    near(r.w.player.vel.x, 3, 1e-6, 'her momentum stays');
+    run(r.w, 0.5, { held: { light: true } });   // jump let go, the weapon still drawn
+    ok(!r.w.player.drifting && r.w.player.attack?.charging, `out of it, the ${weapon} still drawn`);
+    near(r.w.player.vel.y, -TUNING.player.gravity * 0.5, TUNING.player.gravity * 0.05, 'falling at full gravity');
+  });
+}
+
 test('a press during a bow shot chains into the next drawn shot: L1, L2, L3', () => {
   const w = fresh('bow');
   foe(w, v(0, 0, -30));

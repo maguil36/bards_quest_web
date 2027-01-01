@@ -147,3 +147,28 @@ float skNoise(vec2 p) {
   float a = skHash(i), b = skHash(i + vec2(1.0, 0.0)), c = skHash(i + vec2(0.0, 1.0)), d = skHash(i + vec2(1.0, 1.0));
   return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }`;
+
+// The same noise from a picture, for a surface that fills the screen (the arena floor): one look-up in place of four sines.
+// A texel holds its own value and those of its three neighbours, so the blend between them stays as smooth as above.
+// It repeats after NOISE_SIZE. Needs the uniform uNoise: noiseTexture().
+const NOISE_SIZE = 256;
+export const GLSL_NOISE_BAKED = `
+uniform sampler2D uNoise;
+float skHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float skNoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  vec4 n = texture2D(uNoise, (i + 0.5) / ${NOISE_SIZE}.0);
+  return mix(mix(n.x, n.y, f.x), mix(n.z, n.w, f.x), f.y);
+}`;
+export function noiseTexture() {
+  const N = NOISE_SIZE, value = new Uint8Array(N * N), data = new Uint8Array(N * N * 4);
+  let s = 20413;   // the same stone every time
+  for (let i = 0; i < value.length; i++) { s = (s * 16807) % 2147483647; value[i] = (s >> 8) & 255; }
+  const at = (x, y) => value[(y % N) * N + (x % N)];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) data.set([at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)], (y * N + x) * 4);
+  const tex = new THREE.DataTexture(data, N, N);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;   // nearest and without mipmaps, as a DataTexture is by default
+  return tex;
+}

@@ -14,6 +14,8 @@
 //         head headYaw   head pitch and turn.   grip: hand spacing on a two-handed weapon.   feet: a stance name
 // grab: [{ part: 'hand.R' | 'hand.L' | 'foot.R' | 'foot.L', at: (t) => point, from, to }] holds a hand or foot on a point.
 // ride: { bone, at: (t) => point, from, to } carries the whole body so that bone stays on the point. Both ease in and out.
+// opts.ahead: [from, to] (a two-handed weapon): its edge leads the cut, and from..to she turns it over until it looks ahead of her,
+// ready for the next one. It starts that way. Both hands turn with it, and nothing flips.
 // A clip may have `tip`: [[t, az, height, radius], ...], the path of a whip's tip or the ball.
 import { solve, qVec } from './author.js';
 import { REST_OFFSET, REST_DIR } from './bones.js';
@@ -144,6 +146,7 @@ function build(kit, keys, opts) {
   };
   const times = opts.times || sampleTimes(opts.loop, opts.samples);
   const twist = { R: null, L: null };
+  let edge = null;
   // The elbow keeps to the side it was on: its bend direction may turn only so far between two samples.
   const bend = { R: null, L: null };
   const steadyElbow = (n, sh, wrist, hint) => {
@@ -189,6 +192,21 @@ function build(kit, keys, opts) {
       const y = Math.max(-1, (0.04 - from[1]) / kit.len), h = Math.hypot(d[0], d[2]) || 1, r = Math.sqrt(Math.max(0, 1 - y * y));
       return [(d[0] / h) * r, y, (d[2] / h) * r];
     };
+    // opts.ahead: the edge as a direction in space, carried from one sample to the next.
+    const setEdge = (d) => {
+      const n = axis(t + 0.012, false), l = axis(t - 0.012, false), vel = [n[0] - l[0], n[1] - l[1], n[2] - l[2]];
+      const on = (w) => { const q = add(w, scl(d, -dot(w, d))); return len(q) > 1e-3 ? nrm(q) : null; };
+      const front = on([0, 0, 1]) || on([0, 1, 0]), was = (edge && on(edge)) || front, go = len(vel) < 0.03 ? null : on(vel);
+      const lead = edge = go ? on(add(scl(was, 0.65), scl(go, 0.35))) || go : was;
+      const [from, to] = opts.ahead, u = clamp((t - from) / (to - from), 0, 1), s = u * u * (3 - 2 * u);
+      let now = lead;
+      if (s > 0) {
+        // Always round the same way: the two are about half a turn apart after a cut.
+        const a = Math.atan2(dot(crs(lead, front), d), dot(lead, front)), turn = (a < -0.5 ? a + 2 * Math.PI : a) * s;
+        now = add(scl(lead, Math.cos(turn)), scl(crs(d, lead), Math.sin(turn)));
+      }
+      for (const name of ['hand.R', 'hand.L']) dirs[name] = [d[0], d[1], d[2], twistTo(name, d, now) ?? 0];
+    };
     const setDir = (name, d, two) => {
       const tw = kit.edge === 'up' ? upTwist(name, d) : cutTwist(name, d, axis(t + 0.012, two), axis(t - 0.012, two));
       const sd = name === 'hand.R' ? 'R' : 'L';
@@ -209,8 +227,8 @@ function build(kit, keys, opts) {
       const s = g('grip');
       hands['hand.R'] = add(c, scl(d1, -s / 2));
       hands['hand.L'] = add(c, scl(d1, s / 2));
-      setDir('hand.R', d1, false);
-      dirs['hand.L'] = dirs['hand.R'].slice(0, 3);
+      if (opts.ahead) setEdge(d1);
+      else { setDir('hand.R', d1, false); dirs['hand.L'] = dirs['hand.R'].slice(0, 3); }
     } else {
       hands['hand.R'] = c;
       setDir('hand.R', d1, false);

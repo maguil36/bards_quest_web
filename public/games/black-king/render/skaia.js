@@ -17,6 +17,7 @@ import { createScenerySet } from './skaia/scenerySet.js';
 import { createHorizon } from './skaia/horizon.js';
 import { createImpostors } from './skaia/impostors.js';
 import { loadSkaiaGlb, adoptScenery } from './skaia/glbScenery.js';
+import { asScenery } from './worldFx.js';
 
 // Where the wall panels wake up. effects.update keeps it on her position each frame.
 export const wallFocus = new THREE.Vector3();
@@ -146,6 +147,9 @@ export async function createSkaia(scene) {
     fog: scene.fog, lights: scene.children.filter((c) => c.isLight),
   });
   group.add(terrainSet.mesh, propSet.mesh, impostors.mesh);
+  // The scenery marks its pixels for the fraymotif looks (render/worldFx.js). The impostors are transparent: not marked.
+  asScenery(terrainSet.mesh); asScenery(propSet.mesh);
+  asScenery(arena.floor); asScenery(arena.kerb);
 
   // Walls and ceiling: glassy panels, faint until she is near.
   const panelUniforms = {
@@ -155,7 +159,7 @@ export async function createSkaia(scene) {
   };
   const panels = new THREE.Mesh(panelGeometry(HALF, WALL_H), new THREE.ShaderMaterial({
     uniforms: panelUniforms, vertexShader: PANEL_VERT, fragmentShader: PANEL_FRAG,
-    transparent: true, depthWrite: false, side: THREE.DoubleSide
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true
   }));
   panels.renderOrder = 3;
   panels.matrixAutoUpdate = false;
@@ -191,6 +195,7 @@ export async function createSkaia(scene) {
   loadSkaiaGlb().then((root) => {
     if (!root) return;
     const floorMesh = adoptScenery(root);
+    root.traverse((o) => { if (o.isMesh && ![].concat(o.material).some((m) => m.transparent)) asScenery(o); });
     group.add(root);
     terrainSet.mesh.visible = false;
     propSet.mesh.visible = false;
@@ -209,6 +214,7 @@ export async function createSkaia(scene) {
 
   return {
     group,
+    roots: [group],   // what it puts in the scene (warmUp skips them: the first picture draws what is needed of them)
     // Once a frame, before the main render: the horizon, the levels of detail, and the pictures (which are drawn here,
     // into the atlas, so the renderer's target is put back before this returns).
     prepare(renderer, camera) {

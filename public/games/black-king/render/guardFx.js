@@ -45,11 +45,12 @@ function angerGeometry() {
 
 // Flat shapes that always face the camera. Each spawn takes a free slot; `size` pops out, then shrinks.
 function facingPool(geo, capacity) {
-  const mat = new THREE.MeshBasicMaterial({ color: WHITE, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ color: WHITE, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.renderOrder = 8;
+  mesh.visible = false;   // nothing shows until a spawn
   const slots = [];
   for (let i = 0; i < capacity; i++) {
     mesh.setMatrixAt(i, hidden);
@@ -68,6 +69,7 @@ function facingPool(geo, capacity) {
       cursor = (idx + 1) % capacity;
       const s = slots[idx];
       s.active = true; s.t = 0; s.total = time;
+      mesh.visible = true;
       s.size = size; s.grow = grow;
       s.pos.set(pos.x, pos.y, pos.z);
       color.setHex(hex);
@@ -75,7 +77,7 @@ function facingPool(geo, capacity) {
       mesh.instanceColor.needsUpdate = true;
     },
     update(dt, camQuat) {
-      let touched = false;
+      let touched = false, live = 0;
       for (let i = 0; i < capacity; i++) {
         const s = slots[i];
         if (!s.active) continue;
@@ -83,6 +85,7 @@ function facingPool(geo, capacity) {
         const k = s.t / s.total;
         touched = true;
         if (k >= 1) { s.active = false; mesh.setMatrixAt(i, hidden); continue; }
+        live++;
         const pop = Math.min(1, k / s.grow);
         const sc = s.size * (0.35 + 0.65 * Math.sin(pop * Math.PI * 0.5)) * (1 - 0.4 * k * k);
         tmpS.set(sc, sc, sc);
@@ -91,6 +94,7 @@ function facingPool(geo, capacity) {
         mesh.setMatrixAt(i, tmpM.compose(tmpP, tmpQ, tmpS));
       }
       if (touched) mesh.instanceMatrix.needsUpdate = true;
+      mesh.visible = live > 0;
     },
     reset() {
       for (let i = 0; i < capacity; i++) {
@@ -98,6 +102,7 @@ function facingPool(geo, capacity) {
         mesh.setMatrixAt(i, hidden);
       }
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.visible = false;
     }
   };
 }
@@ -113,10 +118,12 @@ function streakPool(capacity) {
   const pa = new THREE.BufferAttribute(pos, 3), ca = new THREE.BufferAttribute(col, 4);
   pa.setUsage(THREE.DynamicDrawUsage); ca.setUsage(THREE.DynamicDrawUsage);
   geo.setAttribute('position', pa); geo.setAttribute('color', ca); geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const mat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
   mesh.renderOrder = 9;
+  mesh.visible = false;   // nothing shows until a spawn
+  let wasLive = false;
   const slots = [];
   for (let i = 0; i < capacity; i++) {
     slots.push({
@@ -138,6 +145,7 @@ function streakPool(capacity) {
       cursor = (cursor + 1) % capacity;
       const s = slots[i];
       s.on = true; s.t = 0; s.total = time;
+      mesh.visible = true;
       s.width = width;
       s.a.set(a.x, a.y, a.z); s.b.set(b.x, b.y, b.z);
       if (vel) s.v.set(vel.x, vel.y, vel.z); else s.v.set(0, 0, 0);
@@ -145,11 +153,13 @@ function streakPool(capacity) {
       s.r = tmpColor.r; s.g = tmpColor.g; s.bl = tmpColor.b;
     },
     update(dt, cam) {
+      let live = 0;
       for (let i = 0; i < capacity; i++) {
         const s = slots[i];
         if (!s.on) continue;
         s.t += dt;
         if (s.t >= s.total) { s.on = false; hideSlot(i); continue; }
+        live++;
         s.a.addScaledVector(s.v, dt); s.b.addScaledVector(s.v, dt);
         const k = s.t / s.total;
         // Two steps: solid, then a lighter band.
@@ -172,9 +182,15 @@ function streakPool(capacity) {
           col[c + q * 4 + 3] = q < 2 ? alpha * 0.3 : alpha; // tail faint, head solid
         }
       }
-      pa.needsUpdate = true; ca.needsUpdate = true;
+      // Nothing to upload while no streak is on; one more upload after the last one is hidden clears it.
+      if (live || wasLive) { pa.needsUpdate = true; ca.needsUpdate = true; }
+      wasLive = live > 0;
+      mesh.visible = live > 0;
     },
-    reset() { for (let i = 0; i < capacity; i++) { slots[i].on = false; hideSlot(i); } ca.needsUpdate = true; }
+    reset() {
+      for (let i = 0; i < capacity; i++) { slots[i].on = false; hideSlot(i); }
+      ca.needsUpdate = true; mesh.visible = false; wasLive = false;
+    }
   };
 }
 
@@ -186,12 +202,13 @@ export function createGuardFx(scene, shared) {
   // Dazed stars: one instanced mesh, three stars per dazed enemy, positioned every frame.
   const orbitMesh = new THREE.InstancedMesh(
     starGeometry(5, 0.42),
-    new THREE.MeshBasicMaterial({ color: WHITE, transparent: true, depthWrite: false, side: THREE.DoubleSide }),
+    new THREE.MeshBasicMaterial({ color: WHITE, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }),
     12
   );
   orbitMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   orbitMesh.frustumCulled = false;
   orbitMesh.renderOrder = 8;
+  orbitMesh.visible = false;   // drawn only while a dazed enemy has stars round its head
   const orbitColor = new THREE.Color(GOLD);
   for (let i = 0; i < 12; i++) { orbitMesh.setMatrixAt(i, hidden); orbitMesh.setColorAt(i, orbitColor); }
   orbitMesh.instanceMatrix.needsUpdate = true;
@@ -339,12 +356,11 @@ export function createGuardFx(scene, shared) {
           const head = { x: en.pos.x + en.up.x * 1.9, y: en.pos.y + en.up.y * 1.9, z: en.pos.z + en.up.z * 1.9 };
           anger.spawn(head, INK, 0.62, 0.7, 0.2);
           anger.spawn(head, RED, 0.5, 0.7, 0.2);
-          for (let i = 0; i < 4; i++) {
-            const a = (i / 4) * Math.PI * 2;
+          for (let i = 0; i < 2; i++) {
+            const a = (i / 2) * Math.PI * 2;
             shared.puff(head.x + Math.cos(a) * 0.2, head.y + 0.1, head.z + Math.sin(a) * 0.2,
               Math.cos(a) * 0.4, 1.1 + Math.random() * 0.5, Math.sin(a) * 0.4, 1.0, WHITE);
           }
-          shared.shock(en.pos, 2.2);
           break;
         }
         case 'ninja': {
@@ -454,6 +470,7 @@ export function createGuardFx(scene, shared) {
       for (let i = k; i < 12; i++) orbitMesh.setMatrixAt(i, hidden);
       orbitMesh.instanceMatrix.needsUpdate = true;
       orbitMesh.instanceColor.needsUpdate = true;
+      orbitMesh.visible = k > 0;
       if (q) {
         for (const pl of pools) pl.update(dt, q);
         streaks.update(dt, cam || tmpP);
@@ -464,6 +481,7 @@ export function createGuardFx(scene, shared) {
       streaks.reset();
       for (let i = 0; i < 12; i++) orbitMesh.setMatrixAt(i, hidden);
       orbitMesh.instanceMatrix.needsUpdate = true;
+      orbitMesh.visible = false;
       clock = 0; streakAcc = 0; glideAcc = 0;
       driftAcc = 0; chargeAcc = 0;
     }

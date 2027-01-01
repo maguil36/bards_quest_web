@@ -1,15 +1,17 @@
 // Discordant Crescendo: instant swaps, flight, the seven-weapon condition, the armed expiry and Rage Mode.
 // Also the rig's rage form and the flight clips. Spec: docs/game-black-king.md sections 3, 4 and 7.
 import { spawnProjectile } from '../sim/projectiles.js';
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, withKit } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { WEAPON_ORDER, WEAPONS } from '../data/weapons.js';
-import { FRAYMOTIFS } from '../data/fraymotifs.js';
+import { FRAYMOTIFS, FINALE, UNLOCK } from '../data/fraymotifs.js';
 import { TUNING } from '../data/tuning.js';
 import { hurtPlayer, damageEnemy, startMove, swapWeapon, playerDamageFactor } from '../sim/combat.js';
 import { startAbuse } from '../sim/abuse.js';
+import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMotif, updateMotifs, abortMotif, endMotif } from '../sim/motifs/index.js';
+import { lastSwapDone } from '../sim/motifs/discordant-crescendo.js';
 import { WAVES } from '../data/waves.js';
 import { CLIPS } from '../anims/index.js';
 import { FLIGHT_CLIPS } from '../anims/flight.js';
@@ -65,6 +67,57 @@ function hit(w, weapon, amount) {
 // Every weapon done, as if played. Used where the flow is not what is under test.
 function doneAll(w) {
   for (const id of WEAPON_ORDER) hit(w, id, T.perWeapon);
+}
+
+// ---------- the finale, the film and Rage Mode ----------
+
+const FILM = UNLOCK.gather + UNLOCK.hang + UNLOCK.land + UNLOCK.after;
+
+// Steps until the motif ends, up to `cap` s. Returns the events.
+function untilEnd(w, cap = 40) {
+  const out = [];
+  for (let i = 0; i < cap / DT && w.motif; i++) out.push(...run(w, DT, {}));
+  return out;
+}
+
+// Steps until the film is over, up to `cap` s. Returns the events.
+function untilFilmEnds(w, cap = 10) {
+  const out = [];
+  for (let i = 0; i < cap / DT && w.motif && w.motif.film; i++) out.push(...run(w, DT, {}));
+  return out;
+}
+
+// Armed the way the finale arms it: the seven weapons done, and the countdown in its last FINALE seconds. Two steps: the
+// arming, then the step that holds the weapon she is in.
+function armedWorld(seed = 1) {
+  const w = crescendo(seed);
+  doneAll(w);
+  w.motif.time = w.motif.duration - FINALE;
+  run(w, 2 * DT, {});
+  ok(w.motif.armed, 'armed');
+  return w;
+}
+
+// The last deed: she swaps to another weapon and lands a blow with it.
+function lastBlow(w, weapon = 'axe') {
+  w.player.weapon = weapon;
+  return hit(w, weapon, 1);
+}
+
+// Armed, and the last deed done: the film begins.
+function filmWorld(seed = 1) {
+  const w = armedWorld(seed);
+  lastBlow(w);
+  ok(w.motif.film, 'the film begins');
+  return w;
+}
+
+// Rage Mode: the film has been played out.
+function rageWorld(seed = 1) {
+  const w = filmWorld(seed);
+  untilFilmEnds(w);
+  ok(w.player.rageMode, 'Rage Mode');
+  return w;
 }
 
 // ---------- flight: when it is allowed ----------
@@ -418,23 +471,26 @@ test('damage from another weapon does not finish a different weapon', () => {
   eq(w.motif.progress, 0, 'no weapon done');
 });
 
-test('all seven done arms the motif once', () => {
+test('all seven done in the countdown do not arm it: the finale does, once', () => {
   const w = crescendo();
   for (const id of WEAPON_ORDER) hit(w, id, 60);
   eq(w.motif.progress, 7, 'seven done');
+  ok(!w.motif.armed, 'not armed before the finale');
+  w.motif.time = w.motif.duration - FINALE;
+  eq(count(run(w, DT, {}), 'motifArmed'), 1, 'one armed event in the finale');
   ok(w.motif.armed, 'armed');
-  eq(w.events.filter((e) => e.type === 'motifArmed').length, 1, 'one armed event');
   eq(count(run(w, 1, {}), 'motifArmed'), 0, 'no second armed event');
 });
 
-test('the motifArmed event fires on the step the seventh weapon completes', () => {
+test('a seventh weapon done inside the finale arms it on the next step, once', () => {
   const w = crescendo();
   for (const id of WEAPON_ORDER.slice(0, 6)) hit(w, id, 60);
+  w.motif.time = w.motif.duration - FINALE;
+  run(w, DT, {});
   ok(!w.motif.armed, 'not armed at six');
-  const e = foe(w, { pos: v(0, 0, -2) });
-  damageEnemy(w, e, { amount: 60, from: w.player.pos, weapon: WEAPON_ORDER[6] });
+  hit(w, WEAPON_ORDER[6], 60);
+  eq(count(run(w, DT, {}), 'motifArmed'), 1, 'one armed event');
   ok(w.motif.armed, 'armed at seven');
-  eq(w.events.filter((x) => x.type === 'motifArmed').length, 1, 'one armed event');
 });
 
 // ---------- the expiry: armed or not ----------
@@ -442,51 +498,40 @@ test('the motifArmed event fires on the step the seventh weapon completes', () =
 test('unarmed expiry fails: motifEnd success false, no Rage Mode', () => {
   const w = crescendo();
   for (const id of WEAPON_ORDER.slice(0, 6)) hit(w, id, 60);
-  const events = run(w, 30.1);
+  const events = run(w, w.motif.duration + 0.1);
   eq(w.motif, null, 'motif over');
   eq(events.find((e) => e.type === 'motifEnd').success, false, 'failed');
   eq(count(events, 'motifEnding'), 0, 'no ending');
   eq(w.player.motifDamage, 1, 'no rage damage');
 });
 
-test('armed expiry begins Rage Mode: 15 s, 2x damage, half damage taken, not a failure', () => {
-  const w = crescendo();
-  doneAll(w);
-  const beforeEnd = run(w, 29.9);
-  eq(count(beforeEnd, 'motifEnd'), 0, 'not over yet');
-  const events = run(w, 0.2);
-  ok(w.motif && w.motif.ending, 'ending began instead of failing');
-  eq(count(events, 'motifEnding'), 1, 'motifEnding once');
-  eq(count(events, 'motifEnd'), 0, 'not ended');
-  near(w.motif.endingDuration, T.rageTime, 1e-9, 'ending length');
-  eq(w.player.motifDamage, T.rageDamage, 'damage 2x');
-  eq(w.player.motifTaken, T.rageTaken, 'taken half');
+test('armed when the time runs out with no last blow is a failure: no ending, no Rage Mode', () => {
+  const w = armedWorld();
+  const events = run(w, w.motif.duration - w.motif.time + 0.2, {});
+  eq(w.motif, null, 'motif over');
+  eq(count(events, 'motifEnding'), 0, 'no ending');
+  eq(events.find((e) => e.type === 'motifEnd').success, false, 'failed');
+  eq(w.player.motifDamage, 1, 'no rage damage');
+  eq(w.player.rageMode, false, 'no Rage Mode');
 });
 
-test('Rage Mode ends after 15 s with success true and every factor back to 1', () => {
-  const w = crescendo();
-  doneAll(w);
-  run(w, 30.1);
-  ok(w.motif && w.motif.ending, 'in Rage Mode');
-  const events = run(w, 15.1);
+test('when Rage Mode is over every factor is back to 1, and flight and swaps are off', () => {
+  const w = rageWorld();
+  untilEnd(w);
   eq(w.motif, null, 'over');
-  eq(events.find((e) => e.type === 'motifEnd').success, true, 'success');
+  eq(w.player.rageMode, false, 'Rage Mode off');
   eq(w.player.motifDamage, 1, 'damage back');
   eq(w.player.motifTaken, 1, 'taken back');
   eq(w.player.canFly, false, 'no flight');
   eq(w.player.instantSwap, null, 'no instant swap');
 });
 
-test('Rage Mode deals double damage and takes half', () => {
-  const w = crescendo();
-  doneAll(w);
-  run(w, 30.1);
-  const before = playerDamageFactor(w);
-  near(before, 2 * TUNING.weapon.base * WEAPONS[w.player.weapon].power, 1e-9, 'damage factor 2 times the base and weapon power (rage bar empty)');
+test('Rage Mode takes half damage', () => {
+  const w = rageWorld();
   w.player.invincible = false;
   w.player.hp = w.player.maxHp;
   hurtPlayer(w, { amount: 20, from: v(0, 0, -3), sourceId: 99 });
-  near(w.player.hp, w.player.maxHp - 10, 1e-9, 'half of 20 taken');
+  near(w.player.hp, w.player.maxHp - 20 * T.rageTaken, 1e-9, 'half of 20 taken');
 });
 
 test('damage factors are 1 outside Rage Mode', () => {
@@ -497,52 +542,50 @@ test('damage factors are 1 outside Rage Mode', () => {
 });
 
 test('Rage Mode keeps flight and instant swaps', () => {
-  const w = crescendo();
-  doneAll(w);
-  run(w, 30.1);
-  ok(w.motif.ending, 'in Rage Mode');
+  const w = rageWorld();
   eq(w.player.canFly, true, 'may fly');
   eq(w.player.instantSwap, T.swapStartup, 'instant swaps');
   run(w, DT, SWAP('axe'));
   eq(w.player.weapon, 'axe', 'a swap works in Rage Mode');
 });
 
-test('Extend adds 3 s to Rage Mode', () => {
-  const w = crescendo();
-  doneAll(w);
-  run(w, 30.1);
-  w.player.rage = 100;
+test('Extend does nothing in Rage Mode: no event, no Rage spent, the time is not longer', () => {
+  const w = rageWorld();
+  const rage = w.player.rage, dur = w.motif.endingDuration;
   const events = run(w, DT, { pressed: { extend: true } });
-  eq(events.find((e) => e.type === 'motifExtend').seconds, 3, 'three seconds');
-  near(w.motif.endingDuration, 18, 0.02, 'ending 18 s');
+  eq(count(events, 'motifExtend'), 0, 'no extend event');
+  eq(w.player.rage, rage, 'no Rage spent');
+  eq(w.motif.endingDuration, dur, 'not longer');
 });
 
-test('Extend in the countdown adds 5 s and keeps arming (still armed afterwards)', () => {
+test('Extend in the countdown adds 5 s', () => {
   const w = crescendo();
   doneAll(w);
   w.player.rage = 100;
   run(w, DT, { pressed: { extend: true } });
   near(w.motif.duration, 35, 1e-9, 'countdown +5');
-  ok(w.motif.armed, 'still armed');
 });
 
-test('an Extend on the armed countdown keeps the armed expiry working', () => {
-  const w = crescendo();
-  doneAll(w);
-  run(w, 29.9);
+test('an Extend in the finale closes the arming, and the finale opens it again', () => {
+  const w = armedWorld();
   w.player.rage = 100;
   run(w, DT, { pressed: { extend: true } });
-  run(w, 5.2);
-  ok(w.motif && w.motif.ending, 'Rage Mode after the extended time');
+  run(w, DT, {});
+  ok(!w.motif.armed, 'closed: the end is pushed away from the finale');
+  w.motif.time = w.motif.duration - FINALE;
+  run(w, DT, {});
+  ok(w.motif.armed, 'open again in the finale');
 });
 
-test('finish restores everything on every way of ending: death, restart, win, expiry', () => {
+test('finish restores everything on every way of ending: death, restart, win, expiry, Rage Mode over', () => {
   const ways = {
-    death() { const w = crescendo(); doneAll(w); run(w, 30.1); w.player.invincible = false; w.player.hp = 1; hurtPlayer(w, { amount: 50, from: v(0, 0, -3), sourceId: 9 }); return w; },
-    restart() { const w = crescendo(); doneAll(w); run(w, 30.1); abortMotif(w); return w; },
-    win() { const w = crescendo(); doneAll(w); run(w, 30.1); w.enemies.length = 0; w.wave = { n: WAVES.length, active: true, queue: [], breakTime: 0, restartIn: 0, spawnTimer: 0, won: false }; run(w, 0.1); return w; },
-    expiry() { const w = crescendo(); doneAll(w); run(w, 30.1); run(w, 15.1); return w; },
-    unarmed() { const w = crescendo(); run(w, 30.1); return w; }
+    death() { const w = rageWorld(); w.player.invincible = false; w.player.hp = 1; hurtPlayer(w, { amount: 50, from: v(0, 0, -3), sourceId: 9 }); return w; },
+    deathInFilm() { const w = filmWorld(); w.player.state = 'dead'; run(w, DT, {}); return w; },
+    restart() { const w = rageWorld(); abortMotif(w); return w; },
+    win() { const w = rageWorld(); w.enemies.length = 0; w.wave = { n: WAVES.length, active: true, queue: [], breakTime: 0, restartIn: 0, spawnTimer: 0, won: false }; run(w, 0.1); return w; },
+    expiry() { const w = armedWorld(); run(w, w.motif.duration - w.motif.time + 0.2, {}); return w; },
+    rageModeOver() { const w = rageWorld(); untilEnd(w); return w; },
+    unarmed() { const w = crescendo(); run(w, w.motif.duration + 0.1); return w; }
   };
   for (const [name, make] of Object.entries(ways)) {
     const w = make();
@@ -553,6 +596,8 @@ test('finish restores everything on every way of ending: death, restart, win, ex
     eq(w.player.instantSwap, null, `${name}: no instant swap`);
     eq(w.player.flying, false, `${name}: not flying`);
     eq(w.enemyTimeScale, 1, `${name}: time`);
+    eq(w.timeScale, 1, `${name}: world time`);
+    eq(w.player.rageMode, false, `${name}: no Rage Mode`);
   }
 });
 
@@ -569,8 +614,8 @@ test('finish runs once: a second end does nothing', () => {
 test('after a motif, a new one can start and the factors are fresh again', () => {
   const w = crescendo();
   doneAll(w);
-  run(w, 30.1);
-  run(w, 15.1);
+  run(w, w.motif.duration + 0.1);
+  run(w, T.rageTime + 0.1);
   w.player.anthem = 100;
   ok(startMotif(w, 'discordant-crescendo'), 'a new one starts');
   eq(w.motif.progress, 0, 'no weapons done yet');
@@ -598,15 +643,198 @@ test('the scenarios: motif-crescendo-armed has all seven done and three seconds 
   const w = createWorld({ seed: 1, scenario: 'motif-crescendo-armed' });
   eq(w.motif.id, 'discordant-crescendo');
   eq(w.motif.progress, 7);
+  // The scenario sets the finale; the arming comes with the first step of it.
+  run(w, DT, {});
   ok(w.motif.armed, 'armed');
-  near(w.motif.duration - w.motif.time, 3, 0.05, 'three seconds left');
+  near(w.motif.duration - w.motif.time, FINALE, 0.05, 'the finale: its last five seconds');
 });
 
-test('the scenarios: rage-mode is running Rage Mode', () => {
+test('the scenarios: rage-mode starts in its film, and is in Rage Mode after the burst', () => {
   const w = createWorld({ seed: 1, scenario: 'rage-mode' });
   ok(w.motif.ending, 'ending');
-  near(w.motif.endingDuration, 15, 1e-9, 'fifteen seconds');
-  eq(w.player.motifDamage, 2, 'damage 2x');
+  ok(w.motif.film, 'in the film');
+  near(w.motif.endingDuration, T.rageTime, 1e-9, 'fifteen seconds');
+  run(w, UNLOCK.gather + 0.05, {});
+  eq(w.player.motifDamage, T.rageDamage, 'damage 2x after the burst');
+});
+
+test('armed: damage with the weapon she came in with begins nothing', () => {
+  const w = armedWorld();
+  eq(w.motif.data.held, 'whip', 'held the weapon she came in with');
+  hit(w, 'whip', 10);
+  ok(!w.motif.film, 'no film');
+  ok(!w.motif.ending, 'not ending');
+});
+
+test('armed: damage with another weapon begins the film, with motifEnding once', () => {
+  const w = armedWorld();
+  lastBlow(w);
+  ok(w.motif.film, 'the film is on');
+  ok(w.motif.ending, 'ending');
+  eq(count(w.events, 'motifEnding'), 1, 'motifEnding once');
+});
+
+test('armed: a hit of another weapon does nothing while she has not swapped (a fuse or an arrow from before)', () => {
+  const w = armedWorld();
+  hit(w, 'rpg', 10);
+  ok(!w.motif.ending, 'nothing begins');
+  lastBlow(w, 'bow');
+  ok(w.motif.film, 'the swap and a hit do it');
+});
+
+test('armed: hands that stand in for a missing weapon, and getting it back, are not her swap', () => {
+  const w = armedWorld();
+  const p = w.player;
+  p.weapon = 'hand';
+  p.handFor = 'whip';   // as toHands leaves her (sim/hands.js)
+  ok(!lastSwapDone(w), 'the hands are not a swap');
+  hit(w, 'hand', 10);
+  ok(!w.motif.ending, 'no film with the hands');
+  p.weapon = 'whip';
+  p.handFor = null;
+  hit(w, 'whip', 10);
+  ok(!w.motif.ending, 'no film when the whip is back');
+});
+
+test('during the film she is immune: a lethal hit does nothing', () => {
+  const w = filmWorld();
+  eq(hurtPlayer(w, { amount: 999, from: v(0, 0, -3), sourceId: 9 }), 'immune', 'verdict');
+  ok(w.player.hp > 0, 'alive');
+});
+
+test('during the film the enemies do not move before the burst', () => {
+  const w = armedWorld();
+  // The seven enemies hit so far stand on one spot: in stopped time they do not even push each other apart.
+  foe(w, { pos: v(0, 0, -8) });
+  w.debug.freezeAI = false;   // they would walk if their time ran
+  lastBlow(w);
+  const snap = () => w.enemies.map((e) => `${e.pos.x},${e.pos.y},${e.pos.z}`).join('|');
+  const still = snap();
+  let moved = 0;
+  for (let i = 0; i < Math.floor((UNLOCK.gather - 0.05) / DT); i++) {
+    run(w, DT, {});
+    if (snap() !== still) moved++;
+  }
+  eq(moved, 0, 'nobody moved before the burst');
+});
+
+test('the burst comes once', () => {
+  const w = filmWorld();
+  const events = untilFilmEnds(w).concat(run(w, 3, {}));
+  eq(count(events, 'rageBurst'), 1, 'one rageBurst');
+});
+
+test('at the burst Rage is at full, and it stays full', () => {
+  const w = filmWorld();
+  w.player.rage = 40;
+  run(w, UNLOCK.gather + 0.05, {});
+  eq(w.player.rage, TUNING.rage.max, 'full at the burst');
+  run(w, 1, {});
+  eq(w.player.rage, TUNING.rage.max, 'still full a second later');
+});
+
+test('the burst throws back enemies within UNLOCK.push, and not those beyond it', () => {
+  const w = armedWorld();
+  w.enemies.length = 0;
+  lastBlow(w);
+  const near1 = foe(w, { pos: v(0, 0, -3) });
+  const far = foe(w, { pos: v(0, 0, -UNLOCK.push - 5) });
+  const d0 = Math.hypot(near1.pos.x, near1.pos.z);
+  const farPos = { ...far.pos };
+  // It flies out at about 13 m/s and slows: a second after the burst it has come to rest a couple of metres back.
+  run(w, UNLOCK.gather + 1, {});
+  ok(Math.hypot(near1.pos.x, near1.pos.z) > d0 + 1, `thrown back (${d0} to ${Math.hypot(near1.pos.x, near1.pos.z).toFixed(2)})`);
+  eq(far.hp, far.maxHp, 'the far one is not hurt');
+  eq(far.pos.z, farPos.z, 'the far one does not move');
+});
+
+test('the burst hurts the enemies within UNLOCK.push by UNLOCK.damage, and kills none', () => {
+  const w = armedWorld();
+  w.enemies.length = 0;
+  lastBlow(w);
+  const full = foe(w, { pos: v(0, 0, -3) });
+  const low = foe(w, { pos: v(2, 0, -3), hp: 3 });
+  run(w, UNLOCK.gather + 0.3, {});
+  near(full.maxHp - full.hp, UNLOCK.damage, 1e-9, 'the full one takes UNLOCK.damage');
+  ok(low.state !== 'dead' && low.hp > 0, 'the low one is not killed by the burst');
+});
+
+test('Rage Mode lasts rageTime s counted from the end of the film, then ends with success', () => {
+  const w = filmWorld();
+  untilFilmEnds(w);
+  ok(w.player.rageMode, 'Rage Mode on');
+  const t0 = w.time;
+  const end = untilEnd(w, T.rageTime + 2).find((e) => e.type === 'motifEnd');
+  ok(end, 'motifEnd');
+  eq(end.success, true, 'success');
+  near(end.time - t0, T.rageTime, 2 * DT + 1e-6, 'fifteen seconds after the film');
+});
+
+test('in Rage Mode Rage stays at full for 12 s without a hit, with invincibility on', () => withKit('invincible', () => {
+  const w = rageWorld();
+  run(w, DT, { pressed: { invincible: true } });
+  ok(w.player.invincible, 'invincible on');
+  let low = 0;
+  for (let i = 0; i < 12 / DT; i++) {
+    run(w, DT, {});
+    if (w.player.rage !== TUNING.rage.max) low++;
+  }
+  eq(low, 0, 'Rage at full every step');
+  ok(w.player.invincible, 'still invincible');
+  ok(w.motif && w.motif.ending, 'still in Rage Mode');
+}));
+
+test('in Rage Mode a full-health pawn, rook and bishop can each be Abused', () => {
+  for (const type of ['pawn', 'rook', 'bishop']) {
+    const w = rageWorld();
+    const e = spawnEnemy(w, type, v(0, 0, -3));
+    e.vel = v();
+    eq(e.hp, e.maxHp, `${type} at full health`);
+    ok(startAbuse(w, e), `a ${type} can be Abused`);
+    eq(e.state, 'abused', `${type} is taken`);
+  }
+});
+
+test('outside Rage Mode a full-health pawn cannot be Abused', () => {
+  const w = createWorld({ seed: 1, scenario: 'empty' });
+  const e = spawnEnemy(w, 'pawn', v(0, 0, -3));
+  eq(startAbuse(w, e), false, 'refused');
+});
+
+test('Rage Mode damage is rageDamage times what the same blow does at full Rage outside it', () => {
+  const inMode = rageWorld();
+  const outside = createWorld({ seed: 1, scenario: 'empty' });
+  outside.player.rage = TUNING.rage.max;
+  near(playerDamageFactor(inMode) / playerDamageFactor(outside), T.rageDamage, 1e-9, 'the ratio');
+});
+
+test('an abort in the gather, in the hang, or in Rage Mode leaves everything clean', () => {
+  const ways = {
+    gather: (w) => run(w, UNLOCK.gather * 0.5, {}),
+    hang: (w) => run(w, UNLOCK.gather + UNLOCK.hang * 0.5, {}),
+    rageMode: (w) => { untilFilmEnds(w); run(w, 2, {}); }
+  };
+  for (const [name, go] of Object.entries(ways)) {
+    const w = filmWorld();
+    go(w);
+    abortMotif(w);
+    eq(w.motif, null, `${name}: motif gone`);
+    eq(w.player.rageMode, false, `${name}: no Rage Mode`);
+    eq(w.player.motifDamage, 1, `${name}: damage 1`);
+    eq(w.player.motifTaken, 1, `${name}: taken 1`);
+    eq(w.player.canFly, false, `${name}: no flight`);
+    eq(w.player.instantSwap, null, `${name}: no instant swap`);
+    eq(w.player.staged, false, `${name}: not staged`);
+    eq(w.player.motifHold, null, `${name}: no hold`);
+    eq(w.timeScale, 1, `${name}: time scale`);
+    eq(w.enemyTimeScale, 1, `${name}: enemy time scale`);
+    eq(w.player.flying, false, `${name}: not flying`);
+    eq(w.player.state, 'free', `${name}: free`);
+  }
+});
+
+test('the rage unlock clip exists for each of the seven weapons and the hand', () => {
+  for (const id of [...WEAPON_ORDER, 'hand']) ok(CLIPS[`${id}_rageUnlock`], `${id}_rageUnlock`);
 });
 
 // ---------- long runs and determinism ----------

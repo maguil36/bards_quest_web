@@ -101,14 +101,25 @@ const parry = clip(0.3, [
   key(1, S({}), 'inOut'),
 ]);
 
-// Dodge: a sideways roll-step. Torso leans to the left, the hips shift.
-const dodge = clip(0.42, [
-  key(0, S({}), 'out'),
-  key(0.4, S({ hips: [0.3, 0.8, 0], torso: { hips: [0, 0, -18], spine: [4, 0, -24], chest: [4, 0, -26], head: [-4, 0, -10] },
-    hands: { 'hand.L': [0.4, 1.2, 0.6], 'hand.R': [-0.5, 0.95, -0.2] },
-    feet: { 'foot.L': [0.45, 0.07, 0.1], 'foot.R': [-0.05, 0.07, -0.05] } }), 'out'),
-  key(1, S({}), 'inOut'),
-]);
+// The dodge: a low dash, one for each way she can go as seen from her facing (render/poser.js picks it). She is down at
+// once, slides through and comes up.
+const dash = (pose) => clip(0.42, [key(0, S({}), 'out'), key(0.2, pose, 'inOut'), key(0.72, pose, 'inOut'), key(1, S({}), 'inOut')]);
+const LEFT = S({
+  hips: [0.22, 0.66, 0], torso: { hips: [4, 0, -16], spine: [10, 0, -24], chest: [12, 0, -28], head: [-8, 0, 10] },
+  hands: { 'hand.L': [0.72, 0.8, 0.3], 'hand.R': [-0.42, 1.25, -0.2] },
+  feet: { 'foot.L': [0.68, 0.07, 0.12], 'foot.R': [-0.46, 0.07, -0.1] }
+});
+const dodge = dash(LEFT), dodgeRight = dash(mirror(LEFT));
+const dodgeAhead = dash(S({
+  hips: [0, 0.64, 0.12], torso: { hips: [14, 0, 0], spine: [34, 0, 0], chest: [40, 0, 0], neck: [-14, 0, 0], head: [-26, 0, 0] },
+  hands: { 'hand.L': [0.42, 0.86, -0.18], 'hand.R': [-0.44, 0.9, -0.22] },
+  feet: { 'foot.L': [0.14, 0.07, 0.66], 'foot.R': [-0.14, 0.12, -0.62] }
+}));
+const dodgeBack = dash(S({
+  hips: [0, 0.64, -0.14], torso: { hips: [8, 0, 0], spine: [24, 0, 0], chest: [30, 0, 0], neck: [-10, 0, 0], head: [-20, 0, 0] },
+  hands: { 'hand.L': [0.4, 0.86, 0.5], 'hand.R': [-0.5, 0.94, 0.16] },
+  feet: { 'foot.L': [0.18, 0.07, 0.56], 'foot.R': [-0.24, 0.07, -0.52] }
+}));
 
 // Hurt: snaps back with arms flung out.
 const hurt = clip(0.4, [
@@ -149,4 +160,4 @@ const heal = clip(1.4, [
   key(1, S({ hips: hipsAt(0.9), hands: { 'hand.L': [0.14, 1.22, 0.42], 'hand.R': [-0.14, 1.22, 0.42] }, torso: { head: [8, 0, 0] } })),
 ], true);
 
-export const LOCOMOTION = { idle, run, jump, airJump, fall, land, block, parry, dodge, hurt, death, wallRun, taunt, heal };
+export const LOCOMOTION = { idle, run, jump, airJump, fall, land, block, parry, dodge, dodgeRight, dodgeAhead, dodgeBack, hurt, death, wallRun, taunt, heal };

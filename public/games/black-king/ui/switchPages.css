@@ -18,9 +18,9 @@
 
 .bk-switch-wait { width: 597px; height: 357px; }
 
-/* The bar holds four lines of text at 11px Verdana; the buttons share the rest of the panel. */
+/* The bar holds five lines of text at 11px Verdana (the Ritardando text is the longest); the buttons share the rest of the panel. */
 #characterStatsModal.bk-host .stats-area-fraymotifs .fraymotif-desc {
-  height: 92px;
+  height: 106px;
   font: 11px/14px Verdana, 'Trebuchet MS', Arial, sans-serif;
 }
 

@@ -4,6 +4,7 @@
 import * as THREE from '../../vendor/three.module.js';
 import { COLORS, SKY } from '../../data/visuals.js';
 import { canvasTexture, GLSL_NOISE } from './layout.js';
+import { asScenery } from '../worldFx.js';
 
 const SUN_DIR = new THREE.Vector3(...SKY.sunDir).normalize();
 
@@ -79,6 +80,7 @@ export function createSky(parent) {
   // Drawn after the opaque land and scenery, where nothing is in front of it (the depth test covers those pixels).
   dome.renderOrder = 1;
   dome.frustumCulled = false;
+  asScenery(dome);
   group.add(dome);
 
   // The gate: a flat disc of spirograph lines high above, turning very slowly.
@@ -86,7 +88,7 @@ export function createSky(parent) {
   gateTex.wrapS = gateTex.wrapT = THREE.ClampToEdgeWrapping;
   const gate = new THREE.Mesh(new THREE.CircleGeometry(SKY.gateRadius, 64), new THREE.MeshBasicMaterial({
     map: gateTex, transparent: true, opacity: SKY.gateOpacity, depthWrite: false, fog: false,
-    blending: THREE.AdditiveBlending, side: THREE.DoubleSide
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide, forceSinglePass: true
   }));
   gate.rotation.x = -Math.PI / 2;
   gate.position.y = SKY.gateHeight;

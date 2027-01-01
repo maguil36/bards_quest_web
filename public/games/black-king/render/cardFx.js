@@ -1,16 +1,17 @@
 // cardFx.js: her captchalogue cards on the board and in the air (sim/sylladex.js). The art is the Switch game's red XOR
 // card with the item's initials on its face, as its floor items are drawn (switch/map/mapFloorItems.js). One that lies
-// there stands up over its place and turns, under a spike of light; one she can take now is gold. `shared`: the pools of
-// effects.js.
+// there stands up over its place and turns, under a spike of light; one she can take now is gold. One in her hands is a
+// little smaller, between her fingers. `shared`: the pools of effects.js.
 import * as THREE from '../vendor/three.module.js';
 import { SYLLADEX_PALETTES } from '../../switch/map/sylladex/modi.js';
 import { cardNear, itemName } from '../sim/sylladex.js';
 
 const ART = new URL('../../switch/images/sylladex/cards/card-xor.png', import.meta.url).href;
 const INK = SYLLADEX_PALETTES.xor, FACE = { x: 0.089, y: 0.097, w: 0.686, h: 0.762 };   // the white box on the art
-const W = 0.62, H = W * (412 / 325), PX = 130;   // m, and the width of its texture
-const FLOAT = 0.62;      // m from the floor to the middle of a card
+const W = 0.31, H = W * (412 / 325), PX = 130;   // m, and the width of its texture
+const FLOAT = 0.42;      // m from the floor to the middle of a card
 const SPIN = 1.7, FLY_SPIN = 26, FLUTTER = 5;    // rad/s: lying, thrown, falling
+const HELD = 0.84, GRIP = 0.13, HELD_KEY = 1e6;   // a card in her hand: its size, m past the wrist, and where its keys begin (past any card's id)
 const LIGHTS = 32, PINK = 0xff5a86, GOLD = 0xffd23f;
 const wild = (n) => (Math.random() - 0.5) * 2 * n;
 
@@ -76,10 +77,20 @@ export function createCardFx(scene, shared) {
   light.setColorAt(0, new THREE.Color(PINK));
   light.frustumCulled = false;
   light.count = 0;
+  light.visible = false;   // drawn only while a card lies on the floor
   scene.add(light);
 
-  const shown = new Map(), free = [];   // card id (a flying one: minus its shot's id) -> { mesh, seen, turn }
-  const m = new THREE.Matrix4(), tint = new THREE.Color();
+  // One hidden card at creation, with a texture set up as a card's own is, so the first card shown does not
+  // have to build its material in the middle of the fight (warmUp draws it once before the first picture).
+  const standTex = new THREE.CanvasTexture(document.createElement('canvas'));
+  standTex.colorSpace = THREE.SRGBColorSpace;
+  standTex.magFilter = THREE.NearestFilter;
+  const stand = { mesh: new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: standTex, alphaTest: 0.5 })), seen: 0, turn: 0 };
+  stand.mesh.visible = false;
+  scene.add(stand.mesh);
+
+  const shown = new Map(), free = [stand];   // card id (a flying one: minus its shot's id) -> { mesh, seen, turn }
+  const m = new THREE.Matrix4(), tint = new THREE.Color(), palm = new THREE.Vector3(), elbow = new THREE.Vector3();
   let frame = 0, clock = 0;
 
   function meshFor(key, item) {
@@ -99,7 +110,22 @@ export function createCardFx(scene, shared) {
 
   function release(key, s) { s.mesh.visible = false; shown.delete(key); free.push(s); }
 
-  function update(dt, world) {
+  // The first card in her left hand, the second in her right one. It points on from the forearm, its face to the camera.
+  function holdCards(world, bones, camera) {
+    world.sylladex.deck.hand.forEach((card, i) => {
+      const side = i ? 'R' : 'L', hand = bones[`hand.${side}`], arm = bones[`foreArm.${side}`];
+      if (!hand || !arm) return;
+      const { mesh } = meshFor(HELD_KEY + card.uid, card.item);
+      hand.getWorldPosition(palm);
+      elbow.subVectors(palm, arm.getWorldPosition(elbow)).normalize();
+      mesh.position.copy(palm).addScaledVector(elbow, GRIP);
+      mesh.quaternion.copy(camera.quaternion);
+      mesh.rotateZ(i ? -0.25 : 0.25);
+      mesh.scale.setScalar(HELD);
+    });
+  }
+
+  function update(dt, world, bones, camera) {
     frame++;
     clock += dt;
     const near = (world.motif && (world.motif.armed || world.motif.ending)) || world.player.state === 'dead' ? null : cardNear(world);
@@ -128,6 +154,7 @@ export function createCardFx(scene, shared) {
       s.mesh.scale.setScalar(1);
       if (dt > 0) shared.spark(pr.pos.x, pr.pos.y, pr.pos.z, wild(0.6), wild(0.6), wild(0.6), 0.3, PINK);
     }
+    if (bones && !world.player.staged) holdCards(world, bones, camera);
     for (const [key, s] of shown) if (s.seen !== frame) release(key, s);
   }
 
@@ -141,13 +168,14 @@ export function createCardFx(scene, shared) {
         puff(p, 40, PINK, 9);
         shared.star({ x: p.x, y: p.y + 1.2, z: p.z }, PINK, 2.6, { time: 0.25 });
         shared.shock({ x: p.x, y: p.y, z: p.z }, 3.6);
-      } else if (e.type === 'cardsLoose') puff(world.player.pos, 12, PINK, 5);
+      }
     }
   }
 
   function reset() {
     for (const [key, s] of shown) release(key, s);
     light.count = 0;
+    light.visible = false;
   }
 
   return { update, handle, reset };

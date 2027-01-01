@@ -11,12 +11,11 @@ export const CARDS = {
   gravity: 11, flutter: 5,   // m/s^2, and the fastest one falls, m/s
   hold: 0.35,          // s the button is held to put the card in her hand back into the sylladex
   buffer: 0.3,         // s a press waits for her to be free
+  after: { thrown: 0.4, eaten: 0.66, stored: 0.3 },   // s until her weapon is back in the hand the card has left. An attack brings it at once
   speed: 27, drop: 5,  // of a thrown card: m/s, and its gravity
   damage: 12, knock: 3,
   // A jam: every card in the slots flies out at once, and hits like this.
   burst: { damage: 18, knock: 7, speed: 10, up: 5.5, gravity: 17 },
-  // A blow that costs her this much shakes a card loose, or two. A broken guard shakes one loose.
-  loose: [20, 34]
 };
 
 // What an item does when it is thrown. damage: instead of CARDS.damage. once: it is gone after. confuse: s the enemy reels.

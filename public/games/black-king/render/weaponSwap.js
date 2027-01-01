@@ -2,7 +2,7 @@
 // one comes out (its draw clip). Anything that needs the new weapon at once cuts the swap: it is in her hand that frame.
 // Only the picture changes here; the sim, its timing and her attacks are the same.
 import * as THREE from '../vendor/three.module.js';
-import { rageFactor } from '../sim/rage.js';
+import { rageSpeed } from '../sim/rage.js';
 import { TUNING } from '../data/tuning.js';
 
 const LINE_MIN = 0.08;     // share of a chain that is out while a weapon is put away
@@ -80,7 +80,7 @@ export function createWeaponSwap({ clips }) {
   // One frame of the swap. Rage speeds it up: the overlay and the swap's clock run at the same rate.
   function advance(vis, ent, dt) {
     const sw = vis.swap, rig = vis.rig, anim = vis.animator;
-    const rate = rageFactor(ent, TUNING.rage.swapSpeedMax);
+    const rate = rageSpeed(ent, TUNING.rage.swapSpeedMax);
     anim.setOverSpeed(rate);
     sw.t += dt * rate;
     const len = sw.clip.duration;

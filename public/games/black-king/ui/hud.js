@@ -2,17 +2,21 @@
 // value changes. The pure view functions at the top are testable in Node.
 import { TUNING } from '../data/tuning.js';
 import { FRAYMOTIFS, RITARDANDO } from '../data/fraymotifs.js';
-import { MOTIFS } from '../sim/motifs/index.js';
-import { findBroken } from '../sim/abuse.js';
-import { rageFor } from '../sim/rage.js';
+import { MOTIFS, finaleIn, lacksRage, lacksHands } from '../sim/motifs/index.js';
+import { threats, guardOf } from '../sim/avenge.js';
+import { findBroken, openToAbuse } from '../sim/abuse.js';
+import { lastSwapDone } from '../sim/motifs/discordant-crescendo.js';
+import { rageFor, rageSpeed } from '../sim/rage.js';
 import { arrowsNear } from '../sim/arrows.js';
 import { axeNear } from '../sim/throwAxe.js';
-import { ready } from '../sim/hands.js';
+import { ready, handsFull } from '../sim/hands.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { COMBO_NAMES } from './deckData.js';
 import { createStrifeDeck } from './strifeDeck.js';
 import { createVials } from './vials.js';
-import { createSylladexHud, cardPrompt, cardToast } from './sylladexHud.js';
+import { cardNear } from '../sim/sylladex.js';
+import { createSylladexHud, cardPrompt, cardToast, freeHands } from './sylladexHud.js';
+import { createGristHud } from './gristHud.js';
 import { fill, label } from '../input/bindings.js';
 
 // A control's key as a prompt names it: capitals, and the left mouse button as CLICK.
@@ -22,10 +26,18 @@ export const MOTIF_NAMES = {
   'fury-fugue': 'Fury Fugue', 'tempest-tonic': 'Tempest Tonic', 'vengeful-vibrato': 'Vengeful Vibrato',
   'raucous-ritardando': 'Raucous Ritardando', 'discordant-crescendo': 'Discordant Crescendo'
 };
-// What to do once a fraymotif's condition is met (spec section 7).
+// The finale (the last FINALE seconds, with the goal met): the one thing that is still to do, as the cue shows it.
 export const ARMED_TEXT = {
-  'fury-fugue': 'ABUSE NOW', 'tempest-tonic': 'PERFECT DODGE NOW', 'vengeful-vibrato': 'ABUSE NOW',
-  'raucous-ritardando': 'ANNIHILATE NOW', 'discordant-crescendo': 'RAGE MODE WHEN TIME RUNS OUT'
+  'fury-fugue': 'FINAL ABUSE', 'tempest-tonic': 'FINAL DODGE', 'vengeful-vibrato': 'FINAL COUNTER',
+  'raucous-ritardando': 'FINAL CUT', 'discordant-crescendo': 'FINAL SWAP'
+};
+const FINALE_NOTE = {
+  'fury-fugue': 'ALL OF THEM GO WITH IT', 'tempest-tonic': 'AND TIME SLOWS DOWN', 'vengeful-vibrato': 'TIME IT WELL: THEY ALL PAY',
+  'raucous-ritardando': 'CUT ONE, CUT THEM ALL', 'discordant-crescendo': 'SWAP, THEN HIT: RAGE MODE'
+};
+// What the number of each fraymotif counts.
+const GOAL_UNIT = {
+  'fury-fugue': 'ABUSED', 'tempest-tonic': 'DODGED', 'vengeful-vibrato': 'BLOCKED', 'raucous-ritardando': 'DAMAGE', 'discordant-crescendo': 'WEAPONS'
 };
 const RAGE_FLAME_AT = 85; // flames show from this much Rage
 const MOTIF_IDS = Object.keys(FRAYMOTIFS);       // motif1..motif5, in this order
@@ -55,14 +67,15 @@ export function guardView(p) {
 // she has: damage to one decimal, speed always to two, so the word after it stands still while
 // it climbs. Hidden while Rage does nothing for the weapon in her hand.
 export function rageBoost(p) {
-  const at = { rage: (p && p.rage) || 0, weapon: p && p.weapon };
-  const times = (max, m = 10) => Math.floor(rageFor(at, max) * m + 1e-6) / m;
-  const damage = times(TUNING.rage.damageMax), full = at.rage >= TUNING.rage.max;
+  const at = { rage: (p && p.rage) || 0, weapon: p && p.weapon, rageMode: !!(p && p.rageMode) };
+  const down = (x, m = 10) => Math.floor(x * m + 1e-6) / m;
+  const damage = down(rageFor(at, TUNING.rage.damageMax) * (at.rageMode ? p.motifDamage || 1 : 1)), full = at.rage >= TUNING.rage.max;
+  const speed = rageSpeed(at, TUNING.rage.attackSpeedMax, at.weapon);
   return {
     show: damage > 1,
     full,
     damage: `x${damage} DAMAGE`,
-    speed: `x${full ? TUNING.rage.attackSpeedMax : times(TUNING.rage.attackSpeedMax, 100).toFixed(2)} SPEED`,
+    speed: `x${full ? down(speed) : down(speed, 100).toFixed(2)} SPEED`,
   };
 }
 
@@ -83,9 +96,11 @@ export function arrowsView(world, gamepad, abusing = false) {
   return { count: n, text: `${promptKey('abuse', gamepad)}  ${body}` };
 }
 
-// The thrown axe, when the same button would take it back now (the sim takes it before any arrows, sim/abuse.js).
+// The thrown axe, when the same button would take it back now (the sim takes it before any arrows, sim/abuse.js; with full
+// hands after them and the cards).
 export function axeView(world, gamepad, abusing = false) {
   if (world.motif || abusing || world.player.state === 'abuse' || world.player.state === 'dead' || !axeNear(world)) return '';
+  if (handsFull(world) && (arrowsNear(world) || cardNear(world))) return '';
   return `${promptKey('abuse', gamepad)}  ${world.axe.state === 'stuck' ? 'PULL OUT THE AXE' : 'PICK UP THE AXE'}`;
 }
 
@@ -105,36 +120,18 @@ export function counterCue(world) {
 }
 
 // The cue (motifCue): the key of a button that does something new now, with its verb beside it.
-const CUE_MOTIFS = new Set(['tempest-tonic', 'raucous-ritardando']);
+const CUE_MOTIFS = new Set(['tempest-tonic', 'raucous-ritardando']);   // the two that change what a button does, from their start
 const CUE_BIG_SECONDS = 3;   // the cue is huge in the middle this long after the motif starts
-const BLOW_STATES = new Set(['windup', 'strike', 'charge']);
-const DODGE_LEAD = 0.3;      // s: a blow or shot this close to landing counts as now
-const DODGE_LATE = -0.05;    // s: a blow this long past its time still counts
+const FINALE_BIG_SECONDS = 1.6;   // and this long when the finale opens
 
-// True when a blow is about to land on her (a dodge now), or a shot not hers flies at her and lands within DODGE_LEAD.
-export function dodgeNow(world) {
-  const p = world.player;
-  for (const e of world.enemies || []) {
-    if (!isAlive(e) || !BLOW_STATES.has(e.state) || !e.ai || !e.ai.told || e.ai.hitDone) continue;
-    const left = e.ai.blowAt - world.time;
-    if (!(left >= DODGE_LATE && left <= DODGE_LEAD)) continue;
-    if (dist(e.pos, p.pos) <= TUNING.parry.range) return true;
-  }
-  for (const pr of world.projectiles || []) {
-    if (pr.owner === 'player') continue;
-    const speed = Math.hypot(pr.vel.x, pr.vel.y, pr.vel.z);
-    if (speed < 1e-6) continue;
-    const to = { x: p.pos.x - pr.pos.x, y: p.pos.y - pr.pos.y, z: p.pos.z - pr.pos.z };
-    if (pr.vel.x * to.x + pr.vel.y * to.y + pr.vel.z * to.z <= 0) continue;
-    if (dist(pr.pos, p.pos) / speed <= DODGE_LEAD) return true;
-  }
-  return false;
-}
+// True when a dodge now would count: somebody is attacking her, or a shot is on its way.
+export const dodgeNow = (world) => threats(world).length > 0;
 
 // Raucous Ritardando's Abuse is Annihilate while she has the Rage, the blade is out, or in its ending: the Abuse prompt waits.
 export function annihilating(world) {
   const m = world.motif;
   if (!m || m.id !== 'raucous-ritardando') return false;
+  if (handsFull(world) && !m.ending) return false;   // the axe is refused, an ordinary Abuse is not
   return !!m.ending || !!(m.data && m.data.blade) || (world.player.rage || 0) >= RITARDANDO.bladeCost;
 }
 
@@ -150,25 +147,40 @@ function bladeRows(gamepad) {
     [promptKey('heavy'), 'CUT DOWN'], [keys, 'LOOK']];
 }
 
-// The cue for the running fraymotif, or null: none for the other motifs, with no motif, when she is dead, and in
-// Raucous Ritardando's ending. state: 'ready', 'hot' (do it now) or 'off'. rows: [key, text] pairs, only in blade mode.
+// The finale's cue: the last deed. 'hot' when it can be done this moment.
+function finaleCue(world, gamepad) {
+  const m = world.motif, p = world.player, cue = { state: 'ready', key: promptKey('abuse', gamepad), verb: ARMED_TEXT[m.id], note: FINALE_NOTE[m.id], rows: [] };
+  if (m.id === 'tempest-tonic') return { ...cue, state: dodgeNow(world) ? 'hot' : 'ready', key: promptKey('avenge', gamepad) };
+  if (m.id === 'discordant-crescendo') {
+    // Swapped already: now the blow.
+    if (lastSwapDone(world)) return { ...cue, state: 'hot', key: promptKey('light', gamepad), verb: 'NOW HIT SOMEONE', note: 'RAGE MODE' };
+    return { ...cue, key: gamepad ? 'LT' : '1-7' };
+  }
+  if (m.id === 'raucous-ritardando') return { ...cue, state: 'hot' };
+  // Now, if a click this moment would be well timed for a blow.
+  if (m.id === 'vengeful-vibrato') return { ...cue, key: promptKey('light', gamepad), state: threats(world).some((t) => t.left <= guardOf(p).window) ? 'hot' : 'ready' };
+  if (findBroken(world)) return { ...cue, state: 'hot' };
+  return { ...cue, note: 'GET TO SOMEONE BROKEN' };
+}
+
+// The cue for the running fraymotif, or null: with no motif, when she is dead, while an ending plays out by itself, and
+// before the finale of a motif that changes no button. state: 'ready', 'hot' (do it now) or 'off'. rows: [key, text] pairs,
+// only in blade mode.
 export function motifCue(world, gamepad) {
   const m = world.motif, p = world.player;
-  if (!m || p.state === 'dead') return null;
-  if (m.id === 'tempest-tonic') {
-    return {
-      state: dodgeNow(world) ? 'hot' : 'ready', key: promptKey('avenge', gamepad), verb: 'DODGE',
-      note: m.armed && !m.ending ? 'AT THE LAST MOMENT: TIME SLOWS DOWN' : 'JUST BEFORE THE BLOW LANDS', rows: [],
-    };
-  }
-  if (m.id !== 'raucous-ritardando' || m.ending) return null;
-  if (m.data && m.data.blade) return { state: 'ready', key: '', verb: '', note: '', rows: bladeRows(gamepad) };
-  if ((p.rage || 0) < RITARDANDO.bladeCost) {
-    return { state: 'off', key: '', verb: 'NO RAGE TO ANNIHILATE', note: 'ABUSE SOMEONE TO GET SOME', rows: [] };
-  }
-  const key = promptKey('abuse', gamepad);
-  if (m.armed) return { state: 'hot', key, verb: 'ANNIHILATE THEM ALL', note: 'ONE SLASH, EVERYONE', rows: [] };
-  return { state: 'ready', key, verb: 'ANNIHILATE', note: 'TAP: ONE CUT   HOLD: BLADE MODE', rows: [] };
+  if (!m || m.film || p.state === 'dead') return null;
+  const blade = !!(m.data && m.data.blade), tempest = m.id === 'tempest-tonic';
+  // Out of Rage: Annihilate (raucous) or a dodge (Tempest Tonic, unless debug mode makes it free) is not there.
+  const broke = (m.id === 'raucous-ritardando' && (p.rage || 0) < RITARDANDO.bladeCost)
+    || (tempest && !world.debug?.freeDodge && (p.rage || 0) < TUNING.dodge.cost);
+  // Annihilate is the axe: a card in her hands has to go first.
+  if (m.id === 'raucous-ritardando' && !m.ending && handsFull(world)) return { state: 'off', key: '', verb: 'HANDS FULL', note: freeHands(world, gamepad), rows: [] };
+  if (m.armed && !m.ending && !blade && !broke) return finaleCue(world, gamepad);
+  if (!tempest && (m.id !== 'raucous-ritardando' || m.ending)) return null;
+  if (blade) return { state: 'ready', key: '', verb: m.armed ? ARMED_TEXT[m.id] : '', note: m.armed ? FINALE_NOTE[m.id] : '', rows: bladeRows(gamepad) };
+  if (broke) return { state: 'off', key: '', verb: tempest ? 'NO RAGE TO DODGE' : 'NO RAGE TO ANNIHILATE', note: 'ABUSE SOMEONE TO GET SOME', rows: [] };
+  if (tempest) return { state: dodgeNow(world) ? 'hot' : 'ready', key: promptKey('avenge', gamepad), verb: 'DODGE', note: 'ANY TIME. A BLOW THAT MISSES COUNTS', rows: [] };
+  return { state: 'ready', key: promptKey('abuse', gamepad), verb: 'ANNIHILATE', note: 'TAP: ONE CUT   HOLD: BLADE MODE', rows: [] };
 }
 
 // The lock-on marker: the locked enemy if it is alive, else null.
@@ -176,7 +188,7 @@ function lockMarkerData(world) {
   const id = world.player && world.player.lockId;
   if (id == null) return null;
   const e = (world.enemies || []).find((en) => en.id === id);
-  return isAlive(e) ? { id: e.id, pos: e.pos, broken: !!e.broken, hp: e.hp, maxHp: e.maxHp } : null;
+  return isAlive(e) ? { id: e.id, pos: e.pos, broken: openToAbuse(world, e), hp: e.hp, maxHp: e.maxHp } : null;
 }
 
 // Between waves: no living enemies and no wave running. The heal prompt shows then.
@@ -203,18 +215,21 @@ export function motifView(motif) {
     goal,
     progressFrac: goal ? Math.max(0, Math.min(1, progress / goal)) : 0,
     armed: !!motif.armed,
+    // s until the finale opens, once the goal is met; 0 when it is not, or the finale is on.
+    wait: !ending && goal > 0 && (motif.progress || 0) >= goal ? finaleIn(motif) : 0,
     ending,
     counterDamage: (motif.data && motif.data.counterDamage) || 0
   };
 }
 
 // The fraymotifs she can start now, one line each, with the button that starts it. Built motifs only. '' when none.
-function readyList(gamepad) {
+function readyList(world, gamepad) {
+  const p = world.player;
   const lines = [];
   MOTIF_IDS.forEach((id, i) => {
     if (!MOTIFS[id]) return;
     const key = gamepad ? PAD_LABELS[i] : String(i + 1);
-    lines.push(`${key}  ${MOTIF_NAMES[id] || id}`);
+    lines.push(`${key}  ${MOTIF_NAMES[id] || id}${lacksHands(world, id) ? '  (NEEDS FREE HANDS)' : lacksRage(p, id) ? '  (NEEDS RAGE)' : ''}`);
   });
   if (!lines.length) return '';
   return [`HOLD ${promptKey('anthem', gamepad)} + ${gamepad ? 'A B X Y RB' : '1-5'}`, ...lines].join('\n');
@@ -335,6 +350,7 @@ export function createHud(root) {
   );
 
   q.sylladex = createSylladexHud(root);
+  q.grist = createGristHud(root);   // the grist she takes, in the corner
 
   let projector = null, headProjector = null;
   let usingGamepad = false;
@@ -371,9 +387,12 @@ export function createHud(root) {
   }
 
   // Events become banners and toasts. Only the latest one wins.
-  function readEvents(events) {
+  function readEvents(events, world) {
     for (const e of events || []) {
-      const card = cardToast(e);
+      // In Raucous Ritardando the cue says that her hands are full already, so it says it big.
+      const inCue = e.type === 'locked' && e.why === 'hands' && world.motif?.id === 'raucous-ritardando' && !world.motif.ending;
+      const card = inCue ? null : cardToast(e, world, usingGamepad);
+      if (inCue) cueNewTime = 1.2;
       if (card) setToast(...card);
       switch (e.type) {
         case 'waveStart': setBanner(`WAVE ${e.n}`, 1.6); break;
@@ -383,26 +402,32 @@ export function createHud(root) {
         case 'status':
           if (e.actorId === 0 && e.on && e.id === 'hex') setToast('HEXED: SLOW AND WEAK', 1.8);
           break;
-        case 'motifStart':
-          setBanner(MOTIF_NAMES[e.id] || e.id, 1.8);
+        case 'motifStart':   // its name is render/motifFx.js's
+          setBanner('', 0);
           if (CUE_MOTIFS.has(e.id)) cueNewTime = CUE_BIG_SECONDS;
           break;
-        case 'noRage': setToast('NO RAGE', 1); break;
-        // A motif with a cue says it there, big again.
-        case 'motifArmed': if (CUE_MOTIFS.has(e.id)) cueNewTime = CUE_BIG_SECONDS; else setToast(ARMED_TEXT[e.id] || 'READY', 2); break;
-        // The ending starts the ability: the prompt goes at once, and so does the name banner if it is still up.
-        case 'motifEnding':
-          setToast('', 0);
-          if (bannerTime > 0 && !bannerPersist && q.banner.textContent === (MOTIF_NAMES[e.id] || e.id)) setBanner('', 0);
+        case 'noRage':
+          if (e.why === 'motif') setToast(`${MOTIF_NAMES[e.id]} NEEDS SOME RAGE`.toUpperCase(), 1.2);
+          else cueNewTime = 1.2;   // no Rage to Annihilate or to dodge: the cue says it already, so it says it big
           break;
+        case 'dodge': {
+          const m = world.motif;
+          if (m && m.id === 'tempest-tonic' && !m.ending) setToast(m.progress < m.goal ? `DODGED  ${m.progress} / ${m.goal}` : 'DODGED', 0.8);
+          break;
+        }
+        // The finale is open: the cue says what is left to do, big.
+        case 'motifArmed': setToast('', 0); cueNewTime = FINALE_BIG_SECONDS; break;
+        // The ending starts the ability: the prompt goes at once.
+        case 'motifEnding': setToast('', 0); break;
         // motifEnd with success shows nothing extra: the motif's panel just closes.
         case 'anthemFull': setToast('ANTHEM READY', 1.6); break;
         case 'rageFull': setToast('RAGE FULL', 1.2); break;
+        case 'cardStored': case 'cardThrown': setToast('', 0); break;   // her hands are free: no word about them any more
         case 'heal': setToast(`+${Math.round(e.amount)} HP`, 1); break;
         case 'combo': showCallout('COMBO', COMBO_NAMES[e.id] || e.id, 1.2, false); break;
         case 'link': showCallout('LINK', e.name || '', 1.8, true); break;
         case 'guardBreak': setToast(SHORT_MESSAGES[e.type], SHORT_SECONDS); break;
-        case 'locked': setToast(MISSING[e.weapon] || '', 1); break;
+        case 'locked': if (e.why !== 'hands') setToast(MISSING[e.weapon] || '', 1); break;   // else cardToast says it
         default: break;
       }
     }
@@ -410,7 +435,7 @@ export function createHud(root) {
 
   function update(world, events = [], dt = 0) {
     const p = world.player;
-    readEvents(events);
+    readEvents(events, world);
     q.vials.update(world, dt);
     const rageFrac = Math.max(0, Math.min(1, (p.rage || 0) / TUNING.rage.max));
     // Rage that is fading: no flame, a dying bar, and the damage badge dimmed.
@@ -451,10 +476,10 @@ export function createHud(root) {
     if (calloutLow !== !!mv) { calloutLow = !!mv; q.callout.classList.toggle('bk-low', calloutLow); }
     const tempest = !!mv && mv.id === 'tempest-tonic';
     put(cache, 'tint', q.tint, (el, t) => { el.className = `bk-tint${t ? ` bk-${t}` : ''}`; },
-      !tempest ? '' : mv.ending ? 'end' : 'on');
+      p.rageMode ? 'rage-on' : !tempest ? '' : mv.ending ? 'end' : 'on');
     // Anthem full and no motif running: the list of fraymotifs she can start.
     // An overlay, so nothing around it moves.
-    const readyText = anthemFrac >= 1 && !world.motif && !world.wave?.won ? readyList(usingGamepad) : '';
+    const readyText = anthemFrac >= 1 && !world.motif && !world.wave?.won ? readyList(world, usingGamepad) : '';
     put(cache, 'ready', q.ready, (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, readyText);
     put(cache, 'motifOn', motif, (el, on) => { el.classList.toggle('bk-show', on); }, !!mv);
     if (mv) {
@@ -462,33 +487,38 @@ export function createHud(root) {
       put(cache, 'motifTime', q.motifTime, (el, t) => { el.textContent = `${mv.seconds.toFixed(1)} s`; },
         mv.seconds.toFixed(1));
       put(cache, 'motifFill', q.motifFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.frac);
-      const condText = mv.ending ? 'UNLEASHED'
+      const condText = mv.ending ? (p.rageMode ? 'RAGE MODE' : 'UNLEASHED')
         : mv.armed ? ARMED_TEXT[mv.id] || 'READY'
-          : `${Math.floor(mv.progress)} / ${mv.goal}`;
+          : mv.wait > 0 ? `FINALE IN ${Math.ceil(mv.wait)} s`
+            : `${Math.floor(mv.progress)} / ${mv.goal} ${GOAL_UNIT[mv.id] || ''}`;
       put(cache, 'motifCond', q.motifCond, (el, t) => { el.textContent = t; }, condText);
       put(cache, 'motifCondFill', q.motifCondFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.progressFrac);
+      put(cache, 'motifFinale', motif, (el, on) => { el.classList.toggle('bk-finale', on); }, mv.armed && !mv.ending);
       put(cache, 'motifEnd', motif, (el, on) => { el.classList.toggle('bk-ending', on); }, mv.ending);
       const counterText = tempest ? `COUNTER ${Math.round(mv.counterDamage)}` : '';
       put(cache, 'motifCounter', q.motifCounter,
         (el, t) => { el.textContent = t; el.classList.toggle('bk-show', !!t); }, counterText);
     }
 
-    const target = annihilating(world) ? null : abuseTarget(world);
+    const cueNow = motifCue(world, usingGamepad);
+    // Not in a finale: there the cue names the one thing left to do (the Abuse itself, in Fury Fugue).
+    const lastDeed = !!cueNow && !!world.motif.armed && cueNow.state !== 'off';
+    const target = annihilating(world) || lastDeed ? null : abuseTarget(world);
     put(cache, 'abuse', q.abuse, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
       target ? `${promptKey('abuse', usingGamepad)}  ABUSE` : '');
     const arrowText = axeView(world, usingGamepad, !!target) || arrowsView(world, usingGamepad, !!target).text
-      || cardPrompt(world, usingGamepad, !!target || annihilating(world));
-    q.sylladex.update(world, events, dt, usingGamepad);
+      || cardPrompt(world, usingGamepad, !!target || world.motif?.id === 'raucous-ritardando');
+    q.sylladex.update(world, events, dt);
+    q.grist.update(events, dt);
     put(cache, 'arrows', q.arrows, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, arrowText);
     const cue = counterCue(world);
     put(cache, 'counter', q.counter, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; },
-      cue === 'open' ? `${promptKey('light', usingGamepad)}  COUNTER` : '');
+      cue === 'open' && cueNewTime <= 0 ? `${promptKey('light', usingGamepad)}  COUNTER` : '');   // the big cue is in its place
     const heal = healView(world);
     const healText = heal.show ? `HOLD ${promptKey('abuse', usingGamepad)} TO HEAL  +${Math.round(heal.gain)} HP` : '';
     put(cache, 'heal', q.heal, (el, t) => { el.textContent = t; el.style.display = t ? 'block' : 'none'; }, healText);
 
     // The cue. The new one stays huge until its time is up, or until the blade comes out or the motif ends.
-    const cueNow = motifCue(world, usingGamepad);
     const bladeOut = !!(world.motif && world.motif.data && world.motif.data.blade);
     // The name's banner makes room for the blade.
     if (bladeOut && bannerTime > 0 && !bannerPersist && q.banner.textContent === MOTIF_NAMES[world.motif.id]) setBanner('', 0);
@@ -563,11 +593,16 @@ export function createHud(root) {
       notes.push({ head: at === total ? 'QUEST COMPLETE' : `QUEST STEP DONE  ${at}/${total}`, name: step });
       if (noteTime <= 0) nextNote();
     },
+    // The menu opens: the row would lie behind it, and what is done on the page would not show in it.
+    hideRow() { q.sylladex.reset(); },
     // A new world: no banner or toast from the old one.
     reset() {
+      put(cache, 'tint', q.tint, (el) => { el.className = 'bk-tint'; }, '');
       setBanner('', 0);
       setToast('', 0);
       q.vials.reset();
+      q.sylladex.reset();
+      q.grist.reset();
       calloutTime = 0;
       q.callout.classList.remove('bk-show');
       cueNewTime = 0;

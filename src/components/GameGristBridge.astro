@@ -2,7 +2,8 @@
 /**
  * GameGristBridge.astro
  *
- * Listens for SWITCH_GRIST messages from the Switch game iframe and keeps the latest grist totals in
+ * Listens for SWITCH_GRIST messages from the game iframe (the Switch game and the Black King game,
+ * public/games/black-king/ui/pageSprites.js, send the same one) and keeps the latest grist totals in
  * window.__switchGameGrist. While they are set, the blood sprite shows them instead of the page's
  * authored totals (MSPALayout passes the lookup to renderGristSprite).
  * Included on pages that embed the game (read/[id]/[page].astro).

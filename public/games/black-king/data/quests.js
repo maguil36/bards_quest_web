@@ -11,6 +11,7 @@ import { FRAYMOTIFS } from './fraymotifs.js';
 import { WAVES } from './waves.js';
 import { TUNING } from './tuning.js';
 import { rushes } from '../sim/ninja.js';
+import { KIT } from './kit.js';
 
 const is = (type) => (e) => e.type === type;
 const foeOf = (e, w) => w.enemies.find((x) => x.id === e.enemyId);
@@ -50,7 +51,10 @@ export const QUESTS = [
       { name: 'Say that again', text: 'Antagonize an enemy with {antagonize}, and finish the taunt', when: (e) => e.type === 'tauntEnd' && e.done && e.enemyId !== null },
       { name: 'Now it is personal', text: 'Knock out 5 enemies who lost their temper', count: 5, when: (e, w) => downed(e, w)?.antagonized },
       { name: 'Seeing red', text: 'Fill the Rage bar', when: is('rageFull') },
-      { name: 'Do your worst', text: 'Turn invincible with {invincible}', when: (e) => e.type === 'invincible' && e.on },
+      // The same place in the row for both, so that saved progress (a step number) still fits when the kit changes.
+      KIT.invincible
+        ? { name: 'Do your worst', text: 'Turn invincible with {invincible}', when: (e) => e.type === 'invincible' && e.on }
+        : { name: 'Deep breaths', text: 'Get some health back: hold {abuse} between waves, or eat something', when: is('heal') },
       { name: 'Boiling point', text: 'Knock out 5 enemies with the Rage bar full', count: 5, when: (e, w) => downed(e, w) && w.player.rage >= TUNING.rage.max }
     ]
   },

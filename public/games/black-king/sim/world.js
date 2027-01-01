@@ -19,6 +19,7 @@ import { updateWaves } from './waves.js';
 import { applyScenario } from './scenarios.js';
 import { createField, updateField } from './field.js';
 import { createSylladex, updateSylladex } from './sylladex.js';
+import { createGrist, updateGrist } from './grist.js';
 
 export const DT = 1 / 60;
 
@@ -36,8 +37,8 @@ function createPlayer() {
     buffer: null, lockId: null,
     invuln: 0, blockTime: 0, counter: 0, rage: 0, invincible: false, idleTime: 0,
     rageFading: false, anthem: 0, flying: false,
-    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeScored: false, dodgeRecover: 0, dodgeUntil: -1,
-    canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, safeFall: false,
+    abuse: null, lastAbuse: {}, softLand: 0, dodgeTime: 0, dodgeRecover: 0, dodgeUntil: -1,
+    canFly: false, instantSwap: null, motifDamage: 1, motifTaken: 1, rageMode: false, evading: [], evaded: [], safeFall: false,
     tetherId: null, guard: 1, stance: null, guardDown: false, flow: 0, stick: null,
     targetId: null, lasso: null, healed: 0, taunt: null, tauntAt: -1, lastTaunts: [],
   };
@@ -45,13 +46,15 @@ function createPlayer() {
 
 // motifDurations: track length in seconds per fraymotif id, from the page. The sim only reads it.
 // weapon: the one she holds from the start (an unknown id gives the whip).
-export function createWorld({ seed = 1, scenario = 'sandbox', motifDurations = {}, weapon = 'whip' } = {}) {
+// freeDodge: a dodge takes no Rage (debug mode).
+export function createWorld({ seed = 1, scenario = 'sandbox', motifDurations = {}, weapon = 'whip', grist = {}, freeDodge = false } = {}) {
   const world = {
     time: 0, tick: 0, seed, rng: createRng(seed), nextId: 1, player: createPlayer(),
     enemies: [], projectiles: [], startEvents: [],
     motif: null, motifDurations: { ...motifDurations }, wave: null, hitstop: 0,
     timeScale: 1, enemyTimeScale: 1, events: [], stats: { damage: 0, abuses: 0, kills: 0 },
-    debug: { god: false, freezeAI: false }, scenario, field: createField(), sylladex: createSylladex(seed),
+    debug: { god: false, freezeAI: false, freeDodge }, scenario, field: createField(), sylladex: createSylladex(seed),
+    grist: createGrist(grist, seed),
   };
   world.player.weapon = WEAPONS[weapon] ? weapon : 'whip';
   applyScenario(world, scenario);
@@ -91,6 +94,7 @@ export function step(world, input) {
   updateProjectiles(world, enemyDt);
   updateWaves(world, dt);
   updateSylladex(world, input, dt);
+  updateGrist(world, dt);
   return world;
 }
 

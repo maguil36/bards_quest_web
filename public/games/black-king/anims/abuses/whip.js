@@ -1,6 +1,6 @@
 // abuses/whip.js: she plays with them. A ride, a bad dog and a spinning top. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { choreo, victim, pair, scene, on, tie, pts, FLAT, PRONE, HANDS_KNEES, KNEEL, PINNED, CHOKE, LIMP, FLAIL } from './stage.js';
+import { scene, on, tie, pts, FLAT, PRONE, HANDS_KNEES, KNEEL, PINNED, CHOKE, LIMP, FLAIL } from './stage.js';
 const K = KITS.whip, D = Math.PI / 180;
 
 // 1. Giddy Up: reins, saddle, rodeo. She stands up on its back, somersaults off, and pulls it over her shoulder.
@@ -47,15 +47,4 @@ const top = scene('whip', 3, K, (S) => ({
     ...pts([[1.08, -2.6, 1.6, 0.4], [1.3, -2.4, 1.5, -1.4], [1.42, -1.4, 0.9, 1.4], [1.5, 0.1, 0.8, 0.95], [1.58, 1.4, 0.6, 1.1], [1.7, -2.4, 1.5, -1.4], [1.82, -1.4, 0.9, 1.4], [1.9, 0.1, 0.8, 0.95], [1.98, 1.4, 0.6, 1.1], [2.1, -2.4, 1.5, -1.4], [2.35, -1, 0.1, 0.4]])],
 }));
 
-// Two fraymotifs use this one: roped by the ankle, twice round over her head, and down.
-const spin = (t) => { const u = Math.min(1, Math.max(0, (t - 0.24) / 0.5)); return 720 * u * u * (1.6 - 0.6 * u); };
-const ringKeys = Array.from({ length: 25 }, (_, i) => { const t = 0.26 + (0.48 * i) / 24, a = spin(t); return [t, { X: Math.sin(a * D) * 2.3, Z: Math.cos(a * D) * 2.3, turn: a, Y: 0.9 + 0.5 * Math.min(1, i / 8), flip: -92 }]; });
-const v1 = victim(2.4, [[0.1, { lean: 4 }], [0.18, { ...FLAIL, lean: -10 }], [0.22, { flip: -60, Y: 0.2, Z: 1.5, turn: 0, feet: 'together' }], ...ringKeys,
-  [0.8, { X: 0, Z: 2.3, turn: 720, Y: 1.5, flip: -92 }], [0.86, { ...FLAT, X: 0, Z: 2.1, turn: 720 }], [0.9, { Y: -0.5 }], [0.95, { Y: -0.72 }]]);
-const a1 = choreo(K, 2.4, [[0.06, { az: -100, el: 20, ext: 0.44, yaw: -10, lean: -6 }], [0.12, { az: 0, el: -10, ext: 0.56, wz: 0, we: 0, lean: 18, feet: 'lungeR' }], [0.2, { az: -60, el: 60, lean: -16, feet: 'square' }],
-  [0.3, { az: 0, el: 86, ext: 0.48, we: 0, lean: 0, yaw: 0, hx: 0.06, feet: 'wide', az2: 80, el2: -10, ext2: 0.46 }], [0.4, { hx: -0.06, side: 6 }], [0.5, { hx: 0.06, side: -6 }], [0.6, { hx: -0.05, side: 6 }], [0.7, { hx: 0, side: 0, el: 92, lean: -12, hy: 0.92 }],
-  [0.79, { el: 96, lean: -20, hy: 0.94 }], [0.86, { az: 0, el: -34, ext: 0.54, lean: 46, hy: 0.58, feet: 'deepR' }], [0.94, { hy: 0.62 }]],
-{ samples: 60, taut: true, balls: () => [...pts([[0.05, -2, 1.6, -1.4], [0.12, 0.05, 0.2, 1.1]]), ...tie(on(() => v1, 'foot.L'), 0.14, 0.88, 60)] });
-
-export const MOTIF_CLIPS = { motif_carousel: pair(2.4, [0.2, 0.42, 0.62, 0.86], a1, v1) };
 export const ABUSES_WHIP = { abuse_whip_1: giddyUp, abuse_whip_2: badDog, abuse_whip_3: top };

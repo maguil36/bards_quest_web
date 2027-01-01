@@ -2,12 +2,17 @@
 // window.BlackKing for the debug panel (ui/debug.js), the tools and browser tests.
 import { createWorld, step, DT } from './sim/world.js';
 import { swapWeapon } from './sim/combat.js';
+import { betweenSteps } from './sim/common.js';
+import { onWeapon, refuse } from './sim/hands.js';
+import { forgetPress, deckAction } from './sim/sylladex.js';
+import { startingGrist } from '../switch/map/mapGrist.js';
 import { spawnEnemy } from './sim/enemies/index.js';
 import { abortMotif } from './sim/motifs/index.js';
 import { FRAYMOTIFS } from './data/fraymotifs.js';
 import { BUDGET } from './data/visuals.js';
 import { CLIPS } from './anims/index.js';
 import { createScene } from './render/scene.js';
+import { warmUp } from './render/warmUp.js';
 import { createCamera } from './render/camera.js';
 import { createCinema } from './render/cinema.js';
 import { createSkaia } from './render/skaia.js';
@@ -20,12 +25,18 @@ import { createTrails } from './render/trails.js';
 import { createStuckArrows } from './render/stuckArrows.js';
 import { createTempestFx } from './render/tempestFx.js';
 import { createRitardandoFx } from './render/ritardandoFx.js';
+import { createEpic } from './render/epic.js';
+import { createMotifFx } from './render/motifFx.js';
+import { createWorldFx } from './render/worldFx.js';
 import { createFugueFx } from './render/fugueFx.js';
 import { createFieldFx } from './render/fieldFx.js';
 import { createCardFx } from './render/cardFx.js';
+import { createGristFx } from './render/gristFx.js';
 import { syncHills } from './render/hills.js';
 import { createVibratoFx } from './render/vibratoFx.js';
 import { createCrescendoFx } from './render/crescendoFx.js';
+import { createRageFx } from './render/rageFx.js';
+import { createStormFx } from './render/stormFx.js';
 import { createHudPoints } from './render/hudPoints.js';
 import { startClipWorker } from './render/clipStore.js';
 import { createPace } from './render/pace.js';
@@ -38,6 +49,7 @@ import { createChargeRing } from './ui/chargeRing.js';
 import { createCrosshair } from './ui/crosshair.js';
 import { createMenu } from './ui/menu.js';
 import { createPageStrife, startWeapon } from './ui/pageStrife.js';
+import { createPageSprites } from './ui/pageSprites.js';
 import { createQuestLog } from './ui/questLog.js';
 import { loadSettings } from './ui/settings.js';
 import { loadSwitch } from './ui/switchPages.js';
@@ -58,27 +70,34 @@ async function boot() {
   const sceneName = params.get('scene') || 'demo';
   const sceneMode = !!params.get('scene');
   const seed = Number(params.get('seed')) || 1;
+  const debugMode = params.get('debug') === '1';
   const embedded = window.parent !== window && !sceneMode;   // in the comic page
 
   // ---------- the parts ----------
   const canvas = byId('view'), hudRoot = byId('hud'), startBtn = byId('start-btn'), victory = byId('victory');
-  const view = createScene(canvas);
+  const view = createScene(canvas, { checkShaders: debugMode });
   addLights(view.scene);
   const skaia = await createSkaia(view.scene);
   const camera = createCamera(view.camera);
   const cinema = createCinema(view.camera);   // the big endings take the picture over
   const effects = createEffects(view.scene, view.camera, { numbers: params.get('numbers') === '1', domLayer: byId('fx-layer') });
   const trails = createTrails(view.scene);
-  const tempestFx = createTempestFx(view.scene);
-  const ritardando = createRitardandoFx(view.scene, view.camera);
+  const epic = effects.pools.epic = createEpic(view.scene);   // the big pictures the fraymotifs share
+  const motifFx = createMotifFx(view.scene, effects.pools);   // what every fraymotif has: its opening, its finale
+  const worldFx = createWorldFx(view.scene);   // what a fraymotif does to the whole world
+  const tempestFx = createTempestFx(view.scene, effects.pools);
+  const ritardando = createRitardandoFx(view.scene, view.camera, effects.pools);
   const fugueFx = createFugueFx(view.scene, effects.pools);
   const fieldFx = createFieldFx(view.scene, effects.pools);   // statues and launch pads
   const cardFx = createCardFx(view.scene, effects.pools);     // the cards of her sylladex
-  const vibratoFx = createVibratoFx(view.scene);
+  const gristFx = createGristFx(view.scene, effects.pools);   // the grist on the board
+  const vibratoFx = createVibratoFx(view.scene, effects.pools);
   const stuckArrows = createStuckArrows(view.scene);
   const actors = createActors({ scene: view.scene, rig, animator: createAnimator, clips: CLIPS });
   trails.attach(actors);
-  const crescendoFx = createCrescendoFx(view.scene);
+  const crescendoFx = createCrescendoFx(view.scene, effects.pools);
+  const rageFx = createRageFx(view.scene, effects.pools);     // Rage Mode being unlocked
+  const stormFx = createStormFx(view.scene, effects.pools);   // her Rage: clouds, drops and lightning out of her
   const pace = createPace(BUDGET);   // the resolution, and when a picture is drawn
 
   const input = createInput(canvas);
@@ -89,7 +108,9 @@ async function boot() {
   audio.setSfxVolume(settings.sfx);
 
   const hud = createHud(hudRoot);
-  const pageStrife = createPageStrife({ getWorld: () => world, swap: swapWeapon, paused: () => paused });
+  const pageStrife = createPageStrife({
+    getWorld: () => world, swap: swapWeapon, refused: (w, id) => betweenSteps(w, () => refuse(w, id)), paused: () => paused
+  });
   const crosshair = createCrosshair();
   const overkill = createOverkill(hudRoot);
   const chargeRing = createChargeRing(hudRoot);
@@ -102,13 +123,17 @@ async function boot() {
     onReset: () => { restart(); setPaused(false); input.requestLock(); }
   });
 
+  // The comic page's sylladex and grist sprites, fed by the fight. A sylladex action on the page redraws the STATS window.
+  const pageSprites = createPageSprites({ getWorld: () => world, act: deckAction, onAct: () => menu.redraw() });
+
   // ---------- the fight ----------
   // Countdown length of each fraymotif: its track's length, as far as the audio module knows it.
   const motifLengths = () => Object.fromEntries(Object.keys(FRAYMOTIFS).map((id) => [id, audio.motifDuration(id)]));
 
   // Her weapon at the start: the one the page's sprite holds, or at a reset the one she held (`held`). A scene starts with its own.
   function worldOptions(name, held) {
-    const opts = { seed, scenario: name, motifDurations: motifLengths() };
+    // Her grist at the start: the comic's (?grist=) and the Switch game's 50 Build, as Opal's cache books them.
+    const opts = { seed, scenario: name, motifDurations: motifLengths(), grist: startingGrist().opal, freeDodge: debugMode };
     return sceneMode ? opts : { ...opts, weapon: held || startWeapon(localStorage) };
   }
 
@@ -123,14 +148,14 @@ async function boot() {
   // A new fight at wave 1: everything that outlives a world is cleared, and the battle song starts again.
   function restart(name = sceneName) {
     if (world.motif) abortMotif(world);   // the old world's motif ends first, so its finish runs
-    world = createWorld(worldOptions(name, pageStrife.wanted || world.player.weapon));   // a pick on the page still waiting counts
+    world = createWorld(worldOptions(name, pageStrife.wanted || onWeapon(world.player)));   // a pick on the page still waiting counts
     acc = 0;
     motifActive = false;
     won = false;
     victory.hidden = true;
     for (const part of [
       actors, overkill, crosshair, pageStrife, effects, stuckArrows, trails,
-      tempestFx, ritardando, fugueFx, fieldFx, cardFx, vibratoFx, crescendoFx, camera, cinema, hud
+      epic, motifFx, worldFx, tempestFx, ritardando, fugueFx, fieldFx, cardFx, gristFx, vibratoFx, crescendoFx, rageFx, stormFx, camera, cinema, hud
     ]) part.reset();
     resumeMusic();
     return world;
@@ -159,9 +184,14 @@ async function boot() {
     }
     effects.handle(events, world);
     trails.handle(events, world);
-    fugueFx.handle(events);
+    motifFx.handle(events, world);
+    tempestFx.handle(events, world);
+    fugueFx.handle(events, world);
+    vibratoFx.handle(events, world);
+    rageFx.handle(events, world);
     fieldFx.handle(events, world);
     cardFx.handle(events, world);
+    gristFx.handle(events, world);
     camera.handle(events);
     ritardando.handle(events, world, actors);   // before the actors, so a cut body is held before its death starts
     actors.step(world, events);
@@ -191,6 +221,7 @@ async function boot() {
   // The menu is the pause: it opens on pause and on the gear, and with `page` (a menu page's name) on that page.
   function setPaused(flag, page = null) {
     paused = !!flag;
+    if (paused) { forgetPress(world); hud.hideRow(); }
     startBtn.hidden = true;
     if (!paused) { last = performance.now(); pace.changed(); menu.close(); }
     else if (!menu.isOpen) {
@@ -268,7 +299,8 @@ async function boot() {
     fpsFrames++;
     if (now - fpsStart >= 1000) { fps = Math.round((fpsFrames * 1000) / (now - fpsStart)); fpsFrames = 0; fpsStart = now; }
     const scale = pace.sample(frameMs, busyMs, realDt, view.scale);
-    if (scale !== view.scale) view.setScale(scale);
+    // Resizing empties the canvas: while paused the next picture may be several frames away, so one is drawn at once.
+    if (scale !== view.scale) { view.setScale(scale); pace.changed(); }
 
     // The devices swap places in blade mode (the mouse draws the blade), so the input needs to know it first.
     input.setBlade(!paused && !!world.motif?.data?.blade);
@@ -287,6 +319,7 @@ async function boot() {
     if (pace.draws({ paused, visible, now })) { paint(alpha, undrawn, now, animDt); undrawn = 0; }
     hud.place(world, realDt);   // after the picture, so the vials follow the drawn bodies; also while paused
     pageStrife.update();        // the page's sprite and the held weapon; also while paused
+    pageSprites.update();       // the page's sylladex and grist sprites; also while paused
     busyMs = performance.now() - t0;
   }
 
@@ -294,7 +327,7 @@ async function boot() {
   function paint(alpha, dt, now, animDt) {
     camera.setBody(world.player.abuse ? actors.bodyPos(world.player.abuse.enemyId) : null);
     camera.update(world, dt, alpha);
-    cinema.update(world, dt);
+    cinema.update(world, dt, camera.shake);
     crosshair.update(world, dt);
     chargeRing.update(world);
     overkill.update(dt, world);
@@ -302,16 +335,22 @@ async function boot() {
     skaia.update(dt, view.camera.position);
     actors.render(alpha, dt, now / 1000, animDt, view.camera);
     effects.update(dt, world, view.camera, { w: view.size.width, h: view.size.height }, debugFlags.hitboxes);
-    effects.drain(animDt, world, actors.draining);
     stuckArrows.update(world);
     trails.update(dt, world);
+    epic.update(dt, view.camera);
+    motifFx.update(dt, world);
+    worldFx.update(dt, world);
     tempestFx.update(dt, world, actors);
     ritardando.update(animDt, world, view.camera, actors);
     fugueFx.update(dt, world, view.camera);
     fieldFx.update(animDt, world, cinema.hidden);
-    cardFx.update(animDt, world);
-    vibratoFx.update(dt, world);
-    crescendoFx.update(dt, world, actors);
+    cardFx.update(animDt, world, actors.visual('player')?.rig?.bones, view.camera);
+    gristFx.update(animDt, world, view.camera);
+    vibratoFx.update(dt, world, view.camera);
+    crescendoFx.update(dt, world, actors, view.camera);
+    rageFx.update(dt, world, view.camera);
+    const her = actors.visual('player');
+    stormFx.update(animDt, world, view.camera, her?.root.position, her?.rig?.bones);
     skaia.prepare(view.renderer, view.camera);
     view.render();
     if (!drawnOnce) { drawnOnce = true; setTimeout(openAudio, 300); }
@@ -384,7 +423,7 @@ async function boot() {
       };
     }
   };
-  if (params.get('debug') === '1') (await import('./ui/debug.js')).createDebug(window.BlackKing);
+  if (debugMode) (await import('./ui/debug.js')).createDebug(window.BlackKing);
 
   // ---------- the first picture ----------
   // Shaders are built before it, once Alexis's rig is on the scene (its model loads over the network).
@@ -397,6 +436,7 @@ async function boot() {
   // It starts after the model has been asked for: its 40 modules would fill the connection and hold up the first picture.
   startClipWorker(CLIPS, [`${world.player.weapon}_`, 'pawn_', 'shield_', 'ranged_']);
   await view.renderer.compileAsync(view.scene, view.camera).catch(() => {});
+  warmUp(view.renderer, view.scene, view.camera, { skip: skaia.roots });   // every effect's shader, before the first picture
   requestAnimationFrame((t) => { last = t; frame(t); });
 }
 

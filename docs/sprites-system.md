@@ -131,11 +131,11 @@ Renders a 72×72 SVG with two `<circle>` elements forming a circular progress ri
 
 **Amount format:** `formatAmount` (inside the function) shows values under 10,000 with comma separators (`1,600`), then one decimal below 100 (`12.5k`), whole numbers above (`340k`), and `M` from 999,950 (`4.2M`). 1,000,000,000 or more shows `ZILLION`. Amounts longer than 6 characters get the `grist-amount-wide` class (smaller font, in `public/styles/02-base-layout.css` next to `.grist-amount`).
 
-**Live totals on the game page:** MSPALayout passes `() => window.__switchGameGrist` instead of `getCharacterGristAtPage` while `window.__switchGameGrist` is set. So the grist sprite shows the game's totals (all 21 types, zeros hidden). `GameGristBridge.astro` sets this and re-renders the sprite when the theme is `blood`. `updateLeftSprite` is exposed as `window.updateLeftSprite` for this.
+**Live totals on the game page:** MSPALayout passes `() => window.__switchGameGrist` instead of `getCharacterGristAtPage` while `window.__switchGameGrist` is set. So the grist sprite shows the game's totals (all 21 types, zeros hidden). `GameGristBridge.astro` sets this and re-renders the sprite when the theme is `blood`. `updateLeftSprite` is exposed as `window.updateLeftSprite` for this. A redraw keeps the type the reader scrolled to (`window.__gristShown`) and stays open under the pointer.
 
 #### `SWITCH_GRIST` message
 
-The Switch game (`map/mapGrist.js` `broadcastGrist`) posts `{ type: 'SWITCH_GRIST', grist }` to its parent with targetOrigin = the page origin. `grist` has all 21 names (`Build`, `Amber`, ... `Zillium`) as numbers. `GameGristBridge.astro` accepts it only when `event.origin` equals `window.location.origin` and `type` and `grist` have the right shape. Non-numeric values are dropped and negative values clamp to 0.
+The Switch game (`map/mapGrist.js` `broadcastGrist`) posts `{ type: 'SWITCH_GRIST', grist }` to its parent with targetOrigin = the page origin. `grist` has all 21 names (`Build`, `Amber`, ... `Zillium`) as numbers. The Black King game posts the same message for the grist Alexis holds in the fight (`ui/pageSprites.js`, at most every 300 ms). `GameGristBridge.astro` accepts it only when `event.origin` equals `window.location.origin` and `type` and `grist` have the right shape. Non-numeric values are dropped and negative values clamp to 0.
 
 ---
 

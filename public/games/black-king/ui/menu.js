@@ -184,6 +184,8 @@ export function createMenu(root, {
   fit();
 
   return {
+    // The STATS window is redrawn when it is the page on the screen (after a sylladex action on the page).
+    redraw() { if (page === 'window') win.redraw(); },
     openSettings,
     // A page from the fight: 'window' | 'quests' | 'controls'.
     openPage(name) { mount(name, false); },

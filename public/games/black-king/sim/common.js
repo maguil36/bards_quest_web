@@ -17,3 +17,11 @@ export function planeDir(vec, up) {
   const f = flat(vec, up), l = len(f);
   return l > 1e-6 ? scale(f, 1 / l) : null;
 }
+
+// Something done to the world between two steps (a page of the menu, or the comic page). The next step would clear its events
+// before anybody has heard them, so they wait for it.
+export function betweenSteps(world, fn) {
+  const n = world.events.length, out = fn();
+  world.startEvents.push(...world.events.splice(n));
+  return out;
+}

@@ -1,23 +1,35 @@
-// sylladexHud.js: her sylladex on the HUD, bottom right: the 18 slots as small cards (the ones the gate lets out are lit,
-// and the next one blinks), her two hands under them, and what the item button does right now, in one line. It turns red
-// when the next card would jam the deck. Reads the world, never changes it.
+// sylladexHud.js: her sylladex over the fight. Nothing of it is on the screen until a card goes into a slot or comes out of
+// one: then the row of that slot comes up from the bottom edge for a moment, drawn by the Switch game's own page code
+// (map/sylladex/ui), so it looks as it does in the stats window. Also the prompt beside a card, and the toasts. Reads the
+// world, never changes it.
 import { el } from '../../shared/dom.js';
-import { SYLLADEX_GATE, SYLLADEX_GRID, HAND_SIZE } from '../../switch/map/sylladex/modi.js';
-import { fetchSlot, isJammed } from '../../switch/map/sylladex/binary.js';
-import { cardNear, fetchable, healOf, itemName, nextFetch } from '../sim/sylladex.js';
+import { SYLLADEX_GATE, SYLLADEX_GRID, SYLLADEX_PALETTES } from '../../switch/map/sylladex/modi.js';
+import { modusTitle } from '../../switch/map/sylladex/ui/kit.js';
+import { emptyIndex } from '../../switch/map/sylladex/binary.js';
+import { cardNear, fetchable, healOf, itemName } from '../sim/sylladex.js';
 import { fill } from '../input/bindings.js';
 
-const GATE = SYLLADEX_GATE.alexis;
+const GATE = SYLLADEX_GATE.alexis, COLS = SYLLADEX_GRID.alexis.cols;
+const ROW_SECONDS = 2;    // the row stays up this long
+const TOP = 6;            // px of the deck shown over the row
 const key = (id, pad) => fill(`{${id}}`, pad).toUpperCase();
 
-// What the widget shows: { slots: ['' | 'full' | 'out' | 'next'], hands: [item | null], verb, name, jam }.
-export function sylladexView(world) {
-  const { deck } = world.sylladex, p = world.player, out = fetchable(deck), next = nextFetch(deck), top = deck.hand[deck.hand.length - 1];
-  const slots = deck.slots.map((s, i) => (!s.item ? '' : !top && i === next ? 'next' : out.includes(i) ? 'out' : 'full'));
-  const hands = Array.from({ length: HAND_SIZE }, (_, i) => (deck.hand[i] ? deck.hand[i].item : null));
-  if (top) return { slots, hands, verb: healOf(top.item) ? 'EAT' : 'THROW', name: itemName(top.item), jam: false, idle: !!healOf(top.item) && p.hp >= p.maxHp };
-  if (next < 0) return { slots, hands, verb: '', name: '', jam: false, idle: true };
-  return { slots, hands, verb: 'FETCH', name: itemName(deck.slots[next].item), jam: isJammed(GATE, fetchSlot(GATE, deck, next).deck), idle: false };
+// Two letters for a card, as the Switch game's page has them.
+export function initials(name) {
+  const words = name.split(/\s+/).filter(Boolean);
+  return (words.length > 1 ? words[0][0] + words[1][0] : name.slice(0, 2)).toUpperCase();
+}
+
+// What the row shows for the events of a step, or null when no card went in or out: { slot, item, way: 'in' | 'out', burst }.
+// burst: the deck jammed right after it, and this is what was in its slots.
+export function rowView(events) {
+  let view = null;
+  for (const e of events) {
+    if ((e.type === 'cardTaken' && e.where === 'slot') || e.type === 'cardStored') view = { slot: e.slot, item: e.item, way: 'in', burst: null };
+    else if (e.type === 'cardFetched') view = { slot: e.slot, item: e.item, way: 'out', burst: null };
+    else if (e.type === 'sylladexJam' && view) view.burst = e.slots;
+  }
+  return view;
 }
 
 // The prompt beside a card she can take: 'F  PICK UP COLD PIZZA', or '' (the axe, the arrows and an Abuse come first, and
@@ -27,51 +39,78 @@ export function cardPrompt(world, pad, busy = false) {
   return c ? `${key('abuse', pad)}  PICK UP ${itemName(c.item).toUpperCase()}` : '';
 }
 
-// Toasts for the events of the sylladex.
-export function cardToast(e) {
+// How she gets the card out of her hands, or '' when there is none. With no empty slot she can only get rid of it.
+export function freeHands(world, pad) {
+  const { deck } = world.sylladex, card = deck.hand.at(-1);
+  if (!card) return '';
+  const G = key('item', pad), name = itemName(card.item).toUpperCase();
+  return emptyIndex(deck) >= 0 ? `HOLD ${G} TO PUT THE ${name} AWAY` : `TAP ${G} TO ${healOf(card.item) ? 'EAT' : 'THROW'} THE ${name}`;
+}
+
+// Toasts for the events of the sylladex, and for a weapon she reaches for with a card in her hands.
+export function cardToast(e, world, pad) {
   switch (e.type) {
     case 'sylladexJam': return ['SYLLADEX JAMMED!', 1.4];
-    case 'cardsLoose': return [e.count > 1 ? 'CARDS KNOCKED LOOSE' : 'CARD KNOCKED LOOSE', 1.1];
     case 'sylladexFull': return ['SYLLADEX FULL', 1];
     case 'cardRefused': return [e.why === 'full' ? 'NOT HUNGRY' : 'SYLLADEX EMPTY', 0.9];
+    case 'locked': {
+      const how = e.why === 'hands' && freeHands(world, pad);
+      return how ? [`HANDS FULL: FISTKIND ONLY\n${how}`, 2.2] : null;
+    }
     default: return null;
   }
 }
 
 export function createSylladexHud(parent) {
-  const root = el('div', 'bk-syl'), line = el('div', 'bk-syl-line'), grid = el('div', 'bk-syl-grid'), hands = el('div', 'bk-syl-hands');
-  const cap = el('span', 'bk-syl-key', ''), verb = el('span', 'bk-syl-verb', ''), name = el('div', 'bk-syl-name', '');
-  line.append(cap, verb);
-  grid.style.setProperty('--cols', SYLLADEX_GRID.alexis.cols);
-  const cells = [], palms = [], last = {};
-  const put = (id, value, fn) => { if (last[id] !== value) { last[id] = value; fn(value); } };
-  for (let i = 0; i < HAND_SIZE; i++) { const n = el('span', 'bk-syl-palm', ''); palms.push(n); hands.append(n); }
-  const row = el('div', 'bk-syl-row');
-  row.append(hands, grid);
-  root.append(line, name, row);
+  const root = el('div', 'bk-syl'), strip = el('div', 'syl-kit-deckstrip'), count = el('span', 'syl-kit-deck-count', '');
+  const shown = el('div', 'bk-syl-window'), pal = SYLLADEX_PALETTES[GATE];
+  for (const [name, value] of Object.entries({ '--kit-frame': pal.frame, '--kit-shade': pal.shade, '--kit-ink': pal.ink })) root.style.setProperty(name, value);
+  strip.append(el('span', 'syl-kit-deck-title', `sylladex :: ${modusTitle(GATE, 'alexis')} modus`), count);
+  root.append(strip, shown);
   parent.append(root);
-  let shake = 0;
+
+  // The page's parts load while the first cards come down: they bring a lot of the Switch game with them.
+  let parts = null, loading = null, left = 0, drawn = 0;
+  const load = () => (loading ||= import('../../switch/map/sylladex/ui/binaryParts.js').then((m) => { parts = m; }));
+
+  // The whole deck as the page draws it, wires too, moved so that only the row shows.
+  function draw(world, view) {
+    const { deck } = world.sylladex, out = fetchable(deck), row = Math.floor(view.slot / COLS);
+    const grid = el('div', 'syl-bin-grid'), wires = parts.makeWireLayer();
+    const cardOf = (item, state) => parts.itemCard({ charId: 'alexis', token: item, info: { name: itemName(item), initials: initials(itemName(item)) }, gate: GATE, bit: 1, state });
+    grid.style.setProperty('--bin-cols', String(COLS));
+    grid.append(wires);
+    const cells = deck.slots.map((slot, i) => {
+      const cell = el('div', 'syl-bin-cell'), here = i === view.slot;
+      cell.append(el('span', 'syl-bin-idx', `[${i}]`), slot.item ? cardOf(slot.item, out.includes(i) ? 'fetchable' : 'locked') : parts.emptyCard('sm', slot.bit));
+      // A card on its way out lies over its empty slot: the one she fetched, or all in the row in a jam.
+      const gone = view.burst && Math.floor(i / COLS) === row && view.burst[i] ? view.burst[i] : here && view.way === 'out' ? view.item : null;
+      if (gone) { const card = cardOf(gone, 'fetchable'); card.classList.add('bk-syl-gone'); cell.append(card); }
+      if (Math.floor(i / COLS) !== row) cell.style.visibility = 'hidden';   // only its wires: the glow of a card would reach into the row
+      cell.classList.toggle('is-selected', here);
+      cell.classList.toggle('is-in', here && view.way === 'in');
+      cell.classList.toggle('is-burst', !!view.burst);
+      return cell;
+    });
+    grid.append(...cells);
+    shown.replaceChildren(grid);
+    parts.drawWires(wires, grid, cells);
+    grid.style.transform = `translateY(${TOP - cells[row * COLS].offsetTop}px)`;
+    count.textContent = `${deck.slots.filter((slot) => slot.item).length}/${deck.slots.length}`;
+    root.classList.add('is-up');
+    left = ROW_SECONDS;
+  }
 
   return {
-    update(world, events, dt, pad) {
-      const view = sylladexView(world);
-      while (cells.length < view.slots.length) { const n = el('span', 'bk-syl-slot'); cells.push(n); grid.append(n); }
-      view.slots.forEach((s, i) => put(`s${i}`, s, (v) => { cells[i].className = `bk-syl-slot${v ? ` is-${v}` : ''}`; }));
-      view.hands.forEach((item, i) => put(`h${i}`, item, (v) => {
-        palms[i].classList.toggle('is-full', !!v);
-        palms[i].textContent = v ? itemName(v).split(/[\s-]+/).slice(0, 2).map((w) => w[0]).join('') : '';
-      }));
-      put('key', key('item', pad), (t) => { cap.textContent = t; });
-      put('verb', view.jam ? `${view.verb} (JAMS!)` : view.verb, (t) => { verb.textContent = t; });
-      put('name', view.name, (t) => { name.textContent = t; });
-      put('none', !view.verb, (on) => { root.classList.toggle('is-none', on); });
-      put('idle', view.idle, (on) => { root.classList.toggle('is-idle', on); });
-      put('jam', view.jam, (on) => { root.classList.toggle('is-jam', on); });
-      // Out of the way in an Abuse, and while the blade's controls or a fraymotif's ending are up.
-      put('away', world.player.state === 'abuse' || !!(world.motif && (world.motif.ending || world.motif.data.blade)), (on) => { root.classList.toggle('is-away', on); });
-      for (const e of events) if (e.type === 'sylladexJam' || e.type === 'cardsLoose') shake = 0.5;
-      if (shake > 0) shake -= dt;
-      put('shake', shake > 0, (on) => { root.classList.toggle('is-shaken', on); });
-    }
+    update(world, events, dt) {
+      if (left > 0 && (left -= dt) <= 0) root.classList.remove('is-up');
+      if (!loading && events.some((e) => e.type === 'cardLand')) load().catch(() => {});
+      const view = rowView(events);
+      if (!view) return;
+      const mine = ++drawn;
+      if (parts) draw(world, view);
+      else load().then(() => { if (mine === drawn) draw(world, view); }).catch((e) => console.error('The sylladex row did not load', e));
+    },
+    reset() { left = 0; drawn++; root.classList.remove('is-up'); }
   };
 }

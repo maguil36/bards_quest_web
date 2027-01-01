@@ -1,56 +1,36 @@
-// annihilate.js: Alexis's clips for Raucous Ritardando (blade mode and the final slash), built on the axe grip.
-// annihilate_stance loops while she holds the blade out; annihilate_cut plays on each cut; annihilate_slash plays on
-// the final slash. Named in render/actors.js.
-import { key, clip } from './author.js';
+// annihilate.js: Alexis's clips for Raucous Ritardando's blade mode, built on the axe grip. Her last slash is axe_lastSlash in
+// anims/weapons/fugue.js.
+// annihilate_stance: low on spread legs, the axe wound up at the end of the line the player draws. Its time is that end's
+// angle, not seconds: 0 up, 0.25 her left, 0.5 down, 0.75 her right (render/poser.js turns it there and keeps her breathing).
+// annihilate_cut_0 to _7: a cut from that end (k eighths of the circle) through to the other one, where the stance goes on.
+import { choreo } from './choreo.js';
+import { KITS } from './weapons/kits.js';
 
-// Where her hands sit on the haft: metres from the axe head, and how far they spread, so the arms do not cross the chest.
-const RIGHT = 0.9, LEFT = 0.35, GRIP = 0.14;
+const FEET = [[0.36, 0.07, 0.3], [-0.42, 0.07, -0.26]];   // left foot forward, wide enough to stand against the swing
 
-// A pose from [head, n, o]: head is where the axe head is, n points from butt to head, o turns the body: yaw and lean in
-// degrees (left, forward), hipY its height. The hands follow along the haft.
-function frame(head, n, { yaw = 0, lean = 0, hipY = 0.9 } = {}) {
-  const l = Math.hypot(...n), d = n.map((x) => x / l);
-  const hand = (back, side) => [head[0] - d[0] * back + side, head[1] - d[1] * back, head[2] - d[2] * back];
-  return {
-    hips: [0, hipY, 0],
-    torso: {
-      hips: [lean * 0.25, yaw * 0.35, 0],
-      spine: [lean * 0.6 + 6, yaw * 0.6, 0],
-      chest: [lean + 10, yaw, 0],
-      neck: [-lean * 0.2 - 4, -yaw * 0.25, 0],
-      head: [-6, -yaw * 0.2, 0]
-    },
-    hands: { 'hand.R': hand(RIGHT, -GRIP), 'hand.L': hand(LEFT, GRIP) },
-    dirs: { 'hand.R': [...d], 'hand.L': [...d] }
-  };
-}
+// The stance at each eighth of the circle. Her eyes stay ahead while her chest winds up. elbow: keeps her right arm from
+// turning over where it crosses her body.
+const ROUND = [
+  { az: 0, el: 92, ext: 0.44, wz: 0, we: 62, yaw: 0, lean: -12, side: 0, hx: 0, hy: 0.72, head: 10, headYaw: 0 },
+  { az: 58, el: 56, ext: 0.58, wz: 46, we: 24, yaw: 12, lean: -2, side: 5, hx: 0.03, hy: 0.7, head: 4, headYaw: -26, elbow: -0.6 },
+  { az: 104, el: 2, ext: 0.4, wz: 58, we: 8, yaw: 18, lean: 14, side: 4, hx: 0.06, hy: 0.66, head: -6, headYaw: -42, elbow: 0 },
+  { az: 84, el: -44, ext: 0.44, wz: 50, we: 0, yaw: 12, lean: 24, side: 4, hx: 0.05, hy: 0.62, head: -16, headYaw: -30, elbow: 0.5 },
+  { az: 0, el: -62, ext: 0.46, wz: 0, we: 18, yaw: 0, lean: 30, side: 0, hx: 0, hy: 0.62, head: -24, headYaw: 0 },
+  { az: -84, el: -44, ext: 0.44, wz: -50, we: 0, yaw: -12, lean: 24, side: -4, hx: -0.05, hy: 0.62, head: -16, headYaw: 30 },
+  { az: -104, el: 2, ext: 0.4, wz: -58, we: 8, yaw: -18, lean: 14, side: -4, hx: -0.06, hy: 0.66, head: -6, headYaw: 42 },
+  { az: -58, el: 56, ext: 0.42, wz: -46, we: 24, yaw: -12, lean: -2, side: -5, hx: -0.03, hy: 0.7, head: 4, headYaw: 26 }
+];
+const at = (k) => ({ ...ROUND[(k + 8) % 8], grip: 0.3, feet: FEET });
 
-// A clip from timed poses: [[t, pose], ...], t from 0 to 1.
-const sequence = (steps, duration, loop = false) => clip(duration, steps.map(([t, pose]) => key(t, frame(...pose))), loop);
-
-// Ready with the axe up by her right shoulder, the blade pointing forward.
-const STANCE = [[0.5, 1.7, 0.2], [0.2, 0.8, 0.5], { yaw: -10, lean: 4 }];
+// Through the middle with her arms out and all her weight behind it, and on to the far end, where she turns the axe over for
+// the cut back.
+const cut = (k) => choreo(KITS.axe, 0.5, [
+  [0.12, at(k)],
+  [0.36, { az: 0, el: ROUND[k].el > 80 || ROUND[k].el < -60 ? 0 : 4, ext: 0.58, wz: 0, we: 0, yaw: 0, lean: 24, side: 0, hx: 0, hy: 0.62, head: -12, headYaw: 0 }],
+  [0.62, at(k + 4)]
+], { from: at(k), end: at(k + 4), ahead: [0.58, 1] });
 
 export const ANNIHILATE_CLIPS = {
-  annihilate_stance: sequence([
-    [0, STANCE],
-    [0.5, [[0.55, 1.75, 0.2], [0.25, 0.78, 0.55], { yaw: -6, lean: 2 }]],
-    [1, STANCE],
-  ], 1.2, true),
-
-  // A diagonal cut: high on her left, down to her right hip.
-  annihilate_cut: sequence([
-    [0, STANCE],
-    [0.35, [[-0.6, 1.6, 0.5], [-0.3, 0.6, 0.7], { yaw: -25, lean: -4 }]],
-    [0.6, [[0.6, 0.5, 0.9], [0.4, -0.6, 0.7], { yaw: 20, lean: 18, hipY: 0.85 }]],
-    [1, STANCE],
-  ], 0.5),
-
-  // The final slash: a level sweep from her right to her left, at chest height.
-  annihilate_slash: sequence([
-    [0, STANCE],
-    [0.3, [[1.0, 1.3, 0.6], [0.3, 0, 0.95], { yaw: 40, lean: 6 }]],
-    [0.6, [[-1.0, 1.3, 0.9], [-0.9, 0, 0.4], { yaw: -30, lean: 10 }]],
-    [1, STANCE],
-  ], 0.9),
+  annihilate_stance: choreo(KITS.axe, 1, ROUND.slice(1).map((_, i) => [(i + 1) / 8, at(i + 1)]), { from: at(0), loop: true, samples: 64, lag: 0, ahead: [-1, 0] }),
+  ...Object.fromEntries(ROUND.map((_, k) => [`annihilate_cut_${k}`, cut(k)]))
 };

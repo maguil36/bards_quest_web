@@ -1,11 +1,16 @@
-// avenge.js: the guard, its parry, and the Tempest Tonic dodge. judgeHit decides what happens to each hit that
-// reaches her. The guard: push the stick toward an attacker and click light once it glints red. A click within
-// the weapon's guard.window of its blow parries; an earlier click only blocks, which wears the guard meter (p.guard). Empty,
-// the meter breaks and she reels. One click per blow, the front only. Holding avenge does nothing on the ground; in
-// Tempest Tonic it dodges on press instead. That press is remembered for input.buffer seconds, so it comes out as
-// soon as she is free, even from the middle of a swing or a dodge.
+// avenge.js: the guard, its parry, and the dodge. judgeHit decides what happens to each hit that reaches her.
+// The guard: push the stick toward an attacker and click light once it glints red. A click within the weapon's
+// guard.window of its blow parries; an earlier click only blocks, which wears the guard meter (p.guard). Empty, the
+// meter breaks and she reels. One click per blow, the front only. The guard does not use Shift.
+// The dodge is Shift (avenge), and only while Tempest Tonic runs (its finale and ending too). Outside it Shift does
+// nothing but slow a fall in the air (player.js). In the motif a press dodges anywhere: on the floor, a wall or the
+// ceiling, in the air, even from the middle of a swing, a charge, a block or a hurt. A press made during a dodge or the
+// wait after it is kept until that is over, so no press is lost. A dodge costs TUNING.dodge.cost Rage. With less Rage
+// there is none, and the HUD says so; in debug mode it is free. Every attack she gets out of the way of is one dodged:
+// one under way when she sets off, or one that begins during the dodge or its wait. It counts once and cannot hurt her
+// until it is over. tryDodge is the one place a dodge starts.
 import { sub, add, scale, dot, len, norm, flat, clone } from './vec.js';
-import { emit, findEnemy, planeDir } from './common.js';
+import { emit, alive, findEnemy, planeDir } from './common.js';
 import { TUNING } from '../data/tuning.js';
 import { WEAPONS } from '../data/weapons.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -14,12 +19,14 @@ import { reprojectFacing } from './gravity.js';
 import { startAbuse } from './abuse.js';
 import { motifHook } from './motifs/index.js';
 import { flowUp } from './flow.js';
+import { spendRage } from './rage.js';
 import { isAnchor } from './tow.js';
 import { storeStick } from './targeting.js';
 
 const DODGE_DEADZONE = 0.2;   // stick deflection below which the dodge goes straight back
 const BLOWS = new Set(['windup', 'strike', 'charge']);
-
+const BLOW_LASTS = 0.1;   // s after its moment that a blow can still land
+const BROKEN_OFF = new Set(['flinch', 'launched', 'dazed', 'abused', 'towed', 'disarmed', 'stagger']);
 
 // Is the point `from` inside an arc of arcDeg degrees centred on her facing?
 function inFront(p, from, arcDeg) {
@@ -32,18 +39,19 @@ function inFront(p, from, arcDeg) {
 }
 
 const isAttack = (b) => !!b && (b.button === 'light' || b.button === 'heavy');
+const inTonic = (world) => world.motif?.id === 'tempest-tonic';
 
 function dropCharge(world, p) {
   if (p.attack && p.attack.charging) emit(world, 'chargeCancel', { weapon: p.attack.weapon });
 }
 
-// Takes `n` off the guard meter. Empty: it breaks.
-function wear(world, p, n) {
+// Takes `n` off the guard meter for a blow of enemy `id`. Empty: it breaks.
+function wear(world, p, n, id) {
   p.guard = Math.max(0, (p.guard ?? 1) - n);
   p.guardUsed = world.time;
   if (p.guard > 0 || p.guardDown) return false;
   p.guardDown = true;
-  emit(world, 'guardBreak', {});
+  emit(world, 'guardBreak', { by: findEnemy(world, id)?.type ?? null });
   return true;
 }
 
@@ -67,8 +75,114 @@ function releaseBlock(world, p) {
   setState(p, 'free');
 }
 
-// Free, in any phase of an attack (start-up and active too), or holding a charge. Not while a fraymotif holds her.
-const canDodge = (p) => (p.state === 'free' || p.state === 'attack') && !p.motifHold;
+// Whether a dodge may start now. Free, in any phase of an attack, holding a charge, or reeling from a blow. Not while
+// she drifts (zero gravity has its own Shift), a fraymotif holds or stages her, she is dead or in an Abuse, or she is
+// parrying.
+const dodgeFree = (p) => {
+  if (p.drifting || p.motifHold || p.staged || p.parrying || p.state === 'dead' || p.state === 'abuse') return false;
+  return p.state === 'free' || p.state === 'attack' || p.state === 'hurt';
+};
+
+// A blow that has glinted and is still to come, in s from now, or null.
+const blowIn = (world, e) => (BLOWS.has(e.state) && e.ai && e.ai.told && !e.ai.hitDone ? e.ai.blowAt - world.time : null);
+
+// Whether a blow, a shot or a spell of this enemy is still to come: from the start of its wind-up.
+// A blessing is no attack.
+const coming = (e) => alive(e) && BLOWS.has(e.state) && !!e.ai && !e.ai.hitDone && e.ai.spell !== 'bless';
+// Shooters, spells and a charge reach her from anywhere.
+const reachesFar = (e) => !!ENEMIES[e.type]?.shots || !!e.ai.spell || e.ai.attack === 'charge';
+
+// What is coming at her: { id: who does it, shot, left: s until it lands, Infinity while that is not known }.
+// A dodge gets her out of the way of all of it, wherever she looks.
+export function threats(world) {
+  const p = world.player, D = TUNING.dodge, out = [];
+  for (const e of world.enemies) {
+    if (!coming(e) || (!reachesFar(e) && len(sub(e.pos, p.pos)) > TUNING.parry.range)) continue;
+    const left = blowIn(world, e);
+    out.push({ id: e.id, shot: null, left: left === null ? Infinity : Math.max(0, left) });
+  }
+  for (const s of world.projectiles) {
+    if (s.owner === 'player' || s.passed) continue;
+    const to = add(sub(p.pos, s.pos), scale(p.up, TUNING.player.height / 2)), speed = len(s.vel);
+    if (speed < 1e-6) continue;
+    const left = dot(s.vel, to) / (speed * speed);
+    if (left <= 0 || left > D.shotLead || len(sub(to, scale(s.vel, left))) > D.shotPast + (s.radius || 0)) continue;
+    out.push({ id: s.owner, shot: s, left });
+  }
+  return out;
+}
+
+// One attack dodged: whoever made it is open to a counter. The same enemy counts once in one dodge,
+// and one attack (`t`) once.
+function scoreDodge(world, p, id, perfect, t = null) {
+  if (t) { if (t.scored) return; t.scored = true; }
+  if (p.evaded.includes(id)) return;
+  p.evaded.push(id);
+  p.idleTime = 0;   // she is fighting: her Rage does not fade
+  p.counter = Math.max(p.counter, TUNING.dodge.counterTime);
+  emit(world, 'dodge', { perfect, sourceId: id });
+  motifHook(world, 'dodge', { perfect, sourceId: id });
+}
+
+// Takes note of what is coming at her: an attack she dodges cannot hurt her until it is over (settleDodges, judgeHit).
+// While an entry for an enemy is in the list, the later blows and shots of that attack are covered by it.
+function evade(world, p) {
+  const slow = Math.max(0.1, world.enemyTimeScale);
+  for (const t of threats(world)) {
+    if (p.evading.some((o) => (o.shot ? o.shot === t.shot : o.id === t.id))) continue;
+    p.evading.push({
+      ...t, due: world.time + t.left, until: world.time + TUNING.dodge.holds / slow,
+      perfect: t.left <= TUNING.dodge.perfectWindow, struck: false, scored: false
+    });
+  }
+}
+
+// What this enemy has in the air goes past her.
+function missWith(world, id) {
+  for (const s of world.projectiles) if (s.owner === id) s.passed = true;
+}
+
+// Each attack she dodged counts once, when its first blow has gone by (a shooter's, when its last shot is out), and
+// stays in the list, harmless, until it is over. Its shots still in the air then go past her, however long they fly, so
+// the list is free for the enemy's next attack. One that is broken off does not count.
+function settleDodges(world, p) {
+  if (!p.evading.length) return;
+  const now = world.time;
+  p.evading = p.evading.filter((t) => {
+    if (now >= t.until) return false;
+    if (t.shot) {
+      if (now < t.due) return true;
+      t.shot.passed = true;   // hopping straight back keeps her on its line: dodged is dodged, so it goes past her
+      scoreDodge(world, p, t.id, t.perfect, t);
+      return false;
+    }
+    const e = findEnemy(world, t.id);
+    if (!alive(e)) { missWith(world, t.id); return false; }
+    if (BROKEN_OFF.has(e.state)) { t.struck = false; return true; }   // a heavy shrugs it off, and goes on with its blow
+    if (BLOWS.has(e.state)) {
+      t.struck = t.struck || e.state !== 'windup';
+      if (e.state === 'windup') t.cast = e.ai.castCd;
+      const left = blowIn(world, e);
+      if (left !== null && left > 0) t.due = now + left;   // slowed enemies are later than they were going to be
+      else if (now >= t.due + BLOW_LASTS) scoreDodge(world, p, t.id, t.perfect, t);
+      return true;
+    }
+    // It did all it had. A bishop's spell counts only if it was cast: release() sets castCd anew, so an interrupted one does not.
+    if (t.struck || (e.type === 'bishop' && e.ai.castCd > t.cast)) scoreDodge(world, p, t.id, t.perfect, t);
+    missWith(world, t.id);
+    return !!e.ai.shock;   // a slam's shockwave runs on after it
+  });
+}
+
+// With no direction held she hops away from the nearest attacker, wherever she looks. Nobody: null (straight back).
+function hopAway(world, p) {
+  let from = null, near = Infinity;
+  for (const t of p.evading) {
+    const e = findEnemy(world, t.id), d = alive(e) ? len(sub(e.pos, p.pos)) : Infinity;
+    if (d < near) { near = d; from = e; }
+  }
+  return from && planeDir(sub(p.pos, from.pos), p.up);
+}
 
 function startDodge(world, p, input) {
   dropCharge(world, p);
@@ -76,26 +190,41 @@ function startDodge(world, p, input) {
   p.buffer = null;
   p.chain = null;
   emit(world, 'dodgeStart', {});
-  // Like walking, the dodge follows the camera. With no direction held she hops back.
+  p.dodgeTime = 0;
+  p.evaded = [];
+  // p.evading is not emptied: an attack dodged before and still going stays in it.
+  evade(world, p);
+  // Like walking, the dodge follows the camera. With no direction held she hops away from whoever is attacking her.
   const { forward, right } = moveBasis(p, input.moveLook || input.look);
   const m = input.move;
   const dir = Math.hypot(m.x, m.y) > DODGE_DEADZONE
     ? norm(add(scale(right, m.x), scale(forward, m.y)))
-    : scale(planeDir(p.facing, p.up) || forward, -1);
+    : hopAway(world, p) || scale(planeDir(p.facing, p.up) || forward, -1);
   const vy = dot(p.vel, p.up);
   p.vel = add(scale(dir, TUNING.dodge.speed), scale(p.up, vy));
-  p.dodgeTime = 0;
-  p.dodgeScored = false;
   setState(p, 'dodge');
 }
 
+// The one way a dodge starts, and only called in Tempest Tonic. Not allowed: the press is dropped with no word. Too little
+// Rage: no dodge, and noRage tells the HUD. In debug mode (world.debug.freeDodge) it takes none.
+function tryDodge(world, p, input) {
+  if (!dodgeFree(p)) return;
+  if (!world.debug.freeDodge && !spendRage(world, TUNING.dodge.cost)) { emit(world, 'noRage', { why: 'dodge' }); return; }
+  startDodge(world, p, input);
+}
+
 export function updateAvenge(world, input, dt) {
-  const p = world.player;
+  const p = world.player, tonic = inTonic(world);
   mend(world, p, dt);
+  // In the dodge and the wait after it, an attack that begins now is dodged too.
+  if (p.state === 'dodge' || p.dodgeRecover > 0) evade(world, p);
+  settleDodges(world, p);
   if (p.dodgeRecover > 0) p.dodgeRecover = Math.max(0, p.dodgeRecover - dt);
-  // A dodge press is remembered before the dodge's own early return, so one made mid-dodge still comes out after it.
-  const tonic = !!world.motif && world.motif.id === 'tempest-tonic';
-  if (tonic && input.pressed.avenge) p.dodgeUntil = world.time + TUNING.input.buffer;
+  // A press is remembered for input.buffer s, and through the dodge she is in and the wait after it.
+  // The motif's end drops it.
+  const waiting = p.dodgeUntil >= world.time && (p.state === 'dodge' || p.dodgeRecover > 0);
+  if (!tonic) p.dodgeUntil = -1;
+  else if (input.pressed.avenge || waiting) p.dodgeUntil = world.time + TUNING.input.buffer;
   if (p.state === 'dodge') {
     p.dodgeTime += dt;
     // The recovery stops dodge from being pressed nonstop for free immunity.
@@ -103,16 +232,10 @@ export function updateAvenge(world, input, dt) {
     return;
   }
   if (p.parrying && throughParry(world, p)) return;
-  // In Tempest Tonic, avenge is a dodge on press and never a guard.
-  if (tonic) {
-    if (p.state === 'block') releaseBlock(world, p);
-    if (p.dodgeUntil >= world.time && p.dodgeRecover <= 0 && canDodge(p)) {
-      startDodge(world, p, input);
-      p.dodgeUntil = -1;
-    }
-    return;
-  }
-  updateGuard(world, input, dt);
+  if (!tonic) { updateGuard(world, input, dt); return; }
+  // Here avenge is a dodge and there is no guard: a stance that was up ends.
+  if (p.state === 'block') releaseBlock(world, p);
+  if (p.dodgeRecover <= 0 && p.dodgeUntil >= world.time) { p.dodgeUntil = -1; tryDodge(world, p, input); }
 }
 
 // The parry move plays (nothing reaches her: judgeHit), then the Abuse of the one she parried starts. True while it lasts.
@@ -203,14 +326,15 @@ export function judgeHit(world, hit) {
   // A fraymotif may decide the hit itself by answering with a verdict.
   const verdict = motifHook(world, 'judge', { hit });
   if (verdict) return verdict;
+  // The attack this hit belongs to: a shot is its own, a blow is its enemy's.
+  const t = p.evading.find((o) => (o.shot ? o.shot === hit.shot : o.id === (hit.sourceId ?? null))) || null;
   if (p.state === 'dodge') {
-    // Only the first hit in a dodge can be perfect, so one dodge cannot pay out twice.
-    const perfect = !p.dodgeScored && p.dodgeTime <= TUNING.dodge.perfectWindow;
-    p.dodgeScored = true;
-    p.counter = Math.max(p.counter, TUNING.dodge.counterTime);
-    const sourceId = hit.sourceId ?? null;
-    emit(world, 'dodge', { perfect, sourceId });
-    motifHook(world, 'dodge', { perfect, sourceId });
+    scoreDodge(world, p, hit.sourceId ?? null, p.dodgeTime <= TUNING.dodge.perfectWindow, t);
+    return 'dodged';
+  }
+  // An attack she dodged does not hurt her after the dodge either. In the guard, what the guard faces is the guard's.
+  if (t && !(p.state === 'block' && inFront(p, hit.from, TUNING.parry.arc))) {
+    scoreDodge(world, p, t.id, t.perfect, t);
     return 'dodged';
   }
   // Ninja run: shots from the front are deflected for free. Melee is not blocked.
@@ -234,7 +358,7 @@ function guardShot(world, p, hit, pos) {
   hit.amount = 0;
   emit(world, 'deflect', { mode: 'guard', weapon: p.weapon, pos });
   spend(world, p);
-  if (wear(world, p, cost(p, 'shot'))) reel(world, p);
+  if (wear(world, p, cost(p, 'shot'), hit.sourceId)) reel(world, p);
   return 'blocked';
 }
 
@@ -261,7 +385,7 @@ function guardMelee(world, p, hit, pos) {
   emit(world, 'blocked', { weapon: p.weapon, pos, enemyId: hit.sourceId ?? null });
   spend(world, p);
   const big = !!e && isAnchor(e);
-  if (wear(world, p, cost(p, big ? 'big' : 'block'))) reel(world, p);
+  if (wear(world, p, cost(p, big ? 'big' : 'block'), hit.sourceId)) reel(world, p);
   return 'blocked';
 }
 

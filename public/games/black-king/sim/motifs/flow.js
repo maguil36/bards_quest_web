@@ -5,7 +5,7 @@ import { emit } from '../common.js';
 let registry = {};
 export function setRegistry(map) { registry = map; }
 
-// Arms the prompt (PERFECT DODGE NOW and so on). motifArmed fires once for each arming, not each step.
+// Arms the motif: from now on the last deed begins the ending. motifArmed fires once for each arming, not each step.
 export function arm(world) {
   const m = world.motif;
   if (!m || m.armed || m.ending) return false;

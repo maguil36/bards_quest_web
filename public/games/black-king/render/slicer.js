@@ -1,5 +1,6 @@
 // slicer.js: cut a closed mesh by a plane and fill the cut face. Used by the axe fraymotif (Annihilate).
-// The cutting maths (cutMesh, meshVolume, isClosed) works on plain arrays and has no three calls, so Node can test it.
+// The cutting maths (cutMesh, cutPart, meshVolume, isClosed) works on plain arrays and has no three calls, so Node can test
+// it. cutPart cuts a part of a piece that was cut before (its old cut faces are kept apart: capFrom).
 // Three is used only by slicePose (bakes the skinned pose into world space) and createSliceDebris (flying halves).
 import * as THREE from '../vendor/three.module.js';
 
@@ -33,8 +34,9 @@ function weld(positions, indices) {
 
 // Drops triangles that a weld made degenerate (two corners on one vertex) and exact duplicates. Capsule and sphere poles
 // repeat their vertex, which leaves duplicate pole fans; without this the edges are not paired and the mesh is not closed.
-function cleanTris(idx) {
-  const out = [];
+// old[i] says whether kept triangle i came from index `capFrom` on (a cut face of an earlier cut).
+function cleanTris(idx, capFrom = Infinity) {
+  const out = [], old = [];
   const seen = new Set();
   for (let t = 0; t < idx.length; t += 3) {
     const a = idx[t], b = idx[t + 1], c = idx[t + 2];
@@ -45,20 +47,24 @@ function cleanTris(idx) {
     if (seen.has(key)) continue;
     seen.add(key);
     out.push(a, b, c);
+    old.push(t >= capFrom);
   }
-  return out;
+  return { out, old };
 }
 
 // Cut a closed triangle mesh by a plane.
 // plane: { n: [nx, ny, nz] (unit), d } with the plane at dot(n, p) = d. The front half is dot >= d.
 // Returns null when the plane misses (every vertex on one side). Otherwise:
 //   { front: { positions, indices, capStart }, back: { ... } }
-// positions are flat xyz arrays; indices are triangles; indices from capStart on are the cap.
+// positions are flat xyz arrays; indices are triangles. In each half the first capStart indices are sides, and the rest
+// are the cut faces: those of an earlier cut (the indices from capFrom on in the input) and then the new cap.
+// capFrom: where the earlier cut faces begin in `indices` (Infinity: there are none, and the result is as it always was).
 // Holes inside one another are filled as separate loops (overlaps are not handled).
-export function cutMesh(positions, indices, plane) {
+export function cutMesh(positions, indices, plane, capFrom = Infinity) {
   const welded = weld(positions, indices);
   const P = welded.pos;
-  const idx = cleanTris(welded.idx);
+  const cleaned = cleanTris(welded.idx, capFrom);
+  const idx = cleaned.out;
   const nv = P.length / 3;
   const [nx, ny, nz] = plane.n;
   const S = new Array(nv);
@@ -105,17 +111,20 @@ export function cutMesh(positions, indices, plane) {
     return out;
   };
 
-  const frontTris = [], backTris = [];
+  // Sides and old cut faces are kept apart; the cap loops are found on both together.
+  const frontSides = [], backSides = [], frontOld = [], backOld = [];
   const fan = (poly, into) => {
     for (let k = 1; k + 1 < poly.length; k++) into.push(poly[0], poly[k], poly[k + 1]);
   };
-  for (let t = 0; t < idx.length; t += 3) {
+  for (let t = 0, k = 0; t < idx.length; t += 3, k++) {
     const tri = [idx[t], idx[t + 1], idx[t + 2]];
     const f = clip(tri, 1);
     const b = clip(tri, -1);
-    if (f.length >= 3) fan(f, frontTris);
-    if (b.length >= 3) fan(b, backTris);
+    const old = cleaned.old[k];
+    if (f.length >= 3) fan(f, old ? frontOld : frontSides);
+    if (b.length >= 3) fan(b, old ? backOld : backSides);
   }
+  const frontTris = frontSides.concat(frontOld);
 
   // Cut loops: the front surface's on-plane edges (a -> b) run backwards around the cap.
   const capNext = new Map();
@@ -159,8 +168,8 @@ export function cutMesh(positions, indices, plane) {
     }
   }
 
-  const finish = (surface, cap) => {
-    const all = surface.concat(cap);
+  const finish = (sides, olds, cap) => {
+    const all = sides.concat(olds, cap);
     const remap = new Map();
     const outPos = [];
     const outIdx = new Array(all.length);
@@ -174,9 +183,31 @@ export function cutMesh(positions, indices, plane) {
       }
       outIdx[i] = id;
     }
-    return { positions: outPos, indices: outIdx, capStart: surface.length };
+    return { positions: outPos, indices: outIdx, capStart: sides.length };
   };
-  return { front: finish(frontTris, frontCap), back: finish(backTris, backCap) };
+  return { front: finish(frontSides, frontOld, frontCap), back: finish(backSides, backOld, backCap) };
+}
+
+// One part of a piece: { pos: Float32Array of xyz, three vertices a triangle, no index, sides: how many of its vertices are
+// sides (the first ones; the rest are cut faces of an earlier cut) }. Cuts it by plane (as cutMesh: { n, d }). Returns null
+// when the plane misses it, else { front, back }, each a part, or null when that half has no triangles.
+export function cutPart(part, plane) {
+  const count = part.pos.length / 3;
+  const indices = Array.from({ length: count }, (_, i) => i);
+  const res = cutMesh(Array.from(part.pos), indices, plane, part.sides);
+  if (!res) return null;
+  return { front: halfPart(res.front), back: halfPart(res.back) };
+}
+
+function halfPart(half) {
+  const n = half.indices.length;
+  if (n === 0) return null;
+  const pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = half.indices[i] * 3;
+    pos[i * 3] = half.positions[v]; pos[i * 3 + 1] = half.positions[v + 1]; pos[i * 3 + 2] = half.positions[v + 2];
+  }
+  return { pos, sides: half.capStart };
 }
 
 // Ear clipping for one simple loop of vertex ids. project(id) -> [x, y] in the cut plane.
@@ -316,10 +347,13 @@ export function slicePose(mesh, plane) {
   return { front: toGeometry(res.front), back: toGeometry(res.back), closed };
 }
 
-// Flying pieces. spawn(meshes, velocities) adds meshes to the scene and throws them; update(dt) moves and retires them.
-// Entries are pooled. A piece lives LIFE seconds (the last FADE of it shrinks away), then its geometry is disposed.
-// The oldest piece is retired when the pool is full.
-const MAX_PIECES = 64, LIFE = 4, FADE = 0.5, GRAVITY = 12, REST = 0.2;
+// Flying pieces. spawn(meshes, velocities, more) adds meshes to the scene and throws them; update(dt, floorAt, real) moves
+// and retires them. An entry keeps the parts it was made of (more[i] = { parts, radius, seq }, see render/pieces.js), so
+// it can be cut again; seq is the order of the cut that made it, for the caller. Entries are pooled. A piece lives LIFE
+// seconds (the last FADE of it shrinks away), then its geometry is disposed. The oldest piece is retired when the pool is full.
+export const LIFE = 4, FADE = 0.5;   // s a piece lives, and the last of it when it shrinks away
+const MAX_PIECES = 120, GRAVITY = 12, REST = 0.2;
+const SETTLE = 9;   // a fresh piece moves at the world's own speed, and settles into the slowed one within about 0.3 s
 export function createSliceDebris(scene) {
   const active = [];
   const free = [];
@@ -329,16 +363,17 @@ export function createSliceDebris(scene) {
       if (e.mesh.geometry) e.mesh.geometry.dispose();
       e.mesh = null;
     }
+    e.parts = null;
     free.push(e);
   };
   const acquire = () => {
     if (free.length) return free.pop();
     if (active.length >= MAX_PIECES) retire(active.shift());
     if (free.length) return free.pop();
-    return { mesh: null, vel: new THREE.Vector3(), spin: new THREE.Vector3(), t: 0 };
+    return { mesh: null, vel: new THREE.Vector3(), spin: new THREE.Vector3(), t: 0, real: 0, parts: null, radius: 0, seq: 0 };
   };
   return {
-    spawn(meshes, velocities) {
+    spawn(meshes, velocities, more = []) {
       for (let i = 0; i < meshes.length; i++) {
         const e = acquire();
         e.mesh = meshes[i];
@@ -347,21 +382,27 @@ export function createSliceDebris(scene) {
         e.vel.set(v.x, v.y, v.z);
         e.spin.set(i % 2 ? 4 : -4, 2 + (i % 3), 3);
         e.t = 0;
+        e.real = 0;
+        e.parts = more[i] ? more[i].parts : null;
+        e.radius = more[i] ? more[i].radius : 0;
+        e.seq = more[i] && more[i].seq != null ? more[i].seq : 0;
         active.push(e);
       }
     },
-    // floorAt(x, z): the height of the floor there.
-    update(dt, floorAt = () => 0) {
+    // floorAt(x, z): the height of the floor there. real: the seconds of this frame without any slow motion.
+    update(dt, floorAt = () => 0, real = dt) {
       for (let i = active.length - 1; i >= 0; i--) {
         const e = active[i];
         e.t += dt;
+        e.real += real;
         if (e.t >= LIFE) {
           active.splice(i, 1);
           retire(e);
           continue;
         }
-        e.vel.y -= GRAVITY * dt;
-        e.mesh.position.addScaledVector(e.vel, dt);
+        const step = Math.max(dt, real * Math.exp(-e.real * SETTLE));
+        e.vel.y -= GRAVITY * step;
+        e.mesh.position.addScaledVector(e.vel, step);
         // Lands on the floor with a small bounce, then lies still.
         const rest = e.vel.y < 0 ? floorAt(e.mesh.position.x, e.mesh.position.z) + REST : -Infinity;
         if (e.mesh.position.y < rest) {
@@ -369,12 +410,21 @@ export function createSliceDebris(scene) {
           e.vel.set(e.vel.x * 0.5, e.vel.y < -2 ? -e.vel.y * 0.3 : 0, e.vel.z * 0.5);
           e.spin.multiplyScalar(e.vel.y > 0 ? 0.4 : 0);
         }
-        e.mesh.rotation.x += e.spin.x * dt;
-        e.mesh.rotation.y += e.spin.y * dt;
-        e.mesh.rotation.z += e.spin.z * dt;
+        e.mesh.rotation.x += e.spin.x * step;
+        e.mesh.rotation.y += e.spin.y * step;
+        e.mesh.rotation.z += e.spin.z * step;
         const left = LIFE - e.t;
         e.mesh.scale.setScalar(left < FADE ? Math.max(0.001, left / FADE) : 1);
       }
+    },
+    // The live entries, read only (the array itself).
+    list() { return active; },
+    // Takes one entry out and disposes it. An entry that is no longer live is left alone.
+    drop(e) {
+      const i = active.indexOf(e);
+      if (i < 0) return;
+      active.splice(i, 1);
+      retire(e);
     },
     clear() {
       while (active.length) retire(active.pop());

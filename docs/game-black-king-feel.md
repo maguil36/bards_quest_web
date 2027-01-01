@@ -5,12 +5,12 @@ Rules added after the rework (`game-black-king-rework.md`). Where the two disagr
 ## 1. HUD
 
 The strife portfolio (frame art, seven cards in their pockets, the strip of chips) is the weapon display, bottom left. An
-eighth card, her bare hands (key 8), is dealt only while a weapon is missing; the missing one is crossed out. It
+eighth card, her bare hands (key 8), is dealt only while a weapon is missing; the missing one is crossed out (all seven while a card is in her hands). It
 shows the keys, the held weapon in gold, its name, and shots left for the bow and the RPG. It must read in the comic's
 680 x 425 frame. Top left, small (at most 150 px wide): Rage, then Anthem (her health is the vial over her head); under them a thin guard meter (`p.guard`, 0 to 1), and the flow pips (`p.flow`, 0 to 5) by the weapon's name.
-Top right: the gear (settings), then the wave, then a small panel while a fraymotif plays. Bottom right: the sylladex (`ui/sylladexHud.js`).
+Top right: the gear (settings), then the wave, then a small panel while a fraymotif plays. Nothing of the sylladex: its row comes up from the bottom edge when a card goes in or out (`ui/sylladexHud.js`).
 A button that does something new gets a **cue** (`motifCue`, `ui/hud.js`): its key and a verb, huge in the middle for 3 s when the fraymotif starts, then
-small at the bottom, and pulsing when it is the moment (DODGE while a blow is due, ANNIHILATE when it can be paid for).
+small at the bottom, and pulsing when it is the moment (DODGE while anybody is attacking her, ANNIHILATE when it can be paid for). In a finale it names the last deed (`ARMED_TEXT`), and the Abuse prompt goes. Without the Rage for a dodge, pressing it says NO RAGE TO DODGE.
 
 ## 2. How she carries herself
 
@@ -24,7 +24,7 @@ the sprint stays leaned in. The weapon is carried at its balance (`slide`) and s
 step where it was (`sync`, `render/animator.js`).
 **Standing about** (`IDLE` in `data/visuals.js`, `stand` in `render/poser.js`): after 6 s she fidgets with the weapon in her hand, one fidget for each
 weapon and mood (`anims/weapons/fidgets.js`). When her Rage has begun to drain (10 s without hitting anyone) and she has stood still for 2 s, she slumps instead,
-the weapon hanging, and purple wisps leave her until she moves.
+the weapon hanging, until she moves. Her storm thins out as the Rage goes.
 
 Sprinting costs `TUNING.ninja.rage` a second and needs Rage. When it runs out the run ends, and it takes a fresh press to start again.
 
@@ -68,7 +68,7 @@ click light once it has glinted red. She stops what she is doing, turns to it an
 - Clicked earlier: only a block. No damage, but no counter either, and it wears the meter: the weapon's `guard.cost`, more for a big enemy's blow, little for a shot (`TUNING.parry`). Empty, the guard
   breaks and she reels, and it stays down until the meter is back at `TUNING.guard.back`.
 - One click answers one blow, and she covers only the front (`arc`). Before the glint, or with the stick elsewhere, a click attacks.
-- Shift does nothing on the ground. In the air it still stops a fall, and in Tempest Tonic it still dodges.
+- In Tempest Tonic, and only there, Shift (or B) dodges, on the ground and in the air, at any time and out of anything, and gets her out of the way of every attack under way, whichever way she faces (3 Rage; with less she cannot, and the HUD says NO RAGE TO DODGE; free in debug mode). In the air holding it slows the fall, in every fight.
 
 - **Flow.** One press as the blow lands or after it is clean: `p.flow` +1 (at most 5), more damage for each, and the next move
   comes at once. A press before the blow lands, or two presses for one blow, is mashing: flow drops to 0, the next move waits
@@ -89,8 +89,8 @@ A switch puts the old weapon away and draws the new one (`render/weaponSwap.js`,
 | Axe | 17 | The feller. The hardest hits, and every combo wounds (below). Splits shields. Poor at closing in: its lunges cover half of the usual (`lunge`), so she throws it instead. **Clean Cut:** when a blow kills, fells or splits a shield, a press goes off at once, the next swing starts in half the time and reaches 3 m further (`TUNING.cleanCut`). |
 | Dual knife | 16 | The fastest, at arm's length: long strings on one enemy, slips behind it (and round its shield). Lifts nobody and drops nobody (`keeps`): a blow stops whoever is in the air where it is (`TUNING.air.keep`), until another weapon pushes it; rooks and bishops are left alone. She stays up too, so another weapon does the launching. Back + heavy and Elevator take only her up. Tall Order runs up a rook, Hitchhiker holds on in zero gravity. |
 | Ball and chain | 15 | Only by charging, one enemy, the hardest single blows. At full charge the only weapon that can knock out an unbroken enemy in one. Each throw in a string charges faster, and in zero gravity it takes her along, forward and down. Short Leash and Swing By bring her and the enemy together. |
-| RPG | 10 | Six rockets, and only rockets. A blast throws hard; who lives is confused: it staggers about and swings at its own side. In zero gravity each shot is a boost. |
-| Bow | 10 | Twelve arrows, and only arrows. Each stays where it hit, in the enemy or the wall; the dead drop theirs. F takes all within 2.4 m (`takeArrows`); an Abuse on the same button goes first. |
+| RPG | 10 | Six rockets, and only rockets. A blast throws hard; who lives is confused: it staggers about and swings at its own side. In zero gravity each shot is a boost. Like the bow it never holds her up in the air (`falls`). |
+| Bow | 10 | Twelve arrows, and only arrows. It never holds her up in the air (`falls`): she drops as always while she draws and shoots, and only zero gravity keeps her there. Each stays where it hit, in the enemy or the wall; the dead drop theirs. F takes all within 2.4 m (`takeArrows`); an Abuse on the same button goes first. |
 | Bare hands | 14 | What is left when a weapon is missing (below). The weakest of all. |
 
 Rockets refill at the start of a wave. Arrows do not: she has twelve and must fetch them (a restart after her death refills both).
@@ -100,6 +100,7 @@ Point Blank or Danger Close.
 **Bare hands** (`sim/hands.js`, `HAND` in `data/weapons.js`; `WEAPON_ORDER` stays the seven she can choose). When she throws the axe,
 or lets go of the last arrow or rocket, the string goes on with her hands. The missing weapon is locked (event `locked`) until she has
 ammo or the axe again; then she holds it again by herself, once a string is over. Her other weapons can be chosen all the while.
+With a card of her sylladex in her hands no weapon can be chosen at all ([`game-black-king-field.md`](game-black-king-field.md) section 3).
 No launcher of its own: only Uppercut (`L L L`, wait, `H`) lifts, and whom she hits in the air drops sooner (`float`).
 
 **The thrown axe** (`sim/throwAxe.js`, `world.axe`). Axe Me Anything: hold heavy and let go. It flies 18 m, sticks in the first enemy

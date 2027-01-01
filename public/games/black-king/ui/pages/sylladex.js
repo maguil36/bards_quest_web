@@ -1,12 +1,14 @@
-// sylladex.js: the Sylladex page, the Switch game's own binary and gate page for Alexis (map/sylladex/ui). It only
-// looks: nothing here changes her deck (switchPages.js), and the cards and modus guides are the Switch game's.
+// sylladex.js: the Sylladex page, the Switch game's own binary and gate page for Alexis (map/sylladex/ui), on the deck she
+// has in the fight: its buttons are the sim's (deckAction). The page reads a copy in the Switch stand-in (switchPages.js).
 import { withSwitch, hostEl } from '../switchPages.js';
 import { cloneDeck } from '../../../switch/map/sylladex/binary.js';
+import { deckAction } from '../../sim/sylladex.js';
 
 export function draw(ctx) {
   return withSwitch(ctx, ({ sylladexPage, chars, gs }) => {
-    // The deck as it is in the fight right now (sim/sylladex.js), a copy.
-    Object.assign(gs.sylladexMetaFor('alexis'), cloneDeck(ctx.world.sylladex.deck));
+    const s = ctx.world.sylladex;
+    Object.assign(gs.sylladexMetaFor('alexis'), cloneDeck(s.deck), { pickupTo: s.pickupTo, log: s.log });
+    gs.sylladexAction = (id, action, args) => deckAction(ctx.world, action, args);   // the page draws itself again after it
     const page = sylladexPage('alexis')(null, gs, chars.CHARACTERS.alexis, { rerender: () => ctx.redraw() });
     nameTargets(page);
     return hostEl(page);

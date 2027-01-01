@@ -53,6 +53,7 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
   });
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
+  points.visible = false;   // nothing to draw until an emit
   let next = 0;
   const color = new THREE.Color();
   function emit(x, y, z, vx, vy, vz, t, hex) {
@@ -63,6 +64,7 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
     color.setHex(hex);
     base[i * 3] = color.r; base[i * 3 + 1] = color.g; base[i * 3 + 2] = color.b;
     life[i] = t; maxLife[i] = t;
+    points.visible = true;
   }
   function update(dt) {
     let any = false;
@@ -87,9 +89,11 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
       geo.attributes.position.needsUpdate = true;
       geo.attributes.color.needsUpdate = true;
     }
+    points.visible = any;   // the frame the last one dies may still draw; after that, nothing is drawn
   }
   function reset() {
     life.fill(0);
+    points.visible = false;
     for (let i = 0; i < capacity; i++) { pos[i * 3 + 1] = -1e4; col[i * 4 + 3] = 0; }
     geo.attributes.position.needsUpdate = true;
     geo.attributes.color.needsUpdate = true;
@@ -101,13 +105,14 @@ function particleSet(capacity, { additive, size, gravity, drag }) {
 // Slots are spawned with a colour; the colour and size fade over the life.
 function instancedPool(geo, { capacity, additive, face = true }) {
   const mat = new THREE.MeshBasicMaterial({
-    color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    color: 0xffffff, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
     blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending
   });
   const mesh = new THREE.InstancedMesh(geo, mat, capacity);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.renderOrder = 6;
+  mesh.visible = false;   // nothing shows until a spawn
   const slots = [];
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   const white = new THREE.Color(1, 1, 1);
@@ -136,6 +141,7 @@ function instancedPool(geo, { capacity, additive, face = true }) {
       cursor = (idx + 1) % capacity;
       const s = slots[idx];
       s.active = true; s.t = 0;
+      mesh.visible = true;
       s.total = time; s.size = size;
       s.pos.set(pos.x, pos.y, pos.z);
       s.spin = spin; s.spinRate = spinRate;
@@ -145,7 +151,7 @@ function instancedPool(geo, { capacity, additive, face = true }) {
       mesh.instanceColor.needsUpdate = true;
     },
     update(dt, camQuat) {
-      let touched = false;
+      let touched = false, live = 0;
       for (let i = 0; i < capacity; i++) {
         const s = slots[i];
         if (!s.active) continue;
@@ -157,6 +163,7 @@ function instancedPool(geo, { capacity, additive, face = true }) {
           touched = true;
           continue;
         }
+        live++;
         // Pop out quickly, then shrink and fade (the fade is colour, since additive cannot take alpha per instance).
         const pop = Math.min(1, k / s.grow);
         const scale = s.size * (0.3 + 0.7 * Math.sin(pop * Math.PI * 0.5)) * (1 - 0.35 * k * k);
@@ -176,10 +183,12 @@ function instancedPool(geo, { capacity, additive, face = true }) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
+      mesh.visible = live > 0;
     },
     reset() {
       for (let i = 0; i < capacity; i++) { slots[i].active = false; mesh.setMatrixAt(i, hidden); }
       mesh.instanceMatrix.needsUpdate = true;
+      mesh.visible = false;
     }
   };
 }
@@ -192,11 +201,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
   const sparks = particleSet(EFFECTS.sparkCapacity, { additive: false, size: 0.2, gravity: 9, drag: 1.5 });
   const dust = particleSet(EFFECTS.dustCapacity, { additive: false, size: 0.55, gravity: -0.6, drag: 2.2 });
   const smoke = particleSet(EFFECTS.smokeCapacity, { additive: false, size: 0.9, gravity: -0.4, drag: 1.8 });
-  // Rage leaving her (drain): small wisps, normal blending so they show on the pale floor.
-  const wisps = particleSet(60, { additive: false, size: 0.42, gravity: 0, drag: 0.8 });
-  const WISP_COLORS = [0xb56cff, 0x7a2fbf, 0x9d3cff];
-  let wispT = 0;
-  scene.add(sparks.points, dust.points, smoke.points, wisps.points);
+  scene.add(sparks.points, dust.points, smoke.points);
 
   // Stars and slashes: the hit shapes. Rings: shockwaves and auras. Ink: abuse splats.
   const stars = instancedPool(starGeometry(), { capacity: EFFECTS.starPool, additive: true });
@@ -210,7 +215,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
   const shocks = [];
   for (let i = 0; i < 2; i++) {
     const mesh = new THREE.Mesh(shockGeo, drape(new THREE.MeshBasicMaterial({
-      color: 0xd63a1e, transparent: true, depthWrite: false, side: THREE.DoubleSide
+      color: 0xd63a1e, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true
     })));
     mesh.visible = false;
     mesh.renderOrder = 6;
@@ -614,7 +619,6 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
           case 'heal': ring(playerPos(world), GREEN, 2, 0.4); break;
           case 'fallCancel': ring(playerPos(world), CYAN, 1.2, 0.25); break;
           case 'rageFull': case 'anthemFull': ring(playerPos(world), GOLD, 3, 0.5); break;
-          case 'motifStart': ring(playerPos(world), GOLD, 5, 0.8); break;
           // Not with the camera at her shoulder, as after a film: it would fill the picture.
           case 'motifEnd': if (camera.position.distanceTo(playerPos(world)) > 5.5) ring(playerPos(world), WHITE, 4, 0.5); break;
           default:
@@ -631,7 +635,6 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
       sparks.update(dt);
       dust.update(dt);
       smoke.update(dt);
-      wisps.update(dt);
       stars.update(dt, camRef.quaternion);
       slashes.update(dt, camRef.quaternion);
       rings.update(dt, camRef.quaternion);
@@ -671,28 +674,7 @@ export function createEffects(scene, camera, { numbers = false, domLayer = null 
     },
     burst,
     pools,   // for the effects in files of their own
-    // Rage draining out of her: about 22 wisps a second while `on`, from a point near her body, rising along her up.
-    drain(dt, world, on) {
-      if (!on || !world) { wispT = 0; return; }
-      const p = world.player.pos, up = world.player.up;
-      wispT += dt * 22;
-      for (let n = 0; wispT >= 1 && n < 4; n++, wispT -= 1) {
-        const rise = 0.3 + Math.random() * 1.2;
-        const speed = 0.7 + Math.random() * 0.6;
-        const hex = WISP_COLORS[Math.floor(Math.random() * WISP_COLORS.length)];
-        wisps.emit(
-          p.x + up.x * rise + (Math.random() - 0.5) * 0.4,
-          p.y + up.y * rise + (Math.random() - 0.5) * 0.4,
-          p.z + up.z * rise + (Math.random() - 0.5) * 0.4,
-          up.x * speed + (Math.random() - 0.5) * 0.3,
-          up.y * speed + (Math.random() - 0.5) * 0.3,
-          up.z * speed + (Math.random() - 0.5) * 0.3,
-          0.7 + Math.random() * 0.4, hex);
-      }
-      if (wispT > 1) wispT = 1;
-    },
     reset() {
-      wisps.reset();
       sparks.reset();
       dust.reset();
       smoke.reset();

@@ -1,10 +1,12 @@
 // raucous-ritardando.js: Abuse becomes Annihilate. Each press costs Rage (bladeCost). While Abuse is held she is in
 // blade mode: time slows, she stands still and is immune, and the blade stick (input.blade) draws the cut. Pushed out,
 // it turns the line; thrown back across the middle, or let go, the line cuts. A light press cuts along the line, a
-// heavy one straight down. A pawn is cut down whole; a rook or bishop takes damage until it is broken. Once 600 damage
-// is dealt the next Annihilate press is one final slash on everything near her. Numbers: data/fraymotifs.js
-// (RITARDANDO). Spec: docs/game-black-king.md section 7.
-import { FRAYMOTIFS, RITARDANDO as R } from '../../data/fraymotifs.js';
+// heavy one straight down. A pawn is cut down whole; a rook or bishop takes damage until it is broken. With 600 damage
+// dealt, the next line in the finale that cuts one down is the last: it runs on, ahead of her and without end, through
+// everybody it crosses. The last slash: the one she drew stands there, then her blade throws a blast of air over the
+// board. It cuts each one on its line as the blast reaches it, nearest first, so a body far off is cut later.
+// Numbers: data/fraymotifs.js (RITARDANDO). Spec: docs/game-black-king.md section 7.
+import { RITARDANDO as R } from '../../data/fraymotifs.js';
 import { TUNING } from '../../data/tuning.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { v, sub, add, scale, dot, len, norm, cross } from '../vec.js';
@@ -12,12 +14,12 @@ import { emit, alive, planeDir } from '../common.js';
 import { rageFactor, spendRage } from '../rage.js';
 import { reprojectFacing } from '../gravity.js';
 import { damageEnemy, cancelAttack } from '../combat.js';
+import { handsFull, refuse } from '../hands.js';
 import { isBroken, findBroken } from '../abuse.js';
-import { arm, beginEnding } from './flow.js';
+import { beginEnding } from './flow.js';
 
 const DEG = Math.PI / 180;
-const CONE_COS = Math.cos(R.cutCone * DEG);
-const GOAL = FRAYMOTIFS['raucous-ritardando'].goal;
+const CONE_COS = Math.cos(R.cutCone * DEG), SLASH_COS = Math.cos(R.slashCone * DEG), SLASH_SLACK = Math.tan(R.slashSlack * DEG);
 const BOSSES = new Set(['rook', 'bishop']);
 
 // The tilt in degrees, 0..360, of a line drawn on the screen in direction (x right, y up). 0 is upright; in planeFor
@@ -39,19 +41,23 @@ export function planeFor(p, look, deg) {
   return { origin: add(p.pos, scale(up, R.cutHeight)), normal: N, look: L };
 }
 
+// The blast of air off the last slash: how far from her it is after t s of world time, and the time it takes to get d m out.
+export const blastReach = (t) => (t <= 0 ? 0 : R.blastSpeed * t + R.blastGrow * t * t);
+export const blastTime = (d) => (-R.blastSpeed + Math.sqrt(R.blastSpeed * R.blastSpeed + 4 * R.blastGrow * d)) / (2 * R.blastGrow);
+
 // The body of an enemy: its feet at pos, its top at pos + up * height, a capsule of radius r.
 function bodyOf(e) {
   const def = ENEMIES[e.type] || ENEMIES.pawn;
   return { r: e.radius ?? def.radius, h: e.height ?? def.height };
 }
 
-// True when the capsule of the enemy crosses the plane.
-export function crossesPlane(e, plane) {
+// True when the capsule of the enemy crosses the plane, or is within `slack` m of it.
+export function crossesPlane(e, plane, slack = 0) {
   const { r, h } = bodyOf(e);
   const s0 = dot(sub(e.pos, plane.origin), plane.normal);
   const top = add(e.pos, scale(e.up, h));
   const s1 = dot(sub(top, plane.origin), plane.normal);
-  return Math.min(s0, s1) - r <= 0 && Math.max(s0, s1) + r >= 0;
+  return Math.min(s0, s1) - r <= slack && Math.max(s0, s1) + r >= -slack;
 }
 
 // True when the enemy is within the cut's reach: range from her, and within the cone around the look direction.
@@ -68,7 +74,7 @@ export function inCutReach(p, e, look) {
 export const cutsUp = (e) => !BOSSES.has(e.type) || isBroken(e);
 
 // One cut: every living enemy in reach whose body crosses the plane is hit. Emits 'cut'.
-function cutWith(world, m, plane, heavy) {
+function cutWith(world, m, plane, heavy, angle) {
   const p = world.player;
   const amount = R.cutDamage * rageFactor(p, TUNING.rage.damageMax);
   const enemyIds = [];
@@ -86,20 +92,22 @@ function cutWith(world, m, plane, heavy) {
     else damageEnemy(world, e, { ...opts, amount, blow: {} });
     if (!alive(e)) killed.push(e.id);
   }
-  emit(world, 'cut', { origin: { ...plane.origin }, normal: { ...plane.normal }, enemyIds, killed, heavy, final: false });
-  return enemyIds.length;
+  const last = m.armed && !m.ending && killed.length > 0;
+  // hold: s the last one stands before the blast (the film's draw). The others take no time to come apart.
+  emit(world, 'cut', {
+    origin: { ...plane.origin }, normal: { ...plane.normal }, look: { ...plane.look }, angle, enemyIds, killed, heavy, final: false,
+    hold: last ? R.slashDraw : 0
+  });
+  if (last) slash(world, m, plane, angle, hitList.find((e) => !alive(e)));
 }
 
-// Each body of the final slash has a cut of its own: a tilt that differs from one to the next. Returns the normal.
-function tiltFor(world, e, i) {
-  const a = (i * 2.399 + 0.35) % Math.PI, p = world.player, side = norm(cross(e.up, sub(e.pos, p.pos)));
-  return len(side) < 0.5 ? v(0, 1, 0) : norm(add(scale(e.up, Math.cos(a)), scale(side, Math.sin(a))));
-}
-
-// The final slash, as a little film (the camera: render/cinema.js). She draws while everything stands still, there is
-// one cut, and for a moment nothing seems to have happened. Then every one of them comes apart at once.
-function slash(world, m) {
-  const p = world.player, f = planeDir(p.facing, p.up) || v(0, 0, -1);
+// The final slash, as a little film (the camera: render/cinema.js). The one she has just cut stands there, and everything
+// else stands still while she winds up. Then her blade throws a blast of air over the board, and each one on the line is
+// cut as the blast reaches it.
+function slash(world, m, plane, angle, first) {
+  const p = world.player, f = planeDir(p.facing, p.up) || v(0, 0, -1), b = m.data.blade;
+  m.data.blade = null;
+  if (b) restoreBlade(world, b);
   m.data.prevWeapon = p.weapon;   // the slash is always the axe; finish gives her weapon back
   p.weapon = 'axe';
   p.buffer = null;
@@ -110,32 +118,61 @@ function slash(world, m) {
   p.state = 'abuse';
   p.stateTime = 0;
   world.enemyTimeScale = 0;
-  const cut = R.slashDraw, fall = cut + R.slashFreeze;
+  const cut = R.slashDraw, fall = cut + R.slashFly;
   m.film = true;
-  m.data.finish = { kind: 'slash', t: 0, dur: fall + R.slashFall, at: { ...p.pos }, fwd: f, marks: { cut, fall }, done: false };
+  m.data.finish = {
+    kind: 'slash', t: 0, dur: fall + R.slashFall, at: { ...p.pos }, fwd: f, first: { ...first.pos }, plane, angle,
+    marks: { cut, fall }, hits: [], next: 0, done: false
+  };
   emit(world, 'slashDraw', { duration: cut });
   beginEnding(world, m.data.finish.dur);
 }
 
-// The cut itself: a flat plane at her chest, on every living enemy within range. Pawns die; rook and bishop take 250.
-// Shields do not stop it. planes: which way each body comes apart.
+// Is this enemy on the line of the final slash? In front of her and on the screen, at any distance, and crossed by the line
+// (or within slashSlack degrees of it, as the player sees it).
+export function inSlash(p, e, plane) {
+  const rel = sub(add(e.pos, scale(e.up, bodyOf(e).h / 2)), p.pos), seen = add(rel, scale(plane.look, R.slashEye));
+  const within = (to, cos) => dot(to, plane.look) >= cos * len(to);
+  return within(rel, CONE_COS) && within(seen, SLASH_COS) && crossesPlane(e, plane, len(rel) * SLASH_SLACK);
+}
+
+// The blast's list: everything on the line, nearest her first. Each one is cut when the blast reaches it (reachHits), at
+// `at` s after the draw, or at the fall if it is further off. Planes: where each body comes apart, on that line or close to it.
+// Nobody is hurt here; the blast itself is the event 'slashBlast' (render/ritardandoFx.js draws it).
 function strike(world) {
-  const p = world.player;
-  const origin = add(p.pos, scale(p.up, R.cutHeight));
-  const normal = { x: p.up.x, y: p.up.y, z: p.up.z };
-  const hitList = world.enemies.filter((e) => alive(e) && len(sub(e.pos, p.pos)) <= R.slashRange);
+  const p = world.player, f = world.motif.data.finish, { origin, normal } = f.plane;
+  const hitList = world.enemies.filter((e) => alive(e) && inSlash(p, e, f.plane));
   hitList.sort((a, b) => len(sub(a.pos, p.pos)) - len(sub(b.pos, p.pos)));   // the lines appear from her outward
-  const enemyIds = hitList.map((e) => e.id), planes = {};
-  hitList.forEach((e, i) => { planes[e.id] = { normal: tiltFor(world, e, i), origin: add(e.pos, scale(e.up, (e.height || 1.6) * 0.58)) }; });
-  const killed = [];
-  for (const e of hitList) {
+  f.hits = hitList.map((e) => {
+    const { h } = bodyOf(e), mid = add(e.pos, scale(e.up, h * 0.58)), off = dot(sub(origin, mid), normal);
+    const rel = sub(e.pos, p.pos), across = sub(rel, scale(p.up, dot(rel, p.up)));
+    const plane = { normal, origin: add(mid, scale(normal, Math.max(-h * 0.35, Math.min(h * 0.35, off)))) };
+    return { id: e.id, at: Math.min(R.slashFly, blastTime(len(across))), plane };
+  });
+  f.hits.sort((a, b) => a.at - b.at);   // blastTime is steady in distance, so this keeps the nearest first
+  f.next = 0;
+  // Where they come apart: the film's camera keeps off these places (render/cinema.js).
+  f.bodies = [f.first, ...hitList.map((e) => ({ ...e.pos }))];
+  emit(world, 'slashBlast', { origin: { ...origin }, normal: { ...normal }, look: { ...f.plane.look }, angle: f.angle, duration: R.slashFly });
+}
+
+// Cuts the next body the blast has reached: it is hurt, and a 'cut' (final) says which one. Every one is cut by the fall.
+function reachHits(world, f) {
+  const p = world.player;
+  while (f.next < f.hits.length) {
+    const h = f.hits[f.next];
+    if (f.t - f.marks.cut < h.at && f.t < f.marks.fall) break;
+    f.next++;
+    const e = world.enemies.find((x) => x.id === h.id);
+    if (!e || !alive(e)) continue;
     const amount = BOSSES.has(e.type) ? R.slashBossDamage : e.hp;
     damageEnemy(world, e, { amount, kind: 'abuse', from: p.pos, hitstop: 0, canKill: true, weapon: 'axe', heavy: true });
-    if (!alive(e)) killed.push(e.id);
+    const killed = alive(e) ? [] : [e.id];
+    emit(world, 'cut', {
+      origin: { ...f.plane.origin }, normal: { ...f.plane.normal }, look: { ...f.plane.look }, angle: f.angle,
+      enemyIds: [e.id], killed, planes: { [e.id]: h.plane }, heavy: true, final: true
+    });
   }
-  // Where they come apart: the film's camera keeps off these places (render/cinema.js).
-  if (world.motif?.data.finish) world.motif.data.finish.bodies = hitList.map((e) => ({ ...e.pos }));
-  emit(world, 'cut', { origin, normal, enemyIds, killed, planes, heavy: true, final: true, freeze: R.slashFreeze });
 }
 
 // Turns her to the look direction, in the plane of her up, and holds her still.
@@ -186,9 +223,10 @@ function endBlade(world, m) {
   const b = d.blade;
   if (!b) return;
   if (b.cuts === 0) {
-    const plane = b.time < R.tapTime ? planeFor(p, p.facing, R.levelAngle) : planeFor(p, b.look, b.angle);
-    cutWith(world, m, plane, false);
+    const tap = b.time < R.tapTime, angle = tap ? R.levelAngle : b.angle;
     b.cuts++;
+    cutWith(world, m, planeFor(p, tap ? p.facing : b.look, angle), false, angle);
+    if (m.ending) return;   // that was the last one
   }
   d.blade = null;
   restoreBlade(world, b);
@@ -220,12 +258,14 @@ function bladeStep(world, m, input, dt) {
   else if (pr.light) b.next = { angle: b.angle, heavy: false };
   else if (pr.heavy) b.next = { angle: 0, heavy: true };
   if (b.next && b.cutReady <= 0) {
-    cutWith(world, m, planeFor(p, b.look, b.next.angle), b.next.heavy);
+    const { angle, heavy } = b.next;
     b.cuts++;
     b.cutReady = R.cutInterval;
     b.next = null;
+    cutWith(world, m, planeFor(p, b.look, angle), heavy, angle);
+    if (m.ending) return;   // that was the last one
   }
-  if (!input.held.abuse) { endBlade(world, m); return; }
+  if (!input.held.abuse || handsFull(world)) { endBlade(world, m); return; }
   if (p.rage <= 0) { emit(world, 'noRage', {}); endBlade(world, m); }
 }
 
@@ -242,18 +282,16 @@ export default {
       // The countdown clock runs at clockSlow while a blade session is on.
       if (d.blade) m.time -= dt * (1 - R.clockSlow);
     }
-    if (!m.armed && m.progress >= GOAL) arm(world);
   },
 
   updateEnding(world, m, input, dt) {
     const f = m.data.finish, p = world.player;
     if (!f) return;
-    const was = f.t;
     f.t += dt;
     p.vel = v();
     if (!f.done && f.t >= f.marks.cut) { f.done = true; strike(world); }
-    if (was < f.marks.fall && f.t >= f.marks.fall) emit(world, 'slashFall', {});
-    world.timeScale = f.t >= f.marks.fall && f.t < f.marks.fall + R.slashSlowFor ? R.slashSlow : 1;
+    if (f.done) reachHits(world, f);
+    world.timeScale = f.t >= f.marks.cut && f.t < f.marks.cut + R.slashSlowFor ? R.slashSlow : 1;
     m.endingTime = Math.max(f.t < f.dur ? 1e-3 : 0, f.dur - f.t);
   },
 
@@ -268,6 +306,12 @@ export default {
     } else if (name === 'abusePress') {
       // Every Abuse press is an Annihilate press during the motif. Each one costs Rage.
       if (m.ending || d.blade) return true;
+      // Blade mode is the axe, and that needs her hands. A broken enemy she can still Abuse with a card in them.
+      if (handsFull(world)) {
+        if (findBroken(world)) return undefined;
+        refuse(world, 'axe');
+        return true;
+      }
       if (p.rage < R.bladeCost) {
         // Without the Rage, a press on a broken enemy is an ordinary Abuse, and that brings Rage.
         if (findBroken(world)) return undefined;
@@ -275,8 +319,7 @@ export default {
         return true;
       }
       spendRage(world, R.bladeCost);
-      if (m.armed) slash(world, m);
-      else startBlade(world, m, data.input || { look: v(0, 0, -1), move: { x: 0, y: 0 }, pressed: {}, held: {} });
+      startBlade(world, m, data.input || { look: v(0, 0, -1), move: { x: 0, y: 0 }, pressed: {}, held: {} });
       return true;
     }
     return undefined;

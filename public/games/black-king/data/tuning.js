@@ -64,19 +64,29 @@ export const TUNING = {
   cleanCut: { time: 1.2, startup: 0.5, reach: 3 },
   // Every weapon's damage: a move's number (data/weapons/<id>.js) x base x the weapon's own `power` x Rage.
   weapon: { base: 0.5 },
-  dodge: { time: 0.35, speed: 16, perfectWindow: 0.18, counterTime: 1, recover: 0.15 },
+  // The dodge, on Shift while Tempest Tonic runs. She dodges every attack under way when she sets off (from the start of its
+  // wind-up, no red glint needed, whichever way she faces) and every one that begins before she is on her feet again
+  // (the dodge and its wait). Such an attack cannot hurt her until it is over, and it counts once, when its first
+  // blow has gone by.
+  // shotPast: m from her a shot must have been going to pass. shotLead: s before it arrives a shot in the air can be
+  // dodged. holds: s an attack she dodged stays harmless at most. cost: Rage for each dodge.
+  dodge: {
+    time: 0.35, speed: 16, perfectWindow: 0.18, counterTime: 1, recover: 0.15, shotPast: 1.2, shotLead: 1, holds: 4,
+    cost: 3
+  },
   // reel: s a freshly broken enemy staggers about, confused. Then it fights on, still broken, so it can be Abused at any time.
   // loops: how often mashing may repeat the middle of an Abuse. loopRage: Rage for each repeat. motifRate: how much faster
   // an Abuse plays while a fraymotif counts down. skip: no press by the end of the first round (about 2 s) and it goes to `before` s
   // ahead of its last blow, and ends `after` s behind it. overkill: the number on the screen, for show.
   // spare: the share of its health that the move which breaks an enemy leaves it (sim/combat.js damageEnemy).
-  abuse: { brokenAt: 0.2, spare: 0.1, reel: 5, range: 3, heal: 3, rage: 4, antagonizedFactor: 2, loops: 4, loopRage: 1.5, motifRate: 1.6, lastHitstop: 0.12, skip: { before: 0.3, after: 0.5 },
+  abuse: { brokenAt: 0.2, spare: 0.1, reel: 5, range: 3, rage: 4, antagonizedFactor: 2, loops: 4, loopRage: 1.5, motifRate: 1.6, lastHitstop: 0.12, skip: { before: 0.3, after: 0.5 },
     overkill: { hit: 180, grow: 0.35, mash: 37, last: 2400, lastPerLoop: 0.6 } },
   // calm: the share of any Rage gain that an enemy gives while she has not enraged it. idleBefore: s without hitting an enemy until
   // the bar fades, by idleDrain a second.
+  // invincibleDrain: Rage a second, as much as Annihilate's blade takes (RITARDANDO.bladeDrain).
   rage: {
     max: 100, damageMax: 4, attackSpeedMax: 1.5, swapSpeedMax: 2, calm: 0.25, idleBefore: 10, idleDrain: 2,
-    invincibleDrain: 15, healPerSecond: 50, healPerRage: 0.5
+    invincibleDrain: 7, healPerSecond: 50, healPerRage: 0.5
   },
   anthem: { full: 1500 },
   antagonize: { range: 25, speed: 1.3, damage: 1.5, cooldownFactor: 0.5 },

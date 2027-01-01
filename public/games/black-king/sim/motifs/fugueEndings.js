@@ -79,6 +79,8 @@ function clearWay(world, from, want, reach) {
   return want;
 }
 
+const toWay = (from, to, other) => { const x = to.x - from.x, z = to.z - from.z, l = Math.hypot(x, z); return l > 0.05 ? v(x / l, 0, z / l) : dirOf(other); };
+
 // Places in a heap: five below, four on them, two, and one on top. Past that they go round again, a little wider.
 const LAYERS = [[5, 0.85, 0], [4, 0.6, 0.62], [2, 0.36, 1.25], [1, 0, 1.8]];
 function heapSlot(world, pile, i, width = 1) {
@@ -132,6 +134,7 @@ function whip(world, f, targets, end) {
   };
   clip(f, W.lash, 'whip_fugueSwing', Math.max(0.3, t - W.lash), true);
   clip(f, t, 'whip_fugueSlam', down - t + 0.25);
+  f.marks = { grab: W.grab, swing: W.lash, slam: t };
   beat(f, down, (w) => {
     strike(w, f, first, 2);
     pose(first, 'down');
@@ -140,32 +143,94 @@ function whip(world, f, targets, end) {
     w.hitstop = Math.max(w.hitstop, 0.09);
   });
 
-  const coil = down + 0.28, pull = coil + W.coil, pop = pull + W.squeeze;
-  f.marks = { grab: W.grab, swing: W.lash, slam: t, down, coil, squeeze: pull, pop };
-  clip(f, coil, 'whip_fugueCoil', W.coil);
-  face(f, coil - 0.2, () => pile);
-  beat(f, coil, (w) => { p.tetherId = null; p.tetherAt = v(pile.x, pile.y + 1.1, pile.z); emit(w, 'fugueCoil', { pos: { ...pile } }); });
-  clip(f, pull, 'whip_fuguePull', 0.5, true);
-  beat(f, pull, (w) => { for (const e of targets) pose(e, 'flail'); emit(w, 'fugueSqueeze', { pos: { ...pile }, time: W.squeeze }); });
-  [first, ...list].forEach((e, i) => {
-    const from = i ? heapSlot(world, pile, i - 1) : top;
-    f.moves.push({ who: e.id, t0: pull, t1: pop, to: v(pile.x + (from.x - pile.x) * W.tight, from.y + 0.1, pile.z + (from.z - pile.z) * W.tight), high: 0, shake: 0.07 });
+  // In the order they were thrown there: each goes up from the place in the heap where it lies.
+  storm(world, f, [first, ...rest.map((r) => r.e)], { pile, top, way: toWay(c, pile, way), down }, end);
+}
+
+// The second half of it: she rips the whole heap off the floor with one low lash, whips it to pieces in the air, faster and
+// faster, draws all the way back while everybody hangs there, and cracks the whip once, through all of them.
+function storm(world, f, all, { pile, top, way, down }, end) {
+  const W = FUGUE.whip, c = f.at, p = world.player, n = all.length;
+  const rip = down + 0.25, lift = rip + W.rip, from = lift + W.rise, hush = from + W.storm, crack = hush + W.hush, burst = crack + W.freeze, turn = burst + W.turn;
+  const sky = v(pile.x, pile.y + W.sky, pile.z), side = v(way.z, 0, -way.x);
+  const by = (f0, s, y) => ({ x: c.x + way.x * f0 + side.x * s, y: Math.max(c.y, groundAt(world, c.x + way.x * f0 + side.x * s, c.z + way.z * f0 + side.z * s)) + y, z: c.z + way.z * f0 + side.z * s });
+  f.sky = sky;
+  f.way = way;
+  f.marks = { ...f.marks, down, rip, lift, storm: from, hush, crack, burst, turn };
+
+  // Up they go, turning over each other in a loose ring, and there they stay.
+  all.forEach((e, i) => {
+    const lies = i ? heapSlot(world, pile, i - 1) : top, a = angleOf(pile, lies), r = n > 1 ? W.ring * (i % 2 ? 1 : 0.55) : 0.05;
+    const y = sky.y + (((i * 5) % 7) / 6 - 0.5) * W.ringHigh * (n > 1 ? 1 : 0);
+    f.moves.push({ who: e.id, about: pile, keys: [
+      { t: lift, a, r: far(lies, pile), y: lies.y }, { t: lift + W.rise * 0.6, a: a + 0.8, r: r * 0.9, y: y + 0.5 }, { t: from, a: a + 1.3, r, y },
+      { t: hush, a: a + 4, r: r * 1.15, y: y + 0.3 }, { t: crack, a: a + 4.3, r: r * 0.8, y: y + 0.15 }, { t: burst, a: a + 4.32, r: r * 0.8, y: y + 0.15 }
+    ] });
   });
-  beat(f, pop, (w) => {
+  beat(f, lift, (w) => { for (const e of all) pose(e, 'flail'); emit(w, 'fugueRip', { pos: { ...pile }, sky: { ...sky } }); w.hitstop = Math.max(w.hitstop, 0.05); });
+
+  // The end of the whip: low behind her, under the heap, and then from one to the next, out past each of them.
+  const tip = [{ t: down + 0.1, ...top }, { t: rip + W.rip * 0.5, ...by(-3.5, -3, 0.3) }, { t: lift, x: pile.x, y: pile.y + 0.2, z: pile.z }, { t: lift + W.rise * 0.6, ...by(6.5, 2, W.sky) }];
+  for (let k = 0; k < W.lashes; k++) {
+    const t = from + W.storm * (1 - (1 - k / W.lashes) ** W.faster), next = from + W.storm * (1 - (1 - (k + 1) / W.lashes) ** W.faster), e = all[(k * 5) % n];
+    const out = k * 2.4, d = v(Math.cos(out), Math.sin(k * 1.7) * 0.7, Math.sin(out));
+    tip.push({ t, ...sky }, { t: (t + next) / 2, ...add(sky, scale(d, W.ring + 1.6)) });
+    beat(f, t, (w) => {
+      strike(w, f, e, 0.5 + (0.5 * k) / W.lashes);
+      f.jolts[e.id] = { t: f.t, d };
+      emit(w, 'fugueLash', { pos: v(e.pos.x, e.pos.y + CHEST, e.pos.z), sky: { ...sky }, dir: { ...d }, k, of: W.lashes });
+    });
+  }
+  // All the way back behind her, and there it waits.
+  tip.push({ t: hush + W.hush * 0.4, ...by(-3, -2.5, 4.5) }, { t: hush + W.hush * 0.75, ...by(-7.5, -1, 0.7) }, { t: crack - 0.09, ...by(-7.8, -0.9, 0.6) }, { t: crack, x: sky.x, y: sky.y + CHEST, z: sky.z });
+  const turning = f.step;
+  f.jolts = {};
+  f.step = (w) => {
+    turning(w);
+    if (f.t > down + 0.1 && f.t < burst) p.tetherAt = v(along(tip, f.t, 'x'), along(tip, f.t, 'y'), along(tip, f.t, 'z'));
+    if (f.t < from || f.t > crack) return;
+    for (const e of all) {   // each lash throws the one it hits, and it swings back
+      const j = f.jolts[e.id];
+      if (j && e.state === 'abused') { const k = W.jolt * Math.exp(-(f.t - j.t) * 8); e.pos.x += j.d.x * k; e.pos.y += j.d.y * k; e.pos.z += j.d.z * k; }
+    }
+  };
+  beat(f, down + 0.1, () => { p.tetherId = null; });
+  beat(f, hush, (w) => { for (const e of all) pose(e, 'stare'); emit(w, 'fugueHush', { pos: { ...c }, sky: { ...sky }, time: W.hush }); });
+
+  // One crack. The world stops on it, with the line through all of them, and then it reaches them.
+  beat(f, crack, (w) => {
+    for (const e of all) strike(w, f, e, 2);
+    emit(w, 'fugueCrack', { pos: { ...sky }, hand: v(c.x, c.y + 1.4, c.z), ids: all.map((e) => e.id) });
+    w.hitstop = Math.max(w.hitstop, 0.1);
+  });
+  beat(f, burst, (w) => {
     p.tetherAt = null;
-    emit(w, 'fuguePop', { pos: v(pile.x, pile.y + 1, pile.z), count: targets.length });
-    targets.forEach((e, i) => { const a = (i / targets.length) * TAU; end(w, e, v(Math.cos(a) * 9, 7 + (i % 3) * 2, Math.sin(a) * 9), true); });
+    emit(w, 'fugueBurst', { pos: { ...sky }, floor: { ...pile }, at: all.map((e) => ({ ...e.pos })) });
+    all.forEach((e, i) => {
+      const a = (i / n) * TAU + 0.4, vel = v(Math.cos(a) * W.away, W.up, Math.sin(a) * W.away);
+      end(w, e, vel, true);
+      if (alive(e)) { e.state = 'launched'; e.stateTime = 0; e.vel = vel; e.grounded = false; }   // half dead, it still flies
+    });
   });
-  clip(f, pop, 'whip_fuguePop', W.pop);
-  f.slow.push([pop, pop + 0.4, W.slow]);
-  f.dur = pop + W.pop;
+  f.ribbon = [rip + W.rip * 0.5, hush];
+  f.slow.push([crack, burst + W.slowFor, W.slow]);
+
+  clip(f, rip, 'whip_fugueRip', from - rip);
+  face(f, rip, () => pile);
+  clip(f, from, 'whip_fugueStorm', hush - from, true);
+  clip(f, hush, 'whip_fugueDraw', W.hush);
+  clip(f, crack, 'whip_fugueCrack', turn - crack);
+  // She has turned her back before the last of them is down.
+  f.moves.push({ who: 'turn', t0: turn, t1: turn + 0.4, a: Math.atan2(-way.z, -way.x) });
+  clip(f, turn, 'whip_fugueDone', W.after);
+  f.dur = turn + W.after;
 }
 
 function polearm(world, f, targets, end) {
   const P = FUGUE.polearm, c = f.at, n = targets.length;
   const spin = P.raise + P.draw, out = spin + P.spin, y0 = groundAt(world, c.x, c.z);
-  clip(f, 0, 'polearm_fugueRaise', P.raise);
-  clip(f, P.raise, 'polearm_fugueSpin', 0.36, true);
+  f.dur = out + P.land + P.after;
+  clip(f, 0, 'polearm_fugueWhirl', f.dur);
   f.moves.push({ who: 0, keys: [{ t: 0, ...at(c, 0) }, { t: P.raise, ...at(c, 0) }, { t: spin, ...at(c, P.rise * 0.7) }, { t: out - 0.3, ...at(c, P.rise) }, { t: out, ...at(c, P.rise) }, { t: out + P.land, ...at(c, 0) }] });
   // Round and round, faster and faster. They spread out over the turn, so none is behind another.
   const around = [...targets].sort((a, b) => angleOf(c, a.pos) - angleOf(c, b.pos)), base = n ? angleOf(c, around[0].pos) : 0;
@@ -187,11 +252,9 @@ function polearm(world, f, targets, end) {
       end(w, e, v(d.x * P.away, P.up + (i % 3), d.z * P.away));
     });
   });
-  clip(f, out, 'polearm_fugueLand', P.land + P.after);
   f.marks = { spin: P.raise, up: spin, fling: out, land: out + P.land };
-  f.ribbon = [P.raise, out + 0.2];
-  f.slow.push([out, out + 0.32, P.slow]);
-  f.dur = out + P.land + P.after;
+  f.ribbon = [P.raise, f.dur - 0.4];
+  f.slow.push([out, out + P.slowFor, P.slow]);
 
   function at(q, over) { return { x: q.x, y: y0 + over, z: q.z }; }
 }
@@ -227,7 +290,7 @@ function dualKnife(world, f, targets, end) {
   f.moves.push({ who: 0, t0: flip, t1: rest, to: stand, high: K.flipHigh });
   clip(f, rest, 'dualKnife_fuguePose', K.hold + K.fall);
   beat(f, fall, (w) => {
-    emit(w, 'fugueFall', { pos: { ...mid }, ids: order.map((e) => e.id) });
+    emit(w, 'fugueFall', { pos: { ...mid }, ids: order.map((e) => e.id), at: order.map((e) => ({ ...e.pos })) });
     order.forEach((e, i) => { const a = i * 2.4; end(w, e, v(Math.cos(a) * 3, 3.4, Math.sin(a) * 3)); });
   });
   f.stand = stand;
@@ -408,7 +471,7 @@ function applyMove(world, f, m, was) {
   if (f.t >= t1) m.done = true;
 }
 
-// One step of the ending. True while it goes on.
+// One step of the ending (or of another film planned the same way: vibratoCounter.js). True while it goes on.
 export function stepEnding(world, f, dt) {
   const was = f.t, p = world.player;
   f.t += dt;

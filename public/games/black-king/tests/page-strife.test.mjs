@@ -186,3 +186,26 @@ test('one message per change: the start, then only when the held weapon changes'
   deliver({ type: 'SWITCH_STRIFE_REQUEST' });
   eq(sent.length, 3, 'a request is always answered');
 });
+
+test('a weapon picked on the page that she cannot hold is refused once, the page goes back, and no swap is tried', () => {
+  const { win, sent, deliver } = fakeWindow();
+  const g = fakeGame('whip');
+  g.world.sylladex = { deck: { hand: [{ uid: 1, item: 'coldPizza' }] } };   // a card in her hands: every weapon is missing
+  const refusedWith = [];
+  const ps = createPageStrife({ getWorld: () => g.world, swap: g.swap, refused: (w, id) => refusedWith.push([w, id]), win });
+  deliver({ type: 'SWITCH_STRIFE_SET', weapon: 'bow' });
+  ps.update();
+  eq(refusedWith.length, 1, 'refused once');
+  ok(refusedWith[0][0] === g.world, 'refused with the world');
+  eq(refusedWith[0][1], 'bow', 'refused the weapon picked');
+  eq(g.swaps.length, 0, 'no swap is tried');
+  eq(ps.wanted, null, 'the wish is dropped');
+  eq(sent[sent.length - 1].msg.primary, 'whip', 'the page goes back to what she holds');
+  for (let i = 0; i < 3; i++) ps.update();
+  eq(refusedWith.length, 1, 'still refused only once');
+  // The refused pick is not kept: when her hands are empty again, nothing swaps by itself.
+  g.world.sylladex.deck.hand = [];
+  for (let i = 0; i < 3; i++) ps.update();
+  eq(g.swaps.length, 0, 'no swap later either');
+  eq(g.world.player.weapon, 'whip', 'still the whip');
+});

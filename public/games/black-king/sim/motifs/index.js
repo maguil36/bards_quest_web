@@ -1,15 +1,17 @@
 // index.js: the fraymotif registry and the shared flow. Each built motif is one module in this folder. Timing: a
-// motif starts on motif1..5 when Anthem is full, counts down, may enter an ending, and ends once. Module interface
+// motif starts on motif1..5 when Anthem is full, counts down, may enter an ending, and ends once. With its goal met it is
+// armed for the last FINALE seconds, and only then can its last deed begin the ending. Module interface
 // and events: docs/game-black-king-contracts.md (Fraymotifs).
-import { FRAYMOTIFS, EXTEND, DEFAULT_DURATION } from '../../data/fraymotifs.js';
+import { FRAYMOTIFS, EXTEND, DEFAULT_DURATION, FINALE } from '../../data/fraymotifs.js';
 import { spendRage } from '../rage.js';
 import tempestTonic from './tempest-tonic.js';
 import raucousRitardando from './raucous-ritardando.js';
 import furyFugue from './fury-fugue.js';
 import vengefulVibrato from './vengeful-vibrato.js';
 import discordantCrescendo from './discordant-crescendo.js';
-import { setRegistry, arm, beginEnding, endMotif } from './flow.js';
+import { setRegistry, arm, disarm, beginEnding, endMotif } from './flow.js';
 import { emit } from '../common.js';
+import { handsFull, refuse } from '../hands.js';
 
 // Built motifs only. An id missing here does nothing when pressed and does not spend Anthem.
 export const MOTIFS = {
@@ -21,6 +23,9 @@ export const MOTIFS = {
 };
 setRegistry(MOTIFS);
 export { arm, beginEnding, endMotif };
+
+// Seconds until the finale, 0 in it.
+export const finaleIn = (m) => Math.max(0, m.duration - m.time - FINALE);
 
 const ANTHEM_FULL = 100;
 const EPS = 1e-6;
@@ -34,12 +39,21 @@ function countdownFor(world, id) {
   return typeof track === 'number' && track > 0 ? track : DEFAULT_DURATION;
 }
 
-// Starts a motif. Only with Anthem full, no motif running, a living player and a built motif. Returns true when it starts.
+// Some motifs run on Rage: without a little of it they cannot start.
+export const lacksRage = (p, id) => (p.rage || 0) < (FRAYMOTIFS[id].rage || 0);
+// Some are played with her weapons: with a card in her hands they cannot either.
+export const lacksHands = (world, id) => !!FRAYMOTIFS[id].weapons && handsFull(world);
+
+// Starts a motif. Only with Anthem full, no motif running, a living player and a built motif, and Rage and
+// free hands if it needs them. What is refused costs no Anthem.
+// Returns true when it starts.
 export function startMotif(world, id) {
   const p = world.player;
   if (world.motif || !FRAYMOTIFS[id] || !MOTIFS[id]) return false;
   if (p.state === 'dead' || (world.wave && world.wave.won)) return false;
   if (!(p.anthem >= ANTHEM_FULL - EPS)) return false;
+  if (lacksHands(world, id)) { refuse(world, null); return false; }
+  if (lacksRage(p, id)) { emit(world, 'noRage', { why: 'motif', id }); return false; }
   const data = FRAYMOTIFS[id];
   p.anthem = 0;
   world.motif = {
@@ -54,7 +68,7 @@ export function startMotif(world, id) {
 
 // Extend: spends Rage. In the countdown it adds time to the countdown; in the ending it adds time to the ending.
 function extendMotif(world, m) {
-  if (m.film) return false;   // an ending that plays out by itself has the length it has
+  if (m.film || world.player.rageMode) return false;   // an ending that plays out by itself has the length it has, and so has Rage Mode
   if (!spendRage(world, EXTEND.cost)) return false;
   const seconds = m.ending ? EXTEND.ending : EXTEND.countdown;
   if (m.ending) {
@@ -87,6 +101,8 @@ export function updateMotifs(world, input, dt) {
     if (m.ending) { if (mod.updateEnding) mod.updateEnding(world, m, input, dt); }
     else if (mod.update) mod.update(world, m, input, dt);
   }
+  // The finale. An Extend that pushes the end away again closes it.
+  if (!m.ending) { if (m.progress >= m.goal && finaleIn(m) <= 0) arm(world); else disarm(world); }
   if (m.ending) {
     if (m.endingTime <= 0) endMotif(world, true);
   } else if (m.time >= m.duration) {

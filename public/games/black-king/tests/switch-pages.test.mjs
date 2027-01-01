@@ -33,12 +33,12 @@ async function withBrowser(fn) {
   }
 }
 
-test('the Switch stand-in is Alexis alone, with the starting grist on her', () => withBrowser(async () => {
+test('the Switch stand-in is Alexis alone; her grist is the fight\'s, and Opal holds none', () => withBrowser(async () => {
   const { loadSwitch } = await import('../ui/switchPages.js');
   const { gs } = await loadSwitch();
   eq(gs.currentCharacter, 'alexis', 'current');
   eq(JSON.stringify([...gs.unlockedCharacters]), '["alexis"]', 'unlocked');
-  ok(gs.grist.alexis.build > 0, 'Alexis has the starting build grist');
+  eq(gs.grist.alexis.build, 0, 'Alexis starts empty here: the fight fills her grist (ui/pages/grist.js)');
   ok(Object.values(gs.grist.opal).every((n) => n === 0), 'Opal has an empty cache');
 }));
 
@@ -59,12 +59,14 @@ test('the stand-in writes, reads and wipes nothing and posts nothing, in load an
 test('every action the pages can call is refused and changes nothing', () => withBrowser(async ({ store, writes, posts }) => {
   const { loadSwitch } = await import('../ui/switchPages.js');
   const { gs } = await loadSwitch();
+  // The stand-in has no deck of its own to act on: the fight's Sylladex page answers for it (pages/sylladex.js).
   const act = gs.sylladexAction('alexis', 'use', { slot: 0 });
   eq(act.ok, false, 'sylladexAction ok');
-  ok(/^Only in the fight itself: G/.test(act.message), 'sylladexAction message');
-  eq(JSON.stringify(act.spilled), '[]', 'spilled');
-  eq(act.log, '', 'log');
-  eq(gs.sylladexPreview('alexis', 'fetch', { slot: 0 }).ok, false, 'sylladexPreview');
+  eq(act.message, 'Not in this fight', 'sylladexAction message');
+  eq(act.spilled, undefined, 'no spilled field');
+  eq(act.log, undefined, 'no log field');
+  const pre = gs.sylladexPreview('alexis', 'fetch', { slot: 0 });
+  eq(typeof pre.ok, 'boolean', 'sylladexPreview answers');
   for (const name of ['startGristTransfer', 'pauseGristTransfer', 'resumeGristTransfer', 'cancelGristTransfer']) {
     const r = gs[name]('opal', 'alexis', 'build', 1);
     eq(r.ok, false, `${name} ok`);
@@ -72,6 +74,20 @@ test('every action the pages can call is refused and changes nothing', () => wit
   }
   eq(writes.length, 0, 'no storage write from the actions');
   eq(store.get('switchGameState'), JSON.stringify({ currentCharacter: 'opal', mapVersion: 1 }), 'the save is untouched');
+  eq(posts.length, 0, 'nothing posted');
+}));
+
+test('the sylladex preview changes nothing in the stand-in deck, whatever it is asked', () => withBrowser(async ({ writes, posts }) => {
+  const { loadSwitch } = await import('../ui/switchPages.js');
+  const { gs } = await loadSwitch();
+  const before = JSON.stringify(gs.sylladexMetaFor('alexis'));
+  const actions = [['fetch', { slot: 0 }], ['fetch', { slot: 1 }], ['use', { slot: 2 }], ['drop', { slot: 3 }], ['captchalogue', { hand: 0, slot: 4 }], ['use', { hand: 0 }]];
+  for (const [action, args] of actions) {
+    const r = gs.sylladexPreview('alexis', action, args);
+    ok(typeof r.ok === 'boolean' && Array.isArray(r.unlock) && Array.isArray(r.lock), `${action} answers in full`);
+  }
+  eq(JSON.stringify(gs.sylladexMetaFor('alexis')), before, 'the deck is the same after every preview');
+  eq(writes.length, 0, 'no storage write from the previews');
   eq(posts.length, 0, 'nothing posted');
 }));
 

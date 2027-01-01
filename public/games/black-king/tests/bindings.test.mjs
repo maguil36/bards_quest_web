@@ -132,7 +132,26 @@ test('a key the table moved: a control the save does not name takes a key the sa
   // The light attack gave up the left click: that must not open the quest log.
   ok(loadBindings({ keys: { light: ['KeyQ'] } }), 'kept');
   eq(keysOf('light').join(), 'KeyQ');
-  eq(keysOf('quests').join(), 'KeyB', 'the first free letter');
+  eq(keysOf('quests').join(), 'KeyH', 'the first free letter (B is dodge\'s second key now)');
+}));
+test('dodge has Shift and B: both press avenge, and its label is still Shift', () => bound(() => {
+  eq(pressesFor('KeyB').join(), 'avenge');
+  eq(pressesFor('ShiftLeft').join(), 'avenge');
+  eq(keysOf('avenge').join(), 'ShiftLeft,KeyB');
+  eq(label('avenge'), 'Shift');
+}));
+test('a save that names only the first dodge key keeps the table B as the second, as ShiftLeft is not named', () => bound(() => {
+  ok(loadBindings({ keys: { avenge: ['KeyB'] } }), 'kept');
+  eq(keysOf('avenge').join(), 'KeyB,ShiftLeft', 'the unnamed slot takes the free Shift');
+  eq(pressesFor('KeyB').join(), 'avenge');
+  eq(pressesFor('ShiftLeft').join(), 'avenge');
+}));
+test('a save that puts B on jump moves dodge\'s B to a free key and keeps the save', () => bound(() => {
+  ok(loadBindings({ keys: { jump: ['KeyB'] } }), 'kept');
+  eq(keysOf('jump').join(), 'KeyB');
+  eq(keysOf('avenge')[0], 'ShiftLeft', 'dodge keeps Shift');
+  ok(keysOf('avenge')[1] !== 'KeyB' && keysOf('avenge')[1] !== undefined, 'dodge\'s second key is another key');
+  eq(pressesFor('KeyB').join(), 'jump', 'B is jump now');
 }));
 test('onBindings is called after each change, not after a refusal, and its off stops it', () => bound(() => {
   let n = 0;

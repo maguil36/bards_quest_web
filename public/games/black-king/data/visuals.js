@@ -81,7 +81,29 @@ export const CAMERA = {
 
 // Impulse per event for the camera shake (0..1, scaled by CAMERA.shakeMax).
 export const SHAKE = { heavyHit: 0.35, hit: 0.1, playerHurt: 0.3, explosion: 0.6, abuseHit: 0.4, land: 0.12, parry: 0.2, shock: 0.45,
-  quake: 0.5, statueBreak: 0.4, hillMove: 0.3, fugueCoil: 0.3, fuguePop: 1, fugueFling: 0.7, fugueSmash: 1, fugueFall: 0.7, slashFall: 0.8 };
+  quake: 0.5, statueBreak: 0.4, hillMove: 0.3, fugueRip: 0.7, fugueLash: 0.2, fugueCrack: 0.5, fugueBurst: 1, motifStart: 0.6, motifArmed: 0.4, fugueFling: 0.7, fugueSmash: 1, fugueFall: 0.7, slashBlast: 1, vibratoCatch: 0.5, vibratoBurst: 1, vibratoCrash: 1, rageBurst: 1 };
+
+// The colours of each fraymotif (render/motifFx.js and the effects of its own): main, the one it burns in, and its dark.
+export const MOTIF_LOOK = {
+  'fury-fugue': { main: 0xff3a24, hot: 0xffc93a, dark: 0x2a0406 },
+  'tempest-tonic': { main: 0x3f8cff, hot: 0xc4ecff, dark: 0x06122e },
+  'vengeful-vibrato': { main: 0x8a3cff, hot: 0xe6ccff, dark: 0x14062e },
+  'raucous-ritardando': { main: 0xff4fd8, hot: 0xffd6f6, dark: 0x240420 },
+  'discordant-crescendo': { main: 0xff2fb0, hot: 0xffb13a, dark: 0x26041c }
+};
+
+// What a fraymotif does to the whole world while it plays (render/worldFx.js draws it over the picture, under the effects, so
+// those keep their colours). ramp: everything becomes a shade of low, mid, high, by how bright it was. mute: the share of grey.
+// tint: each colour times this. blade: the same while the blade is out. bodies: how much of the look the characters and the
+// effects take (0 to 1); the scenery always takes all of it, so at 0 only the scenery changes.
+// Tempest Tonic has none: its world changes by the rain (render/tempestFx.js).
+export const WORLD_LOOK = {
+  'fury-fugue': { ramp: 0.57, low: [0.06, 0.01, 0.02], mid: [0.42, 0.05, 0.05], high: [0.75, 0.22, 0.17], bodies: 0.35 },
+  'vengeful-vibrato': { mute: 0.25, tint: [0.98, 0.8, 0.48] },
+  'raucous-ritardando': { mute: 0.62, tint: [0.94, 0.94, 0.95], blade: { mute: 0.85, tint: [0.76, 0.75, 0.8] } },
+  'discordant-crescendo': { ramp: 0.8, low: [0.05, 0.01, 0.12], mid: [0.23, 0.085, 0.43], high: [0.5, 0.31, 0.76], bodies: 0 }
+};
+export const WORLD_FADE = { rise: 0.7, fall: 0.6 };   // s it takes to come and to go
 
 // Alexis's clip names in anims/index.js.
 export const CLIP_NAMES = {
@@ -102,13 +124,18 @@ export const ENEMY_CLIPS = {
 };
 
 export const BUDGET = {
-  slowFrameMs: 19, fastFrameMs: 17, scaleMin: 0.5, scaleMax: 1,
-  scaleStep: 0.05, downCooldown: 1.0, upCooldown: 2.5, sampleFrames: 30, maxSteps: 5,
-  cpuShare: 0.7   // the resolution drops only while the frame's own work is under this share of the interval
+  // Resolution: a window of sampleFrames frames. A frame is missed when it takes missedBy times the screen's beat. Down a step
+  // when more than missedDown of the window is missed and the work is under cpuShare of the interval; up when at most
+  // missedUp is missed (one frame of the window). beatMin: ms, the fastest beat worth a blurrier picture (about 120 Hz).
+  // fastScreenMin: the floor on a screen faster than 60 Hz. regret: a step up taken back this soon
+  // doubles the wait (up to upCooldownMax) before the next one.
+  scaleMin: 0.5, scaleMax: 1, fastScreenMin: 0.75, scaleStep: 0.1,
+  sampleFrames: 45, beatMin: 8, missedBy: 1.3, missedDown: 0.1, missedUp: 0.03, cpuShare: 0.7,
+  downCooldown: 1.0, upCooldown: 2.5, upCooldownMax: 60, regret: 10, maxSteps: 5
 };
 
 export const EFFECTS = {
-  sparkCapacity: 320, dustCapacity: 120, smokeCapacity: 120, ringPool: 12, burstPool: 3, starPool: 48, inkPool: 16,
+  sparkCapacity: 900, dustCapacity: 260, smokeCapacity: 120, ringPool: 12, burstPool: 3, starPool: 48, inkPool: 16,
   damageNumberPool: 12, projCapacity: 24,
   ribbonSteps: [0.95, 0.55, 0.22] // comic two-step alpha for swing ribbons: solid, half, faint
 };
@@ -159,6 +186,34 @@ export const SPELL_COLORS = { bolt: 0xc77dff, hex: 0x7dffb0, default: 0xffe066 }
 
 // The sparkles that rise round an actor with a status on it (the bishop's blessing).
 export const AURA_COLOR = 0xffffff;
+
+// Her Rage as a storm that comes out of her (render/stormFx.js). It follows her damage factor beside the Rage bar: x1 at no
+// Rage, x4 at full. from: the factor each part begins at and the one it is whole at. m and s.
+export const STORM = {
+  // follow: how much of her own way a cloud goes along with her.
+  clouds: { from: [1.03, 2], count: 7, life: [3.2, 5], size: [0.24, 0.4], out: [0.18, 0.34], rise: [0.1, 0.28], swirl: 0.5, follow: 0.9, at: [0.9, 1.5], radius: 0.22 },
+  // Rain that falls straight down out of her clouds. count: drops in the air at most. mm: how wide the finest is, how much wider
+  // than that they are on average, and the widest. bold: how much wider than real they are drawn. start: m/s a drop leaves the
+  // cloud with. blur: s the eye holds a picture, which makes the streak. ripe: a cloud rains from this share of its life until it
+  // comes apart. under: it falls from this share of the cloud's radius round its middle. below: how far under her feet a drop
+  // goes when there is no floor. splash: m, the ring where a big drop lands. splashTime: s it is there.
+  rain: { from: [2.03, 3], count: 110, splashes: 40, mm: [1, 0.7, 4], bold: 3.2, start: 1.6, blur: 0.06, ripe: 0.2, under: 0.62, below: 5, splash: 0.05, splashTime: 0.2 },
+  // A bolt goes from one of her clouds to her. from: her damage factor it starts at. gap: s between two groups of bolts, from none
+  // to the most Rage. many: bolts in a group, from one to the most. at: m up her side where it strikes, from the lowest to the
+  // highest. least: m from a cloud's middle to the point it strikes, at least, for that cloud to fire it. wide: its width, from
+  // the least to the most Rage. life: s it is there.
+  bolts: { from: [3.03, 4], gap: [3.8, 0.32], many: [1, 2], at: [0.55, 1.6], least: 0.4, wide: [0.03, 0.05], life: 0.22, hex: 0x7a1cff },
+  // front: how much fainter a cloud between her and the camera is. near: m from the lens: gone, all there. close: m from the
+  // camera to her: nearer than the first (she aims) there is no storm in the picture, from the second on all of it.
+  front: 0.55, near: [1.2, 3], close: [3.4, 5.2],
+  // How they look (render/stormLook.js). noise: points a side of the noise. steps: of the ray through a cloud. billow: how
+  // small its billows are. ragged: how much the finer noise eats off its edges. dense: how little light gets through.
+  // light, bright: the sun. slant: how far it stands from overhead. sky, under: the light from above and from below.
+  // bolt: a cloud lit from inside by lightning. rain: the white its water is mixed with before something dark, by the share
+  // `milk`. shade: how dark it is before something light. gleam: the light on it. water, curtain: how solid a streak and the
+  // curtain of fine drops are.
+  look: { noise: 32, steps: 14, billow: 0.46, ragged: 0.38, dense: 14, light: 0xac86ff, bright: 1.4, slant: 0.5, sky: 0x38208a, under: 0x0a0320, bolt: 0xd9b8ff, rain: 0xdcd8f4, milk: 0.5, shade: 0.7, gleam: 0xd6caff, water: 0.95, curtain: 0.58 }
+};
 
 // Standing about (render/poser.js), in seconds. fidget: doing nothing this long, she fidgets with her weapon, and again this long
 // after each one. drain: standing this long while her Rage fades (player.rageFading: no fight for a while), she slumps as it leaves her.

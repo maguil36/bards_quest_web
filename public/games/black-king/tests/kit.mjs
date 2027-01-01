@@ -1,8 +1,15 @@
 // kit.mjs: the tiny test kit. A test file registers tests; run.mjs runs them.
 import { step, emptyInput, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
+import { KIT } from '../data/kit.js';
 export const tests = [];
 export const test = (name, fn) => tests.push({ name, fn });
+// Runs fn with KIT[name] on (a part of data/kit.js), then puts the old value back. fn runs as a plain call, not awaited.
+export function withKit(name, fn) {
+  const old = KIT[name];
+  KIT[name] = true;
+  try { return fn(); } finally { KIT[name] = old; }
+}
 export const ok = (cond, msg = 'expected true') => { if (!cond) throw new Error(msg); };
 export const eq = (a, b, msg = '') => { if (a !== b) throw new Error(`${msg} expected ${JSON.stringify(b)}, got ${JSON.stringify(a)}`); };
 export const near = (a, b, tol = 0.01, msg = '') => { if (!(Math.abs(a - b) <= tol)) throw new Error(`${msg} expected ${b} ±${tol}, got ${a}`); };

@@ -353,6 +353,7 @@ function orbStep(world, e, dt) {
   const o = e.ai.orb;
   if (!o) return;
   if (!orbInFlight(e)) { e.ai.orb = null; return; }
+  if (o.passed) return;   // she dodged it: it flies straight on
   const s = B.spells.hex, p = world.player.pos;
   const dx = p.x - o.pos.x, dy = p.y + 0.9 - o.pos.y, dz = p.z - o.pos.z;
   const d = Math.hypot(dx, dy, dz);

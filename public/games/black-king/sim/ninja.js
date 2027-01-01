@@ -20,7 +20,7 @@ export function updateNinja(world, input, moving, dt) {
     p.ninja = on;
     emit(world, 'ninja', { on });
   }
-  if (on && moving) p.rage = Math.max(0, p.rage - TUNING.ninja.rage * dt);
+  if (on && moving && !p.rageMode) p.rage = Math.max(0, p.rage - TUNING.ninja.rage * dt);
 }
 
 // Her sprinting speed, m/s. A rocket's recoil in zero gravity throws her this fast too (drift.js).

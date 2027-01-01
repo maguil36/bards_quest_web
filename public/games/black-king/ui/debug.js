@@ -65,7 +65,8 @@ export function createDebug(game) {
   const god = check('God mode', () => game.world.debug.god, (on) => { game.world.debug.god = on; });
   const freeze = check('Freeze AI', () => game.world.debug.freezeAI, (on) => { game.world.debug.freezeAI = on; });
   const hit = check('Hitboxes', () => game.debugFlags.hitboxes, (on) => { game.debugFlags.hitboxes = on; });
-  body.append(god.row, freeze.row, hit.row);
+  const free = check('Free dodge', () => game.world.debug.freeDodge, (on) => { game.world.debug.freeDodge = on; });
+  body.append(god.row, freeze.row, hit.row, free.row);
 
   body.append(section('Time'));
   const slow = el('input', 'bk-dbg-range');
@@ -142,6 +143,7 @@ export function createDebug(game) {
     ].join('  ')).join('\n') || 'no enemies';
     god.input.checked = !!w.debug.god;
     freeze.input.checked = !!w.debug.freezeAI;
+    free.input.checked = !!w.debug.freeDodge;
   }, 250);
 }
 

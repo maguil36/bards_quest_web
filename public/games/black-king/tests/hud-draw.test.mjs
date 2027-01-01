@@ -98,6 +98,7 @@ test('the HUD draws every fraymotif from its start to its end', () => {
   for (const [n, id] of Object.keys(FRAYMOTIFS).entries()) {
     const w = createWorld({ seed: 3, scenario: 'sandbox', motifDurations: { [id]: 4 } });
     w.player.anthem = 100;
+    w.player.rage = 100;   // Tempest Tonic and Raucous Ritardando need Rage to start
     let ran = false;
     draw(w, 8, (i) => {
       ran ||= !!w.motif;
@@ -111,4 +112,14 @@ test('the HUD draws every fraymotif from its start to its end', () => {
 test('the HUD draws her death and the restart', () => {
   const w = createWorld({ seed: 3, scenario: 'wave-1' });
   draw(w, 6, (i) => { if (i === 30) w.player.hp = 0.01; return {}; });
+});
+
+test('the OVERKILL counter comes up for an Abuse and stays away in Fury Fugue\'s ending, which counts nothing', () => {
+  onPage(() => {
+    const root = new El(), overkill = createOverkill(root), counter = root.children[0].children[0];
+    overkill.handle([{ type: 'abuseStart', enemyId: null }, { type: 'abuseHit', enemyId: 1 }], null);
+    ok(!counter.classList.contains('bk-on'), 'not in the ending');
+    overkill.handle([{ type: 'abuseStart', enemyId: 1 }, { type: 'abuseHit', enemyId: 1, overkill: 129 }], null);
+    ok(counter.classList.contains('bk-on'), 'for an Abuse');
+  });
 });

@@ -4,8 +4,6 @@
 import { WEAPONS, WEAPON_ORDER, HAND, weaponPower } from '../data/weapons.js';
 import { LINKS, OPENINGS, LINK } from '../data/links.js';
 import { COMBOS, combosFor } from '../data/combos.js';
-import { TUNING } from '../data/tuning.js';
-import { MOVES, BLAST } from '../data/ranged.js';
 
 // The cards of the portfolio, in the order of keys 1 to 8. The last one is there only while a weapon is missing (sim/hands.js).
 export const CARDS = [...WEAPON_ORDER, HAND];
@@ -30,7 +28,7 @@ export const PURPOSE = {
   rpg: 'Loud and wild, six rockets, and every combo spends them. The blast hurts the nearest enemy and throws the rest; whoever lives is confused and hits its own side.',
   bow: 'Precise arrows at one small target, twelve of them, and no more. Every combo is a shot. They stay where they hit, or drop from the dead: {abuse} picks them up again.',
   ballAndChain: 'Works only by charging. Spin the ball, release to throw it, and let the momentum carry into the next. Fully charged, it is the one thing that can knock out an enemy that is not broken yet. In zero gravity it drags you forward and down.',
-  axe: 'Slow, short, and the hardest hits there are. Splits a shield and whoever is behind it in one blow. Every combo wounds: the legs (slow), the arms (weak blows) or the armour (every weapon hurts it more), and all three bring down anything. Hold {heavy} to throw it, {abuse} to take it back.',
+  axe: 'Slow, short, and the hardest hits there are. Splits a shield and whoever is behind it in one blow. Every combo wounds: the legs, the arms or the armour, and all three together bring down anything. Hold {heavy} to throw it, {abuse} to take it back.',
   hand: 'What is left when the axe is in somebody, or the arrows and rockets are gone. Quick and weak, on one enemy at arm\u2019s length, and a poor guard. She has her weapon back in hand the moment there is something to hold.'
 };
 
@@ -103,25 +101,22 @@ export function comboDamage(combo) {
   return high !== low ? `${low} to ${high}` : `${low}`;
 }
 
-// What a combo does to the one it hits besides damage, as { label, text }: what its last move inflicts (the damage above is
-// the last move's too). Every number comes from the tables the fight reads.
-const seconds = (s) => `${+s.toFixed(2)}\u00a0s`;
-const percent = (x) => `${Math.round(Math.abs(x - 1) * 100)}%`;
+// What a combo does to the one it hits besides damage, as a list of labels: what its last move inflicts (the damage above is
+// the last move's too). The labels are the tags on the combo's row of the portfolio.
 export function comboConditions(combo) {
-  const m = WEAPONS[combo.by || combo.weapon].moves[combo.move], W = TUNING.wounds, out = [];
-  const add = (label, text) => out.push({ label, text });
-  if (m.daze) add('Stun', `${seconds(m.daze)}, or ${seconds(m.daze * MOVES.dazeFactor.rook)} on a rook or a bishop`);
-  if (m.shot?.blast || m.fuse) add('Confusion', `hits its own side for ${seconds(BLAST.confuse)}, or ${seconds(BLAST.confuseBig)} for a rook or a bishop`);
-  if (m.wound === 'legs') add('Speed down', `${percent(W.legs.speed)} slower, no leaps or charges, for ${seconds(W.time)}`);
-  if (m.wound === 'arms') add('Attack down', `its blows do ${percent(W.arms.damage)} less, for ${seconds(W.time)}`);
-  if (m.wound === 'armor') add('Defense down', `takes ${percent(W.armor.taken)} more from every weapon, for ${seconds(W.time)}`);
-  if (m.nail) add('Wounds', `every one it has starts over, for ${seconds(W.time)}`);
-  if (m.disarm) add('Disarmed', 'has to run and fetch its weapon. Not a rook');
-  if (m.tow) add('Leashed', `comes along on the whip for up to ${seconds(m.tow)}. Not a rook`);
+  const m = WEAPONS[combo.by || combo.weapon].moves[combo.move], out = [];
+  if (m.daze) out.push('Stun');
+  if (m.shot?.blast || m.fuse) out.push('Confusion');
+  if (m.wound === 'legs') out.push('Speed down');
+  if (m.wound === 'arms') out.push('Attack down');
+  if (m.wound === 'armor') out.push('Defense down');
+  if (m.nail) out.push('Wounds');
+  if (m.disarm) out.push('Disarmed');
+  if (m.tow) out.push('Leashed');
   return out;
 }
-// The conditions a weapon has at all, for its box.
-export const weaponConditions = (weapon) => [...new Set(combosFor(weapon).flatMap((c) => comboConditions(c).map((x) => x.label)))];
+// The conditions a weapon has at all, once each, for its box.
+export const weaponConditions = (weapon) => [...new Set(combosFor(weapon).flatMap((c) => comboConditions(c)))];
 
 // Combos of a weapon, ready to draw: name, input tokens, text, damage, conditions.
 export function comboRows(weapon) {
