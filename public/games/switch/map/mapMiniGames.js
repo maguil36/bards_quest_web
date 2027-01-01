@@ -7,7 +7,7 @@
 // count, and the turn limit is optimal + slack.
 // ---------------------------------------------------------------------------
 const LOGIC_PATTERNS = {
-  plus:   { glyph: '+', cells: (r, c, n) => [[r, c], [r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]] },
+  plus:   { glyph: '+', cells: (r, c) => [[r, c], [r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]] },
   cross:  { glyph: '#', cells: (r, c, n) => {
     const out = [];
     for (let i = 0; i < n; i++) { out.push([r, i]); if (i !== r) out.push([i, c]); }
@@ -20,12 +20,12 @@ const LOGIC_PATTERNS = {
     for (let d = -n; d <= n; d++) { out.push([r + d, c + d]); if (d !== 0) out.push([r + d, c - d]); }
     return out;
   } },
-  block:  { glyph: 'o', cells: (r, c, n) => {
+  block:  { glyph: 'o', cells: (r, c) => {
     const out = [];
     for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) out.push([r + dr, c + dc]);
     return out;
   } },
-  knight: { glyph: 'L', cells: (r, c, n) => [[r, c], [r - 2, c - 1], [r - 2, c + 1], [r + 2, c - 1], [r + 2, c + 1],
+  knight: { glyph: 'L', cells: (r, c) => [[r, c], [r - 2, c - 1], [r - 2, c + 1], [r + 2, c - 1], [r + 2, c + 1],
                                                [r - 1, c - 2], [r - 1, c + 2], [r + 1, c - 2], [r + 1, c + 2]] }
 };
 

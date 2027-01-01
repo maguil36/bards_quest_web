@@ -1,11 +1,10 @@
 // motif-fx.test.mjs: the effects the fraymotifs share (render/epic.js, render/motifFx.js) and their own ones, fed with the
 // events of real endings. Nothing is drawn while nothing happens, everything goes out again, and no event is unknown to them.
 import * as THREE from '../vendor/three.module.js';
-import { test, eq, ok, run } from './kit.mjs';
+import { test, eq, ok, run, drawn } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
-import { startMotif } from '../sim/motifs/index.js';
 import { beginEnding } from '../sim/motifs/flow.js';
 import { FINALE, FRAYMOTIFS } from '../data/fraymotifs.js';
 import { MOTIF_LOOK, SHAKE } from '../data/visuals.js';
@@ -19,7 +18,6 @@ import { createRageFx } from '../render/rageFx.js';
 import { createRitardandoFx } from '../render/ritardandoFx.js';
 
 const camera = () => { const c = new THREE.PerspectiveCamera(50, 1.6, 0.1, 500); c.position.set(0, 3, -9); c.lookAt(0, 1, 0); c.updateMatrixWorld(); return c; };
-const drawn = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 const visibleIn = (scene) => { let n = 0; scene.traverse((o) => { if (o !== scene && (o.isMesh || o.isPoints || o.isLine) && drawn(o)) n++; }); return n; };
 const noActors = { visual: () => null, markCut() {} };
 
@@ -30,7 +28,7 @@ function stage() {
   const num = (name) => (...a) => { if (a.flatMap((x) => (typeof x === 'object' && x ? [x.x ?? 0, x.y ?? 0, x.z ?? 0, x.time ?? 0] : [x])).some((x) => typeof x === 'number' && !Number.isFinite(x))) bad.push(name); };
   const shared = Object.fromEntries(['spark', 'dust', 'puff', 'star', 'ring', 'shock', 'ink'].map((n) => [n, num(n)]));
   const epic = shared.epic = createEpic(scene);
-  const parts = { motif: createMotifFx(scene, shared), tempest: createTempestFx(scene, shared), fugue: createFugueFx(scene, shared), vibrato: createVibratoFx(scene, shared), crescendo: createCrescendoFx(scene, shared), rage: createRageFx(scene, shared), rit: createRitardandoFx(scene, cam, shared) };
+  const parts = { motif: createMotifFx(shared), tempest: createTempestFx(scene, shared), fugue: createFugueFx(scene, shared), vibrato: createVibratoFx(scene, shared), crescendo: createCrescendoFx(scene, shared), rage: createRageFx(scene, shared), rit: createRitardandoFx(scene, cam, shared) };
   globalThis.document = page;
   return {
     scene, epic, bad, parts,
@@ -38,7 +36,7 @@ function stage() {
       for (const n of ['motif', 'tempest', 'fugue', 'vibrato', 'rage']) parts[n].handle(events, world);
       parts.rit.handle(events, world, noActors);
       epic.update(dt, cam);
-      parts.motif.update(dt, world); parts.tempest.update(dt, world, noActors); parts.rit.update(dt, world, cam, noActors);
+      parts.motif.update(dt, world); parts.tempest.update(dt, world, noActors); parts.rit.update(dt, world, noActors);
       parts.fugue.update(dt, world, cam); parts.vibrato.update(dt, world); parts.crescendo.update(dt, world, noActors); parts.rage.update(dt, world, cam);
     },
     reset() { epic.reset(); for (const p of Object.values(parts)) p.reset(); }
@@ -174,7 +172,7 @@ test('no fraymotif adds a staff, notes or points of its own to the scene', () =>
   try {
     const scene = new THREE.Scene(), epic = createEpic(scene), before = scene.children.length;
     const shared = { epic, spark() {}, dust() {}, star() {}, ink() {}, puff() {}, ring() {}, shock() {} };
-    const fx = createMotifFx(scene, shared);
+    const fx = createMotifFx(shared);
     eq(scene.children.length, before, 'making the effect adds nothing to the scene');
     for (const id of Object.keys(FRAYMOTIFS)) {
       const w = { motif: { id, armed: false, data: {} }, player: { pos: { x: 0, y: 0, z: 0 } } };
@@ -199,7 +197,7 @@ test('the edges of the picture burn in the finale and go out when the motif is o
   const page = globalThis.document, made = pageDom();
   try {
     const scene = new THREE.Scene(), epic = createEpic(scene);
-    const fx = createMotifFx(scene, { epic, spark() {}, dust() {}, star() {}, ink() {}, puff() {}, ring() {}, shock() {} });
+    const fx = createMotifFx({ epic, spark() {}, dust() {}, star() {}, ink() {}, puff() {}, ring() {}, shock() {} });
     const edge = made.find((n) => n.className === 'bk-motif-edge');
     ok(edge, 'the edge element is made');
     ok(!edge.classList.has('is-on'), 'the edges start out');

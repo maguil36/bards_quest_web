@@ -71,7 +71,6 @@ function doneAll(w) {
 
 // ---------- the finale, the film and Rage Mode ----------
 
-const FILM = UNLOCK.gather + UNLOCK.hang + UNLOCK.land + UNLOCK.after;
 
 // Steps until the motif ends, up to `cap` s. Returns the events.
 function untilEnd(w, cap = 40) {

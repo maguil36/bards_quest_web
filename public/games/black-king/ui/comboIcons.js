@@ -73,6 +73,8 @@ const both = (a, b) => {
   w.append(a, b);
   return w;
 };
+// The wait for the beat, the same icon on both keys.
+const WAIT = () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' });
 const word = (text, title) => keyNode({ name: 'air', text, title });
 const MOUSE_KEYS = {
   '^J': () => word(`HOLD ${label('jump').toUpperCase()}: GO UP WITH IT`,
@@ -89,7 +91,7 @@ const MOUSE_KEYS = {
   'v(L)': () => both(keyCap(label('back'), label('back')), holdNode(pressIcon('light', fill('{back} + hold {light}, then release')))),
   '(H)': () => holdNode(pressIcon('heavy', fill('Hold {heavy}, then release'))),
   F: () => pressIcon('abuse', fill('{abuse} beside it')),
-  '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
+  '~': WAIT,
   vH: () => {
     const w = el('span', 'bk-combo-pair');
     w.append(keyCap(label('back'), label('back')), pressIcon('heavy', fill('{back} + {heavy}')));
@@ -116,7 +118,7 @@ const PAD_KEYS = {
     holdNode(padChip('light', fill('Stick down + hold {light}, then release', true)))),
   '(H)': () => holdNode(padChip('heavy', fill('Hold {heavy}, then release', true))),
   F: () => padChip('abuse', fill('{abuse} beside it', true)),
-  '~': () => keyNode({ name: 'wait', svg: METRONOME, title: 'Wait for the beat: the weapon glints' }),
+  '~': WAIT,
   vH: () => {
     const w = el('span', 'bk-combo-pair');
     w.append(keyNode({ name: 'stick', svg: STICK_DOWN, title: 'Stick down' }),

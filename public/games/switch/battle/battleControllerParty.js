@@ -8,8 +8,7 @@
 
 import { resolveTurnOrder } from './battleTurnOrder.js';
 import { isBoss } from './battleBossData.js';
-import { chooseAllyTarget, randomLiving, strifeNeedsTarget, fraymotifNeedsTarget } from './battleSquad.js';
-import { getFraymotifAbilities } from './battleFraymotifData.js';
+import { chooseAllyTarget, randomLiving, strifeNeedsTarget } from './battleSquad.js';
 import { placeNearLanding } from '../map/mapFollow.js';
 import { battlerName, logColor } from './battleNames.js';
 
@@ -98,18 +97,12 @@ export const partyFlowMethods = {
   // The strife menu of the commanded ally again (after a cancelled target pick).
   _reopenMenu() {
     this.battleUI.currentPhase = 'selecting';
-    this.battleUI.commandPrompt = '==> What will you do?';
     this.battleUI.render();
   },
 
   _strifeTargeted(action) {
     const blocked = this.combatSystem.strifeBlockReason(action);
     return strifeNeedsTarget(action) && !blocked;
-  },
-
-  _fraymotifTargeted(index) {
-    const player = this.combatSystem.player;
-    return fraymotifNeedsTarget(player && getFraymotifAbilities(player.id)[index]);
   },
 
   // ---- Command phase ----
@@ -155,7 +148,6 @@ export const partyFlowMethods = {
     this.battleUI.canCancelCommand = this.cmds.size > 0;
     this.battleUI.setActors(cs);
     this.battleUI.currentPhase = 'selecting';
-    this.battleUI.commandPrompt = cs.livingAllies().length > 1 ? `==> What will ${nameOf(ally)} do?` : '==> What will you do?';
     this.battleUI.render();
   },
 
@@ -169,7 +161,6 @@ export const partyFlowMethods = {
 
   // Escape in the menu: the previous ally chooses again.
   _cancelCommand() {
-    const cs = this.combatSystem;
     const done = [...this.cmds.keys()].filter(a => a.hp > 0);
     const last = done[done.length - 1];
     if (!last) return false;
@@ -296,7 +287,6 @@ export const partyFlowMethods = {
   _bringAlliesAlong(home) {
     const game = this.game;
     if (!game || !this.combatSystem.isSquad) return;
-    const t = game.tileSize;
     const spot = { x: home.x, y: home.y };
     for (const ally of this.combatSystem.allies.slice(1)) {
       const npc = (game.npcs || []).find(n => n.id === ally.id);

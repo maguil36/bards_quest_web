@@ -12,7 +12,6 @@ export class BattleAudio {
         this.loopEnd = 0;
         this.loopBackTo = 0;
         this.isLooping = false;
-        this.hasStarted = false;
         this.victoryJingle = null;
 
         this.audio.volume = this.volume;
@@ -22,7 +21,6 @@ export class BattleAudio {
             if (this.isLooping && this.audio.currentTime >= this.loopEnd) {
                 const backToTime = this.loopBackTo > 0 ? this.loopBackTo : this.loopStart;
                 this.audio.currentTime = backToTime;
-                this.hasStarted = true;
             }
         });
     }
@@ -49,7 +47,6 @@ export class BattleAudio {
             this.loopEnd = loopEnd;
             this.loopBackTo = loopBackTo || 0;
             this.isLooping = true;
-            this.hasStarted = false;
 
             this.audio.currentTime = loopStart;
             this.audio.volume = this.isMuted ? 0 : this.volume;
@@ -182,8 +179,4 @@ export class BattleAudio {
         if (this.victoryJingle && !this.victoryJingle.paused) this.victoryJingle.volume = this.isMuted ? 0 : this.sfxVolume;
     }
     
-    toggleMute() {
-        this.isMuted = !this.isMuted;
-        this.audio.volume = this.isMuted ? 0 : this.volume;
-    }
 }

@@ -7,6 +7,7 @@ import * as THREE from '../vendor/three.module.js';
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
 import { FUGUE } from '../data/fugue.js';
 import { drape } from './hills.js';
+import { addHidden, glowMaterial } from './fxParts.js';
 
 const F = FRAYMOTIFS['fury-fugue'];
 const RING_WIDTH = 0.08;      // m: the ring's thickness, inside the radius
@@ -23,16 +24,15 @@ const flat = (geo) => geo.rotateX(-Math.PI / 2);
 
 export function createFugueFx(scene, shared) {
   const epic = shared.epic;
-  const glow = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, ...extra });
-  const add = (mesh, order) => { mesh.renderOrder = order; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); return mesh; };
+  const add = (mesh, order) => addHidden(scene, mesh, order);
 
   // The ring lies on the floor, centred on her.
-  const ringMat = drape(glow(RING_COLOUR));
+  const ringMat = drape(glowMaterial(RING_COLOUR));
   const ring = add(new THREE.Mesh(flat(new THREE.RingGeometry(F.radius - RING_WIDTH, F.radius, 128, 1)), ringMat), 4);
 
   // Wind: thin arcs that turn with the polearm, and a tornado round them. Slash lines through the air.
   const arcGeo = flat(new THREE.RingGeometry(0.93, 1, 48, 1, 0, Math.PI * 1.25));
-  const winds = Array.from({ length: WINDS }, () => add(new THREE.Mesh(arcGeo, glow(WIND)), 6));
+  const winds = Array.from({ length: WINDS }, () => add(new THREE.Mesh(arcGeo, glowMaterial(WIND)), 6));
   const funnelUni = { uTime: { value: 0 }, uA: { value: 0 } };
   const funnel = add(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 48, 14, true).translate(0, 0.5, 0), new THREE.ShaderMaterial({
     uniforms: funnelUni,
@@ -58,7 +58,7 @@ void main() {
     transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true
   })), 6);
   const cutGeo = new THREE.PlaneGeometry(1, 1);
-  const cuts = Array.from({ length: CUTS }, () => ({ mesh: add(new THREE.Mesh(cutGeo, glow(WHITE)), 8), t: 0, time: 0, long: 1, roll: 0 }));
+  const cuts = Array.from({ length: CUTS }, () => ({ mesh: add(new THREE.Mesh(cutGeo, glowMaterial(WHITE)), 8), t: 0, time: 0, long: 1, roll: 0 }));
   const rockets = Array.from({ length: ROCKETS }, () => ({ wait: -1, x: 0, y: 0, z: 0, hex: 0 }));
   let clock = 0, wind = 0, lastCut = null;   // lastCut: where the knives cut last
 

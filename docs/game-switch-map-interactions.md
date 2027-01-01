@@ -75,7 +75,7 @@ A plate with `latch: '<leverSignal>'` turns that lever on when it goes from up t
 
 ### Mind seals
 
-There is no miasma and no growth on the map any more: not every character has an obstacle of their own. A mind seal `K` is the one obstacle that asks for thinking instead of a character. The code is in `map/mapSeals.js`, called from `handleObstacleInteraction` and `onLogicPuzzleComplete`.
+There is no miasma and no growth on the map: not every character has an obstacle of their own. A mind seal `K` is the one obstacle that asks for thinking instead of a character. The code is in `map/mapSeals.js`, called from `handleObstacleInteraction` and `onLogicPuzzleComplete`.
 
 - SPACE at a seal starts the logic puzzle (`game.logicPuzzle`) with `seal.puzzleType` (from the floor's `seals` entry, default `'mixed'`, the Chaos Lock) and stores the seal in `game.currentPuzzleSeal`. Any character can do this, unless the seal has `only` (then anyone else gets "Only Austine can open this seal.", as the name is given).
 - On success the seal breaks: `broken = true`, `latchSignal(seal.signal)`, `saveMapState()`, text "The seal unravels". On failure: "Puzzle failed! Try again". `finishSealPuzzle` clears `currentPuzzleSeal` either way.
@@ -94,7 +94,7 @@ A party member in `follow` mode who is on the current floor lends their map abil
 
 `checkForInteractions()` sets the prompt for what Space would do, in the same order as Space: `objectPrompt()` first, then `npcPrompt()`. `gameInput.js` runs `tryInteractWithObjects()` first and calls `tryInteract()` only when it returns false:
 
-1. First, the NPC on the tile directly in front of the player (`npcInFront`, by `player.direction`), party members included. This is how you pick a member of the party line: turn to face them, step into the first member (you swap places), and the next one is now in front. Otherwise, the nearest NPC within 50 px that SPACE can talk to (`nearestTalkable`). The current character and a following pet are skipped (`isTalkable`). Party members can be talked to, but anyone else in reach wins over them. The prompt is always `SPACE: Talk` (there is no F hint), except over a following party member (`partyMode` is `follow`): `npcPrompt` draws nothing there, unless that member is the one you face (then it shows the prompt, so you can see who you will talk to). Waiting members and ordinary NPCs keep the prompt. The NPC opens the interaction menu (`showInteractionMenu`), which leads to talk, switch or party options (Ask to join you, Leave the team, and Follow me for a waiting member).
+1. First, the NPC on the tile directly in front of the player (`npcInFront`, by `player.direction`), party members included. This is how you pick a member of the party line: turn to face them, step into the first member (you swap places), and the next one is in front. Otherwise, the nearest NPC within 50 px that SPACE can talk to (`nearestTalkable`). The current character and a following pet are skipped (`isTalkable`). Party members can be talked to, but anyone else in reach wins over them. The prompt is always `SPACE: Talk` (there is no F hint), except over a following party member (`partyMode` is `follow`): `npcPrompt` draws nothing there, unless that member is the one you face (then it shows the prompt, so you can see who you will talk to). Waiting members and ordinary NPCs keep the prompt. The NPC opens the interaction menu (`showInteractionMenu`), which leads to talk, switch or party options (Ask to join you, Leave the team, and Follow me for a waiting member).
 2. First, `tryInteractWithObjects()` runs `handleSpaceKeyInteractions()`: the chest in reach (`handleChestInteraction`), the lost pet (`handlePetInteraction`, freed with `freePet()`), an obstacle (`handleObstacleInteraction`), then a fillable gap (`handleChasmInteraction`). It returns true when one of them acted, so no talk happens.
 
 Boulders are not interacted with directly; they move when Opal walks into them (see below).
@@ -115,7 +115,7 @@ When the player wins a fight on the map, `GameOrchestrator.onCombatEnded` calls 
 
 ## Chests
 
-- The west5 vault chest (Tyson only, 700 Build) and the east4 logic-puzzle chest (1200 Build, the mixed puzzle, needs Isabela) are grist chests now. The Ability Amulet is a guard drop (above), not a chest.
+- The west5 vault chest (Tyson only, 700 Build) and the east4 logic-puzzle chest (1200 Build, the mixed puzzle, needs Isabela) are grist chests. The Ability Amulet is a guard drop (above), not a chest.
 
 - `handleChestInteraction` opens the nearest unopened chest. A chest with `requiresPuzzle` set goes to `handlePuzzleChest` (logic puzzle, see the minigames doc). Other chests go to `openChest`.
 - `openChest` (and a solved puzzle chest) sends grist chests to `takeGristChest`, which fills the current character's cache (`gristRoom`, then `addGrist(type, take, charId)`). What does not fit stays in the chest: `chest.amount` is lowered, the chest stays unopened, and the floating text is `+1,000 Build (cache full, 500 left)`. `saveChestStates` saves that amount, so a reload keeps the rest. If the cache has no room at all the text is `<Name>'s <Type> cache is full` and the chest is untouched. When the chest is empty it is opened and the text is `Found 1,600 Ruby grist!` (`foundText`, `formatGristAmount`), or `Found a zillion Zillium grist!`. Quest auto-complete runs in every case. Item chests still go through `takeChestItem` (inventory). A grist chest can have `restrictedTo` (the Zillium chest is Isabela's only); `openChest` checks it before anything is taken. Chasm filling spends `GAME_CONSTANTS.GRIST_COST_FILL_CHASM` from Isabela's Build cache (`spendGrist(..., 'isabela')`, else `Isabela needs 10 Build grist`).
@@ -144,7 +144,7 @@ Isabela's gaps are the `chasms` of the world, each with a `kind` (`map/mapGaps.j
 - `fragile` (`x`): a bridge. Unfilled it is a gap; filled it is a bridge. When its `brokenBy` signal turns on it falls for good (tile becomes sky, it leaves `fillableChasms`), filled or not. A filled bridge does not fall under anyone: if someone stands on it, the fall waits (`breakPending`) until the tile is clear.
 - `frame` (`y`): sky until its `raisedBy` signal turns on, then an unfilled gap that Isabela can fill. It stays raised.
 
-`game.chasmObjects` holds every gap. `game.fillableChasms` holds the gaps that exist now (filled or not), so the fill, sight, follow and collision code treat them as before. `initGaps(game, saved)` rebuilds the state on load from `mapState.gaps` (`broken` and `raised` keys) and `mapState.filled`. A fragile gap whose lever is on but has not fallen yet falls on the first sync (it is pending).
+`game.chasmObjects` holds every gap. `game.fillableChasms` holds the gaps that exist now (filled or not), so the fill, sight, follow and collision code read them the same way. `initGaps(game, saved)` rebuilds the state on load from `mapState.gaps` (`broken` and `raised` keys) and `mapState.filled`. A fragile gap whose lever is on but has not fallen yet falls on the first sync (it is pending).
 
 ## Boulders, holes and puzzle areas
 
@@ -178,7 +178,7 @@ Pure functions, the single source of the rules (the game and the mechanics check
 | Obstacle | Walk (`obstacleIsSolid`) | Sight and teleport line (`obstacleBlocksSight`) | Guard sight (`obstacleBlocksGuardSight`) |
 |----------|------|------|------|
 | `bars` | solid until removed | passes | passes |
-| default `gate` | solid while shut | sight stops, a teleport passes (Opal sees through its bars) | stops (as before) |
+| default `gate` | solid while shut | sight stops, a teleport passes (Opal sees through its bars) | stops |
 | `gate` with `solid` | solid while shut | stops while shut, passes open | stops while shut |
 | `gate` with `shutter` | always solid (a window, never walkable) | passes while open, stops while shut | passes while open, stops while shut |
 | `rock`, `rubble`, `seal`, `lever` | solid until broken or hit | stops | stops |
@@ -206,7 +206,7 @@ Pure functions, the single source of the rules (the game and the mechanics check
 
 ## Dreamer rooms
 
-`dreamerRooms: [{ who, x0, y0, x1, y1 }]` (`world.dreamerRooms`, `game.dreamerRooms`). While the player stands in one, `hasAbilityOf` (`map/mapParty.js`, `inDreamerRoom`) lets only the room's owner's verb work: `who` is played, or `who` follows on the floor and lends it. Every other dreamer's verb (push, smash, gap fill, seal read) does nothing there. Chests inside carry `needs: [who]`. The map checker models the same rule (`canVerb` only counts when `who` is in the set).
+`dreamerRooms: [{ who, x0, y0, x1, y1 }]` (`world.dreamerRooms`, `game.dreamerRooms`). While the player stands in one, `hasAbilityOf` (`map/mapParty.js`) lets only the room's owner's verb work: `who` is played, or `who` follows on the floor and lends it. Every other dreamer's verb (push, smash, gap fill, seal read) does nothing there. Chests inside carry `needs: [who]`. The map checker models the same rule (`canVerb` only counts when `who` is in the set).
 
 ## Collision
 

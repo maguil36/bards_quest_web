@@ -3,7 +3,6 @@
 // lies, lands or walks on the floor asks here instead of taking y 0. The floor's shader works out the same heights
 // (render/skaia/arena.js), so a change to `bump` goes there too.
 import { HILLS } from '../data/field.js';
-import { v } from './vec.js';
 
 // The steepest a hill gets: m up for each m along. The curve of `bump` is 1.5 times as steep in its middle as on average.
 export const STEEPEST = Math.max(...HILLS.map((h) => (1.5 * h.high) / (h.foot - h.top)));
@@ -28,16 +27,6 @@ export function groundAt(world, x, z) {
     if (d2 < h.foot * h.foot) y += h.high * k * bump(h, Math.sqrt(d2));
   }
   return y;
-}
-
-// The floor's normal at (x, z), written into out.
-export function groundNormal(world, x, z, out = v()) {
-  const e = 0.2;
-  const dx = (groundAt(world, x - e, z) - groundAt(world, x + e, z)) / (2 * e);
-  const dz = (groundAt(world, x, z - e) - groundAt(world, x, z + e)) / (2 * e);
-  const l = Math.hypot(dx, 1, dz);
-  out.x = dx / l; out.y = 1 / l; out.z = dz / l;
-  return out;
 }
 
 // How far a point is above the floor under it. Negative inside a hill.

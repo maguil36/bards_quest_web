@@ -39,7 +39,7 @@ export function updateSquad(world, dt) {
   const sq = world.squad || (world.squad = { unreachTime: 0, unreachable: false });
   updateReach(world, sq, dt);
   const list = world.enemies.filter(isSquadMember);
-  startWatchers(world, sq);
+  startWatchers(world);
   tactics(world, list);
   updateOrder(world, sq);
   updateTokens(world, sq, list);

@@ -4,8 +4,7 @@
 
 import { DEFAULT_WEAPONS } from '../battle/battleCombatData.js';
 
-export const RAGE_DIR = '../../images/rage/';
-export const STRIFE_CARD_IMAGE = RAGE_DIR + 'Strifecard.webp';
+const RAGE_DIR = '../../images/rage/';
 
 // Two kinds of picture: the KIND icon (a black silhouette, Strifecard window: the specibus) and the WEAPON art
 // (full colour, images/rage/weapons/<weaponId>.webp: the actual item). kind: the abstratus word on the card
@@ -35,7 +34,7 @@ const WEAPON_STRIFE = {
 // The kind's own card picture (the plain weapon of that kind).
 const KIND_ICON = { ballandchain: 'Ballandchainkind.webp', fist: 'Fistkind.webp', polearm: 'Polearmkind.webp', whip: 'Whipkind.webp', knife: 'Knifekind.webp', rifle: 'Riflekind.webp', crossbow: 'Crossbowkind.webp', disc: 'Disckind.webp', rpg: 'Rpgkind.webp', axe: 'Axekind.webp', blade: 'Bladekind.webp', bow: 'Bowkind.webp' };
 
-export function weaponKind(weaponId) {
+function weaponKind(weaponId) {
   return WEAPON_STRIFE[weaponId]?.kind || 'fist';
 }
 
@@ -56,7 +55,7 @@ export function strifeDeck(gameState, charId) {
 }
 
 // One strife card per kind the character holds, in deck order:
-// [{ kind, label: 'axekind', icon, weapons: [ids of that kind], active: id shown in the card window, isStart }].
+// [{ kind, label: 'axekind', icon, weapons: [ids of that kind], active: id shown in the card window }].
 // The card's window shows the starting weapon if it is of this kind, else the kind's first weapon.
 export function strifeCards(gameState, charId) {
   const { deck, start } = strifeDeck(gameState, charId);
@@ -65,11 +64,11 @@ export function strifeCards(gameState, charId) {
     const kind = weaponKind(id);
     let card = cards.find((c) => c.kind === kind);
     if (!card) {
-      card = { kind, label: `${kind}kind`, icon: kindIcon(kind), weapons: [], active: id, isStart: false };
+      card = { kind, label: `${kind}kind`, icon: kindIcon(kind), weapons: [], active: id };
       cards.push(card);
     }
     card.weapons.push(id);
-    if (id === start) { card.active = id; card.isStart = true; }
+    if (id === start) card.active = id;
   }
   return cards;
 }

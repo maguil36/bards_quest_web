@@ -15,6 +15,7 @@
 // With prefers-reduced-motion there are no flashes or speed lines.
 import * as THREE from '../vendor/three.module.js';
 import { HILL_GLSL, hillUniforms } from './hills.js';
+import { addHidden } from './fxParts.js';
 
 const VEIL_ORDER = 4.5;   // over the board, the sky and the bodies, under every effect (5 and up)
 const PILLARS = 6, SHELLS = 12, BOLTS = 18, ARCS = 18, BEAMS = 26, BOOMS = 5, WAVES = 8, SPIKES = 64;
@@ -33,7 +34,7 @@ const outward = (k) => 1 - (1 - k) ** 3;
 
 export function createEpic(scene) {
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const add = (mesh, order) => { mesh.renderOrder = order; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); return mesh; };
+  const add = (mesh, order) => addHidden(scene, mesh, order);
   const shader = (vertexShader, body, extra = {}, more = {}) => new THREE.ShaderMaterial({
     uniforms: { uColor: { value: new THREE.Color(1, 1, 1) }, uA: { value: 1 }, uK: { value: 0 }, ...extra },
     vertexShader, fragmentShader: `uniform vec3 uColor; uniform float uA; uniform float uK;\n${body}${END}`, transparent: true, depthWrite: false, ...more

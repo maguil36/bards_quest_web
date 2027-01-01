@@ -5,12 +5,12 @@
 // in front of the shooters), hold. After a hold, the next order is always a rush.
 import { PAWN_MOVE_SETS, LEAD_AI, NERVE } from '../../data/enemyAI.js';
 import { ACTS } from '../../data/quirks.js';
-import { makePawnBrain, enter, faceTarget, planar, speedFor, ringCircle } from './pawn.js';
+import { makePawnBrain, enter, faceTarget, speedFor, ringCircle } from './pawn.js';
 import { startAct } from './acts.js';
 import { approach } from './pawnMoves.js';
 import { TIMID_TYPES } from './nerve.js';
 import { isSquadMember, livingAllies, frightened } from '../squad.js';
-import { emit } from '../common.js';
+import { emit, planar } from '../common.js';
 
 const kit = {
   moves: PAWN_MOVE_SETS.pawn,

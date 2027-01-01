@@ -187,7 +187,7 @@ export function createFieldFx(scene, shared) {
 
   let clock = 0;
   return {
-    handle(events, world) {
+    handle(events) {
       for (const e of events) {
         if (e.type === 'statueBreak') shatter(statues[e.id], e);
         else if (e.type === 'statueHit') {

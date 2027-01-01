@@ -4,14 +4,13 @@
 // so nothing awaits them and input or message timers are never held. prefers-reduced-motion drops the movement.
 // Stat arrows and status flashes fire from render(), so they land when the badge chip itself changes.
 
+import { reducedMotion } from './reducedMotion.js';
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
 import { playFraymotifAnimation, stopFraymotifFx, syncFraymotifAuras } from './fraymotifAnims/index.js';
 import { stopStrifeFx } from './strifeAnims/index.js';
 
 const FX_READY_CHARGE = 1000;
 
-const reducedMotion = () => typeof window !== 'undefined'
-  && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // Restart a class-driven animation and remove it after `ms` (per element and class).
 function restartFx(el, cls, ms) {

@@ -34,7 +34,6 @@ const dialogueCompleteMethods = {
             this.gameState.dialogues[dialogueKey] = true;
             this.gameState.save();
 
-            const targetNpc = this.switchTargetNpc;
             this.switchTargetNpc = null;
 
             if (this.pendingSwitch) {

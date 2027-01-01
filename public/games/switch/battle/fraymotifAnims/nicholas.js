@@ -1,6 +1,6 @@
 // nicholas.js: Nicholas's five Light Fraymotif animations (white-out and dizzy stars, bullseye, sun rays, rising sun and pillar, flare arrows) and his auras.
 
-import { PAL, clamp, lerp, prog, ease, rng } from './shared.js';
+import { PAL, clamp, lerp, prog, ease, rng, hasMod } from './shared.js';
 
 const GOLD = '#f2a400', GOLD_L = '#ffd24a', GOLD_P = '#fff3b0', GOLD_D = '#a86b00', EMBER = '#ff7a1c', WARM = '#1c1000';
 
@@ -63,7 +63,6 @@ function dizzy(g, cx, cy, rx, ry, t, n, a) {
   }
 }
 
-const hasMod = (b, stat, sign) => (b.stageModifiers || []).some(m => m.stat === stat && m.turnsRemaining > 0 && Math.sign(m.stages) === sign);
 
 // ---------------------------------------------------------------------------------------------
 // Blinding Bolero: a white flash blinds the screen, the enemy is left dazed with spinning stars.
@@ -264,7 +263,7 @@ const sforzando = {
     s.at(2150, () => s.land({ stats: true }));
   },
   draw(g, t, s) {
-    const sc = s.scratch, e = s.enemy;
+    const sc = s.scratch;
     const fade = 1 - prog(t, 2500, 3050);
     // Sky floods gold (dither bands from the horizon up) as the sun rises behind the field.
     const sky = ease.out(prog(t, 0, 700)) * fade;

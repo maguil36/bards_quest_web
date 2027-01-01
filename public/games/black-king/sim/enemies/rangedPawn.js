@@ -8,7 +8,8 @@ import { PROJECTILE, RANGED_AI } from '../../data/enemyAI.js';
 import { TUNING } from '../../data/tuning.js';
 import { statusFactor } from '../statusEffects.js';
 import { spawnProjectile } from '../projectiles.js';
-import { makePawnBrain, enter, steer, halt, faceTarget, planar, speedFor } from './pawn.js';
+import { makePawnBrain, enter, steer, halt, faceTarget, speedFor } from './pawn.js';
+import { planar } from '../common.js';
 import { idleActStep, bowFirst } from './acts.js';
 import { approach } from './pawnMoves.js';
 
@@ -169,13 +170,11 @@ function fallbackSpot(world, e) {
   }
   const prev = e.ai.cover;
   if (prev && e.ai.coverAlly == null && Math.abs(prev.x) <= EDGE && Math.abs(prev.z) <= EDGE
-    && planarTo(prev, p.pos) >= R.coverMin && dotOf(prev.x, prev.z) <= 0) {
+    && planar(prev, p.pos) >= R.coverMin && dotOf(prev.x, prev.z) <= 0) {
     return { x: prev.x, z: prev.z, ally: null };
   }
   return best ? { ...best, ally: null } : { x: e.pos.x, z: e.pos.z, ally: null };
 }
-
-function planarTo(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
 // The living enemy that stands near the line from it to her (within sideLine), if any.
 function blockerOf(world, e) {

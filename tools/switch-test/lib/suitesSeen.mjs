@@ -5,29 +5,7 @@
 // record survives save and reload (base64 in the save), a character switch keeps it, an old save without the field
 // loads, and unseen tiles are darker on the canvas than the same tile once seen.
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
-
-function collectorRecord(s) {
-    const problems = [
-        ...s.pageErrors.map((e) => `page error: ${e}`),
-        ...s.csp.map((e) => `CSP: ${e}`),
-        ...s.consoleErrors.map((e) => `console error: ${e}`),
-    ];
-    const uniq = [...new Set(problems)];
-    return uniq.length ? { name: 'page-errors', ok: false, ms: 0, problems: uniq.slice(0, 12) } : null;
-}
+import { makeRunner, collectorRecord } from './runner.mjs';
 
 // Page helpers on window.__sn. The view is 20x15 tiles centred on the player, so spots are kept 9 tiles from the floor's
 // edges and the camera is never clamped.

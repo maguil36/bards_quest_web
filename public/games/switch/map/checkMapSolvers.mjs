@@ -1,6 +1,6 @@
 // checkMapSolvers.mjs: boulder and hole puzzle solvers (analyseBoulderArea for boulder rooms, analyseHoleFloor and the pet walk for floors with holes, buildPuzzle).
 // Part of the checker split: checkMap.mjs (the CLI entry point) imports these and re-exports the public functions.
-import { BLOCK_CELLS, BLOCK_OFFSETS, DIRS, ROOM_KINDS, SEARCH_CAP, SIGHT_BLOCKERS, TELE_DX, TELE_DY, allObjects, at, between, gateOpen, idx, inRect, kindAt, near, neighbours, placeOf, reach, xyOf } from './checkMapModel.mjs';
+import { BLOCK_CELLS, BLOCK_OFFSETS, DIRS, ROOM_KINDS, SEARCH_CAP, SIGHT_BLOCKERS, TELE_DX, TELE_DY, allObjects, between, idx, inRect, kindAt, neighbours, placeOf, xyOf } from './checkMapModel.mjs';
 import { TILE } from './mapData.js';
 import { gateWanted } from './mapObstacleRules.js';
 

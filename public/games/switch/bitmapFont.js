@@ -79,10 +79,6 @@ class BitmapFontRenderer {
     this.fontCache = {};
   }
 
-  clearCache() {
-    this.fontCache = {};
-  }
-
   // Canvas pixels per font unit: 1 up to font size 20, then one more per 14.
   unitFor(fontSize) {
     return Math.max(1, Math.round(fontSize / 14));

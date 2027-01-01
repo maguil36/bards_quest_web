@@ -405,7 +405,7 @@ export class MapInteractions {
     // Alexis smashes rubble, anyone solves a mind seal (Austine with the amulet reads it at once), anyone pulls levers.
     // Alexis and Austine's abilities can be lent by a party member on this floor (hasAbilityOf, map/mapParty.js).
     handleObstacleInteraction(currentChar, interactionRange) {
-        const { player, obstacles, tileSize } = this.game;
+        const { player, tileSize } = this.game;
         const say = (o, text, color) => this.game.showFloatingText(o.x + tileSize / 2, o.y, text, color);
         const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < interactionRange;
 
@@ -488,7 +488,7 @@ export class MapInteractions {
 
     // The prompt for the obstacle SPACE would act on (same rules as handleObstacleInteraction).
     obstaclePrompt() {
-        const { player, obstacles, tileSize: t } = this.game;
+        const { player, tileSize: t } = this.game;
         const range = getInteractionRange();
         const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < range;
         const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
@@ -773,7 +773,7 @@ export class MapInteractions {
 
     // Records what SPACE would act on, so the renderer can show a prompt.
     checkForInteractions() {
-        const { player, gameState } = this.game;
+        const { player } = this.game;
         const centerX = player.x + player.width / 2;
         const centerY = player.y + player.height / 2;
         // Same order as SPACE: objects first, then the NPC it would talk to.

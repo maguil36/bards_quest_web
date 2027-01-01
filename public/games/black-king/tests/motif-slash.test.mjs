@@ -1,9 +1,7 @@
 // Raucous Ritardando: the last cut that begins the final slash, what the slash takes and where, its planes, and the
 // Rage each blade press costs. The older blade and slash tests are in motif-ritardando.test.mjs.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, foeAt } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
-import { v } from '../sim/vec.js';
-import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMotif } from '../sim/motifs/index.js';
 import { blastReach, blastTime } from '../sim/motifs/raucous-ritardando.js';
 import { ENEMIES } from '../data/enemies.js';
@@ -26,12 +24,6 @@ function ritard(seed = 1) {
 }
 
 // An enemy at a point, standing still.
-function foe(world, pos, type = 'pawn') {
-  world.debug.freezeAI = true;
-  const e = spawnEnemy(world, type, v(pos.x, pos.y, pos.z));
-  e.vel = v();
-  return e;
-}
 
 // Armed the way the finale arms it: the goal met, and the countdown in its last FINALE seconds. One step arms it.
 function armedWorld(seed = 1) {
@@ -58,7 +50,7 @@ const finalOf = (events, e) => finals(events).find((c) => c.enemyIds.includes(e.
 
 test('armed: a cut that only hurts a rook begins nothing, and she may cut again', () => {
   const w = armedWorld();
-  const rook = foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  const rook = foeAt(w, { x: 0, y: 0, z: -3 }, 'rook');
   const events = tapCut(w);
   eq(cuts(events).length, 1, 'one cut');
   eq(cuts(events)[0].hold, 0, 'the cut holds nothing: nobody died');
@@ -72,9 +64,9 @@ test('armed: a cut that only hurts a rook begins nothing, and she may cut again'
 
 test('armed: the first cut that kills begins the film, and its cut event has hold above 0', () => {
   const w = armedWorld();
-  foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  foeAt(w, { x: 0, y: 0, z: -3 }, 'rook');
   tapCut(w);
-  foe(w, { x: 0, y: 0, z: -2.5 });
+  foeAt(w, { x: 0, y: 0, z: -2.5 });
   const events = tapCut(w);
   const c = cuts(events)[0];
   eq(c.killed.length, 1, 'the pawn dies');
@@ -85,7 +77,7 @@ test('armed: the first cut that kills begins the film, and its cut event has hol
 
 test('the blade is over when the film begins, and her weapon is noted for her to get back', () => {
   const w = armedWorld();
-  foe(w, { x: 0, y: 0, z: -3 });
+  foeAt(w, { x: 0, y: 0, z: -3 });
   tapCut(w);
   eq(w.motif.data.blade, null, 'blade mode over');
   eq(w.motif.data.prevWeapon, 'whip', 'her weapon, noted');
@@ -94,7 +86,7 @@ test('the blade is over when the film begins, and her weapon is noted for her to
 
 test('the film record is a slash, with the draw and the fall marks from data/fraymotifs.js', () => {
   const w = armedWorld();
-  foe(w, { x: 0, y: 0, z: -3 });
+  foeAt(w, { x: 0, y: 0, z: -3 });
   tapCut(w);
   const f = w.motif.data.finish;
   ok(f, 'a finish record');
@@ -109,8 +101,8 @@ test('the film record is a slash, with the draw and the fall marks from data/fra
 for (const d of [12, 30, 60]) {
   test(`the slash takes a pawn ${d} m straight ahead`, () => {
     const w = armedWorld();
-    foe(w, { x: 0, y: 0, z: -2 });   // the pawn the tap kills, which begins the slash
-    const far = foe(w, { x: 0, y: 0, z: -d });
+    foeAt(w, { x: 0, y: 0, z: -2 });   // the pawn the tap kills, which begins the slash
+    const far = foeAt(w, { x: 0, y: 0, z: -d });
     tapCut(w);
     untilSlashCut(w);
     eq(far.state, 'dead', `the pawn ${d} m ahead`);
@@ -121,9 +113,9 @@ test('the slash leaves pawns beside her and behind her alone, at 12, 30 and 60 m
   for (const d of [12, 30, 60]) {
     for (const deg of [90, 180]) {
       const w = armedWorld();
-      foe(w, { x: 0, y: 0, z: -2 });
+      foeAt(w, { x: 0, y: 0, z: -2 });
       const a = deg * Math.PI / 180;
-      const e = foe(w, { x: d * Math.sin(a), y: 0, z: -d * Math.cos(a) });
+      const e = foeAt(w, { x: d * Math.sin(a), y: 0, z: -d * Math.cos(a) });
       tapCut(w);
       untilSlashCut(w);
       ok(e.state !== 'dead' && e.hp > 0, `a pawn ${deg} degrees off at ${d} m is alive`);
@@ -133,9 +125,9 @@ test('the slash leaves pawns beside her and behind her alone, at 12, 30 and 60 m
 
 test('an upright last cut takes only what is straight ahead: a pawn 20 degrees aside at 30 m lives, the one at 60 m dies', () => {
   const w = armedWorld();
-  foe(w, { x: 0, y: 0, z: -2 });   // the heavy cut (straight down) kills it, and that begins the slash
-  const side = foe(w, { x: 30 * Math.sin(20 * Math.PI / 180), y: 0, z: -30 * Math.cos(20 * Math.PI / 180) });
-  const ahead = foe(w, { x: 0, y: 0, z: -60 });
+  foeAt(w, { x: 0, y: 0, z: -2 });   // the heavy cut (straight down) kills it, and that begins the slash
+  const side = foeAt(w, { x: 30 * Math.sin(20 * Math.PI / 180), y: 0, z: -30 * Math.cos(20 * Math.PI / 180) });
+  const ahead = foeAt(w, { x: 0, y: 0, z: -60 });
   pressAbuse(w);
   const events = run(w, DT, { pressed: { heavy: true }, held: HELD });
   eq(count(events, 'motifEnding'), 1, 'the heavy cut begins the ending');
@@ -146,8 +138,8 @@ test('an upright last cut takes only what is straight ahead: a pawn 20 degrees a
 
 test('a rook on the line loses slashBossDamage in the slash', () => {
   const w = armedWorld();
-  foe(w, { x: 0, y: 0, z: -2 });
-  const rook = foe(w, { x: 0, y: 0, z: -12 }, 'rook');
+  foeAt(w, { x: 0, y: 0, z: -2 });
+  const rook = foeAt(w, { x: 0, y: 0, z: -12 }, 'rook');
   ok(rook.hp > R.slashBossDamage, 'the rook has more health than the slash');
   tapCut(w);
   const before = rook.hp;
@@ -160,12 +152,12 @@ test('a rook on the line loses slashBossDamage in the slash', () => {
 
 // Pawns at 12, 30 and 40 m, a rook at 20 and a bishop at 45 m, all straight ahead; the tap kills the pawn in front.
 function lineUp(w) {
-  foe(w, { x: 0, y: 0, z: -2 });
+  foeAt(w, { x: 0, y: 0, z: -2 });
   return [
-    foe(w, { x: 0, y: 0, z: -12 }),
-    foe(w, { x: 0, y: 0, z: -30 }),
-    foe(w, { x: 0, y: 0, z: -20 }, 'rook'),
-    foe(w, { x: 0, y: 0, z: -45 }, 'bishop')
+    foeAt(w, { x: 0, y: 0, z: -12 }),
+    foeAt(w, { x: 0, y: 0, z: -30 }),
+    foeAt(w, { x: 0, y: 0, z: -20 }, 'rook'),
+    foeAt(w, { x: 0, y: 0, z: -45 }, 'bishop')
   ];
 }
 
@@ -197,8 +189,8 @@ test('each plane origin lies between the feet and the top of its body', () => {
 
 test('the blast reaches the nearer one first: each is cut at slashDraw + blastTime(its distance), within one step', () => {
   const w = armedWorld();
-  foe(w, { x: 0, y: 0, z: -2 });   // the pawn the tap kills, which begins the slash
-  const near12 = foe(w, { x: 0, y: 0, z: -12 }), near6 = foe(w, { x: 0, y: 0, z: -6 });
+  foeAt(w, { x: 0, y: 0, z: -2 });   // the pawn the tap kills, which begins the slash
+  const near12 = foeAt(w, { x: 0, y: 0, z: -12 }), near6 = foeAt(w, { x: 0, y: 0, z: -6 });
   const d = (e) => Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z);
   const draw = tapCut(w).find((e) => e.type === 'slashDraw').time;
   const events = untilSlashCut(w);
@@ -210,7 +202,7 @@ test('the blast reaches the nearer one first: each is cut at slashDraw + blastTi
 
 test('nobody is hurt before the blast reaches it', () => {
   const w = armedWorld();
-  const far = foe(w, { x: 0, y: 0, z: -12 });
+  const far = foeAt(w, { x: 0, y: 0, z: -12 });
   const hp = far.hp;
   tapCut(w);   // the draw starts here
   const early = run(w, R.slashDraw + blastTime(12) - 0.1, {});
@@ -227,8 +219,8 @@ test('blastTime is the inverse of blastReach: the blast is at d metres after bla
 
 test('every body on the line is cut by the fall mark, at the latest', () => {
   const w = armedWorld();
-  const pawns = [foe(w, { x: 0, y: 0, z: -40 }), foe(w, { x: 0, y: 0, z: -20 })];
-  foe(w, { x: 0, y: 0, z: -2 });
+  const pawns = [foeAt(w, { x: 0, y: 0, z: -40 }), foeAt(w, { x: 0, y: 0, z: -20 })];
+  foeAt(w, { x: 0, y: 0, z: -2 });
   tapCut(w);
   const f = w.motif.data.finish;
   while (f.t < f.marks.fall) run(w, DT, {});
@@ -256,7 +248,7 @@ test('holding the blade one second costs bladeDrain Rage more, on top of the pre
 
 test('a tap that kills nobody puts the blade away and the whip back', () => {
   const w = ritard();
-  foe(w, { x: 0, y: 0, z: -3 }, 'rook');
+  foeAt(w, { x: 0, y: 0, z: -3 }, 'rook');
   tapCut(w);
   ok(!w.motif.data.blade, 'blade put away after the tap');
   eq(w.player.weapon, 'whip', 'whip back');

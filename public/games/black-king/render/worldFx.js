@@ -8,6 +8,7 @@
 // render/tempestFx.js.
 import * as THREE from '../vendor/three.module.js';
 import { WORLD_LOOK, WORLD_FADE } from '../data/visuals.js';
+import { lerp } from './fxParts.js';
 
 export const SCENERY = 1;   // the stencil value of the scenery's pixels
 
@@ -36,8 +37,6 @@ void main() {
   g = mix(g, vec3(l * 0.86 + 0.06), uMute) * uTint;
   gl_FragColor = vec4(g, 1.0);
 }`;
-
-const lerp = (a, b, t) => a + (b - a) * t;
 
 export function createWorldFx(scene) {
   const size = new THREE.Vector2();

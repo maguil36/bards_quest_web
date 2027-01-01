@@ -13,7 +13,7 @@ import { beginWindup, moveWindup, moveStrike, recoverTime, approach } from './pa
 import { slotPoint, backoffStep } from './slots.js';
 import { quirkOf, startAct, updateAct, idleActStep, bowFirst } from './acts.js';
 import { timidCircle, TIMID_TYPES } from './nerve.js';
-import { emit, clampTo } from '../common.js';
+import { emit, clampTo, planar } from '../common.js';
 
 // Types that run on this brain. squad rally only joins these.
 export const PAWN_CORE_TYPES = new Set(['pawn', 'shieldPawn', 'rangedPawn', 'leadPawn']);
@@ -354,8 +354,6 @@ export function faceTarget(world, e) {
   const p = world.player.pos;
   unit(p.x - e.pos.x, p.z - e.pos.z, (x, z) => { e.facing.x = x; e.facing.y = 0; e.facing.z = z; });
 }
-
-export function planar(a, b) { return Math.hypot(a.x - b.x, a.z - b.z); }
 
 // Calls set(x, z) with the unit vector of (x, z), or with (1, 0) when it has no length.
 function unit(x, z, set) {

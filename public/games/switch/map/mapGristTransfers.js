@@ -141,18 +141,6 @@ export const gristTransferMethods = {
     return gristSpeed(t.to) / Math.max(1, sharing);
   },
 
-  gristDownloadRate(charId) {
-    return this.gristTransfers
-      .filter((t) => t.state === 'active' && t.to === charId)
-      .reduce((sum, t) => sum + this.gristTransferRate(t), 0);
-  },
-
-  gristUploadRate(charId) {
-    return this.gristTransfers
-      .filter((t) => t.state === 'active' && t.from === charId)
-      .reduce((sum, t) => sum + this.gristTransferRate(t), 0);
-  },
-
   // 'offline', 'leeching' (downloading into this player), 'seeding' (sending out of this player) or 'idle'.
   gristPeerStatus(charId) {
     if (!this.gristPeerOnline(charId)) return 'offline';

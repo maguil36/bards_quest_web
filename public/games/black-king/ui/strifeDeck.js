@@ -11,7 +11,7 @@ import { el } from '../../shared/dom.js';
 const FLOW_MAX = 5;
 
 // Writes a value only when it differs from the last one written to that slot.
-function put(cache, key, node, fn, value) {
+export function put(cache, key, node, fn, value) {
   if (cache[key] === value) return;
   cache[key] = value;
   fn(node, value);

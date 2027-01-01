@@ -7,7 +7,7 @@ const K1 = { ...K, mode: 'one' };   // the axe in her right hand, the left free
 // 4. Timber: a slap to stiffen it, a chop each side, one finger, and it falls like a tree.
 const UP = { feet: 'together', az: -25, el: 75, ext: 0.5, az2: 25, el2: 75, ext2: 0.5, lean: -2, head: -6, headYaw: 0, side: 0, roll: 0, hy: 0.94 };
 const L0 = { az: -50, el: -18, ext: 0.42, wz: 0, we: 0, hy: 0.7, lean: 6, yaw: -8, px: -0.45, pz: 0.6, turn: 25, feet: 'ready', az2: 40, el2: 20, ext2: 0.3, head: 0, headYaw: 0 };
-const timber = scene('axe', 4, K1, (S) => ({
+const timber = scene('axe', 4, K1, () => ({
   it: [[0.5, { head: -10, lean: -4 }], [0.56, UP], [1.0, UP], [1.22, { ...UP, roll: 0 }], [1.25, { ...UP, roll: 6, side: 3, az: -40, az2: 40, el: 50, el2: 50 }], [1.4, { ...UP, roll: 3, side: -2, az: -30, az2: 30 }], [1.6, { ...UP, roll: 2, side: 0 }], [1.72, { ...UP, roll: -2 }], [1.75, { ...UP, roll: -6, side: -3, az: 40, az2: -40, el: 50, el2: 50 }], [1.9, { ...UP, roll: -2, side: 2, az: 30, az2: -30 }], [2.0, UP],
     [2.2, { ...UP, side: 3, headYaw: 6 }], [2.4, { ...UP, side: -3, headYaw: -6 }], [2.6, { ...UP, side: 0, headYaw: 0 }], [2.88, { ...UP, flip: -15, Y: -0.1, lean: 0 }], [3.0, { ...UP, flip: -55, Y: -0.3, Z: 1.2 }], [3.1, { ...FLAT, Z: 1.5 }], [3.2, { ...FLAT, Z: 1.5, Y: -0.6 }], [3.3, { ...FLAT, Z: 1.5 }]],
   her: [[0.2, { az2: 20, el2: 40, ext2: 0.3, head: 14, lean: 6 }], [0.34, { az2: 20, el2: 40, ext2: 0.3, head: 22, lean: 10 }], [0.42, { az2: -40, el2: 0, ext2: 0.3, head: 0, lean: 6, pz: 0.6, feet: 'square' }], [0.5, { az2: 40, el2: 4, ext2: 0.52, lean: 20, hy: 0.82, feet: 'lungeL' }], [0.6, { az2: 40, el2: 6, ext2: 0.46, lean: 8, hy: 0.86, feet: 'square' }],
@@ -38,7 +38,7 @@ const coat = scene('axe', 5, K1, (S) => ({
 // 6. Fore: a tap on the head, a very serious address, two practice taps, and a drive that goes into the trees.
 const CV = { ...CURL, Z: 0.95, X: 0 };
 const ADDR = { turn: -80, pz: 0.66, feet: 'wide', az: -20, el: -40, ext: 0.45, we: 0, cant: 90, lean: 6, hy: 0.84, headYaw: 0, az2: 30, el2: -20, ext2: 0.4 };
-const fore = scene('axe', 6, K1, (S) => ({
+const fore = scene('axe', 6, K1, () => ({
   it: [[0.52, { head: -40, lean: 20 }], [0.56, { ...CURL, Z: 0.95, X: 0, lean: 30, hy: 0.7 }], [0.64, CV], [0.7, CV], [1.1, CV], [1.3, { ...CV, X: 0.05 }], [1.42, CV], [1.7, { ...CV, X: 0.05 }], [1.82, CV], [1.9, CV],
     [2.95, CV], [3.0, { ...CURL, Z: 1.0, Y: -0.4, flip: 0 }], [3.2, { ...CURL, Z: 2.5, Y: 1.5, flip: 360 }], [3.5, { ...CURL, Z: 7, Y: 3.5, flip: 900 }], [3.9, { ...CURL, Z: 11, Y: 4.5, flip: 1260 }], [4.2, { ...CURL, Z: 14, Y: 5, flip: 1620 }]],
   her: [[0.2, { pz: 0.66, turn: 0, feet: 'ready', az: -20, el: 0, ext: 0.45 }], [0.4, { az: -20, el: 20, ext: 0.45, we: 0, lean: 10, pz: 0.66 }], [0.5, { az: 0, el: 5, ext: 0.5, we: 0, lean: 16, hy: 0.84, feet: 'lungeL' }], [0.66, ADDR],
@@ -53,7 +53,7 @@ const SEAT = [[0.17, 0.08, 0.5], [-0.17, 0.08, 0.5]];
 const BOAT = { ...FLAT, Z: 1.35 };
 const FWD = { az: 0, el: -10, ext: 0.55, wz: 90, we: 0, lean: 40, hy: 0.75, feet: SEAT, head: 0, headYaw: 0 };
 const BACK = { az: 0, el: 10, ext: 0.28, wz: 90, we: 0, lean: -20, hy: 0.6, feet: SEAT, head: 0 };
-const row = scene('axe', 7, K, (S) => ({
+const row = scene('axe', 7, K, () => ({
   it: [[0.5, { lean: -4 }], [0.6, BOAT], [1.2, BOAT], [1.4, { ...BOAT, lean: 12 }], [1.6, { ...BOAT, lean: -10 }], [1.9, { ...BOAT, lean: 12 }], [2.2, BOAT],
     [2.6, { ...BOAT, lean: -6 }], [2.9, BOAT], [3.15, { ...BOAT, lean: 40, Y: -0.4 }], [3.4, { ...BOAT, lean: 0, Y: -0.82 }]],
   her: [[0.22, { lean: 0, hy: 0.86, feet: 'ready' }], [0.4, { feet: 'stompR', lean: -14, hy: 0.88, az: -80, el: 0, az2: 80, el2: 0 }], [0.5, { feet: 'kickR', lean: -10, pz: 0.25 }], [0.66, { feet: 'square', lean: 10, pz: 0.3, hy: 0.86 }],
@@ -86,7 +86,7 @@ const G = { lean: 78, head: 0, hy: 0.62, X: 0, Z: 1.42, az: -20, el: -60, ext: 0
 const SA = { az: 6, el: -9, ext: 0.32, wz: 0, we: 0, grip: 0.3, az2: 16, el2: -8, ext2: 0.5, pz: -0.36, hz: -0.06, hy: 0.84, feet: [[0.17, 0.07, -0.3], [-0.14, 0.2, 0.3]], lean: 8, yaw: -14, head: 14, headYaw: 0 };
 const SB = { ...SA, el: -5, ext: 0.5, hz: 0.1, lean: 22, hy: 0.8, yaw: 8, feet: [[0.17, 0.07, -0.3], [-0.14, 0.07, 0.3]] };
 const LOOK = { az: 4, el: 24, ext: 0.3, we: 0, wz: 0, lean: 0, hy: 0.88, hz: 0, yaw: 0, pz: -0.2, feet: 'square', az2: 20, el2: 30, ext2: 0.5, headYaw: 0, head: 4 };
-const grind = scene('axe', 9, K1, (S) => ({
+const grind = scene('axe', 9, K1, () => ({
   it: [[0.42, { lean: 14 }], [0.54, { ...G, lean: 96, hy: 0.56, Z: 1.2 }], [0.74, G], [1.1, G], [1.3, { ...G, headYaw: 8, side: 4, hy: 0.6 }], [1.4, { ...G, headYaw: -4 }], [1.5, { ...G, headYaw: -8, side: -4, hy: 0.6 }], [1.6, { ...G, headYaw: 4 }], [1.7, { ...G, headYaw: 8, side: 4, hy: 0.6 }], [1.9, G],
     [2.24, G], [2.5, { lean: 10, hy: 0.84, head: 0, side: 8, headYaw: 0, Z: 1.35, az2: 40, el2: 96, ext2: 0.3 }], [2.7, { lean: 0, hy: 0.86, side: -8, head: -6 }], [2.92, { side: 0 }], [3.0, { side: 0, lean: 4, ...LIMP }],
     [3.12, { lean: 2, head: 0 }], [3.24, { lean: 10, head: 46 }], [3.42, { lean: 4, head: -6 }], [3.5, { lean: 60, hy: 0.8 }], [3.62, { lean: 100, hy: 0.6 }], [3.72, { lean: 60, flip: 50, Y: -0.3, hy: 0.8 }], [3.86, { ...PRONE, Z: 1.3 }]],

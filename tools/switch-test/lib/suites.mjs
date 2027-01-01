@@ -18,24 +18,12 @@ import { line } from './suitesLine.mjs';
 import { seen } from './suitesSeen.mjs';
 import { run } from './suitesRun.mjs';
 import { menus } from './suitesMenus.mjs';
+import { makeRunner, collectorRecord, holdKey } from './runner.mjs';
 
 export const PLAYABLE = ['opal', 'alexis', 'tyson', 'nicholas', 'austine', 'chloe', 'isabela'];
 const SHOT_FRACTIONS = [0.1, 0.3, 0.5, 0.7, 0.9];
 
 // A tiny recorder for scripted checks.
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
-
 // Runs one in-page test, screenshots and recovers (reload) after a failure that may have left timers behind.
 async function inPage(s, ctx, fn, ...args) {
     const rec = await s.page.evaluate(fn, args);
@@ -55,16 +43,6 @@ async function suiteSession(ctx) {
 }
 
 // Page-level problems seen during a suite (page errors, CSP violations, console errors) as one extra record.
-function collectorRecord(s) {
-    const problems = [
-        ...s.pageErrors.map((e) => `page error: ${e}`),
-        ...s.csp.map((e) => `CSP: ${e}`),
-        ...s.consoleErrors.map((e) => `console error: ${e}`)
-    ];
-    const uniq = [...new Set(problems)];
-    return uniq.length ? { name: 'page-errors', ok: false, ms: 0, problems: uniq.slice(0, 12) } : null;
-}
-
 // ---- smoke ----
 async function smoke(ctx, emit) {
     const s = await suiteSession(ctx);
@@ -72,7 +50,7 @@ async function smoke(ctx, emit) {
     const t = makeRunner(out, emit);
     const page = s.page;
     const where = () => page.evaluate(() => SwitchDebug.where());
-    const hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+    const hold = (key, ms) => holdKey(page, key, ms);
     const shown = (sel) => page.evaluate((q) => getComputedStyle(document.querySelector(q)).display !== 'none', sel);
 
     await t('load', async (r) => {

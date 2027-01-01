@@ -20,16 +20,11 @@
 import { solve, qVec } from './author.js';
 import { REST_OFFSET, REST_DIR } from './bones.js';
 import { fkKey } from './fk.js';
+import { add, scl, dot, crs, len, nrm } from './vec.js';
 import { eulerToQuat, quatToEuler, qMul, qFromTo } from '../render/clipMath.js';
 
 const D = Math.PI / 180;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const scl = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
-const nrm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 const dir = (az, el) => [Math.sin(az * D) * Math.cos(el * D), Math.sin(el * D), Math.cos(az * D) * Math.cos(el * D)];
 
 // Ankle positions [left, right].
@@ -56,6 +51,14 @@ const STANCES = {
   split: [[0.12, 0.55, 0.5], [-0.12, 0.55, -0.45]],
   hang: [[0.12, 0.2, -0.08], [-0.13, 0.32, 0.1]],
   kneelR: [[0.16, 0.07, 0.34], [-0.16, 0.1, -0.46]],
+};
+
+// n + 1 samples of f over t = 0..1, as [{ t, ball }]: a ball's path of a swing or a spin.
+export const ring = (n, f) => Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ball: f(i / n) }));
+// A ball path through points [t, x, y, z], smoothly, sampled n + 1 times, as { path }.
+export const ballPath = (pts, n) => {
+  const c = [1, 2, 3].map((i) => curve(pts.map((p) => [p[0], p[i]]))), t0 = pts[0][0], t1 = pts[pts.length - 1][0];
+  return { path: Array.from({ length: n + 1 }, (_, i) => { const t = t0 + ((t1 - t0) * i) / n; return { t, ball: c.map((f) => f(t)) }; }) };
 };
 
 // Monotone cubic (PCHIP) through [[t, v], ...]: smooth, and never swings past a key on its own.

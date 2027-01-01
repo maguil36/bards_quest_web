@@ -1,5 +1,6 @@
 // kit.mjs: the tiny test kit. A test file registers tests; run.mjs runs them.
-import { step, emptyInput, DT } from '../sim/world.js';
+import { step, emptyInput, DT, createWorld } from '../sim/world.js';
+import { spawnEnemy } from '../sim/enemies/index.js';
 import { v } from '../sim/vec.js';
 import { KIT } from '../data/kit.js';
 export const tests = [];
@@ -65,3 +66,24 @@ export function clickOnGlint(w, react, { mode = 'toward', after = 0.6 } = {}) {
   }
   return { log, atClick, w };
 }
+
+// A world on the empty scenario, god mode on or off.
+export const emptyWorld = (seed, god = false) => { const w = createWorld({ seed, scenario: 'empty' }); w.debug.god = god; return w; };
+// A world on the empty scenario with her at the origin at full health.
+export const fightWorld = (seed) => {
+  const w = createWorld({ seed, scenario: 'empty' });
+  w.player.pos = v(0, 0, 0);
+  w.player.hp = w.player.maxHp;
+  return w;
+};
+// A world on the empty scenario with her weapon, the AI frozen.
+export const frozenWorld = (weapon) => { const w = createWorld({ seed: 4, scenario: 'empty', weapon }); w.debug.freezeAI = true; return w; };
+// A pawn (or another type) at pos, standing still, with the AI frozen.
+export const foeAt = (world, pos, type = 'pawn') => {
+  world.debug.freezeAI = true;
+  const e = spawnEnemy(world, type, v(pos.x, pos.y, pos.z));
+  e.vel = v();
+  return e;
+};
+// What is drawn: the object and every object above it are visible.
+export const drawn = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };

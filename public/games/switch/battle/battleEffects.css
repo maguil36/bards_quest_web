@@ -33,22 +33,6 @@
     animation: damage-shake 0.5s;
 }
 
-.victory-flash {
-    animation: victory-flash 1.5s;
-}
-
-@keyframes victory-flash {
-    0%, 100% {
-        filter: brightness(1);
-    }
-    25%, 75% {
-        filter: brightness(1.5);
-    }
-    50% {
-        filter: brightness(2);
-    }
-}
-
 @keyframes pulse {
     0%, 100% {
         opacity: 1;

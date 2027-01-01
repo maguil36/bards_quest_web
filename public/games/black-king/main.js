@@ -83,7 +83,7 @@ async function boot() {
   const effects = createEffects(view.scene, view.camera, { numbers: params.get('numbers') === '1', domLayer: byId('fx-layer') });
   const trails = createTrails(view.scene);
   const epic = effects.pools.epic = createEpic(view.scene);   // the big pictures the fraymotifs share
-  const motifFx = createMotifFx(view.scene, effects.pools);   // what every fraymotif has: its opening, its finale
+  const motifFx = createMotifFx(effects.pools);   // what every fraymotif has: its opening, its finale
   const worldFx = createWorldFx(view.scene);   // what a fraymotif does to the whole world
   const tempestFx = createTempestFx(view.scene, effects.pools);
   const ritardando = createRitardandoFx(view.scene, view.camera, effects.pools);
@@ -187,11 +187,11 @@ async function boot() {
     motifFx.handle(events, world);
     tempestFx.handle(events, world);
     fugueFx.handle(events, world);
-    vibratoFx.handle(events, world);
+    vibratoFx.handle(events);
     rageFx.handle(events, world);
-    fieldFx.handle(events, world);
+    fieldFx.handle(events);
     cardFx.handle(events, world);
-    gristFx.handle(events, world);
+    gristFx.handle(events);
     camera.handle(events);
     ritardando.handle(events, world, actors);   // before the actors, so a cut body is held before its death starts
     actors.step(world, events);
@@ -341,7 +341,7 @@ async function boot() {
     motifFx.update(dt, world);
     worldFx.update(dt, world);
     tempestFx.update(dt, world, actors);
-    ritardando.update(animDt, world, view.camera, actors);
+    ritardando.update(animDt, world, actors);
     fugueFx.update(dt, world, view.camera);
     fieldFx.update(animDt, world, cinema.hidden);
     cardFx.update(animDt, world, actors.visual('player')?.rig?.bones, view.camera);

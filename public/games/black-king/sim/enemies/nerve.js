@@ -7,7 +7,7 @@ import { statusFactor } from '../statusEffects.js';
 import { ENEMIES } from '../../data/enemies.js';
 import { NERVE, PAWN_AI, LEAD_AI } from '../../data/enemyAI.js';
 import { approach } from './pawnMoves.js';
-import { idleActStep } from './acts.js';
+import { idleActStep, faceHer, planarTo } from './acts.js';
 
 export const TIMID_TYPES = new Set(['pawn', 'shieldPawn']);
 
@@ -32,7 +32,7 @@ export function timidCircle(world, e, dt) {
   const hold = !!ord && ord.name === 'hold';
   e.mood = 'wary';   // for the picture: data/enemyLook.js
   const open = opening(world, e);
-  const d = Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
+  const d = planarTo(e, p);
   e.cooldown -= dt;
   ai.waitT = e.cooldown <= 0 ? ai.waitT + dt : 0;
   e.wantsToken = e.cooldown <= 0 && !hold && (open || ai.waitT >= ai.patience);
@@ -89,13 +89,6 @@ function ring(world, e, dt, R, factor) {
 function moveTo(world, e, tx, tz, factor, dt) {
   approach(e, tx, tz, ENEMIES[e.type].speed * e.ai.trait * statusFactor(e, 'speed') * factor, dt);
   faceHer(world, e);
-}
-
-// Turns the facing to her (in the floor plane).
-function faceHer(world, e) {
-  const p = world.player.pos;
-  const dx = p.x - e.pos.x, dz = p.z - e.pos.z, l = Math.hypot(dx, dz);
-  if (l > 1e-6) { e.facing.x = dx / l; e.facing.y = 0; e.facing.z = dz / l; }
 }
 
 // The point a shield stands on during a cover order: 3 m in front of the nearest shooter, on the line to her.

@@ -138,7 +138,6 @@ const dialogueSwitchMethods = {
     },
 
     handleMiniGameComplete(success, targetNpcId) {
-        this.requiresMiniGame = false;
         const currentCharacter = this.gameState.getCurrentCharacter();
 
         if (!currentCharacter) {

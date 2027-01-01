@@ -59,7 +59,7 @@ export function updateProjectiles(world, dt) {
   for (const pr of world.projectiles) if (!pr.dead) stepProjectile(world, pr, dt);
   const list = world.projectiles;
   for (let i = list.length - 1; i >= 0; i--) if (list[i].dead) list.splice(i, 1);
-  updateArrows(world, dt);   // stuck arrows move with their enemies and can be taken back
+  updateArrows(world);   // stuck arrows move with their enemies and can be taken back
 }
 
 function stepProjectile(world, pr, dt) {

@@ -1,6 +1,6 @@
 // chloe.js: Chloe's five Life Fraymotif animations (life stream, vines and leaf shield, thorn bloom, heartbeat line, spectral beast) and her auras.
 
-import { PAL, clamp, lerp, prog, ease, rng } from './shared.js';
+import { PAL, clamp, lerp, prog, ease, rng, hasMod } from './shared.js';
 
 const L = {
   life: '#4ac925', lite: '#8dff6a', pale: '#d9ffc9', dark: '#1c6e12', mid: '#2f9e1c', deep: '#07200a', haze: '#0d3a12',
@@ -345,7 +345,6 @@ const beat = {
     });
     sc.x0 = x0; sc.x1 = x1;
     const xAt = (x) => SWEEP_FROM + SWEEP_LEN * ((x - (x0 - 24)) / (s.W + 10 - (x0 - 24)));
-    sc.tOf = xAt;
     sc.hit = s.hit(0).hit;
     sc.tHit = xAt(x1);
     sc.pts = [];                                                   // the whole trace as one polyline, left to right
@@ -578,7 +577,6 @@ export const CHLOE_ANIMS = {
 };
 
 // ---- Auras ----
-const hasMod = (b, stat, sign) => (b.stageModifiers || []).some(m => m.stat === stat && m.turnsRemaining > 0 && Math.sign(m.stages) === sign);
 
 export const CHLOE_AURAS = [
   {   // Lush Legato: a ring of leaves slowly circles Chloe while her Def / Sp. Def boost lasts.

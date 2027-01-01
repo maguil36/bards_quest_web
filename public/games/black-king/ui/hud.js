@@ -12,12 +12,13 @@ import { axeNear } from '../sim/throwAxe.js';
 import { ready, handsFull } from '../sim/hands.js';
 import { WEAPON_ORDER } from '../data/weapons.js';
 import { COMBO_NAMES } from './deckData.js';
-import { createStrifeDeck } from './strifeDeck.js';
+import { createStrifeDeck, put } from './strifeDeck.js';
 import { createVials } from './vials.js';
 import { cardNear } from '../sim/sylladex.js';
 import { createSylladexHud, cardPrompt, cardToast, freeHands } from './sylladexHud.js';
 import { createGristHud } from './gristHud.js';
 import { fill, label } from '../input/bindings.js';
+import { el as h } from '../../shared/dom.js';
 
 // A control's key as a prompt names it: capitals, and the left mouse button as CLICK.
 const promptKey = (id, pad = false) => fill(`{${id}}`, pad).toUpperCase().replace('LEFT CLICK', 'CLICK');
@@ -244,20 +245,6 @@ export function healView(world) {
   return { rage, gain, show: isBetweenWaves(world) && rage > 0 && world.player.hp < world.player.maxHp };
 }
 
-const h = (tag, cls, text) => {
-  const el = document.createElement(tag);
-  if (cls) el.className = cls;
-  if (text != null) el.textContent = text;
-  return el;
-};
-
-// Writes a value only when it differs from the last one written to that slot.
-function put(cache, key, el, fn, value) {
-  if (cache[key] === value) return;
-  cache[key] = value;
-  fn(el, value);
-}
-
 export function createHud(root) {
   const cache = {};
   const q = {};
@@ -456,9 +443,9 @@ export function createHud(root) {
     put(cache, 'anthemFull', anthem, (el, on) => { el.classList.toggle('bk-full', on); }, anthemFrac >= 1);
 
     const waveNo = world.wave?.n ?? 0;
-    put(cache, 'wave', q.wave, (el, t) => { el.textContent = waveNo ? `WAVE ${waveNo}` : 'SKAIA'; }, waveNo);
+    put(cache, 'wave', q.wave, (el) => { el.textContent = waveNo ? `WAVE ${waveNo}` : 'SKAIA'; }, waveNo);
     const left = (world.enemies || []).filter(isAlive).length;
-    put(cache, 'left', q.left, (el, t) => { el.textContent = left ? `${left} LEFT` : ''; }, left);
+    put(cache, 'left', q.left, (el) => { el.textContent = left ? `${left} LEFT` : ''; }, left);
 
     // Weapons the running fraymotif has finished (data.done, a list of ids) get a stripe. Empty outside a motif.
     const doneIds = (world.motif && world.motif.data && world.motif.data.done) || [];
@@ -484,7 +471,7 @@ export function createHud(root) {
     put(cache, 'motifOn', motif, (el, on) => { el.classList.toggle('bk-show', on); }, !!mv);
     if (mv) {
       put(cache, 'motifName', q.motifName, (el, t) => { el.textContent = t; }, mv.name);
-      put(cache, 'motifTime', q.motifTime, (el, t) => { el.textContent = `${mv.seconds.toFixed(1)} s`; },
+      put(cache, 'motifTime', q.motifTime, (el) => { el.textContent = `${mv.seconds.toFixed(1)} s`; },
         mv.seconds.toFixed(1));
       put(cache, 'motifFill', q.motifFill, (el, v) => { el.style.width = `${v * 100}%`; }, mv.frac);
       const condText = mv.ending ? (p.rageMode ? 'RAGE MODE' : 'UNLEASHED')

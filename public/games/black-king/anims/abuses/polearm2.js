@@ -56,7 +56,7 @@ const rotisserie = scene('polearm', 6, K, (S) => ({
 const SAG = { lean: 6, hy: 0.9, head: 4, side: 0 };
 const ATTN = { hy: 0.94, lean: 0, head: -10, side: 0, feet: 'together', az: -6, el: -80, ext: 0.4, az2: 6, el2: -80, ext2: 0.4 };
 const UP = { az: -25, el: 0, ext: 0.3, wz: 0, we: 85, lean: 0, hy: 0.9, feet: 'ready', px: -0.5, pz: 0 };
-const drill = scene('polearm', 7, K, (S) => ({
+const drill = scene('polearm', 7, K, () => ({
   it: [[0.2, { lean: 6, hy: 0.86 }], [0.42, { lean: 14, head: 10 }], [0.5, { ...ATTN }], [0.9, { ...ATTN, head: -4 }], [1.0, { ...SAG }], [1.12, { lean: 10, hy: 0.88 }], [1.25, { lean: -22, hy: 0.8, head: 0, side: 0 }], [1.36, { lean: -4, hy: 1.02, head: -20, feet: 'ball' }], [1.5, { lean: 12, hy: 0.9, head: 4, feet: 'ready' }],
     [1.62, { lean: -2, hy: 0.92 }], [1.75, { lean: -14, yaw: -10, hy: 1.0, head: -18, side: 0 }], [1.9, { lean: -8, hy: 0.96, head: -12 }], [2.0, { ...SAG }],
     [2.25, { ...ATTN, az2: 30, el2: 130, ext2: 0.3, head: -10 }], [2.5, { ...ATTN, az2: 30, el2: 130, ext2: 0.3, head: 14, lean: -2 }], [2.75, { ...ATTN, az2: 30, el2: 130, ext2: 0.3, head: -6 }], [2.9, { ...ATTN, az2: 30, el2: 130, ext2: 0.3, head: -6 }],
@@ -85,7 +85,7 @@ const colours = scene('polearm', 8, K, (S) => ({
 // 9. Eight Ball: rapped on the head, it rolls up and away. She steps back to line it up: the point is the tip of the cue.
 const DRAW = (ext) => ({ az: 0, el: -4, ext, wz: 0, we: -7, az2: 0, el2: -30, ext2: 0.54, lean: 58, head: -34, hy: 0.56, feet: 'deepL', side: 0, pz: -1.2 });
 const BALL = { ...CURL, Z: 2.2 };
-const eight = scene('polearm', 9, K, (S) => ({
+const eight = scene('polearm', 9, K, () => ({
   it: [[0.2, { lean: 4 }], [0.4, { lean: -4, head: -10 }], [0.5, { lean: 30, head: 30, side: 0 }], [0.64, { ...CURL, Z: 1.3, Y: -0.5 }], [0.72, { flip: -90, Z: 1.5, Y: -0.24 }], [0.86, { flip: -270, Z: 1.9, Y: -0.24 }], [0.95, { ...CURL, Z: 2.1, flip: -360 }], [1.05, { ...BALL, flip: -376 }], [1.14, { ...BALL, flip: -360 }],
     [1.2, { ...BALL, flip: -360, side: 0 }], [1.34, { side: 4 }], [1.46, { side: -4 }], [1.58, { side: 0, flip: -360 }], [1.66, { flip: -386, Z: 2.3 }], [1.78, { flip: -350, Z: 2.18 }], [1.9, { flip: -364, Z: 2.2 }], [2.0, { ...BALL, flip: -360, side: 0 }],
     [2.75, { ...BALL, flip: -360 }], [2.79, { Y: -0.24, Z: 2.9, flip: -450 }], [2.96, { Z: 6, flip: -810, Y: -0.24 }], [3.04, { Z: 5.4, flip: -760, Y: -0.24 }], [3.26, { Z: 0.6, flip: -400, Y: -0.24 }], [3.3, { ...BALL, Z: 0.36, flip: -360 }], [3.46, { Z: 0.34, flip: -360 }], [3.66, { ...FLAT, Z: 0.95, flip: -448 }], [4.2, { ...FLAT, Z: 0.95, flip: -448 }]],

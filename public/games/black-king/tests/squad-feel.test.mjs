@@ -1,6 +1,6 @@
 // squad-feel.test.mjs: the squad as one group (spec section 8): fear that lasts, timid pawns that keep their distance and
 // creep in when she looks away, ranged pawns in cover that run when hunted, and lead pawns that give orders.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, emptyWorld } from './kit.mjs';
 import { createWorld, step, emptyInput } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy } from '../sim/combat.js';
@@ -9,11 +9,7 @@ import { FEAR_STATES } from '../sim/squad.js';
 import { v } from '../sim/vec.js';
 import { TUNING } from '../data/tuning.js';
 
-const fresh = (seed = 11, god = false) => {
-  const w = createWorld({ seed, scenario: 'empty' });
-  w.debug.god = god;
-  return w;
-};
+const fresh = (seed = 11, god = false) => emptyWorld(seed, god);
 const dxz = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
 const kill = (w, e) => damageEnemy(w, e, { amount: 1e4, kind: 'light', canKill: true });
 const ringOf = (w, type, n, dist) => {
@@ -128,7 +124,7 @@ test('a ranged pawn runs for a new cover when she hunts it, and does not shoot f
   const w = fresh(8, true);
   const r = spawnEnemy(w, 'rangedPawn', v(0, 0, -6));   // within 7 m: hunted at once
   let shotEarly = false;
-  const { events } = sample(w, 3, () => {
+  sample(w, 3, () => {
     if (w.time < 1.0 && r.state === 'windup') shotEarly = true;
     return null;
   });

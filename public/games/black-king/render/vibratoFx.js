@@ -9,6 +9,8 @@
 import * as THREE from '../vendor/three.module.js';
 import { COUNTER } from '../data/fraymotifs.js';
 import { groundAt } from '../sim/ground.js';
+import { createRng } from '../sim/rng.js';
+import { lerp, clamp01, ease, glowMaterial } from './fxParts.js';
 
 const TAU = Math.PI * 2;
 const SHELL_RADIUS = 1.0;        // m
@@ -34,22 +36,7 @@ const HUM_SPIKES = [[0.25, 1.4, 0.6], [0.55, 2.2, 0.9], [0.85, 3.2, 1.3]];   // 
 const P = { x: 0, y: 0, z: 0 }, A = { x: 0, y: 0, z: 0 }, B = { x: 0, y: 0, z: 0 };   // scratch: her weapon's place, the ends of a bolt
 const put = (o, x, y, z) => { o.x = x; o.y = y; o.z = z; };
 
-const mix = (a, b, u) => a + (b - a) * u;
-const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const ease = (u) => u * u * (3 - 2 * u);
 const wild = (n) => (Math.random() - 0.5) * 2 * n;
-
-// A seeded random: the same stones and cracks every time.
-function seeded(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 // A broken stone: a dodecahedron with each corner pushed out or in (the same corner the same), flat-shaded.
 function rubbleGeometry(rnd) {
@@ -80,7 +67,7 @@ function crackGeometry(rnd) {
     for (let j = 0; j < pts.length - 1; j++) {
       const [ax, ay] = pts[j], [bx, by] = pts[j + 1];
       const dx = bx - ax, dy = by - ay, l = Math.sqrt(dx * dx + dy * dy) || 1, nx = -dy / l, ny = dx / l;
-      const wa = mix(w0, w1, j / (pts.length - 1)) / 2, wb = mix(w0, w1, (j + 1) / (pts.length - 1)) / 2;
+      const wa = lerp(w0, w1, j / (pts.length - 1)) / 2, wb = lerp(w0, w1, (j + 1) / (pts.length - 1)) / 2;
       quad(ax + nx * wa, ay + ny * wa, ax - nx * wa, ay - ny * wa, bx + nx * wb, by + ny * wb, bx - nx * wb, by - ny * wb);
     }
   };
@@ -118,7 +105,7 @@ function crackGeometry(rnd) {
 
 export function createVibratoFx(scene, shared) {
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const rnd = seeded(7);
+  const rnd = createRng(7).next;   // the same stones and cracks every time
 
   // Shell: a sphere round her. Fresnel: the rim is lit, the middle is about 0.12 opacity, so she stays clear.
   const shellMat = new THREE.ShaderMaterial({
@@ -173,9 +160,7 @@ export function createVibratoFx(scene, shared) {
   if (rubble.instanceColor) rubble.instanceColor.needsUpdate = true;
 
   // The cracks of the wall she broke (render: at the crash), shown for CRACK_GONE s.
-  const cracks = new THREE.Mesh(crackGeometry(rnd), new THREE.MeshBasicMaterial({
-    color: WHITE, transparent: true, opacity: 1, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false
-  }));
+  const cracks = new THREE.Mesh(crackGeometry(rnd), glowMaterial(WHITE));
   cracks.name = 'vibratoCracks';
   cracks.renderOrder = 8;
   cracks.visible = false;
@@ -373,9 +358,9 @@ export function createVibratoFx(scene, shared) {
         // The spin is the integral of its rate (it speeds up to HOLD_SPIN over the hum): the same at any frame rate.
         st.spin = HOLD_SPIN * (humT < H ? (humT * humT) / (2 * H) : H / 2 + (humT - H));
         const a = st.theta + st.spin, k = ease(u);
-        x = mix(st.hx, P.x + Math.cos(a) * st.rho, k);
-        y = mix(st.hy, P.y + st.oy, k);
-        z = mix(st.hz, P.z + Math.sin(a) * st.rho, k);
+        x = lerp(st.hx, P.x + Math.cos(a) * st.rho, k);
+        y = lerp(st.hy, P.y + st.oy, k);
+        z = lerp(st.hz, P.z + Math.sin(a) * st.rho, k);
         s = st.size * (1 - 0.4 * k);
       } else {
         const e2 = e;
@@ -427,7 +412,7 @@ export function createVibratoFx(scene, shared) {
       if (!still) {
         lightT -= dt;
         if (lightT <= 0) {
-          lightT = mix(0.09, 0.035, frac);
+          lightT = lerp(0.09, 0.035, frac);
           const st = stones[Math.floor(Math.random() * STONES)];
           put(A, st.cx, st.cy, st.cz);
           put(B, p.pos.x + f.way.x * WEAPON_FWD + wild(0.3), p.pos.y + WEAPON_UP + wild(0.3), p.pos.z + f.way.z * WEAPON_FWD + wild(0.3));
@@ -462,7 +447,7 @@ export function createVibratoFx(scene, shared) {
           if (trench.done[k] || along < TRENCH[k]) continue;
           trench.done[k] = true;
           const x = trench.x + trench.wx * TRENCH[k], z = trench.z + trench.wz * TRENCH[k];
-          epic.spikes({ x, y: groundAt(world, x, z), z }, 1.2, 8, mix(2.4, 1.2, k / 4));
+          epic.spikes({ x, y: groundAt(world, x, z), z }, 1.2, 8, lerp(2.4, 1.2, k / 4));
         }
       }
     }

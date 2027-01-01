@@ -51,7 +51,7 @@ class BattleAnimations {
 
 
 
-  playIntroAnimation(callback, commandPromptCallback, playerName) {
+  playIntroAnimation(callback) {
     if (!this.container) return;
 
 
@@ -59,18 +59,18 @@ class BattleAnimations {
     backgroundImage.src = '/games/switch/images/battleUI/derse.png';
 
     backgroundImage.onload = () => {
-      this.startIntroSequence(callback, commandPromptCallback, playerName);
+      this.startIntroSequence(callback);
     };
 
     backgroundImage.onerror = () => {
       console.warn('[INTRO] Background image failed to load, continuing anyway');
-      this.startIntroSequence(callback, commandPromptCallback, playerName);
+      this.startIntroSequence(callback);
     };
   }
 
   // The intro is a ~1.9 s timeline on a virtual clock (makeIntroClock below). A fresh key press or a click during it runs
   // the rest at INTRO_FAST_SPEED times the pace: the same animation, just quicker. Timings are in virtual ms.
-  startIntroSequence(callback, commandPromptCallback, playerName) {
+  startIntroSequence(callback) {
     const startedAt = performance.now();
 
     const fadeToBlack = document.createElement('div');
@@ -272,10 +272,6 @@ class BattleAnimations {
           setTimeout(() => shine.remove(), 1600);
         } else {
           console.warn('[INTRO] no strife buttons for the shine effect');
-        }
-
-        if (commandPromptCallback) {
-          commandPromptCallback(`==> ${playerName}: Engage in STRIFE!`);
         }
       }],
       // 1900 ms: the intro is over; the first menu opens.
@@ -521,19 +517,6 @@ class BattleAnimations {
       }), 300);
     };
     const whenDone = this.strikeGate(strike, impact, 400);
-  }
-
-  playDamageAnimation(isPlayer = false) {
-    if (!this.container) return;
-
-    const panel = isPlayer ? '.player-panel' : '.enemy-panel';
-    const element = this.container.querySelector(panel);
-    if (element) {
-      element.classList.add('damage-shake');
-      setTimeout(() => {
-        element.classList.remove('damage-shake');
-      }, 500);
-    }
   }
 
   // The HEALTH VIAL's rod slides to the new HP (about 3 frames, see battleVial.js); no trailing "lost" part.

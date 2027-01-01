@@ -4,7 +4,7 @@ import { scene, on, FLAT, LIMP, FLAIL } from './stage.js';
 const K = KITS.hand;
 
 // 1. Speed Bag: a slap to stand it up, fists round each other in front of its face, then an uppercut from the floor.
-const speed = scene('hand', 1, K, (S) => ({
+const speed = scene('hand', 1, K, () => ({
   it: [[0, { lean: 30, head: 30, hy: 0.72, ...LIMP }], [0.3, { lean: 34, head: 36 }], [0.45, { lean: -16, head: -28 }], [0.62, { lean: 0, head: 0, hy: 0.82 }],
     [1.0, { head: 0, lean: 2 }], [1.15, { head: -22, lean: -6 }], [1.35, { head: 20, lean: 4 }], [1.55, { head: -22, lean: -6 }], [1.8, { head: 0, lean: 2 }],
     [2.85, { head: 0, lean: 0, hy: 0.82 }], [2.95, { head: -34, lean: -18, Y: 0.25, ...FLAIL }], [3.2, { Y: 1.1, lean: -6, head: -10 }], [3.45, { Y: 0.8, flip: -40, lean: 0, head: 0, Z: 1.3 }], [3.8, { ...FLAT, Z: 1.5 }]],
@@ -19,7 +19,7 @@ const speed = scene('hand', 1, K, (S) => ({
 }));
 
 // 2. Pat-a-Cake: wrists taken, claps, arms wide, then both palms onto its head. It falls over backwards.
-const cake = scene('hand', 2, K, (S) => ({
+const cake = scene('hand', 2, K, () => ({
   it: [[0, { ...LIMP, lean: 6, hy: 0.82 }], [0.5, { az: -10, el: 30, ext: 0.5, az2: 10, el2: 30, ext2: 0.5, lean: 6, hy: 0.84, head: 4 }],
     [1.1, { az: -20, el: 12, ext: 0.48, az2: 20, el2: 12, ext2: 0.48, head: 0 }], [1.25, { az: -8, el: 14, ext: 0.52, az2: 22, el2: 40, ext2: 0.3, head: 8 }], [1.4, { az: -20, el: 12, ext: 0.48, az2: 8, el2: 14, ext2: 0.52, head: 0 }],
     [1.6, { az: -8, el: 14, ext: 0.52, az2: 8, el2: 14, ext2: 0.52, head: 8 }], [1.8, { az: -20, el: 12, ext: 0.48, az2: 20, el2: 12, ext2: 0.48, head: 0 }], [2.1, { az: -20, el: 12, ext: 0.48, az2: 20, el2: 12, ext2: 0.48, head: 0 }],

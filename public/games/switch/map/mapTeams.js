@@ -3,20 +3,20 @@
 // Isabela is on both teams; Victor is on none and can never join or be asked.
 // `partyTeamMethods` are mixed into GameState.prototype by mapCharacters.js (`this` is the GameState).
 
-export const TEAMS = {
+const TEAMS = {
     prospit: ['isabela', 'opal', 'alexis', 'tyson'],
     derse: ['isabela', 'austine', 'chloe', 'nicholas'],
 };
 
-export const PARTY_MAX = 3; // the player plus 3 makes a team of 4
+const PARTY_MAX = 3; // the player plus 3 makes a team of 4
 
 // The names of the teams a character is on (empty for Victor and unknown ids).
-export function teamsOf(id) {
+function teamsOf(id) {
     return Object.keys(TEAMS).filter(team => TEAMS[team].includes(id));
 }
 
 // True when one team holds every id in the list.
-export function fitInOneTeam(ids) {
+function fitInOneTeam(ids) {
     return Object.values(TEAMS).some(members => ids.every(id => members.includes(id)));
 }
 

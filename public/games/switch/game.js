@@ -136,7 +136,6 @@ class SwitchGame {
             this.errorMessage = document.getElementById('errorMessage');
             this.characterName = document.getElementById('characterName');
             this.inventoryUI = document.getElementById('inventoryUI');
-            this.questUIElement = document.getElementById('questUI');
             this.abilitiesUI = document.getElementById('abilitiesUI');
             this.combatUI = document.getElementById('combatUI');
 
@@ -260,7 +259,6 @@ class SwitchGame {
             this.inMiniGame = false;
             this.miniGameForSwitch = false;
             this.inCombat = false;
-            this.abilityMode = null;
 
             await this.loadSprites();
 
@@ -310,26 +308,6 @@ class SwitchGame {
         resetPuzzlesOutOfView(this);
         this.trackCurrentFloor();
         this.checkStairs();
-    }
-
-    updatePlayerMovement() {
-        this.mapInteractions.updatePlayerMovement();
-    }
-
-    updateCamera() {
-        this.mapInteractions.updateCamera();
-    }
-
-    updateAnimations() {
-        if (this.player.isMoving) {
-            this.player.animationTimer++;
-            if (this.player.animationTimer > 10) {
-                this.player.animationFrame = (this.player.animationFrame + 1) % 4;
-                this.player.animationTimer = 0;
-            }
-        } else {
-            this.player.animationFrame = 0;
-        }
     }
 
     render() {

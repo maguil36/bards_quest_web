@@ -1,10 +1,9 @@
-// battleCombat.js: PokemonCombatSystem core (setup, turn order, stat and HP bookkeeping, combat end).
+// battleCombat.js: PokemonCombatSystem core (setup, turn order, stat and HP bookkeeping).
 // Strife, move, damage, end-of-turn and turn-resolution methods live in battleCombat*.js helper modules and are
 // mixed into the prototype below, so every method keeps its original name and `this` binding.
 
 import { CHARACTER_STATS, DEFAULT_WEAPONS, STRIFE_OPTIONS, ABILITIES } from './battleCombatData.js';
 import { createFraymotifExecutor } from './battleCombatFrayMotif.js';
-import { pickEnemyMoveIndex, takePlannedMoveIndex } from './battleAI.js';
 import { damageMethods } from './battleCombatDamage.js';
 import { movesMethods } from './battleCombatMoves.js';
 import { strifeMethods } from './battleCombatStrife.js';
@@ -28,7 +27,6 @@ class PokemonCombatSystem {
   constructor(gameState) {
     this.gameState = gameState;
     this.inCombat = false;
-    this.playerTurn = true;
 
     // The acting / targeted pair. In a squad battle (battleCombatSquad.js) they are swapped before every action.
     this.player = null;
@@ -44,14 +42,6 @@ class PokemonCombatSystem {
 
     this.delayedMoves = [];
     this.blockStreak = 0;
-
-    this.playerWeapon = null;
-    this.playerWeaponDeck = [];
-    this.playerFragmotifCharge = 0;
-    this.playerStageModifiers = [];
-
-    this.enemyStageModifiers = [];
-
 
     this.fraymotifExecutor = createFraymotifExecutor(this);
   }
@@ -165,15 +155,9 @@ class PokemonCombatSystem {
     ], this.turnOrderContext(), rng).map(e => e.side);
   }
 
-  // Who acts first: 'player' or 'enemy'.
-  determineActionOrder(playerAction, enemyAction) {
-    return this.planTurnOrder(playerAction, enemyAction)[0];
-  }
-
   // `squad` (optional) makes it a party / squad battle: { allyIds: [extra ally character ids], enemies: [extra enemy data] }.
   startCombat(enemy = null, player = null, squad = null) {
     this.inCombat = true;
-    this.playerTurn = true;
     this.turnCount = 0;
     this.battleLog = [];
     this.playerLastMove = null;
@@ -183,7 +167,6 @@ class PokemonCombatSystem {
     // Squad rounds (the Dignitary's reinforcements, the guards' shield rotation) and the round's physical and called-shot flags.
     this.squadRound = 0;
     this.ladyRound = false;
-    this.calledTarget = null;
 
     const currentChar = player || this.gameState.getCurrentCharacter();
     this.player = this.initBattler(true, currentChar.id);
@@ -228,38 +211,6 @@ class PokemonCombatSystem {
     // A boss's phase can slow it (Hegemonic Brute's armor phase: flags.speedMult).
     const phaseMultiplier = this.isBossBattler(battler) ? (this.bossPhaseDef(battler).flags.speedMult || 1) : 1;
     return battler.speed * speedMultiplier * phaseMultiplier;
-  }
-
-  // Uses the move planned at the start of the player's turn (see BattleAI.planEnemyMove) when there is one.
-  chooseEnemyMoveIndex() {
-    const planned = takePlannedMoveIndex(this.enemy);
-    return planned !== null ? planned : pickEnemyMoveIndex(this.enemy, this.player);
-  }
-
-  endCombat(playerWon, finalMessages = []) {
-    this.inCombat = false;
-
-    finalMessages.forEach(msg => this.addLog(msg));
-
-    if (playerWon) {
-      this.addLog(`Victory! ${this.enemy.name} was defeated!`);
-    } else {
-      this.addLog(`${battlerName(this.player)} fainted!`);
-      this.player.hp = 0;
-    }
-
-    if (this.gameState.characters[this.player.id]) {
-      this.gameState.characters[this.player.id].currentHp = Math.max(0, this.player.hp);
-      this.gameState.characters[this.player.id].fraymotifCharge = this.player.fraymotifCharge || 0;
-      this.gameState.save();
-    }
-
-    return {
-      type: 'combatEnd',
-      won: playerWon,
-      messages: finalMessages,
-      log: this.battleLog
-    };
   }
 
   addLog(message) {

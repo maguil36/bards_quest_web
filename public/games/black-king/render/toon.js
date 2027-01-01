@@ -7,7 +7,8 @@ let ramp = null;
 let blobTex = null;
 const toonCache = new Map();
 
-function rampTexture() {
+// The 3-step ramp every toon material shares. Nothing disposes it.
+export function rampTexture() {
   if (!ramp) {
     ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 180, 180, 180, 255, 255, 255, 255, 255]), 3, 1);
     ramp.minFilter = THREE.NearestFilter;

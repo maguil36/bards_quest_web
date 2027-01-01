@@ -1,9 +1,8 @@
 // gaits.js: how she stands and walks with each weapon, in two moods. `proud`: upright, chin up, whatever she carries.
 // `fierce` (over half Rage, render/poser.js): low, head first, shoulders rolling. Her run and sprint are in running.js.
-import { choreo, gait } from '../choreo.js';
+import { choreo, gait, ring } from '../choreo.js';
 import { KITS } from './kits.js';
 const D = Math.PI / 180;
-const ring = (n, f) => Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ball: f(i / n) }));
 
 const FEET = {
   proud: { walk: gait({ stride: 0.36, duty: 0.55, kick: 0.16, knee: 0.16, width: 0.06 }) },

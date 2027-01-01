@@ -13,13 +13,13 @@
 
 // Strife options that always act first.
 export const BLOCK_OPTION_IDS = ['abjure', 'avenge'];
-export const PRIORITY_3_OPTION_IDS = ['abjure', 'avenge', 'apparate'];
+const PRIORITY_3_OPTION_IDS = ['abjure', 'avenge', 'apparate'];
 // Strife options that act after others: Tyson's ABSTAIN (he holds back to wind up his ball and chain).
-export const PRIORITY_MINUS_1_OPTION_IDS = ['abstain'];
+const PRIORITY_MINUS_1_OPTION_IDS = ['abstain'];
 // Strife options at priority 1: Chloe's AMBUSH (her animal companion follows at the same priority).
-export const PRIORITY_1_OPTION_IDS = ['ambush'];
+const PRIORITY_1_OPTION_IDS = ['ambush'];
 // Strife options that are weapon attacks (the Polearm's +1 priority applies to these).
-export const WEAPON_ATTACK_IDS = ['aggrieve', 'assault', 'assail', 'annihilate', 'ambush'];
+const WEAPON_ATTACK_IDS = ['aggrieve', 'assault', 'assail', 'annihilate', 'ambush'];
 
 // A Fraymotif's own priority: the `priority` field of its entry (battle/fraymotifs/<character>.js). 0 when none.
 export function fraymotifPriority(ability) {
@@ -65,9 +65,4 @@ export function resolveTurnOrder(entries, ctx, rng = Math.random) {
   });
   rows.sort((a, b) => (b.priority - a.priority) || (b.speed - a.speed) || (b.tie - a.tie));
   return rows;
-}
-
-// Convenience for the two-sided battle: 'player' or 'enemy' acts first.
-export function firstToAct(playerEntry, enemyEntry, ctx, rng = Math.random) {
-  return resolveTurnOrder([playerEntry, enemyEntry], ctx, rng)[0].side;
 }

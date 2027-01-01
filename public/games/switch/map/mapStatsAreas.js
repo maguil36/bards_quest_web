@@ -223,7 +223,6 @@ export const statsAreaMethods = {
   activateKbd() {
     const node = this.kbdTargets()[this.kbdIndex];
     if (!node) return;
-    if (this.area === 'portfolio') this.pickKeyed = true;
     node.click();
   },
 

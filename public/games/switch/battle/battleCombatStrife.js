@@ -8,12 +8,12 @@ import { battlerName } from './battleNames.js';
 import { strifeNeedsTarget } from './battleSquad.js';
 
 // Strife options that hit for damage (the Ability Amulet's Tyson and Chloe powers apply to these, never to fraymotifs).
-export const AMULET_DAMAGE_IDS = ['aggrieve', 'assault', 'assail', 'annihilate', 'ambush'];
+const AMULET_DAMAGE_IDS = ['aggrieve', 'assault', 'assail', 'annihilate', 'ambush'];
 // Tyson's amulet power: each damaging strife attack hits this much harder and costs him 10% of his max HP.
-export const TYSON_AMULET_POWER = 1.3;
-export const TYSON_AMULET_COST = 0.1;
+const TYSON_AMULET_POWER = 1.3;
+const TYSON_AMULET_COST = 0.1;
 // Chloe's amulet power: her damaging strife attacks heal her this share of the damage they dealt (companion included).
-export const CHLOE_AMULET_LIFESTEAL = 0.25;
+const CHLOE_AMULET_LIFESTEAL = 0.25;
 
 export const strifeMethods = {
   // opts.choice: the weapon or bolt type picked in the ALTERNATE menu.
@@ -249,7 +249,6 @@ export const strifeMethods = {
       this.enemy.hp = Math.max(0, this.enemy.hp - damage);
       totalDamage += damage;
       results.multiHitData.push({
-        hitNumber: i + 1,
         damage: damage,
         defenderHp: this.enemy.hp
       });
@@ -420,7 +419,6 @@ export const strifeMethods = {
       const cost = Math.max(1, Math.floor(player.maxHp * TYSON_AMULET_COST));
       player.hp = Math.max(0, player.hp - cost);
       results.messages.push(`${battlerName(player)}'s amulet takes ${cost} HP from him!`);
-      results.amuletCost = cost;
       return;
     }
     if (amulet === 'chloe' && results.damage > 0) {

@@ -255,7 +255,7 @@ class BattleTextRenderer {
 
   // Prints each hit of a multi-hit move with a wait between hits, then a summary line, then calls finalCallback.
   // context: { onRender, container, onUpdateHpSnapshot(hp) }.
-  showMultiHitMessages(attackerName, moveName, hitData, finalCallback, context) {
+  showMultiHitMessages(moveName, hitData, finalCallback, context) {
     if (!hitData || hitData.length === 0) {
       if (finalCallback) finalCallback();
       return;

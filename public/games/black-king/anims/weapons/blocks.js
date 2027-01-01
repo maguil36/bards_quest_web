@@ -2,13 +2,12 @@
 // blow lands, she sinks and slides back under it, then shoves it off, and is back in her guard. A parry has none: the blow is
 // knocked out of the way and she ends in a pose. On small enemies the Abuse cuts in at `parryTime` (data/tuning.js), so the
 // blow is turned aside within the first third. Each starts and ends in the guard of its weapon (carry.js).
-import { choreo } from '../choreo.js';
+import { choreo, ring } from '../choreo.js';
 import { pointAt } from '../fk.js';
 import { KITS } from './kits.js';
 
 const BLOCK = 0.44, PARRY = 0.62;
 const HIP = { az2: 78, el2: -60, ext2: 0.31 };
-const ring = (n, f) => Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ball: f(i / n) }));
 const path = (list) => list.map(([t, x, y, z]) => ({ t, ball: [x, y, z] }));
 // The lash or the ball where a hand of the same clip is.
 const inHand = (make, up = 0) => { const c = make({ balls: () => ring(20, (u) => { const p = pointAt(c, 'hand.L', u); return [p[0], p[1] + up, p[2]]; }) }); return c; };

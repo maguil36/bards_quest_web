@@ -248,33 +248,6 @@ class AudioManager {
         return this.volume;
     }
 
-    // Toggle mute
-    toggleMute() {
-        this.isMuted = !this.isMuted;
-        this.applyVolume();
-        this.saveSettings();
-        return this.isMuted;
-    }
-
-    // Check if muted
-    isMutedState() {
-        return this.isMuted;
-    }
-
-    // Enable/disable audio system
-    setEnabled(enabled) {
-        this.isEnabled = enabled;
-        if (!enabled) {
-            this.stopMusic();
-        }
-        this.saveSettings();
-    }
-
-    // Check if audio is enabled
-    isAudioEnabled() {
-        return this.isEnabled;
-    }
-
     // Save audio settings to localStorage
     saveSettings() {
         const settings = {

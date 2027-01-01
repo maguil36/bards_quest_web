@@ -163,7 +163,6 @@ const cap = (x1, y1, x2, y2, r, c, o = {}) => ({ k: 'cap', x1, y1, x2, y2, r1: A
 const ell = (cx, cy, rx, ry, c, o = {}) => ({ k: 'ell', cx, cy, rx, ry, rot: 0, c, ...o });
 const poly = (pts, c, o = {}) => ({ k: 'poly', pts, c, ...o });
 const fn = (bb, test, c, o = {}) => ({ k: 'fn', bb, test, c, ...o });
-const withRim = (s, rim) => ({ ...s, rim });
 
 function inside(s, x, y) {
   switch (s.k) {
@@ -255,7 +254,7 @@ export function mirrorX(buf, W, H) {
 
 // ---------- props: drawn in local coords (grip at 0,0, +x along the weapon), in battle units ----------
 const M = C.metal, CA = C.carapace, CL = C.clothes, GR = C.green, DG = C.darkGreen, GH = C.greenHi, SH = C.shade, EY = C.eyes, FD = C.folds;
-const hatProp = (r) => [ell(0, 0, 11, 3, CL, { rim: SH }), poly([[-6, -1], [6, -1], [5, -9], [-5, -9]], CL, { rim: SH }), cap(-6, -3, 6, -3, 1.4, GR)];
+const hatProp = () => [ell(0, 0, 11, 3, CL, { rim: SH }), poly([[-6, -1], [6, -1], [5, -9], [-5, -9]], CL, { rim: SH }), cap(-6, -3, 6, -3, 1.4, GR)];
 const spikes = (cx, cy, r, n, len, c) => Array.from({ length: n }, (_, i) => {
   const a = (360 / n) * i * RAD;
   return cap(cx + Math.cos(a) * r, cy + Math.sin(a) * r, cx + Math.cos(a) * (r + len), cy + Math.sin(a) * (r + len), 1.3, c);
@@ -291,7 +290,7 @@ export const PROPS = {
   golf: { tip: [54, 0], s: [cap(-8, 0, 0, 0, 3, GR), cap(0, 0, 46, 0, 1.7, M), poly([[44, -3], [52, -5], [54, 5], [46, 6]], M, { rim: '#b0b5b0' })] },
   bpc: { tip: [24, 0], s: [cap(0, -4, 16, -4, 4.6, CA, { rim: SH }), cap(16, -4, 22, -4, 2.2, M), ell(10, -4, 3, 2, GH)] },
   umbrella: { tip: [34, 0], s: [cap(-8, 0, 34, 0, 1.6, M), ell(34, 0, 8, 15, CA, { rim: SH }), cap(34, -15, 34, 15, 0.8, FD)] },
-  hat: { tip: [0, 0], s: hatProp(0) },
+  hat: { tip: [0, 0], s: hatProp() },
   c4: { tip: [14, -6], s: [poly([[-8, -5], [8, -5], [8, 5], [-8, 5]], FD, { rim: SH }), cap(8, -2, 14, -6, 0.9, GR), cap(8, 2, 14, 4, 0.9, GR), cap(-8, 0, -10, 0, 0.8, GR)] },
   timeBomb: { tip: [4, -14], s: [ell(0, 0, 8, 8, CA, { rim: SH }), ell(0, 0, 5, 5, M), cap(0, 0, 0, -4, 0.8, CL), cap(0, -8, 4, -14, 1, GR), ell(4, -14, 2, 2, GH)] },
   tnt: { tip: [4, -14], s: [poly([[-8, -8], [-3, -8], [-3, 8], [-8, 8]], DG, { rim: GR }), poly([[-1, -8], [4, -8], [4, 8], [-1, 8]], DG, { rim: GR }), poly([[6, -8], [11, -8], [11, 8], [6, 8]], DG, { rim: GR }), cap(4, -8, 4, -14, 0.9, GR), ell(4, -14, 2, 2, GH)] },
@@ -658,7 +657,7 @@ async function encodeAll(page, jobs) {
       }
       return res;
     }, batch);
-    urls.forEach((u, k) => { out.push(Buffer.from(u, 'base64')); });
+    urls.forEach((u) => { out.push(Buffer.from(u, 'base64')); });
   }
   return out;
 }
@@ -678,7 +677,6 @@ export async function main(argv = process.argv.slice(2)) {
   // Battle idle and attack frames: 192x210, mirrored to face left.
   const battleJobs = [];
   for (const id of ENEMY_IDS) {
-    const T = TYPES[id];
     if (opt.battle) {
       const idle = rasterize(idleShapes(id), 192, 210, BATTLE_VIEW);
       battleJobs.push({ path: path.join(BATTLE_DIR, `${IDLE_FILE[id] || id}_idle_0.png`), w: 192, h: 210, data: mirrorX(idle, 192, 210) });

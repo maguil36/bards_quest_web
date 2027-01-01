@@ -1,7 +1,7 @@
 // enemy-moves.test.mjs: pawn melee moves (windup, strike, picker), slots and tactics, enrage and daze, rook and
 // bishop attacks and flight, and the enemy scenarios (spec section 3).
-import { test, eq, ok, near, run } from './kit.mjs';
-import { createWorld, DT } from '../sim/world.js';
+import { test, eq, ok, near, run, fightWorld } from './kit.mjs';
+import { DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { pickMove } from '../sim/enemies/pawnMoves.js';
 import { damageEnemy } from '../sim/combat.js';
@@ -14,12 +14,7 @@ import { ROOK_AI } from '../data/enemies-heavy.js';
 import { ENEMIES } from '../data/enemies.js';
 import { v } from '../sim/vec.js';
 
-const fresh = (seed = 11) => {
-  const w = createWorld({ seed, scenario: 'empty' });
-  w.player.pos = v(0, 0, 0);
-  w.player.hp = w.player.maxHp;
-  return w;
-};
+const fresh = (seed = 11) => fightWorld(seed);
 const ofType = (evs, type) => evs.filter((e) => e.type === type);
 const hurts = (evs) => ofType(evs, 'playerHurt');
 
@@ -73,7 +68,7 @@ test('a thrust lunges at least 1.5 m during its strike', () => {
   const w = fresh();
   const e = onlyPawn(w, 'thrust');
   let start = null, end = null;
-  run(w, 2.0, (i, world) => {
+  run(w, 2.0, () => {
     if (e.state === 'strike' && !start) start = { x: e.pos.x, z: e.pos.z };
     if (e.state === 'recover' && start && !end) end = { x: e.pos.x, z: e.pos.z };
     return {};

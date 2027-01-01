@@ -1,5 +1,5 @@
 // wounds.test.mjs: what the axe's combos do (sim/feller.js): legs, arms, armour, and all three at once. Numbers: TUNING.wounds.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, frozenWorld } from './kit.mjs';
 import { createWorld } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, damageEnemy } from '../sim/combat.js';
@@ -10,7 +10,7 @@ import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
 
 const W = TUNING.wounds;
-const world = (weapon = 'axe') => { const w = createWorld({ seed: 4, scenario: 'empty', weapon }); w.debug.freezeAI = true; return w; };
+const world = (weapon = 'axe') => frozenWorld(weapon);
 const at = (w, type = 'pawn', z = -1.6) => spawnEnemy(w, type, v(0, 0, z));
 
 test('light strings wound the legs, light into heavy the arms, heavy strings the armour', () => {

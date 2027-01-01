@@ -5,18 +5,18 @@ Covers what the player sees during a fight: the intro, the attack and damage ani
 ## How it connects
 
 - `BattleUI` creates `this.animations = new BattleAnimations()` and gives it the battle container (`setContainer`) and the UI (`setBattleUI`).
-- `battleUIAnimations.js` is the `BattleUI` mixin that wraps those calls: `playIntroAnimation`, `playAttackAnimationWithResult`, `playDamageAnimation`, plus `showMultiHitMessages`, `waitForInput` and `startButtonCooldown` (600 ms).
-- `BattleController` calls those wrappers with a callback. The callback runs when the animation ends, and that is how the turn moves on. For example, `useCombatMove` calls `playAttackAnimationWithResult(true, move, didHit, callback)`, and the callback continues the enemy turn. A strife option calls `playStrifeAnimation(action, info, callback)` instead (its own sequence, "Strife option animations" below).
+- `battleUIAnimations.js` is the `BattleUI` mixin that wraps those calls: `playStrifeAnimation`, `playIntroAnimation`, `playAttackAnimationWithResult` and `playWeaponStrifeAnim`, plus `showMultiHitMessages`, `waitForInput` and `startButtonCooldown` (600 ms).
+- `BattleController` calls those wrappers with a callback. The callback runs when the animation ends, and that is how the turn moves on. For example, the enemy's attack in `battleControllerTurns.js` calls `playAttackAnimationWithResult(false, enemyMove, didHit, callback)`, and the callback continues the enemy phase. A strife option calls `playStrifeAnimation(action, info, callback)` instead (its own sequence, "Strife option animations" below).
 - `battleUIEffects.js` is called from the same places (`noteAttackResult`, `fxOnHpChange`, `fxFaint`, `fxAfterRender`, and so on) and runs alongside them. Its effects never change combat data.
 
 ## Two rules the code follows
 
 1. **Feedback effects do not block.** Each `battleUIEffects.js` effect is a CSS class added to an element and removed by a timer. Nothing awaits them, and input and message timers are not held for them.
-2. **Reduced motion is respected.** `reducedMotion()` in `battleUIEffects.js` checks `prefers-reduced-motion`. When it is set, the shake and float effects are skipped. `css/switch-battle-fx.css` has a matching `@media (prefers-reduced-motion: reduce)` block that drops the sprite and window movement.
+2. **Reduced motion is respected.** `reducedMotion()` (`battle/reducedMotion.js`) checks `prefers-reduced-motion`. Every battle effect calls this one check (the feedback effects, the stat raise / lower, the enemy item effects, and the strife and Fraymotif animations). When it is set, the shake and float effects are skipped. `css/switch-battle-fx.css` has a matching `@media (prefers-reduced-motion: reduce)` block that drops the sprite and window movement.
 
 ## Boss VS screen (`battleVsScreen.js`)
 
-A fight against a boss (`dd`, `cd`, `hb`, `ss`) opens on a Pokemon-style VS screen before the strife intro. In a squad battle the strongest boss on the field is shown (highest level, then max HP; Jack Noir, `ss`, is the top one). `BattleUI.playIntroAnimation` (`battleUIAnimations.js`) starts it with `startBossVsScreen`; its `startIntro` callback runs the normal intro. A fight with no boss goes straight to the intro, as before. `BattleUI.hide` and a new battle cancel a VS screen that is still playing (`cancelBossVs`).
+A fight against a boss (`dd`, `cd`, `hb`, `ss`) opens on a Pokemon-style VS screen before the strife intro. In a squad battle the strongest boss on the field is shown (highest level, then max HP; Jack Noir, `ss`, is the top one). `BattleUI.playIntroAnimation` (`battleUIAnimations.js`) starts it with `startBossVsScreen`; its `startIntro` callback runs the normal intro. A fight with no boss goes straight to the intro. `BattleUI.hide` and a new battle cancel a VS screen that is still playing (`cancelBossVs`).
 
 The timeline is about 2.4 s on a virtual clock (the intro is not changed):
 
@@ -41,7 +41,6 @@ Styles: `css/switch-battle-vs.css` (`.vs-root`, `.vs-stage`, `.vs-canvas`, `.vs-
 | `playAttackAnimationWithResult` | Picks physical or ranged, and plays the hit or miss version based on `didHit`. |
 | `playPhysicalAttackAnimation` | The strife-flash melee, timed in 40 ms (25 fps) frames, each pose a stepped transform: a 3-frame wind-up (step back, squash), a 2-frame dash onto the target (`squadLungeVector`, 1 vs 1 and squad), the impact (`playHitFlash`: the whole frame washes white for a frame, then weaker, `.battle-hit-flash` in `css/switch-battle-motion.css`; the target is knocked back and tilted over 3 frames), a 4-frame hold, a 3-frame hop back, and the target recovers. A miss skips the flash and the knock. |
 | `playRangedAttackAnimation` | A projectile element (`div`) travels to the defender. Used for ranged moves. |
-| `playDamageAnimation` | The defender's damage flash and shake. |
 | `animateHealthBar(type, oldHP, newHP, maxHP, container)` | Drains or fills the HP bar step by step. |
 | `playStatWaveEffect(target, statChange, isPlayer, callback)` | The stat raise / lower effect on the side's sprite (`playStatFx`, below). An enemy's stat move (`effect.type === 'statChange'`) plays the same effect on whoever it changes. |
 
@@ -57,9 +56,9 @@ Each method takes a callback. The turn continues only when the callback runs, so
 
 Every strife option has its own short sequence (ANTHEM excepted: it opens the Fraymotif menu, and the Fraymotifs have their own animations, below). Enemy moves keep the generic melee / projectile above.
 
-**Flow.** `BattleController.useStrifeAction` snapshots what the action will change (`strifeAnimBefore`: a wound-up ball and chain, the weapon), runs `executeStrifeOption`, builds the info (`strifeAnimInfo`: `didHit`, `hits`, `heavy` (a hit tripled by the wind-up), `failed`, `fromName`, `choiceName`) and calls `battleUI.playStrifeAnimation(action, info, done)`. When it is done, the stat raise / lower effect plays as before (`playStatWaveEffect`, self then enemy), then `continueAfterStrifeAction` logs the result and lands the HP (damage numbers, the HEALTH VIAL slide, ASSAIL's multi-hit lines). The flow is the same for every option, status or damage, and the same in a squad battle (each ally's action runs this code with the acting pair swapped in). Special cases:
+**Flow.** `BattleController.useStrifeAction` snapshots what the action will change (`strifeAnimBefore`: a wound-up ball and chain, the weapon), runs `executeStrifeOption`, builds the info (`strifeAnimInfo`: `didHit`, `hits`, `heavy` (a hit tripled by the wind-up), `failed`, `fromName`, `choiceName`) and calls `battleUI.playStrifeAnimation(action, info, done)`. When it is done, the stat raise / lower effect plays (`playStatWaveEffect`, self then enemy), then `continueAfterStrifeAction` logs the result and lands the HP (damage numbers, the HEALTH VIAL slide, ASSAIL's multi-hit lines). The flow is the same for every option, status or damage, and the same in a squad battle (each ally's action runs this code with the acting pair swapped in). Special cases:
 
-- APPARATE (Opal) and ABSCOND (Tyson): the exit plays, then `apparateOut` ends the fight (it used to wait 1.5 s). Nothing happens if the battle already closed meanwhile.
+- APPARATE (Opal) and ABSCOND (Tyson): the exit plays, then `apparateOut` ends the fight. Nothing happens if the battle already closed meanwhile.
 - ALTERNATE: the picker opens with no animation; the card flip plays when a weapon or bolt is picked (`onAlternateSelected` → `useStrifeAction('alternate', choice)`).
 - ALCHEMIZE: the potion menu opens with no animation; `usePotion` plays the drink (`{ potion: accent }`), then the stat raise (or, for the heal, the HP filling).
 - AVENGE's counter attack (in `_enemyPhaseDone`, after the enemy's hit) plays the AVENGE counter cut (`{ counter: true }`) instead of the generic melee.
@@ -135,7 +134,7 @@ Two stylesheets.
 
 ## Victory screen
 
-The win sequence no longer flashes the screen. The enemy's faint effect (`fxFaint`, 900 ms) and the HP bar run first, then the log text finishes, then the Victory panel opens over the battle screen with a short fade and slide-in (`battle-victory-in`, 0.3 s), and the "SPACE to continue" prompt blinks (`battle-victory-blink`). Both animations are off under `prefers-reduced-motion`. Styles are in `css/switch-battle.css`. The sequence and the jingle are in `game-switch-battle-core.md` ("Victory").
+The win sequence does not flash the screen. The enemy's faint effect (`fxFaint`, 900 ms) and the HP bar run first, then the log text finishes, then the Victory panel opens over the battle screen with a short fade and slide-in (`battle-victory-in`, 0.3 s), and the "SPACE to continue" prompt blinks (`battle-victory-blink`). Both animations are off under `prefers-reduced-motion`. Styles are in `css/switch-battle.css`. The sequence and the jingle are in `game-switch-battle-core.md` ("Victory").
 
 `css/switch-battle.css` holds the static layout of the battle markup (field, HP bars, action menu, log, Fraymotif menu, tooltip, the "Press SPACE" prompt). Values that change are set with CSSOM, so no `style=` attribute is written from HTML strings.
 
@@ -196,7 +195,7 @@ Every enemy and boss item (`ENEMY_ITEMS` in `battleEnemyItems.js`, `BOSS_ITEMS` 
 | buff | shield, scope, razor, hat, spareHat, spareSuit, ladies, radio, redCheeks, waxLips, gummy, fish, scotty | A gold aura and sparkles or up arrows on the user. Gray Ladies: magazine pages flutter down. Radio: static rings. |
 | debuff | flashlight, umbrella, bpc | A beam from user to target (the Umbrella's dance bounces the user instead), then down arrows on the target. |
 
-`playItemFx({ itemId, enemyId, userEl, targetEls, crit, hits, phase, speed })` is the entry point. It returns a Promise that resolves when the effect is over (300 to 700 ms), never throws, and reads an optional `speed` (default 1, or the value set by `setEnemyFxSpeed`). The effect is a group in `#efxLayer` (a fixed overlay on the body, so the scaled game stage does not move it), removed when it ends. Styles and keyframes: `css/switch-battle-enemyfx.css`.
+`playItemFx({ itemId, enemyId, userEl, targetEls, crit, hits, phase, speed })` is the entry point. It returns a Promise that resolves when the effect is over (300 to 700 ms), never throws, and reads an optional `speed` (default 1). The effect is a group in `#efxLayer` (a fixed overlay on the body, so the scaled game stage does not move it), removed when it ends. Styles and keyframes: `css/switch-battle-enemyfx.css`.
 
 Boss specials, called from the combat code at the event (each hook is a guarded `try` one-liner):
 
@@ -242,11 +241,11 @@ Frame-by-frame weapon motion on the battle sprite: a player's weapon swing (thei
 **Wiring.**
 
 - `BattleUI` (`battle/battleUIAnimations.js`: `attackSpritePlan`, `playAttackAnimationWithResult`, `playWeaponStrifeAnim`) is the only caller. The acting sprite is `.player-sprite img` / `.enemy-sprite img`, which in a squad battle is the acting pair (`battleUIParty.js`), so an ally's attack animates the same way as the 1 vs 1 player.
-- **Player attacks** (`useCombatMove` in `battleController.js`, which a squad ally's move also uses): a damaging move plays `attack` (or `rpg`) on the player's sprite. The impact (hit flash, defender knock, damage shake) lands on `onStrike`, and so does the HP change (`extra.land`; not for a multi-hit move, which keeps its own steps). The attack's callback waits for both the timeline and the animation.
+- **Player attacks** (`useStrifeAction` in `battleController.js`, which a squad ally's action also uses): the option's own sequence plays, then its result shows (see the strife option bullet below).
 - **Strife options** (`aggrieve`, `assault`, `assail`, `annihilate`): the weapon swing plays alongside the option's own sequence (`battle/strifeAnims/`), which keeps its timing. The HP change still lands when that sequence ends. Known gap: that sequence's hit is not on `onStrike`.
 - **Enemy items** (`_enemyPhase` in `battleControllerTurns.js`): the item's id plays on the enemy's sprite. A damaging item lands its impact and HP change on `onStrike`. A status item (a shield, a raise) plays its pose alone, then its stat change if it has one. A boss's charge turn plays the pose only. Every enemy item calls `playItemFx` (`battle/battleEnemyFx.js`) at its strike with `{ itemId, enemyId, userEl, targetEls, crit, hits, phase }`, `phase` being `'charge'` or `'strike'`. Plain enemy moves have no frame animation.
 - **Fraymotifs** keep their own animations (`fraymotifAnims/`); nothing here plays for them.
-- **No frames:** the attack keeps its old timing (impact 200 ms in, HP change after the animation). Only `playItemFx` is added, at an item's strike.
+- **No frames:** the attack keeps its own timing (impact 200 ms in, HP change after the animation). Only `playItemFx` is added, at an item's strike.
 
 `strikeGate(strike, hit, defaultMs)` in `battleAnimations.js` is the shared piece: `playPhysicalAttackAnimation` and `playRangedAttackAnimation` take an optional `strike(hit)` that schedules the impact, and everything after the impact is timed from it.
 
@@ -262,6 +261,7 @@ Frame-by-frame weapon motion on the battle sprite: a player's weapon swing (thei
 | `battle/battleVsScreen.js` | The boss VS screen: `startBossVsScreen` (canvas plus DOM, own clock, cancel), `strongestBoss`. About 400 lines, classes in `css/switch-battle-vs.css`. |
 | `battle/battleUIVictory.js` | `BattleUI` mixin: the victory panel (DOM built in JS, its CSS is in `css/switch-battle.css`). |
 | `battle/battleUIEffects.js` | `BattleUI` mixin: visual-only feedback (numbers, shake, crit and miss flashes, stat arrows, faints, Fraymotif flourish, charge pulse). Never changes combat data. |
+| `battle/reducedMotion.js` | `reducedMotion()`: the one `prefers-reduced-motion` check the battle effects use. |
 | `battle/battleEffects.css` | Battle motion CSS: `#combatUI`, shake, sprite keyframes, cooldown look. |
 | `battle/battleStatFx.js` | `playStatFx(sprite, changes, done)`, `clearStatFx`: the stat raise / lower effect. |
 | `battle/strifeAnims/index.js` | Registry `STRIFE_ANIMATIONS` (option id to sequence), `resolveStrifeAnimation` (the wound-up chain smash, AVENGE's counter), `playStrifeAnimation`, `stopStrifeFx`, `strifeAnimBefore` / `strifeAnimInfo` (the info from the result). |

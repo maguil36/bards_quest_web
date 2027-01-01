@@ -1,5 +1,6 @@
 // Rage: scaling, idle drain, invincibility, antagonize, heal and the encounter rule.
 import { test, eq, ok, near, run, withKit } from './kit.mjs';
+import { foe } from './dodgeKit.mjs';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { rageFactor, rageSpeed, addRage, spendRage, inEncounter } from '../sim/rage.js';
@@ -8,17 +9,6 @@ import { TUNING } from '../data/tuning.js';
 import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { startMotif } from '../sim/motifs/index.js';
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
-
-function foe(world, o = {}) {
-  world.debug.freezeAI = true;
-  const e = {
-    kind: 'enemy', id: world.nextId++, type: 'pawn', pos: v(0, 0, -3), vel: v(), up: v(0, 1, 0), facing: v(0, 0, 1),
-    hp: 100, maxHp: 100, state: 'idle', stateTime: 0, grounded: true, morale: 70, antagonized: false, broken: false,
-    cooldown: 0, hasToken: false, shield: 0, targetId: 0, radius: 0.4, height: 1.6, speed: 4.5, prevState: 'idle', wantsToken: false, deathNoted: false, wobble: 0, ai: { lastHp: o.hp ?? 100 }, ...o
-  };
-  world.enemies.push(e);
-  return e;
-}
 
 test('rage scales damage, attack speed and swap speed linearly', () => {
   const w = createWorld({ seed: 1, scenario: 'empty' });

@@ -4,19 +4,7 @@ import { installTurnTests } from './turnPage.mjs';
 import { installPartyBattleTests } from './partyBattlePage.mjs';
 import { vialTests } from './suitesVial.mjs';
 import { strifeFxTests } from './suitesStrifeFx.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
+import { makeRunner } from './runner.mjs';
 
 async function open(ctx) {
     const s = await new Session(ctx.browser, ctx.base, ctx.outDir).open();

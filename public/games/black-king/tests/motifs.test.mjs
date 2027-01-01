@@ -1,5 +1,6 @@
 // Fraymotifs: the shared flow (start, Extend, countdown, the armed finale, ending, finish) and Tempest Tonic.
 import { test, eq, ok, near, run } from './kit.mjs';
+import { foe } from './dodgeKit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer, damageEnemy } from '../sim/combat.js';
@@ -15,16 +16,6 @@ const ORDER = Object.keys(FRAYMOTIFS);
 // The button that starts a motif: motif1..motif5 in the order of FRAYMOTIFS.
 const motifKey = (id) => `motif${ORDER.indexOf(id) + 1}`;
 
-function foe(world, o = {}) {
-  world.debug.freezeAI = true;
-  const e = {
-    kind: 'enemy', id: world.nextId++, type: 'pawn', pos: v(0, 0, -3), vel: v(), up: v(0, 1, 0), facing: v(0, 0, 1),
-    hp: 100, maxHp: 100, state: 'idle', stateTime: 0, grounded: true, morale: 70, antagonized: false, broken: false,
-    cooldown: 0, hasToken: false, shield: 0, targetId: 0, radius: 0.4, height: 1.6, speed: 4.5, prevState: 'idle', wantsToken: false, deathNoted: false, wobble: 0, ai: { lastHp: o.hp ?? 100 }, ...o
-  };
-  world.enemies.push(e);
-  return e;
-}
 // One step with these buttons pressed.
 const tap = (w, pressed) => run(w, DT, { pressed });
 const count = (events, type) => events.filter((e) => e.type === type).length;

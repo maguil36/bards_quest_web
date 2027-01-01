@@ -10,14 +10,14 @@
 import { MAX_SIDE } from './battleSquad.js';
 
 // The focus scores (coordinated rounds, phase 1). One table; edit these to change who he picks.
-export const FOCUS_WEIGHTS = {
+const FOCUS_WEIGHTS = {
   lowHp: 10,     // x (1 - HP fraction): a weaker member is a likelier focus
   koable: 30,    // a Dignitary item would KO this member (expected damage at the average roll covers its HP)
   threat: 40,    // x the member's expected hit on the Dignitary as a fraction of his max HP (threat removed)
   actsFirst: 2   // a member faster than the Dignitary acts before him: its KO matters first
 };
 // The Gray Ladies' flinch rule: he flinches a member he outspeeds whose expected hit on him is this fraction of his max HP or more.
-export const FLINCH_THRESHOLD = 0.12;
+const FLINCH_THRESHOLD = 0.12;
 // A KO is planned when the expected hit kills the member and the hit lands at least this often.
 const KO_HIT_CHANCE = 0.5;
 // A party member's hit on the Dignitary (its threat), a generic physical hit of power 60 (the party's kit is not in the enemy list).

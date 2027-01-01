@@ -5,13 +5,7 @@
 // Built with createElement and textContent; the look comes from css/switch-menus.css.
 import { fillPlain } from '../gameKeys.js';
 import { AXES } from './mapAlchemy.js';
-
-const el = (tag, cls, text) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
+import { el } from '../../shared/dom.js';
 
 export class MapAxePickUI {
   // onPick(id, name) runs after the list has closed, when the player picks an axe.

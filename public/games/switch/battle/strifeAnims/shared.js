@@ -12,23 +12,12 @@
 // battle hides (stopStrifeFx, called from fxClear). prefers-reduced-motion: one static frame (the events up to `still`, no sprite
 // movement, no flash or shake) for REDUCED_MS.
 
+import { reducedMotion } from '../reducedMotion.js';
+import { rng } from '../fraymotifAnims/shared.js';
 export const FRAME = 40;
 export const REDUCED_MS = 350;
 
-export const reducedMotion = () => typeof window !== 'undefined'
-  && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-// Small seeded random, so the frames are repeatable and Math.random (seeded by the debug tools) is never drawn from.
-export function rng(seed) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6D2B79F5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 const seedOf = (id) => [...String(id)].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
 
 const r1 = (v) => Math.round(v * 10) / 10;

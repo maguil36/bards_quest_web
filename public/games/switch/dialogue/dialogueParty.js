@@ -38,7 +38,7 @@ const partyMethods = {
     // means they leave the team and stay where they stand. A waiting member (the character you left with TAB) also
     // gets "Follow me". Anyone else gets "Ask to join you" (always that label). Like Switch character it is greyed out until you have finished talking to them; after
     // that it can always be asked, and they say yes only once partyJoinStatus is ok (their switch criteria are met).
-    partyMenuOptions(npcId, npcName) {
+    partyMenuOptions(npcId) {
         const gs = this.gameState;
         const known = window.CHARACTERS?.[npcId];
         if (!known || known.isFinalCharacter || typeof gs.partyJoinStatus !== 'function') return [];

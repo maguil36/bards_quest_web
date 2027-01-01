@@ -13,6 +13,8 @@ import { TUNING } from '../data/tuning.js';
 import { STORM, SKY } from '../data/visuals.js';
 import { rageFactor } from '../sim/rage.js';
 import { cloudMaterial } from './stormLook.js';
+import { lerp, clamp01, smooth } from './fxParts.js';
+
 import { createRain } from './rainFx.js';
 
 const CL = STORM.clouds, BO = STORM.bolts;
@@ -25,9 +27,6 @@ const BOLT_A = new THREE.Vector3(), BOLT_B = new THREE.Vector3(), HIT = new THRE
 const M = new THREE.Matrix4(), ID = new THREE.Quaternion(), SC = new THREE.Vector3(), PV = new THREE.Vector3();
 const PICK = new Int32Array(CL.count), SX = new Float64Array(CL.count), SY = new Float64Array(CL.count), SZ = new Float64Array(CL.count);
 
-const lerp = (a, b, t) => a + (b - a) * t;
-const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const ramp = (d, from) => clamp01((d - from[0]) / (from[1] - from[0]));   // 0 at from[0], 1 at from[1]
 const countOn = (on) => { let n = 0; for (let i = 0; i < on.length; i++) if (on[i]) n++; return n; };
 const nearLens = (dx, dy, dz) => smooth(STORM.near[0], STORM.near[1], Math.sqrt(dx * dx + dy * dy + dz * dz));

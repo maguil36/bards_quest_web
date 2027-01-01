@@ -1,6 +1,6 @@
 // alexis.js: Alexis's five Rage Fraymotif animations (claw flurry, dash and gale, flame aura, shockwave cracks, crescendo hairpin) and her auras.
 
-import { PAL, clamp, lerp, prog, ease, rng, silhouette } from './shared.js';
+import { PAL, clamp, lerp, prog, ease, rng, silhouette, hasMod, shove } from './shared.js';
 
 // Rage purple (#6a006a) with lifted tones so it reads on the dark overlay.
 const R = {
@@ -20,14 +20,6 @@ function veil(g, a, strength = 1) {
   }
 }
 
-// Moves a battler's sprite container by overlay pixels (restored by the framework's sprite cleanup).
-function shove(s, side, dx, dy) {
-  const el = s.ui.container?.querySelector(`.${side}-sprite-container`);
-  if (!el || s.reduced) return;
-  const u = (s.ui.container.offsetWidth || 640) / s.W;
-  el.style.transform = dx || dy ? `translate(${Math.round(dx * u)}px, ${Math.round(dy * u)}px)` : '';
-  s.ui._fray.nudged.add(el);
-}
 
 // Cached flat/washed copy of a battle sprite: sc[key] is built on first use (the image may load late).
 function sil(s, side, key, color, outline, wash, scale = 0.92) {
@@ -75,7 +67,6 @@ function sparks(g, x, y, k, seed, n, reach, cols) {
   }
 }
 
-const whenStat = (b, stat, sign) => (b.stageModifiers || []).some(m => m.stat === stat && m.turnsRemaining > 0 && Math.sign(m.stages) === sign);
 
 // ---------------------------------------------------------------------------------------------
 // Fury Fugue: the screen goes purple and a flurry of claw slashes rakes the enemy, one per real hit.
@@ -204,7 +195,7 @@ const tempest = {
     if (ik > 0 && ik < 1 && sc.hit) {
       const r = 8 + ease.out(ik) * 38;
       g.ring(ex, ey, r, R.hi, 1 - ik, r * 0.8, 2); g.ring(ex, ey, r * 0.6, PAL.white, 1 - ik, r * 0.5);
-      [[-1, -1], [-1, 1]].forEach(([sx, sy], i) => {
+      [[-1, -1], [-1, 1]].forEach(([sx, sy]) => {
         const L = 34 * ease.out(Math.min(1, ik * 3));
         g.line(ex - sx * L, ey - sy * L * 0.8, ex + sx * L, ey + sy * L * 0.8, R.mid, 1 - ik, 4);
         g.line(ex - sx * L, ey - sy * L * 0.8, ex + sx * L, ey + sy * L * 0.8, PAL.white, 1 - ik);
@@ -257,7 +248,7 @@ const vibrato = {
     const amp = ease.in(prog(t, 120, 1400)) * 2.2 * (1 - prog(t, 1800, 2150));
     shove(s, 'player', (Math.floor(t / 38) % 2 ? 1 : -1) * amp, (Math.floor(t / 57) % 2 ? 0.5 : -0.5) * amp);
     // Vibrato: wavering rings spread from her at an uneven pulse.
-    [620, 960, 1280, 1600].forEach((at, i) => {
+    [620, 960, 1280, 1600].forEach((at) => {
       const k = prog(t, at, at + 640);
       if (k <= 0 || k >= 1) return;
       const r = 8 + ease.out(k) * 56;
@@ -324,7 +315,7 @@ const ritardando = {
     s.at(RR_SLOW + 300, () => s.land({ all: true }));
   },
   draw(g, t, s) {
-    const sc = s.scratch, fade = 1 - prog(t, RR_END - 420, RR_END);
+    const fade = 1 - prog(t, RR_END - 420, RR_END);
     veil(g, ease.out(prog(t, 0, 300)) * fade, 0.9);
     const p = s.player, e = s.enemy, ex = e.x, ey = e.y;
     // Alexis screams: her mouth throws out three jagged fronts that travel to the enemy.
@@ -482,11 +473,11 @@ export const ALEXIS_ANIMS = {
 };
 
 // ---- Auras ----
-const hasDown = (b, stat) => whenStat(b, stat, -1);
+const hasDown = (b, stat) => hasMod(b, stat, -1);
 
 export const ALEXIS_AURAS = [
   {   // Vengeful Vibrato: purple flames flicker at her sides and embers drift up while the Atk / Sp.Atk boost lasts.
-    id: 'alexis-rage', side: 'player', active: b => b.id === 'alexis' && whenStat(b, 'attack', 1) && whenStat(b, 'specialAttack', 1),
+    id: 'alexis-rage', side: 'player', active: b => b.id === 'alexis' && hasMod(b, 'attack', 1) && hasMod(b, 'specialAttack', 1),
     draw(g, t, box) {
       for (let i = 0; i < 6; i++) {
         const u = i / 5, x = box.x + (u - 0.5) * box.w * 1.15;

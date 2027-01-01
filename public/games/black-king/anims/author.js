@@ -10,14 +10,7 @@
 //   poles: optional elbow / knee hint point (bends toward it)
 import { qMul, qConj, qFromTo, qTwist, quatToEuler, eulerToQuat, qNorm } from '../render/clipMath.js';
 import { POSED_BONES, BONE_PARENT, REST_DIR, REST_OFFSET, mirrorName } from './bones.js';
-
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
-const scl = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
-const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const len = (a) => Math.hypot(a[0], a[1], a[2]);
-const nrm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-const crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+import { add, sub, scl, dot, len, nrm, crs } from './vec.js';
 
 // Rotate vector v by unit quaternion q.
 export function qVec(q, v) {

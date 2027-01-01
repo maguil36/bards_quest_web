@@ -35,7 +35,6 @@ class BattleUI {
     this.isVisible = false;
     this.currentPhase = 'selecting';
     this.combatData = null;
-    this.commandPrompt = '';
     this.focusedButtonIndex = 0;
     this.lastPlayerHP = null;
     this.lastEnemyHP = null;

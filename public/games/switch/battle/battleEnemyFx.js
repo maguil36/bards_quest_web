@@ -6,22 +6,21 @@
 //
 // playItemFx({ itemId, enemyId, userEl, targetEls, crit, hits, phase, speed }) is the entry point for an item's strike. `phase`
 // 'charge' (or 'windup') marks a sniper's charge turn (the aim laser); anything else is the strike (the thick tracer).
-// `speed` (optional, default 1) shortens the effect: 2 is twice as fast. setEnemyFxSpeed sets the default for every call.
+// `speed` (optional, default 1) shortens the effect: 2 is twice as fast.
 
+import { reducedMotion } from './reducedMotion.js';
 const NS = 'http://www.w3.org/2000/svg';
 const LAYER_ID = 'efxLayer';
 
-let fxSpeed = 1;
-export function setEnemyFxSpeed(n) { fxSpeed = Number(n) > 0 ? Number(n) : 1; }
+const fxSpeed = 1;
 
 const spOf = (arg) => (Number(arg?.speed) > 0 ? Number(arg.speed) : fxSpeed);
 const tm = (ms, sp) => Math.max(40, Math.round(ms / sp));
 const rnd = (a, b) => a + Math.random() * (b - a);
-const reduced = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const listOf = (v) => (Array.isArray(v) ? v : (v ? [v] : []));
 
 // ---- The item table: every enemy item (battleEnemyItems.js) and boss item (battleBossData.js) -> the effect kind. ----
-export const ENEMY_ITEM_FX = {
+const ENEMY_ITEM_FX = {
   // melee: impact star, slash arc, hit flash; heavy ones shake
   beatStick: 'melee', letterOfTheLaw: 'melee', swordOfDamocles: 'melee', caseClosed: 'melee',
   billyClub: 'melee', bat: 'melee', spikedClub: 'melee',
@@ -113,7 +112,7 @@ function scene(ms, arg, build) {
 
 // The whole battle screen shakes (the screen's own class; a squad battle shakes the same root).
 function shake(c, hard = false) {
-  if (reduced()) return;
+  if (reducedMotion()) return;
   const root = document.querySelector('.battle-screen') || document.body;
   const cls = hard ? 'efx-shake-hard' : 'efx-shake';
   root.classList.remove('efx-shake', 'efx-shake-hard');

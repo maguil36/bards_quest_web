@@ -1,13 +1,12 @@
 // moves.test.mjs: the kinds of moves that the newer combos brought (sim/combat.js, sim/attackMotion.js): gather, drive, cling,
 // climb, grows, vsBig, a charge let go on the glint or long past it, and shots that carry a stun.
-import { test, eq, ok, near, run } from './kit.mjs';
-import { createWorld } from '../sim/world.js';
+import { test, eq, ok, near, run, frozenWorld } from './kit.mjs';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove } from '../sim/combat.js';
 import { WEAPONS } from '../data/weapons.js';
 import { v } from '../sim/vec.js';
 
-const world = (weapon) => { const w = createWorld({ seed: 4, scenario: 'empty', weapon }); w.debug.freezeAI = true; return w; };
+const world = frozenWorld;
 const at = (w, x, z, type = 'pawn') => spawnEnemy(w, type, v(x, 0, z));
 const gap = (w, e) => Math.hypot(e.pos.x - w.player.pos.x, e.pos.z - w.player.pos.z);
 const hurt = (e) => e.maxHp - e.hp;

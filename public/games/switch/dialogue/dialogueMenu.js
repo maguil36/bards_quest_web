@@ -33,9 +33,6 @@ const dialogueMenuMethods = {
         this.isActive = true;
         this.selectedMenuOption = 0;
 
-        // Opal waits for Alexis after her part (opal_5): she can't be switched to by anyone but Alexis, who talks to her first.
-        const opalWaits = npcId === 'opal' && currentCharacter.id !== 'alexis' && this.gameState.opalWaitsForAlexis();
-
         this.menuOptions = [
             { id: 'talk', label: 'Talk to them', enabled: true },
             { id: 'switch', label: 'Switch character', enabled: hasTalkedTo },
@@ -72,7 +69,7 @@ const dialogueMenuMethods = {
         }
 
         // Ask to join you / Wait here / Follow me / Leave the team, right after Switch character (dialogueParty.js).
-        const partyOptions = this.partyMenuOptions?.(npcId, npc.name) || [];
+        const partyOptions = this.partyMenuOptions?.(npcId) || [];
         if (partyOptions.length) {
             const at = this.menuOptions.findIndex(opt => opt.id === 'switch');
             this.menuOptions.splice(at + 1, 0, ...partyOptions);

@@ -161,24 +161,11 @@ class DialogueManager {
         this.pendingAxePick = false;
     }
 
-    // Check if dialogue is active
-    isDialogueActive() {
-        return this.isActive;
-    }
-
     // Get current NPC info
     getCurrentNPC() {
         return this.currentNPC;
     }
 
-    // Get dialogue progress
-    getProgress() {
-        if (!this.isActive || !this.currentDialogue) return { current: 0, total: 0 };
-        return {
-            current: this.currentLineIndex + 1,
-            total: this.currentDialogue.length
-        };
-    }
 }
 
 // Export for use in other files

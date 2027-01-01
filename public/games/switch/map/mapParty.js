@@ -40,7 +40,7 @@ export function tabSwitch(game) {
 // Makes `id` the player. The character who was the player joins the party and waits where they are.
 // Does not touch the story-switch state (no interaction counts, no switch counts, no former partner).
 export function swapControlTo(game, id) {
-    const { gameState: gs, player, tileSize: t } = game;
+    const { gameState: gs, player } = game;
     const incoming = game.npcs.find(n => n.id === id);
     if (!incoming?.position || !gs.canSwitchToCharacter(id)) return false;
 
@@ -129,14 +129,8 @@ export function hasAbilityOf(game, id) {
     return game.getFloorAt(npc.position.x + t / 2, npc.position.y + t / 2) === game.currentFloor;
 }
 
-// Is the player standing inside a dreamer room (world.dreamerRooms, map/mapData.js) on the current floor? In one,
-// only the room's owner's verb works (played, or lent while they follow); every other dreamer's verb does nothing.
-export function inDreamerRoom(game) {
-    return !!dreamerRoomHere(game);
-}
-
 // The dreamer room the player stands in on the current floor, or null. Each room belongs to one dreamer (`who`).
-export function dreamerRoomHere(game) {
+function dreamerRoomHere(game) {
     const rooms = game.dreamerRooms;
     if (!rooms?.length || !game.currentFloor) return null;
     const { player, tileSize: t } = game;

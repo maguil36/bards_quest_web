@@ -549,7 +549,7 @@ test('a walk into a wall stops there; a press of jump against it steps up onto i
   eq(w.player.up.z, 1, 'on the wall');
   ok(w.player.pos.y > 2, `walks on up it (${w.player.pos.y.toFixed(1)})`);
   // And back down again onto the floor.
-  run(w, 1.5, (i, world) => ({ move: { x: 0, y: 1 }, moveLook: v(0, -1, 0) }));
+  run(w, 1.5, () => ({ move: { x: 0, y: 1 }, moveLook: v(0, -1, 0) }));
   eq(w.player.up.y, 1, 'on the floor again');
 });
 

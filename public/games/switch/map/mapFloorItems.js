@@ -27,10 +27,10 @@ const CARD = { w: 22, h: 28 }; // the card art's shape (325 x 412) at map size
 const DROP_SEARCH = 6; // BFS steps from the player's tile when looking for a free tile to drop on
 
 // Isabela's tokens (kit:, weapon:, item:, card:) are named by mapAlchemy.js.
-export const floorItemName = (id) => SYLLADEX_ITEMS[id]?.name ?? FLOOR_ITEM_NAMES[id] ?? (tokenName(id) || id);
+const floorItemName = (id) => SYLLADEX_ITEMS[id]?.name ?? FLOOR_ITEM_NAMES[id] ?? (tokenName(id) || id);
 
 // Two letters for the card: the first letters of the first two words that aren't 'the' or 'of'.
-export function floorItemInitials(name) {
+function floorItemInitials(name) {
     const words = name.split(/[\s-]+/).filter(w => w && !['the', 'of'].includes(w.toLowerCase()));
     const letters = words.slice(0, 2).map(w => w[0].toUpperCase()).join('');
     return letters || '?';
@@ -123,7 +123,7 @@ export function floorItemPrompt(game) {
 
 // gs.dropPosition: the player's tile when no floor item is on it, else the nearest tile a follower could stand on
 // that holds no floor item (BFS up to DROP_SEARCH steps). Null when there is none.
-export function dropPositionFor(game) {
+function dropPositionFor(game) {
     const floor = game.currentFloor;
     if (!floor) return null;
     const taken = new Set(game.gameState.floorItems.filter(f => f.floor === floor.id).map(f => `${f.x},${f.y}`));

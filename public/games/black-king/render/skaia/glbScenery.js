@@ -2,6 +2,7 @@
 // code-made battlefield, castles and pieces (those are hidden). The sky, clouds, walls and petals stay. A mesh named
 // "floor" replaces the arena floor. Materials become toon, keeping their colour and texture.
 import * as THREE from '../../vendor/three.module.js';
+import { rampTexture } from '../toon.js';
 
 const url = new URL('../../models/skaia.glb', import.meta.url);
 
@@ -23,18 +24,6 @@ export async function loadSkaiaGlb() {
     console.warn('[skaia] could not load skaia.glb, using the code-made set', e);
     return null;
   }
-}
-
-let ramp = null;
-function rampTexture() {
-  if (!ramp) {
-    ramp = new THREE.DataTexture(new Uint8Array([90, 90, 90, 255, 180, 180, 180, 255, 255, 255, 255, 255]), 3, 1);
-    ramp.minFilter = THREE.NearestFilter;
-    ramp.magFilter = THREE.NearestFilter;
-    ramp.generateMipmaps = false;
-    ramp.needsUpdate = true;
-  }
-  return ramp;
 }
 
 function toonFrom(m) {

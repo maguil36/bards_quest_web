@@ -566,7 +566,7 @@ export function createRitardandoFx(scene, camera = null, shared = null) {
   }
 
   // Once per rendered frame, after the actors. dt is the frozen-aware frame time (0 in hit-stop and pause).
-  function update(dt, world, cam, actors) {
+  function update(dt, world, actors) {
     if (actors) lastActors = actors;
     floorWorld = world;
     const m = world.motif;

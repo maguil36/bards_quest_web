@@ -1,7 +1,7 @@
 // vibrato-fx.test.mjs: the look of Vengeful Vibrato (render/vibratoFx.js), fed with the events of its real film. No rings are
 // drawn (the epic's wave, boom and shell throw here). The stones hang, jump, come in, and go; the cracks show at the crash.
 import * as THREE from '../vendor/three.module.js';
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, run } from './kit.mjs';
 import { createWorld, DT } from '../sim/world.js';
 import { v } from '../sim/vec.js';
 import { hurtPlayer } from '../sim/combat.js';
@@ -63,7 +63,7 @@ function setup() {
 // One frame: the sim steps dt, the effects take its events and the time.
 function frame(w, fx, dt = DT) {
   const ev = run(w, dt);
-  fx.handle(ev, w);
+  fx.handle(ev);
   fx.update(dt, w, cam);
   return ev;
 }
@@ -186,12 +186,12 @@ test('vibrato fx: at 30 and 120 frames a second the stones are about the same at
     for (let i = 0; i < K; i++) {
       if (fps === 30) {
         const ev = run(w, 2 * DT);
-        fx.handle(ev, w);
+        fx.handle(ev);
         fx.update(2 * DT, w, cam);
       } else {
         for (let k = 0; k < 2; k++) {
           const ev = run(w, DT);
-          fx.handle(ev, w);
+          fx.handle(ev);
           fx.update(DT / 2, w, cam);
           fx.update(DT / 2, w, cam);
         }

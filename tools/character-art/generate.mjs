@@ -383,7 +383,7 @@ function drawFigure(T, ch, view, phase, expr, raised, pose) {
   const cape = god && O.cape ? CAPES[O.cape] : null;
   const capeDx = side ? 0.5 : 0;
   const skinTone = (u, v) => (u * 0.7 + v * 0.7 > 0.95 ? PAL.skinShade : PAL.skin);
-  const tone = (base, dk, cut) => (u, v) => (u > cut ? dk : base);
+  const tone = (base, dk, cut) => (u) => (u > cut ? dk : base);
   const H = HAIR[ch.hair];
   const hairTone = (u, v) => (u + v < -1.25 ? PAL.hairHi : PAL.hair);
   const bootMain = god ? main : PAL.slipper, bootDark = god ? dark : PAL.slipperFold;

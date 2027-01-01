@@ -22,11 +22,6 @@ export function getFraymotifRunner(id) {
   return RUNNERS.get(id) || null;
 }
 
-// The entries of one character, in registration order (before the menu sort in battleFraymotifData.js).
-export function getFraymotifEntries(characterId) {
-  return ENTRIES.get(characterId) || [];
-}
-
 // Inline highlight tokens in the text fields: `{kind:text}` (kinds: dmg, up, down, heal, turn, status). The tooltip colours
 // them (css/switch-battle.css, .fm-tok-<kind>); plain-text places strip them with fraymotifPlainText.
 const TOKEN_PATTERN = /\{(dmg|up|down|heal|turn|status):([^{}]*)\}/g;

@@ -120,7 +120,7 @@ export default {
   updateEnding(world, m, input, dt) {
     const f = m.data.finish, p = world.player;
     if (!f) return;
-    const was = f.t, { burst: at, down, stand } = f.marks;
+    const was = f.t, { burst: at, stand } = f.marks;
     f.t += dt;
     m.endingTime = m.endingDuration;   // Rage Mode's own time has not begun
     p.vel = v();

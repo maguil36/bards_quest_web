@@ -155,13 +155,6 @@ export const gameInputMethods = {
         this.mapInteractions.handleCanvasClick(e);
     },
 
-    checkAbilityUsage(x, y) {
-        const currentChar = this.gameState.getCurrentCharacter();
-        if (!currentChar || !currentChar.abilities) return;
-
-        this.mapInteractions.handleClickAbility(x, y);
-    },
-
     // Ctrl+W/A/S/D and Ctrl+arrow while walking the map are movement keys here, so the browser must not act on them
     // (Ctrl+S save page, Ctrl+D bookmark, Ctrl+A select all). Plain Ctrl, Shift or any other combination is left alone,
     // and so is typing in a text field.
@@ -246,10 +239,6 @@ export const gameInputMethods = {
     // Called by the dialogue when the player talks to Chloe (see map/mapPet.js).
     deliverPetToChloe() {
         return deliverPetToChloe(this);
-    },
-
-    checkForInteractions() {
-        this.mapInteractions.checkForInteractions();
     },
 
     tryInteract() {

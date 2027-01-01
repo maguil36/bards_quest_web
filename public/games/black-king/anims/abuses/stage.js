@@ -1,7 +1,7 @@
 // stage.js: shared parts of the paired Abuse clips. Alexis stands at the origin facing +Z. The victim stands GAP metres in
 // front of her, facing her. Victim keys take X Y Z in HER space (metres; Y is height above its normal stance, Z is how far
 // from her), so both halves are written on one stage. toVictim / toHer change space; S is a pawn's size next to hers.
-import { choreo as cycle, BASE } from '../choreo.js';
+import { choreo as cycle, BASE, curve } from '../choreo.js';
 import { pointAt } from '../fk.js';
 import { ABUSES } from '../../data/abuses.js';
 
@@ -63,6 +63,8 @@ export const hers = (att, what, off = [0, 0, 0]) => (t) => { const p = pointAt(a
 // A rope or ball track that follows a point: tie(fn, t0, t1).
 export const tie = (fn, t0, t1, n = 40) => Array.from({ length: n + 1 }, (_, i) => { const t = t0 + ((t1 - t0) * i) / n; return { t, ball: fn(t) }; });
 // A track through [t, x, y, z] points, straight between them (used for the quick casts before and after a tie).
+// A rope or ball path through the keys [t, x, y, z], smoothly, and give it to rope.pts.
+export const track = (list, n = 110) => (rope) => { const c = [1, 2, 3].map((i) => curve(list.map((p) => [p[0], p[i]]))), a = list[0][0], b = list[list.length - 1][0]; return rope.pts(Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [t, ...c.map((f) => f(t))]; })); };
 export const pts = (list) => list.map(([t, x, y, z]) => ({ t, ball: [x, y, z] }));
 
 export const pair = (duration, hits, attacker, victimClip) => ({ duration, attacker, victim: victimClip, offset: [0, 0, GAP], hits });

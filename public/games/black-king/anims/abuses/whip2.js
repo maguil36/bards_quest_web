@@ -63,7 +63,7 @@ const tug = scene('whip', 5, K, (S, D) => {
 // 6. Puppet Show: its wrists on her rope, its arms copy hers, it slaps itself, bows, and gets dropped.
 const PUP_V = { az: -70, el: 50, ext: 0.46, az2: 70, el2: 50, ext2: 0.46, lean: 0, hy: 0.7, feet: 'together', Y: 0.02, head: -10, headYaw: 20 };
 const PUP_H = { az: -80, el: 50, ext: 0.46, az2: 80, el2: 50, ext2: 0.46, lean: -4, hy: 0.94, feet: 'together', py: 0.06, pz: 0.1 };
-const puppet = scene('whip', 6, K, (S, D) => {
+const puppet = scene('whip', 6, K, (S) => {
   const v = (b, o) => on(() => S.it, b, o);
   return {
     it: [[0.3, { lean: 0 }], [0.5, { ...PUP_V, lean: -8 }], [0.8, PUP_V], [1.1, PUP_V], [1.25, { az2: 70, el2: 80 }], [1.35, { az2: 0, el2: 30, ext2: 0.26, head: -30, headYaw: 30, feet: 'kickR' }],
@@ -107,7 +107,7 @@ const kite = scene('whip', 7, K, (S, D) => {
 const VS = { ...HANDS_KNEES, Y: -0.3, Z: 1.0, turn: 0, head: -30, headYaw: 0, side: 0, roll: 0 };
 const SH = { lean: 40, hy: 0.66, feet: 'square', az: -60, el: 10, ext: 0.5, az2: 40, el2: 20, ext2: 0.36, headYaw: 0 };
 const SHL = { az: 30, el: 20, ext: 0.34, az2: 60, el2: 10, ext2: 0.5 };
-const shoe = scene('whip', 8, K, (S, D) => {
+const shoe = scene('whip', 8, K, (S) => {
   const v = (b, o) => on(() => S.it, b, o);
   return {
     it: [[0.3, { lean: 0 }], [0.42, { lean: -10, hy: 0.7, Z: 1.0 }], [0.5, VS], [0.8, VS], [1.2, VS], [1.3, { side: 14 }], [1.4, { side: -14, head: -44 }], [1.6, { side: 14, head: -30 }],
@@ -125,7 +125,7 @@ const shoe = scene('whip', 8, K, (S, D) => {
 });
 
 // 9. Return to Sender: wrapped up, turned round, squeezed, laid across her hands, and posted with a volley kick.
-const ret = scene('whip', 9, K, (S, D) => {
+const ret = scene('whip', 9, K, (S) => {
   const v = (b, o) => on(() => S.it, b, o);
   return {
     it: [[0.3, { lean: 0 }], [0.45, { ...PINNED, lean: -6, hy: 0.84, head: -10 }], [0.7, { ...PINNED, lean: 0, hy: 0.88, Z: 1.1, head: 0 }], [1.0, { ...PINNED, turn: 0 }],

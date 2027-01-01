@@ -6,11 +6,7 @@ class DialoguePortraitManager {
         this.npcPortraitContainer = null;
         this.playerImage = null;
         this.npcImage = null;
-        this.currentPlayerCharacter = null;
-        this.currentNPCCharacter = null;
         this.animationInterval = null;
-        this.isPlayerVisible = false;
-        this.isNPCVisible = false;
         this.isEncounterDialogue = false;
         
         this.initializePortraitContainers();
@@ -19,7 +15,7 @@ class DialoguePortraitManager {
     // Portraits cover the whole window (children of <body>, outside the scaled stage) and are shown by toggling .is-shown.
     // Their size and position come from css/switch-dialogue.css. A missing image is hidden, never a broken icon.
     initializePortraitContainers() {
-        const make = (id, flip) => {
+        const make = (id) => {
             const box = document.createElement('div');
             box.id = id;
             box.className = 'sw-portrait';
@@ -31,11 +27,11 @@ class DialoguePortraitManager {
             document.body.appendChild(box);
             return { box, img };
         };
-        const player = make('player-portrait-container', false);
+        const player = make('player-portrait-container');
         player.box.classList.add('side-right');
         this.playerPortraitContainer = player.box;
         this.playerImage = player.img;
-        const npc = make('npc-portrait-container', true);
+        const npc = make('npc-portrait-container');
         npc.box.classList.add('side-left');
         this.npcPortraitContainer = npc.box;
         this.npcImage = npc.img;
@@ -58,7 +54,6 @@ class DialoguePortraitManager {
         if (this.isEncounterDialogue) return;
 
 
-        this.currentPlayerCharacter = characterId;
 
         if (this.animationInterval) {
             clearInterval(this.animationInterval);
@@ -84,7 +79,6 @@ class DialoguePortraitManager {
 
         this.playerPortraitContainer.classList.add('is-shown');
         this.placePortrait(this.playerPortraitContainer, 'right');
-        this.isPlayerVisible = true;
 
     }
 
@@ -92,7 +86,6 @@ class DialoguePortraitManager {
         if (this.isEncounterDialogue) return;
 
 
-        this.currentNPCCharacter = characterId;
 
         if (this.animationInterval) {
             clearInterval(this.animationInterval);
@@ -118,18 +111,15 @@ class DialoguePortraitManager {
 
         this.npcPortraitContainer.classList.add('is-shown');
         this.placePortrait(this.npcPortraitContainer, 'left');
-        this.isNPCVisible = true;
 
     }
 
     hidePlayerPortrait() {
         this.playerPortraitContainer.classList.remove('is-shown');
-        this.isPlayerVisible = false;
     }
 
     hideNPCPortrait() {
         this.npcPortraitContainer.classList.remove('is-shown');
-        this.isNPCVisible = false;
     }
 
     hideAllPortraits() {

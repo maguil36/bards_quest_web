@@ -7,9 +7,9 @@ import { battlerName } from './battleNames.js';
 // ATK against its own DEF (stages count, no critical hit, no accuracy roll). After the last confused turn it snaps out.
 // The status is statusEffects.confusion = { turnsLeft }, which the battle badges show with its turns left.
 
-export const CONFUSION_TURNS = 3;
-export const CONFUSION_SELF_HIT_CHANCE = 0.25;
-export const CONFUSION_SELF_HIT_POWER = 40;
+const CONFUSION_TURNS = 3;
+const CONFUSION_SELF_HIT_CHANCE = 0.25;
+const CONFUSION_SELF_HIT_POWER = 40;
 
 const nameOf = (battler) => battlerName(battler);
 

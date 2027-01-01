@@ -129,11 +129,11 @@ function countActs(world, name) {
   return n;
 }
 
-function planarTo(e, p) {
+export function planarTo(e, p) {
   return Math.hypot(e.pos.x - p.x, e.pos.z - p.z);
 }
 
-function faceHer(world, e) {
+export function faceHer(world, e) {
   const p = world.player.pos;
   const dx = p.x - e.pos.x, dz = p.z - e.pos.z, l = Math.hypot(dx, dz);
   if (l > 1e-6) { e.facing.x = dx / l; e.facing.y = 0; e.facing.z = dz / l; }

@@ -20,7 +20,7 @@ export function spireState(gs) {
 }
 
 // True while `characterId` is kept off the spires: the sentries stand while they are the character you play.
-export function barredFromSpires(gs, characterId) {
+function barredFromSpires(gs, characterId) {
     const state = spireState(gs);
     return state === 'closed' || (state === 'opalBarred' && characterId === 'opal');
 }
@@ -36,7 +36,7 @@ export function spireStairRefused(gs, stair, characterId) {
 }
 
 export const SENTRY_FLOOR = 'base2';
-export const SENTRY_SPEED = 3; // the player walks at 2
+const SENTRY_SPEED = 3; // the player walks at 2
 export const SENTRY_POSTS = [
     // West Spire stair (0,15), entered from the void tile west of the floor; faces east into the hall.
     { stair: [0, 15], from: [-1, 15], dir: 'right' },
@@ -182,11 +182,6 @@ export class MapSentries {
         return this.sentries.filter(s => s?.arriving).map(s => this.worldPoint(SENTRY_POSTS[s.sentryIndex].stair));
     }
 
-    // True when the box overlaps a reserved stair (see reservedStairs).
-    reserves(x, y, w, h) {
-        const t = this.game.tileSize;
-        return this.reservedStairs().some(([px, py]) => x < px + t && x + w > px && y < py + t && y + h > py);
-    }
 }
 
 // Sentries and walkers share the stairs, so neither blocks the other. `a` and `b` are agents (or probes such as

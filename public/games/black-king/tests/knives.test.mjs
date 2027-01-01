@@ -1,6 +1,6 @@
 // knives.test.mjs: the dual knife lifts nobody and drops nobody (data/weapons/dualKnife.js, `keeps`). Whoever is in the air
 // stays where she hit them, the knives let go after a while, and the launchers still take her up.
-import { test, eq, ok, run } from './kit.mjs';
+import { test, eq, ok, frozenWorld } from './kit.mjs';
 import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, damageEnemy } from '../sim/combat.js';
@@ -10,7 +10,7 @@ import { v } from '../sim/vec.js';
 
 const KNIFE = Object.keys(WEAPONS.dualKnife.moves);
 const AIR_KEYS = ['A1', 'A2', 'A3', 'A4', 'AS'];
-const world = (weapon = 'dualKnife') => { const w = createWorld({ seed: 4, scenario: 'empty', weapon }); w.debug.freezeAI = true; return w; };
+const world = (weapon = 'dualKnife') => frozenWorld(weapon);
 // A pawn that stays up: 1e6 health, and in the air it falls at 4 m/s the way a launched one does.
 const foe = (w, pos, grounded) => {
   const e = spawnEnemy(w, 'pawn', pos);

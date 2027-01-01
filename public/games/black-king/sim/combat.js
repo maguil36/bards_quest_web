@@ -554,7 +554,7 @@ function updateAttack(world, dt, input) {
   haul(world, a);
   if (inStartup) {
     lunge(world, a, dt);
-    moveBehind(world, a, dt);
+    moveBehind(world, a);
     if (def.sling) windSling(world, a, dt);
     if (def.cling) cling(world, a, dt);
   } else if (a.phase === 'active') {

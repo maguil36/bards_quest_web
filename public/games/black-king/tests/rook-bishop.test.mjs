@@ -1,7 +1,6 @@
 // rook-bishop.test.mjs: the rook and bishop brains, the status effects they use, and the heavy clips (spec section 8).
 // Registers both types itself when enemies/index.js and data/enemies.js do not yet list them.
-import { test, eq, ok, near, run, inStance } from './kit.mjs';
-import { createWorld } from '../sim/world.js';
+import { test, eq, ok, near, run, inStance, fightWorld } from './kit.mjs';
 import { BRAINS, spawnEnemy } from '../sim/enemies/index.js';
 import { ENEMIES } from '../data/enemies.js';
 import { TUNING } from '../data/tuning.js';
@@ -22,12 +21,7 @@ if (!BRAINS.rook) BRAINS.rook = rookBrain;
 if (!BRAINS.bishop) BRAINS.bishop = bishopBrain;
 if (!ENEMIES.rook) Object.assign(ENEMIES, HEAVY_ENEMIES);
 
-const fresh = (seed = 7) => {
-  const w = createWorld({ seed, scenario: 'empty' });
-  w.player.pos = v(0, 0, 0);
-  w.player.hp = w.player.maxHp;
-  return w;
-};
+const fresh = (seed = 7) => fightWorld(seed);
 const dist = (a, b) => Math.hypot(a.pos.x - b.pos.x, a.pos.z - b.pos.z);
 const pl = (w) => w.player;
 const hurtSum = (evs) => evs.filter((e) => e.type === 'playerHurt').reduce((s, e) => s + e.amount, 0);
@@ -319,7 +313,7 @@ test('blink stays inside the arena, even from a corner', () => {
   w.player.pos = walk(-(H - 3), H - 3);
   const b = spawnEnemy(w, 'bishop', walk(-(H - 1), H - 1));
   let outside = false;
-  run(w, 6, (i) => {
+  run(w, 6, () => {
     if (Math.abs(b.pos.x) > H || Math.abs(b.pos.z) > H || !finite(b.pos.x)) outside = true;
     return {};
   });

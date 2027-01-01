@@ -4,6 +4,7 @@
 // Three draw calls for the light, one for each wave, all made once; nothing is allocated per frame. reset() clears it.
 import * as THREE from '../vendor/three.module.js';
 import { drape } from './hills.js';
+import { addHidden, glowMaterial } from './fxParts.js';
 
 const PINK = 0xff2fb0, DEEP = 0x9a0f8a, WHITE = 0xffffff;
 const STREAKS = 40, SPIKES = 18;
@@ -14,20 +15,19 @@ const frac = (x) => x - Math.floor(x);
 const chance = (n) => frac(Math.sin(n * 127.1) * 43758.5453);   // the same for the same number, 0 to 1
 
 export function createRageFx(scene, shared) {
-  const glow = (color, extra = {}) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, fog: false, ...extra });
-  const add = (mesh, order) => { mesh.renderOrder = order; mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); return mesh; };
+  const add = (mesh, order) => addHidden(scene, mesh, order);
   const triangles = (n) => {
     const geo = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(new Float32Array(n * 9), 3).setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('position', at);
     return { geo, at, p: at.array };
   };
   const streakGeo = triangles(STREAKS), starGeo = triangles(SPIKES);
-  const streaks = add(new THREE.Mesh(streakGeo.geo, glow(PINK, { opacity: 0.9 })), 7);
-  const star = add(new THREE.Mesh(starGeo.geo, glow(PINK)), 5);
+  const streaks = add(new THREE.Mesh(streakGeo.geo, glowMaterial(PINK, { opacity: 0.9 })), 7);
+  const star = add(new THREE.Mesh(starGeo.geo, glowMaterial(PINK)), 5);
   const tube = new THREE.CylinderGeometry(1, 1, 1, 28, 1, true).translate(0, 0.5, 0);
-  const outer = add(new THREE.Mesh(tube, glow(PINK)), 6), inner = add(new THREE.Mesh(tube, glow(WHITE)), 7);
+  const outer = add(new THREE.Mesh(tube, glowMaterial(PINK)), 6), inner = add(new THREE.Mesh(tube, glowMaterial(WHITE)), 7);
   const ringGeo = new THREE.RingGeometry(0.82, 1, 72, 2).rotateX(-Math.PI / 2);
-  const waves = WAVES.map(([, , color]) => add(new THREE.Mesh(ringGeo, drape(glow(color))), 6));
+  const waves = WAVES.map(([, , color]) => add(new THREE.Mesh(ringGeo, drape(glowMaterial(color))), 6));
   let since = -1;   // s since the burst, -1 when there was none
   const at = new THREE.Vector3();
 

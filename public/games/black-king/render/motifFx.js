@@ -5,7 +5,7 @@
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
 import { MOTIF_LOOK } from '../data/visuals.js';
 
-export function createMotifFx(scene, shared) {
+export function createMotifFx(shared) {
   const epic = shared.epic;
   let burning = false;   // the edges are lit
 

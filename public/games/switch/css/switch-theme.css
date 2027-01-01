@@ -105,10 +105,6 @@ button.sw-button {
 .sw-button:focus-visible { outline: 2px solid var(--sw-text); outline-offset: 2px; }
 .sw-button:active { transform: translateY(1px); }
 .sw-button:disabled { opacity: 0.45; cursor: default; background: var(--sw-panel-deep); color: var(--sw-gold); }
-.sw-button.sw-danger { border-color: var(--sw-danger); color: var(--sw-danger); }
-.sw-button.sw-danger:hover,
-.sw-button.sw-danger:focus-visible { background: var(--sw-danger); color: var(--sw-panel-deep); }
-.sw-button.sw-block { display: block; width: 100%; }
 .sw-button.sw-icon { padding: 4px 8px; line-height: 1; }
 
 /* ---- Speaker / character name plate ---- */

@@ -8,10 +8,10 @@ export const ENDTURN_HEAL_DIVISOR = 24;
 // Alchemizer potions (ALCHEMIZE) raise a stage by +1 each, up to this many stages (see battleCombatStrifeStatus.js).
 export const POTION_STAGE_MAX = 6;
 // God tiers gain fraymotif charge twice as fast.
-export const GOD_TIERS = new Set(['opal', 'victor', 'alexis', 'tyson']);
+const GOD_TIERS = new Set(['opal', 'victor', 'alexis', 'tyson']);
 export const chargeGain = (battler, amount) => (GOD_TIERS.has(battler.id) ? amount * 2 : amount);
 
-export function createStageModifier(stat, stages, duration = 3) {
+function createStageModifier(stat, stages, duration = 3) {
   return {
     stat: stat,
     stages: Math.max(-6, Math.min(6, stages)),

@@ -5,7 +5,7 @@ import { battlerName, characterDisplayName } from './battleNames.js';
 import { getFraymotifRunner } from './fraymotifs/registry.js';
 import { createFraymotifCtx } from './battleFraymotifCtx.js';
 
-export class FraymotifExecutor {
+class FraymotifExecutor {
   constructor(combatSystem) {
     this.combat = combatSystem;
   }

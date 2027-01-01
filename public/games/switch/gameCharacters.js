@@ -134,16 +134,11 @@ export const gameCharactersMethods = {
         return false;
     },
 
-    // A switch to Victor. For now it always breaks time (startTimeBreak), whatever is done. The old ending path
-    // (triggerGlitchEnding: the complete-ending video or the incomplete ending) is kept for the planned Victor
-    // unlock but nothing calls it from here.
+    // A switch to Victor. For now it always breaks time (startTimeBreak), whatever is done. The glitch ending
+    // (map/mapEnding.js triggerGlitchEnding) is kept for the planned Victor unlock; nothing calls it now.
     startFinalEnding() {
         this.endingPending = false;
         this.startTimeBreak('victor');
-    },
-
-    triggerGlitchEnding() {
-        this.endingManager.triggerGlitchEnding();
     },
 
     // Time breaks (map/mapEnding.js startTimeBreak): a switch to Victor too early, or a story item taken by
@@ -212,34 +207,4 @@ export const gameCharactersMethods = {
         }
     },
 
-    transitionToTheme(newTheme) {
-        const overlay = document.getElementById('themeTransitionOverlay');
-        if (!overlay) {
-            // Fallback: just change theme instantly if overlay doesn't exist
-            document.documentElement.setAttribute('data-theme', newTheme);
-            return;
-        }
-
-        // Ensure overlay has necessary base styles for transition
-        // (expected CSS: overlay positioned over the viewport, transitions opacity over 2s)
-        overlay.setAttribute('data-overlay-theme', newTheme);
-
-        // Kick off a crossfade:
-        //  - Add 'transitioning' class to fade the overlay in (0 -> 1 opacity) over ~1s
-        //  - At the halfway point (1s), swap the document theme so the new theme is revealed
-        //  - Then remove 'transitioning' after the full 2s to fade the overlay out
-        overlay.classList.add('transitioning');
-
-        // After 1 second (halfway through the 2s transition), change the actual theme
-        setTimeout(() => {
-            document.documentElement.setAttribute('data-theme', newTheme);
-        }, 1000);
-
-        // After 2 seconds (full transition), fade out and clean up
-        setTimeout(() => {
-            overlay.classList.remove('transitioning');
-            // Cleanup attribute to keep DOM tidy (optional)
-            overlay.removeAttribute('data-overlay-theme');
-        }, 2000);
-    }
 };

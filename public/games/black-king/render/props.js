@@ -31,14 +31,7 @@ const MAKE = {
   rope: () => ['spine', coil(0x3a2a22, 0.022, 5)],
   chain: () => ['spine', coil(0x9aa0aa, 0.036, 4)],
   arrow1: () => ['chest', arrow(0.05, 0.1, 0.1, 1.2, 0.3)],
-  arrow2: () => ['spine', arrow(-0.06, 0.06, 0.1, 1.5, -0.4)],
   arrow3: () => ['hips', arrow(0.05, -0.02, -0.1, -1.7, 0.2)],
-  // in at one ear, out at the other
-  arrowHead: () => {
-    const g = arrow(0.3, 0.12, 0, 0, 0);
-    g.rotation.set(0, 0, 1.57);
-    return ['head', g];
-  },
   bootL: () => ['foot.L', arrow(0, 0, 0.02, 0.12, 0)],   // through the boot into the floor
   bootR: () => ['foot.R', arrow(0, 0, 0.02, 0.12, 0)],
   ropeLegs: () => {

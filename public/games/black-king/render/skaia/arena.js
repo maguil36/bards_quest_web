@@ -120,7 +120,7 @@ const BLOCK = 8, FINE = 6;   // m a block of the floor is wide, and the parts a 
 
 // The floor: a sheet for what is always flat, and a fine grid for each block that a hill's foot reaches. The sheet lies
 // under all of it, a finger lower: without it single pixels of nothing show where fine and coarse edges meet.
-export function floorGeometry() {
+function floorGeometry() {
   const pos = [], idx = [], n = (HALF * 2) / BLOCK;
   const quad = (x, z, s, parts, y) => {
     const base = pos.length / 3, N1 = parts + 1;

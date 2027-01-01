@@ -277,7 +277,7 @@ export function setWeapon(rig, id) {
     rig.weaponMeshes.L = mesh2;
   }
   rig.rope = makeChain(rig, id);
-  rig.string = id === 'bow' ? makeString(rig, rig.bones['weapon.L']) : null;
+  rig.string = id === 'bow' ? makeString(rig.bones['weapon.L']) : null;
   return rig;
 }
 
@@ -618,7 +618,7 @@ function sizeHeld(rig) {
 // and an arrow lies on it ([from, to, true]: the string alone, no arrow).
 // Outside those times the string snaps back and hums for a moment.
 const STRING_TIP = [-0.24 * (1 - Math.cos(Math.PI * 0.42)), 0.68 * Math.sin(Math.PI * 0.42)];
-function makeString(rig, hold) {
+function makeString(hold) {
   const mat = new THREE.MeshBasicMaterial({ color: 0xf4efe2 });
   const geo = new THREE.CylinderGeometry(0.006, 0.006, 1, 4);
   const top = new THREE.Mesh(geo, mat), low = new THREE.Mesh(geo, mat);

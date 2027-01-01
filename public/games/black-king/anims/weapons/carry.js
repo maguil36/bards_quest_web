@@ -1,7 +1,7 @@
 // carry.js: what she does with each weapon when she is not attacking. Standing and walking are in gaits.js, the run and the
 // sprint in running.js, blocks and parries in blocks.js, taunts in taunts.js. Here, for every weapon: guard (Avenge held),
 // deflect (a shot on the guard), runDeflect (a shot during the sprint, upper body only), jump, drift, fall, hover, land and hurt.
-import { choreo } from '../choreo.js';
+import { choreo, ring } from '../choreo.js';
 import { KITS } from './kits.js';
 import { GAIT_CLIPS } from './gaits.js';
 import { RUN_CLIPS } from './running.js';
@@ -10,8 +10,6 @@ import { TAUNT_CLIPS } from './taunts.js';
 import { FIDGET_CLIPS } from './fidgets.js';
 const D = Math.PI / 180;
 const loop = (kit, dur, keys, from, o = {}) => choreo(kit, dur, keys, { loop: true, from, ...o });
-const ring = (n, f) => Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ball: f(i / n) }));
-
 
 // Per weapon: `one` is the kit for clips where the left hand is free. ninja (for runDeflect) and guard are the poses (fields of choreo.js).
 const W = {

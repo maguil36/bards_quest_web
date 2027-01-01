@@ -1,5 +1,6 @@
 // Combat: moves, buffering, the lock, swaps, damage in both directions.
 import { test, eq, ok, near, run } from './kit.mjs';
+import { foe } from './dodgeKit.mjs';
 import { WEAPONS, WEAPON_ORDER } from '../data/weapons.js';
 import { createWorld } from '../sim/world.js';
 import { v } from '../sim/vec.js';
@@ -8,16 +9,6 @@ import { TUNING } from '../data/tuning.js';
 import { startMove, swapWeapon, damageEnemy, hurtPlayer, playerDamageFactor, attackSpeed } from '../sim/combat.js';
 
 // A hand-made enemy with the contract's shape. Defaults: a pawn 3 m in front of her, facing her.
-function foe(world, o = {}) {
-  world.debug.freezeAI = true;
-  const e = {
-    kind: 'enemy', id: world.nextId++, type: 'pawn', pos: v(0, 0, -3), vel: v(), up: v(0, 1, 0), facing: v(0, 0, 1),
-    hp: 100, maxHp: 100, state: 'idle', stateTime: 0, grounded: true, morale: 70, antagonized: false, broken: false,
-    cooldown: 0, hasToken: false, shield: 0, targetId: 0, radius: 0.4, height: 1.6, speed: 4.5, prevState: 'idle', wantsToken: false, deathNoted: false, wobble: 0, ai: { lastHp: o.hp ?? 100 }, ...o
-  };
-  world.enemies.push(e);
-  return e;
-}
 const swings = (ev) => ev.filter((e) => e.type === 'swing');
 // A weapon's damage factor before its move's number and Rage: TUNING.weapon.base times its power.
 const pw = (id) => TUNING.weapon.base * (WEAPONS[id].power ?? 1);

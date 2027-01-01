@@ -7,7 +7,6 @@ import { POTIONS } from '../map/mapGrist.js';
 import { CHARACTERS } from '../map/mapCharacters.js';
 import { fraymotifPriority } from './battleTurnOrder.js';
 import { battlerName, logColor } from './battleNames.js';
-import { missingPartners, partnerNames, pooledCharge } from './battleFraymotifData.js';
 import { fraymotifNeedsTarget } from './battleSquad.js';
 import { turnFlowMethods } from './battleControllerTurns.js';
 import { partyFlowMethods } from './battleControllerParty.js';
@@ -117,94 +116,6 @@ export class BattleController {
         return abbreviations[stat] || stat.toUpperCase();
     }
 
-    useCombatMove(moveIndex) {
-        const player = this.combatSystem.player;
-        const enemy = this.combatSystem.enemy;
-        // player/enemy stay null until startCombat runs; with no fight there is nothing to act with.
-        if (!player || !enemy) return;
-
-        const playerMove = player.moves[moveIndex];
-        if (!playerMove) return;
-
-        this.battleUI.currentPhase = 'animating';
-        this.battleUI.clearMessages();
-        this.battleUI.render();
-
-        this._commitTurn({ type: 'move', move: playerMove }, () => setTimeout(() => {
-            // The acting pair is read when the action plays: in a squad battle the turn order has swapped it by then.
-            const player = this.combatSystem.player, enemy = this.combatSystem.enemy;
-            const playerName = battlerName(player);
-            const pc = logColor(player);
-            this.battleUI.commandPrompt = `==> ${playerName} used ${playerMove.name}!`;
-            this.battleUI.render();
-
-            const preAttackEnemyHp = enemy.hp;
-            const result = this.combatSystem.executeMove(player, enemy, moveIndex);
-            this.battleUI.noteAttackResult(result);
-            this._saveCombatSnapshot();
-            const didHit = !(result.messages && result.messages.some(msg => msg.includes('missed')));
-            // With a frame animation the HP change lands on its strike (battleUIAnimations.js); a multi-hit keeps its own steps.
-            const strikeExtra = { land: result.multiHitData && result.multiHitData.length > 0 ? null : () => this.battleUI.updateCombatData({
-                player: this.combatSystem.player, enemy: this.combatSystem.enemy
-            }) };
-
-            this.battleUI.playAttackAnimationWithResult(true, playerMove, didHit, () => {
-                if (result.success) {
-                    if (result.multiHitData && result.multiHitData.length > 0) {
-                        this.battleUI.updateCombatData({ player, enemy: { ...enemy, hp: preAttackEnemyHp } }, { silent: true });
-                        const initialMessage = `${playerName} used ${playerMove.name}${this._at(enemy)}!`;
-                        this.battleUI.addLogMessage(initialMessage, pc);
-
-                        this.battleUI.waitForInput(() => {
-                            this.battleUI.showMultiHitMessages(playerName, playerMove.name, result.multiHitData, () => {
-                                if (this._enemyDown(enemy)) return;
-
-                                this._nextInTurn();
-                            }, true, pc);
-                        }, 5000);
-                        return;
-                    }
-
-                    let message = '';
-                    let color = pc;
-
-                    if (result.hits) {
-                        message = `${playerName} aggrieved with ${playerMove.name}${this._at(enemy)} and hit ${result.hits} time(s) for ${result.damage} damage`;
-                    } else if (result.damage > 0) {
-                        message = `${playerName} aggrieved with ${playerMove.name}${this._at(enemy)} for ${result.damage} damage`;
-                    } else if (result.statChanges) {
-                        const statDesc = Object.entries(result.statChanges).map(([stat, change]) => {
-                            return `${this.getStatAbbreviation(stat)} ${change > 0 ? '+' : ''}${change}`;
-                        }).join(', ');
-                        message = `${playerName} used ${playerMove.name}${result.statTarget === 'self' ? '' : this._at(enemy)}! ${statDesc}`;
-                        color = pc;
-                    } else if (result.healAmount) {
-                        message = `${playerName} used ${playerMove.name} and restored ${result.healAmount} HP`;
-                        color = pc;
-                    } else if (playerMove.effect && playerMove.effect.type === 'defenseBoost') {
-                        message = `${playerName} used ${playerMove.name}! DEF Boost`;
-                        color = pc;
-                    } else if (result.messages && result.messages.some(msg => msg.includes('missed'))) {
-                        message = `${playerName} aggrieved with ${playerMove.name}${this._at(enemy)} but missed!`;
-                    } else {
-                        message = `${playerName} used ${playerMove.name}!`;
-                    }
-
-                    this.battleUI.addLogMessage(message, color);
-                }
-
-                this.battleUI.updateCombatData({
-                    player: this.combatSystem.player,
-                    enemy: this.combatSystem.enemy
-                });
-
-                if (this._enemyDown(enemy)) return;
-
-                this._beatThen(() => this._nextInTurn());
-            }, strikeExtra);
-        }, 300));
-    }
-
     // choice: what was picked in the ALTERNATE menu (a weapon or bolt type id); unused by other options.
     useStrifeAction(action, choice = null) {
         const player = this.combatSystem.player;
@@ -218,12 +129,10 @@ export class BattleController {
         if (blocked) {
             // Shown the way a refused option always was: the strife prompt for a moment, then the reason and the menu again.
             this.battleUI.currentPhase = 'animating';
-            this.battleUI.commandPrompt = '==> Engaging in STRIFE...';
             this.battleUI.render();
             setTimeout(() => {
                 this.battleUI.addLogMessage(blocked, '#f80');
                 this.battleUI.currentPhase = 'selecting';
-                this.battleUI.commandPrompt = `==> ${blocked}`;
                 this.battleUI.render();
             }, 200);
             return;
@@ -234,7 +143,6 @@ export class BattleController {
         if (action === 'alchemize') { this.battleUI.openPotionMenu(); return; }
 
         this.battleUI.currentPhase = 'animating';
-        this.battleUI.commandPrompt = '==> Engaging in STRIFE...';
         this.battleUI.render();
 
         this._commitTurn({ type: action }, () => setTimeout(() => {
@@ -252,7 +160,6 @@ export class BattleController {
             };
             const actionName = actionNames[action] || action.toUpperCase();
 
-            this.battleUI.commandPrompt = `==> ${playerName} used ${actionName}!`;
             this.battleUI.render();
 
             const animBefore = strifeAnimBefore(player);
@@ -266,7 +173,6 @@ export class BattleController {
             // Opal's APPARATE takes her out of the fight at once (see apparateOut): she warps out.
             if (action === 'apparate' && player.id === 'opal' && result.success && this.game) {
                 this.battleUI.addLogMessage(`${playerName} used APPARATE and vanishes!`, pc);
-                this.battleUI.commandPrompt = `==> ${playerName} vanishes!`;
                 this.battleUI.render();
                 this.battleUI.playStrifeAnimation('apparate', animInfo, () => setTimeout(leave, 0));
                 return;
@@ -275,7 +181,6 @@ export class BattleController {
             // Tyson's ABSCOND resets the fight the same way (it used to say "Fled from battle!" and carry on): he dashes off.
             if (action === 'abscond' && result.abscond && result.success && this.game) {
                 this.battleUI.addLogMessage(`${playerName} used ABSCOND and flees!`, pc);
-                this.battleUI.commandPrompt = `==> ${playerName} uses his TIME powers to RESET!`;
                 this.battleUI.render();
                 this.battleUI.playStrifeAnimation('abscond', animInfo, () => setTimeout(leave, 0));
                 return;
@@ -288,7 +193,6 @@ export class BattleController {
                 this._playerActionFailed(reason, () => {
                     this.battleUI.addLogMessage(reason, '#f80');
                     this.battleUI.currentPhase = 'selecting';
-                    this.battleUI.commandPrompt = `==> ${reason}`;
                     this.battleUI.render();
                 });
                 return;
@@ -369,7 +273,7 @@ export class BattleController {
                 this.battleUI.addLogMessage(initialMessage, pc);
 
                 this.battleUI.waitForInput(() => {
-                    this.battleUI.showMultiHitMessages(playerName, actionName, result.multiHitData, () => {
+                    this.battleUI.showMultiHitMessages(actionName, result.multiHitData, () => {
                         if (this._enemyDown(enemy)) return;
 
                         this._nextInTurn();
@@ -426,15 +330,13 @@ export class BattleController {
             return;
         }
 
-        const playerName = battlerName(player);
         const pc = logColor(player);
         this.battleUI.currentPhase = 'animating';
-        this.battleUI.commandPrompt = `==> ${playerName} drinks a potion...`;
         this.battleUI.render();
 
         this._commitTurn({ type: 'potion' }, () => setTimeout(() => {
             // The acting pair is read when the action plays: in a squad battle the turn order has swapped it by then.
-            const player = this.combatSystem.player, enemy = this.combatSystem.enemy;
+            const player = this.combatSystem.player;
             const receiver = targetId ? (this.combatSystem.allies.find(a => a.id === targetId) || player) : player;
             const result = this.combatSystem.drinkPotion(potionId, receiver);
             if (!result.success) {
@@ -444,7 +346,6 @@ export class BattleController {
             }
 
             this.gameState.usePotion(potionId);
-            this.battleUI.commandPrompt = `==> ${playerName} drank a ${POTIONS[potionId].name}!`;
             result.messages.forEach(msg => this.battleUI.addLogMessage(msg, pc));
 
             // ALCHEMIZE's drinking animation, then the stat raise (or, for the heal, the HP filling) as before.
@@ -478,14 +379,12 @@ export class BattleController {
         const player = this.combatSystem.player;
         if (enemy && player && enemy.hp > 0 && this._enemyPreviewActive()) this.battleAI.planEnemyMove(enemy, player);
         this.battleUI.currentPhase = 'selecting';
-        this.battleUI.commandPrompt = '==> What will you do?';
         this.battleUI.render();
     }
 
     // A fraymotif that cannot be used (not enough charge) does not end the turn: the menu reopens.
-    _returnToFraymotifMenu(message) {
+    _returnToFraymotifMenu() {
         this.battleUI.showFraymotifUI();
-        this.battleUI.commandPrompt = `==> ${message}`;
         this.battleUI.render();
     }
 
@@ -501,12 +400,11 @@ export class BattleController {
         // Partners, charge and the usable(ctx) hook are checked before the turn is committed (a refusal returns to the menu).
         const why = chosen ? this.combatSystem.fraymotifBlockReason(abilityIndex) : 'Fraymotif not found!';
         if (why !== true) {
-            this._returnToFraymotifMenu(why);
+            this._returnToFraymotifMenu();
             return;
         }
 
         this.battleUI.currentPhase = 'animating';
-        this.battleUI.commandPrompt = '==> Unleashing FRAYMOTIF...';
         this.battleUI.render();
 
         // A Fraymotif carries its own priority (Tempest Tonic +2, Blinding Bolero +3).
@@ -519,14 +417,12 @@ export class BattleController {
                 console.error('Fraymotif ability not found:', abilityIndex);
                 this.turn = null;
                 this.battleUI.currentPhase = 'selecting';
-                this.battleUI.commandPrompt = '==> What will you do?';
                 this.battleUI.render();
                 return;
             }
 
             const playerName = battlerName(player);
             const pc = logColor(player);
-            this.battleUI.commandPrompt = `==> ${playerName} used ${ability.name.toUpperCase()}!`;
             this.battleUI.render();
 
             // Snapshot for the animation: it lands each hit and stat change as its own impact, so it needs the "before".
@@ -538,7 +434,7 @@ export class BattleController {
 
             if (!result.success) {
                 this._playerActionFailed(result.message || 'That FRAYMOTIF cannot be used!',
-                    () => this._returnToFraymotifMenu(result.message || 'That FRAYMOTIF cannot be used!'));
+                    () => this._returnToFraymotifMenu());
                 return;
             }
 

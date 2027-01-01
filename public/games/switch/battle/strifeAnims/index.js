@@ -11,7 +11,7 @@ import { AGGRESS, ACCOST, ABUSE, AVOID, ALIGN, ANALYZE, AMELIORATE, ANTAGONIZE, 
 import { AVENGE, AVENGE_COUNTER, ABJURE, APPARATE, ABSCOND, ALTERNATE, ALCHEMIZE } from './utility.js';
 import { WEAPON_DATABASE } from '../battleCombatData.js';
 
-export const STRIFE_ANIMATIONS = {
+const STRIFE_ANIMATIONS = {
   aggrieve: AGGRIEVE,
   alternate: ALTERNATE,
   antagonize: ANTAGONIZE,

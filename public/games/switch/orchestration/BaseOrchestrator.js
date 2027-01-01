@@ -12,15 +12,6 @@ export class BaseOrchestrator {
         this.listeners.get(eventName).push(callback);
     }
 
-    off(eventName, callback) {
-        if (!this.listeners.has(eventName)) return;
-        const callbacks = this.listeners.get(eventName);
-        const index = callbacks.indexOf(callback);
-        if (index > -1) {
-            callbacks.splice(index, 1);
-        }
-    }
-
     emit(eventName, ...args) {
         if (!this.listeners.has(eventName)) return;
         const callbacks = this.listeners.get(eventName);
@@ -43,16 +34,5 @@ export class BaseOrchestrator {
 
     resume() {
         this.isActive = true;
-    }
-
-    update(deltaTime) {
-    }
-
-    render(ctx) {
-    }
-
-    destroy() {
-        this.listeners.clear();
-        this.isActive = false;
     }
 }

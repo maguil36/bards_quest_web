@@ -1,10 +1,10 @@
 // hands.test.mjs: her bare hands (sim/hands.js): when they come, what is locked meanwhile, and when they go; and the thrown axe
 // (sim/throwAxe.js): it flies, sticks, falls, is nailed in, and comes back with a blow.
-import { test, eq, ok, near, run } from './kit.mjs';
+import { test, eq, ok, near, run, frozenWorld } from './kit.mjs';
 import { createWorld, step, emptyInput, DT } from '../sim/world.js';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { startMove, swapWeapon, hurtPlayer } from '../sim/combat.js';
-import { canHold, cycle, ready, takeAxe } from '../sim/hands.js';
+import { canHold, cycle, ready } from '../sim/hands.js';
 import { startMotif } from '../sim/motifs/index.js';
 import { FRAYMOTIFS } from '../data/fraymotifs.js';
 import { deckAction, fetchable } from '../sim/sylladex.js';
@@ -15,7 +15,7 @@ import { TUNING } from '../data/tuning.js';
 import { v } from '../sim/vec.js';
 import { axeView } from '../ui/hud.js';
 
-const world = (weapon) => { const w = createWorld({ seed: 4, scenario: 'empty', weapon }); w.debug.freezeAI = true; return w; };
+const world = frozenWorld;
 const at = (w, z, type = 'pawn') => spawnEnemy(w, type, v(0, 0, z));
 const types = (ev, type) => ev.filter((x) => x.type === type);
 // Heavy held for `steps`, then let go: the throw.

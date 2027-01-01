@@ -6,7 +6,7 @@
 // Routes are floor-local tile coords, checked by checkMap.mjs.
 
 export const WALKER_FLOOR = 'base2';
-export const WALKER_RESPAWN_MS = 15000;
+const WALKER_RESPAWN_MS = 15000;
 export const WALKER_ROUTES = [
     // West Spire stair (0,15) down, east along row 14, to the East Spire stair (63,15).
     { route: [[0, 15], [1, 15], [1, 14], [62, 14], [62, 15], [63, 15]], dir: 'right' },

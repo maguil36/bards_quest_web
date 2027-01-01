@@ -3,19 +3,7 @@
 // key); the reset question (C, E and Q do nothing, Esc cancels); rebinding (the key translation in gameKeys.js, the
 // prompts, swaps, the saved set after a reload); the two sliders; and that a reset keeps the volume and the controls.
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
+import { makeRunner } from './runner.mjs';
 
 // The menu state, as the game keeps it (gameMenus.js) and as the DOM shows it.
 function menuState() {

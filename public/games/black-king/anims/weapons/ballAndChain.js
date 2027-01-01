@@ -1,16 +1,13 @@
 // ballAndChain.js: every ball and chain clip. The ball is the dancer; she only leads. `_charge` clips are the wind-up spins
 // (loops, played faster as the charge fills). A move's own clip is the release, with the ball's path in `tip` or `balls`.
-import { choreo, curve } from '../choreo.js';
+import { choreo, curve, ballPath, ring as choreoRing } from '../choreo.js';
 import { KITS } from './kits.js';
 const K = KITS.ballAndChain;
 const D = Math.PI / 180;
 const b = (keys, tip, opts = {}) => choreo(K, 1, keys, { ...(Array.isArray(tip[0]) ? { tip } : { balls: tip.path }), ...opts });
 // A ball path through points [t, x, y, z], smoothly.
-const path = (pts) => {
-  const c = [1, 2, 3].map((i) => curve(pts.map((p) => [p[0], p[i]]))), t0 = pts[0][0], t1 = pts[pts.length - 1][0], n = 90;
-  return { path: Array.from({ length: n + 1 }, (_, i) => { const t = t0 + ((t1 - t0) * i) / n; return { t, ball: c.map((f) => f(t)) }; }) };
-};
-const ring = (n, f) => ({ path: Array.from({ length: n + 1 }, (_, i) => ({ t: i / n, ball: f(i / n) })) });
+const path = (pts) => ballPath(pts, 90);
+const ring = (n, f) => ({ path: choreoRing(n, f) });
 
 // Wind-up 1: overhead, a wide flat circle. Her hips go round the other way.
 const C1 = choreo(K, 0.8, [

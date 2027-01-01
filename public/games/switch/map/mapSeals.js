@@ -9,7 +9,7 @@ import { hasAbilityOf, lentBy } from './mapParty.js';
 const AMULET_HINT = 'Chloe has the Ability Amulet. Ask for it back and keep it in your hand to read seals instantly.';
 
 // The amulet reads a seal when Austine (current, or lent from the party) has it, and the seal is a plain one.
-export function readsSeals(game, seal) {
+function readsSeals(game, seal) {
     if (seal?.byHand || seal?.auto) return false;
     return hasAbilityOf(game, 'austine') && game.gameState.canUseItem('austine', 'ability_amulet');
 }

@@ -6,21 +6,14 @@
 // style attributes. Looks come from css/switch-strife.css (.sf-folio and .sf-card-*: the site's .strife-folio and .strife-card-*, renamed because the game page also loads the site's styles.css).
 import { weaponIcon, kindIcon, strifeCards, strifeDeck } from './mapStrife.js';
 import { weaponInfo } from './mapItems.js';
+import { el } from '../../shared/dom.js';
 
 // Frame geometry, in pixels of StrifeportfolioFrame.webp (identical to StrifeSprite.astro).
-export const FRAME_W = 474;
-export const FRAME_H = 328;
 const STAGE = { x: 25, y: 22, w: 425, h: 237, leg: 72, step: 7 };
 const POCKET = { x0: 154, every: 72 };
 const STRIP = { x: 61, y: 286, every: 24, size: 21, slots: 16 };
 const CARD = { w: 296, h: 376, tuck: 485 };
 
-const el = (tag, cls, text) => {
-  const node = document.createElement(tag);
-  if (cls) node.className = cls;
-  if (text !== undefined) node.textContent = text;
-  return node;
-};
 const img = (src, cls) => {
   const node = el('img', cls);
   node.src = src;

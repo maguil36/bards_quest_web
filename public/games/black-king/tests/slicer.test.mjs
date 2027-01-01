@@ -206,7 +206,7 @@ const actorsOf = (bodies) => {
 };
 const fakeWorld = () => ({ motif: null, player: null, enemies: [], enemyTimeScale: 1, timeScale: 1 });
 const cutAt = (origin, normal, ids) => ({ type: 'cut', origin, normal, look: { x: 0, y: 0, z: -1 }, enemyIds: ids, killed: ids, heavy: false, final: false, hold: 0 });
-const frames = (fx, world, actors, n) => { for (let i = 0; i < n; i++) fx.update(1 / 60, world, null, actors); };
+const frames = (fx, world, actors, n) => { for (let i = 0; i < n; i++) fx.update(1 / 60, world, actors); };
 const X = { x: 1, y: 0, z: 0 }, Y = { x: 0, y: 1, z: 0 }, Z = { x: 0, y: 0, z: 1 };
 const O = { x: 0, y: 1.2, z: -3 };
 
@@ -275,14 +275,14 @@ test('ritardando pieces: the cutting of a frame takes its budget; the rest waits
   Object.defineProperty(globalThis, 'performance', { value: { now: () => (clock.t += 1) }, configurable: true, writable: true });
   try {
     fx.handle([cutAt(O, X, bodies.map((b) => b.id))], world, actors);
-    fx.update(1 / 60, world, null, actors);
+    fx.update(1 / 60, world, actors);
     ok(fx.stats().jobs > 0, `after one frame ${fx.stats().jobs} bodies wait`);
     for (let i = 0; i < 200 && fx.stats().jobs > 0; i++) frames(fx, world, actors, 1);
     eq(fx.stats().jobs, 0, 'all of them are cut in the end');
     const p0 = fx.pieces().length;
     // A cut across them now: the pieces in reach are cut again, a few parts a frame, so the recut takes more than one frame.
     fx.handle([cutAt(O, Y, [])], world, actors);
-    fx.update(1 / 60, world, null, actors);
+    fx.update(1 / 60, world, actors);
     const p1 = fx.pieces().length;
     frames(fx, world, actors, 30);
     ok(p1 >= p0 && p1 < fx.pieces().length, `a recut takes more than one frame: ${p0}, ${p1}, ${fx.pieces().length}`);

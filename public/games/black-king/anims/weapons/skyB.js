@@ -1,12 +1,8 @@
 // skyB.js: the rising, flying, sprint and last air attacks of the axe, the ball and chain, the RPG and the bow.
-import { choreo, curve } from '../choreo.js';
+import { choreo, curve, ballPath as sampledBall } from '../choreo.js';
 import { KITS } from './kits.js';
 import { drawn, draw, loose, FLY } from './bow.js';
-// A ball path through points [t, x, y, z], smoothly.
-const ballPath = (pts) => {
-  const c = [1, 2, 3].map((i) => curve(pts.map((p) => [p[0], p[i]]))), t0 = pts[0][0], t1 = pts[pts.length - 1][0], n = 120;
-  return { path: Array.from({ length: n + 1 }, (_, i) => { const t = t0 + ((t1 - t0) * i) / n; return { t, ball: c.map((f) => f(t)) }; }) };
-};
+const ballPath = (pts) => sampledBall(pts, 120);
 
 // Pulled up by the axe, one slow back flip, hangs with the axe behind the shoulder.
 const axe_RS = choreo(KITS.axe, 1, [

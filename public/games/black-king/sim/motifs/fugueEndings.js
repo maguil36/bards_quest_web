@@ -12,7 +12,7 @@
 import { FUGUE, FUGUE_KINDS, FUGUE_OTHER } from '../../data/fugue.js';
 import { TUNING } from '../../data/tuning.js';
 import { v, add, sub, scale, len, dist } from '../vec.js';
-import { emit, alive, clamp, findEnemy } from '../common.js';
+import { emit, alive, clamp, findEnemy, planar } from '../common.js';
 import { groundAt } from '../ground.js';
 import { statueHit } from '../field.js';
 
@@ -21,7 +21,6 @@ const CHEST = 1;
 const angleOf = (from, to) => Math.atan2(to.z - from.z, to.x - from.x);
 const dirOf = (a) => v(Math.cos(a), 0, Math.sin(a));
 const ahead = (a, from) => { const d = (a - from) % TAU; return d < 0 ? d + TAU : d; };   // how far round it is, the way she swings
-const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const share = (all, n, [least, most]) => clamp(all / Math.max(1, n), least, most);
 
 // A point of the floor `over` m up, inside the walls.
@@ -49,7 +48,7 @@ function chainFrom(from, list) {
   const left = [...list], out = [];
   let at = from;
   while (left.length) {
-    left.sort((a, b) => far(a.pos, at) - far(b.pos, at));
+    left.sort((a, b) => planar(a.pos, at) - planar(b.pos, at));
     out.push(left.shift());
     at = out[out.length - 1].pos;
   }
@@ -95,10 +94,10 @@ function heapSlot(world, pile, i, width = 1) {
 
 function whip(world, f, targets, end) {
   const W = FUGUE.whip, c = f.at, p = world.player;
-  const list = [...targets].sort((a, b) => far(a.pos, c) - far(b.pos, c)), first = list.shift();
+  const list = [...targets].sort((a, b) => planar(a.pos, c) - planar(b.pos, c)), first = list.shift();
   const a0 = angleOf(c, first.pos), few = list.length <= 3;
   const rest = list.map((e) => ({ e, turn: ahead(angleOf(c, e.pos), a0) + (few ? TAU : 0) })).sort((x, y) => x.turn - y.turn);
-  const reach = (e) => clamp(far(e.pos, c), ...W.reach);
+  const reach = (e) => clamp(planar(e.pos, c), ...W.reach);
   const over = (x, z, y) => groundAt(world, x, z) + y;
   const keyAt = (t, a, r, y) => { const d = dirOf(a); return { t, a, r, y: over(c.x + d.x * r, c.z + d.z * r, y) }; };
 
@@ -108,7 +107,7 @@ function whip(world, f, targets, end) {
   face(f, 0, () => first.pos);
   beat(f, W.grab, (w) => { p.tetherId = first.id; strike(w, f, first); });
 
-  const keys = [keyAt(W.grab, a0, far(first.pos, c), 0), keyAt(W.lash, a0 + 0.3, reach(first), W.high)];
+  const keys = [keyAt(W.grab, a0, planar(first.pos, c), 0), keyAt(W.lash, a0 + 0.3, reach(first), W.high)];
   let t = W.lash + (few ? W.lap : 0), last = a0 + 0.3;
   if (few) keys.push(keyAt(W.lash + W.lap * 0.55, a0 + Math.PI, W.reach[0] + 1.6, W.high + 0.4));
   const step = share(W.whack, rest.length, W.step);
@@ -125,7 +124,7 @@ function whip(world, f, targets, end) {
   // With the heap just past the last one she goes round once more, so the blow always comes down right on it.
   const left = ahead(angleOf(c, top), last), turnTo = last + (left < 1.1 ? left + TAU : left), down = t + Math.max(W.slam, W.toss + 0.12, (turnTo - last) * 0.17);
   keys.push(keyAt((t + down) / 2, (last + turnTo) / 2, W.ahead * 0.8, W.slamHigh));
-  keys.push({ t: down, a: turnTo, r: far(top, c), y: top.y });
+  keys.push({ t: down, a: turnTo, r: planar(top, c), y: top.y });
   f.moves.push({ who: first.id, keys, about: c });
   // She turns with the one on the rope, like somebody throwing a hammer.
   f.step = () => {
@@ -163,7 +162,7 @@ function storm(world, f, all, { pile, top, way, down }, end) {
     const lies = i ? heapSlot(world, pile, i - 1) : top, a = angleOf(pile, lies), r = n > 1 ? W.ring * (i % 2 ? 1 : 0.55) : 0.05;
     const y = sky.y + (((i * 5) % 7) / 6 - 0.5) * W.ringHigh * (n > 1 ? 1 : 0);
     f.moves.push({ who: e.id, about: pile, keys: [
-      { t: lift, a, r: far(lies, pile), y: lies.y }, { t: lift + W.rise * 0.6, a: a + 0.8, r: r * 0.9, y: y + 0.5 }, { t: from, a: a + 1.3, r, y },
+      { t: lift, a, r: planar(lies, pile), y: lies.y }, { t: lift + W.rise * 0.6, a: a + 0.8, r: r * 0.9, y: y + 0.5 }, { t: from, a: a + 1.3, r, y },
       { t: hush, a: a + 4, r: r * 1.15, y: y + 0.3 }, { t: crack, a: a + 4.3, r: r * 0.8, y: y + 0.15 }, { t: burst, a: a + 4.32, r: r * 0.8, y: y + 0.15 }
     ] });
   });
@@ -237,7 +236,7 @@ function polearm(world, f, targets, end) {
   around.forEach((e, i) => {
     const own = angleOf(c, e.pos), slot = base + (i / n) * TAU, turnIn = ahead(slot, own) % TAU;
     const r = P.orbit[i % 2], y = P.high[0] + ((P.high[1] - P.high[0]) * ((i * 5) % 7)) / 6, start = own + (turnIn > Math.PI ? turnIn - TAU : turnIn);
-    const keys = [{ t: P.raise, a: own, r: far(e.pos, c), y: e.pos.y }, { t: P.raise + P.draw * 0.5, a: (own + start) / 2 + 0.5, r: (far(e.pos, c) + r) / 2, y: y0 + y * 0.6 }];
+    const keys = [{ t: P.raise, a: own, r: planar(e.pos, c), y: e.pos.y }, { t: P.raise + P.draw * 0.5, a: (own + start) / 2 + 0.5, r: (planar(e.pos, c) + r) / 2, y: y0 + y * 0.6 }];
     for (let k = 0; k <= 10; k++) { const u = k / 10; keys.push({ t: spin + u * P.spin, a: start + 1 + P.turns * TAU * (0.35 * u + 0.65 * u * u), r, y: y0 + y }); }
     f.moves.push({ who: e.id, keys, about: c });
     beat(f, P.raise, () => pose(e, 'flail'));
@@ -303,9 +302,9 @@ function dualKnife(world, f, targets, end) {
 
 function ballAndChain(world, f, targets, end) {
   const B = FUGUE.ballAndChain, c = f.at, p = world.player;
-  const near = [...targets].sort((a, b) => far(a.pos, c) - far(b.pos, c)), half = Math.floor(near.length / 2);
+  const near = [...targets].sort((a, b) => planar(a.pos, c) - planar(b.pos, c)), half = Math.floor(near.length / 2);
   const a0 = Math.atan2(f.fwd.z, f.fwd.x);
-  const reach = (e) => clamp(far(e.pos, c), ...B.reach);
+  const reach = (e) => clamp(planar(e.pos, c), ...B.reach);
   const key = (t, a, r, y) => { const d = dirOf(a); return { t, a, r, y: groundAt(world, c.x + d.x * r, c.z + d.z * r) + y }; };
   const keys = [key(0, a0 - 2.2, 1.4, 0.4), key(B.wind * 0.5, a0 - 1.2, 1.6, 0.8)];
   clip(f, 0, 'ballAndChain_fugueWind', B.wind);
@@ -346,7 +345,7 @@ function ballAndChain(world, f, targets, end) {
   clip(f, t, 'ballAndChain_fugueSmash', B.smash + B.after);
   f.pile = hole;
   beat(f, 0, () => { p.tetherAt = v(); });
-  f.step = (w) => {
+  f.step = () => {
     if (!f.end) return;
     p.tetherAt = f.end;
     const d = sub(f.end, c), l = Math.hypot(d.x, d.z);
@@ -373,7 +372,7 @@ function axe(world, f, targets, end) {
   list.forEach((e, i) => {
     let to = body(e);
     // Hit twice in a row (somebody alone): it goes out past and round, and comes back through.
-    if (far(to, at) < 1.2) {
+    if (planar(to, at) < 1.2) {
       const a = i * 2.3, out = X.leg[1] * 0.5;
       t += out;
       keys.push({ t, x: to.x + Math.cos(a) * 3.2, y: to.y + 1, z: to.z + Math.sin(a) * 3.2 });

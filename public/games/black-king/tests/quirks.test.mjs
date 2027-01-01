@@ -1,7 +1,6 @@
 // quirks.test.mjs: fear by leaders only, quirks and their acts, watching an Abuse, gloat, trip, bow, the rook's stuck,
 // lead pawn orders, and the acts' rules (no token, no NaN in a long fight). Spec: fear and quirks.
-import { test, eq, ok, run } from './kit.mjs';
-import { createWorld } from '../sim/world.js';
+import { test, eq, ok, run, emptyWorld } from './kit.mjs';
 import { spawnEnemy } from '../sim/enemies/index.js';
 import { damageEnemy } from '../sim/combat.js';
 import { antagonize } from '../sim/rage.js';
@@ -10,11 +9,7 @@ import { v } from '../sim/vec.js';
 import { QUIRKS } from '../data/quirks.js';
 import { TUNING } from '../data/tuning.js';
 
-const fresh = (seed = 7, god = false) => {
-  const w = createWorld({ seed, scenario: 'empty' });
-  w.debug.god = god;
-  return w;
-};
+const fresh = (seed = 7, god = false) => emptyWorld(seed, god);
 const FEAR = ['scared', 'flee', 'cower', 'regroup', 'rally'];
 const scaredOf = (events, e) => events.some((x) => x.type === 'scared' && x.enemyId === e.id);
 const countOf = (events, type) => events.filter((x) => x.type === type).length;
@@ -84,7 +79,7 @@ test('antagonized pawns and leaders are not scared by a leader death', () => {
   const lead = spawnEnemy(w, 'leadPawn', v(2.5, 0, -7));
   const seen = new Set();
   leaderDies(w, 'rook', 0, -7.5);
-  const ev = run(w, 3, (i) => { seen.add(angry.state); seen.add(lead.state); return {}; });
+  const ev = run(w, 3, () => { seen.add(angry.state); seen.add(lead.state); return {}; });
   ok(!scaredOf(ev, angry), 'the antagonized pawn is not scared');
   ok(!scaredOf(ev, lead), 'the lead pawn is not scared');
   ok(![...seen].some((s) => FEAR.includes(s)), `states seen: ${[...seen].join(',')}`);

@@ -181,10 +181,6 @@ export const partyMethods = {
     this.targetMode.onMove(candidates[this.targetMode.index]);
   },
 
-  endTargetSelect() {
-    this.targetMode = null;
-  },
-
   // Moves the highlight by `step` (wraps) and tells the controller.
   moveTarget(step) {
     const tm = this.targetMode;

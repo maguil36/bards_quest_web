@@ -252,7 +252,7 @@ export function createImpostors({ items, others, material, fog, lights }) {
   }
 
   // The item is in view if its bounding sphere meets the camera's frustum.
-  function inView(camera, it) {
+  function inView(it) {
     sphere.center.set(it.centre.x, it.centre.y, it.centre.z);
     sphere.radius = it.radius;
     return frustum.intersectsSphere(sphere);
@@ -279,7 +279,7 @@ export function createImpostors({ items, others, material, fog, lights }) {
       for (let k = 0; k < SCENERY.picturesPerFrame; k++) {
         let best = -1, bestOff = SCENERY.pictureError;
         for (let i = 0; i < n; i++) {
-          if (!want[i] || state[i].off <= bestOff || !inView(camera, items[i])) continue;
+          if (!want[i] || state[i].off <= bestOff || !inView(items[i])) continue;
           best = i; bestOff = state[i].off;
         }
         if (best < 0) break;

@@ -2,19 +2,7 @@
 // Shots, scoring radii, win / loss and the unlock flow, fall speed per character, spawning limits, cleanup and no page errors or CSP violations.
 // Most tests freeze the field (fall 0, sway 0, no spawns, one far-away sentinel target) and drive handleClick()/update() by hand.
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
+import { makeRunner } from './runner.mjs';
 
 // The speeds the spec lists (CHARACTER_STATS) and the factor / fall / sway they give.
 const SPEEDS = { victor: 399, alexis: 306, nicholas: 248, isabela: 243, opal: 220, austine: 205, tyson: 174, chloe: 172 };

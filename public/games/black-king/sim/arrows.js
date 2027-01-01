@@ -81,7 +81,7 @@ export function inReach(p, pos) {
 }
 
 // Moves the stuck arrows and drops those whose enemy is dead or gone.
-export function updateArrows(world, dt) {
+export function updateArrows(world) {
   const list = world.stuck;
   if (!list || !list.length) return;
   for (const a of list) {

@@ -7,7 +7,7 @@ import { isPartyFraymotif } from '../battle/battleFraymotifData.js';
 import { paintFraymotifButton, paintChargeBar, buildPartnerHexes, chargeColor } from '../battle/fraymotifStyle.js';
 import { el } from './mapStrifeUI.js';
 
-// Same value as FRAYMOTIF_CHARGE_MAX in battle/battleUIFraymotif.js (not imported: that module pulls in battleUIShared.js).
+// Same value as the battle's full charge bar (battle/battleUIFraymotif.js; not imported: that module pulls in battleUIShared.js).
 const CHARGE_MAX = 1000;
 const HINT = 'Hover a fraymotif to see what it does';
 const NO_FRAYMOTIFS = 'No fraymotifs.';

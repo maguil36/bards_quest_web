@@ -3,6 +3,7 @@
 import { TUNING } from '../data/tuning.js';
 import { ENEMIES } from '../data/enemies.js';
 import { SCENARIOS } from '../sim/scenarios.js';
+import { el } from '../../shared/dom.js';
 
 // Every number in TUNING with its dotted path.
 function tuningLeaves(obj, prefix = '') {
@@ -154,12 +155,6 @@ function setPath(obj, path, v) {
   keys.reduce((o, k) => o[k], obj)[last] = v;
 }
 
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-}
 function section(t) { return el('div', 'bk-dbg-section', t); }
 function opt(v) { const o = el('option', null, v); o.value = v; return o; }
 function row(label, ...parts) {

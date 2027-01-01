@@ -1,6 +1,6 @@
 // isabela.js: Isabela's five Blood Fraymotif animations (raining notes, spreading veins, plucked strings, heart bloom, droplet ring) and her auras.
 
-import { PAL, clamp, lerp, prog, ease, rng } from './shared.js';
+import { PAL, lerp, prog, ease, rng, hasMod } from './shared.js';
 
 const R = {
   red: '#e02424', bright: '#ff5a5a', pale: '#ffc9c9', crimson: '#a10000', dark: '#4a0000', deep: '#1a0204', haze: '#3a0608', gold: '#ffd76a'
@@ -447,7 +447,6 @@ export const ISABELA_ANIMS = {
 };
 
 // ---- Auras ----
-const hasMod = (b, stat, sign) => (b.stageModifiers || []).some(m => m.stat === stat && m.turnsRemaining > 0 && Math.sign(m.stages) === sign);
 const status = (b, key) => !!(b.statusEffects && b.statusEffects[key] && b.statusEffects[key].turnsRemaining > 0);
 
 export const ISABELA_AURAS = [

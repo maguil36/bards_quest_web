@@ -7,10 +7,9 @@
 // Styles and keyframes: css/switch-battle-statfx.css. Every value that depends on the sprite is set with CSSOM (the CSP forbids
 // style attributes).
 
-export const STAT_FX_MS = 960;   // 24 frames of 40 ms
+import { reducedMotion } from './reducedMotion.js';
+const STAT_FX_MS = 960;   // 24 frames of 40 ms
 
-const reducedMotion = () => typeof window !== 'undefined'
-  && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // `sprite` is the element holding the battler's <img> (.player-sprite / .enemy-sprite). `changes` is { stat: stages } (only the
 // sign and size are used). `done` runs when the effect has played (at once if there is nothing to draw).
@@ -47,7 +46,7 @@ export function playStatFx(sprite, changes, done) {
 
 // Takes an effect off at once (its end, or a new effect on the same sprite) and runs its `done`, so a battle step waiting on it
 // always goes on.
-export function clearStatFx(sprite) {
+function clearStatFx(sprite) {
   const st = sprite && sprite._statFx;
   if (!st) return;
   sprite._statFx = null;

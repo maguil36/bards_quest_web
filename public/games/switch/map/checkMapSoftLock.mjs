@@ -3,7 +3,7 @@
 // by design, the player restarts. Only search errors (cap reached, missing stair) and unmodelled objects in a puzzle area are failures.
 // Skipped by checkMap.mjs --fast; `--traps` lists every trap instead of one example.
 // Part of the checker split: checkMap.mjs (the CLI entry point) imports these and re-exports the public functions.
-import { BASE_FLOORS, BLOCK_CELLS, BLOCK_OFFSETS, DIRS, SPIRE_FLOORS, at, between, fail, idx, inRect, reach, sameRect, uniqueRects, xyOf } from './checkMapModel.mjs';
+import { BASE_FLOORS, BLOCK_CELLS, BLOCK_OFFSETS, DIRS, SPIRE_FLOORS, between, fail, idx, inRect, sameRect, uniqueRects, xyOf } from './checkMapModel.mjs';
 import { TILE } from './mapData.js';
 import { gateWanted } from './mapObstacleRules.js';
 
@@ -46,7 +46,6 @@ export function analyseSoftLocks(m, fi, area, { cap = 250000, others = [] } = {}
     // that it is only one more way out, so treating it as a wall is the stricter search.
     const isSpireStair = (t) => kind[t] === 'stair' && (SPIRE_FLOORS.has(objAt[t].to) || SPIRE_FLOORS.has(objAt[t].floor));
     const boulderInArea = (t) => kind[t] === 'boulder' && inArea(t);
-    const holeInArea = (t) => kind[t] === 'hole' && inArea(t);
     const chestInArea = (t) => kind[t] === 'chest' && inArea(t);
 
     // sight: static blockers (walls, solid objects, boulders and closed holes' neighbours excluded)
@@ -100,23 +99,6 @@ export function analyseSoftLocks(m, fi, area, { cap = 250000, others = [] } = {}
         }
     }
 
-    const sigsOf = (cfg, extra) => {
-        const on = new Set();
-        levers.forEach((l, i) => { if (cfg.lv & (1 << i)) on.add(l.signal); });
-        for (const p of plates) {
-            const pt = fromWorld(idx(m, p.x, p.y));
-            if (cfg.boulderAt[pt] || (kind[pt] === 'boulder' && !inArea(pt))) on.add(p.signal);
-        }
-        if (extra) on.add(extra);
-        return on;
-    };
-    const gateOpenArr = (cfg, extra) => {
-        const on = sigsOf(cfg, extra);
-        return gates.map((g, gi) => {
-            const t = fromWorld(idx(m, g.x, g.y));
-            return cfg.boulderAt[t] === 1 || gateWanted(g, (s) => on.has(s));
-        });
-    };
 
     // ----- the hall: walk from the stair, plate gates shut, lever gates as pulled, the area excluded -----
     // Signals of this floor's seals are latched (solved) for the whole search: see the latched rubble and seal above.

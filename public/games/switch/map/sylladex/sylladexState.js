@@ -11,7 +11,7 @@ import { captchaCode } from '../mapStrife.js';
 import { SYLLADEX_MODUS, SYLLADEX_GATE, SYLLADEX_CAPACITY, SYLLADEX_GRID, HAND_SIZE, SYLLADEX_PALETTES } from './modi.js';
 import { SYLLADEX_ITEMS, START_DECKS , ITEM_HOLDERS, holderMessage } from './items.js';
 import {
-  newDeck, seed, slotCheck, fetchableIndices, fetchSlot, captchalogueFromHand, takeFromHand, pickup, fetchChanges,
+  newDeck, seed, slotCheck, fetchSlot, captchalogueFromHand, takeFromHand, pickup, fetchChanges,
   logLine, gateLabel, isFull, emptyIndex, isJammed, jamDeck, startDeckOf
 } from './binary.js';
 
@@ -288,7 +288,7 @@ export const sylladexMethods = {
 
   // The view the sylladex page reads (fresh objects). Shape:
   //   { charId, modus: 'binary', gate, gateLabel, palette (the gate key), colours { frame, shade, ink }, capacity, cols, rows, count,
-  //     full, fetchableCount, pickupTo, lastLog, handSize,
+  //     full, pickupTo, lastLog,
   //     slots: [{ index, empty, item, uid, name, initials, description, use, juju, code, bit, fetchable, inputs, output,
   //               reason, restrictedTo }],
   //     hand:  [{ index, item, uid, name, initials, description, use, juju, code, restrictedTo }] }
@@ -343,8 +343,6 @@ export const sylladexMethods = {
       rows: SYLLADEX_GRID[charId]?.rows || 0,
       count,
       full: count === slots.length,
-      fetchableCount: slots.filter((s) => s.fetchable).length,
-      handSize: HAND_SIZE,
       pickupTo: meta.pickupTo,
       lastLog: meta.log || '',
       slots,

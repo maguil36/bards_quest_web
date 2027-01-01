@@ -11,9 +11,9 @@ NPCs are the playable characters. Each NPC's lines depend on who is talking to t
 Talk path:
 
 1. The player presses Space near an NPC. `MapInteractions.tryInteract()` calls `gameOrchestrator.showInteractionMenu(npcId)` (see the interactions doc).
-2. `DialogueManager.showInteractionMenu(npcId)` builds the menu (talk, switch and other options that the NPC allows). `SwitchGame.showInteractionMenu` shows it.
+2. `GameOrchestrator.showInteractionMenu(npcId)` switches to dialogue mode and calls `DialogueOrchestrator.showInteractionMenuMode(npcId)`, which builds the menu with `DialogueManager.showInteractionMenu` (talk, switch and other options that the NPC allows) and shows it.
 3. Choosing an option calls `startDialogue(npcId)` (talk lines from `DIALOGUES`) or `startSwitchDialogue(targetNpcId)` (switch lines from `SWITCH_DIALOGUES`). `DialogueOrchestrator.startDialogue` sets `isActive` and shows the portraits.
-4. Each Space press calls `advanceDialogue()`, which calls `DialogueManager.nextLine()`. The first press finishes the typing (`completeTextInstantly`). A line can carry an action, such as `minigame`. The engine then closes the dialogue and starts the mini-game (`startSwitchMiniGame`).
+4. Each Space press calls `DialogueOrchestrator.advanceDialogue()` (from `gameInput.js`), which calls `DialogueManager.nextLine()`. The first press finishes the typing (`completeTextInstantly`). A line can carry an action, such as `minigame`. The engine then closes the dialogue and starts the mini-game (`startSwitchMiniGame`).
 5. At the last line, `DialogueManager.completeDialogue()` runs. For switch dialogue it completes the quest step (`questLogic.completeQuestStep`) and checks other quests (`checkAndCompleteQuests`). It also records the conversation (`completeDialogue` in `GameState`) so the same talk is not repeated for new story steps.
 6. `DialogueOrchestrator.endDialogue()` emits `dialogueEnd`. `GameOrchestrator.onDialogueEnded()` returns to the map.
 
@@ -32,7 +32,7 @@ A classic global. It holds the lines and the state. The main methods:
 | `startDialogue(npcId)` | Finds the NPC (falls back to `CHARACTERS` for off-list NPCs), picks the lines for the current speaker, and starts the text crawl. |
 | `startEncounterDialogue(enemyType)` | Starts the guard's spotted lines. |
 | `startTextCrawl`, `updateTextCrawl(dt)`, `getVisibleText`, `completeTextInstantly` | Typewriter: reveals characters over time, and finishes the line on request. `startTextCrawl` runs the line through `window.BQClean.clean` (`public/js/cleanLanguage.js`) first: masking when "Remove foul language" is on, or extra swearing (`addFoul`) under the Rage theme with "Add extra foul language" on. See `docs/reader-js.md`. |
-| `nextLine()`, `getCurrentLine()`, `getProgress()` | Moves forward through the lines. Returns an action object when the line has one. |
+| `nextLine()`, `getCurrentLine()` | Moves forward through the lines. Returns an action object when the line has one. |
 | `completeDialogue()` | Ends the conversation, completes switch steps, checks quests, records the conversation. |
 | `cancelDialogue()` | Ends the conversation early. Called from `gameInput.js` (Escape) and `DialogueOrchestrator.endDialogue`. |
 | `showInteractionMenu(npcId)`, `selectMenuOption`, `navigateMenu`, `confirmMenuSelection` | The option menu (for example talk or switch). Up and down move the selection; Space confirms. |
@@ -41,7 +41,7 @@ A classic global. It holds the lines and the state. The main methods:
 | `startAxeGiftDialogue(axeId, axeName)` | Gives the picked axe to Alexis (`gameState.giveAxeToAlexis`), does the first-time weapon bookkeeping, and sets the two closing lines from Isabela. |
 | `handleMiniGameComplete(success, targetNpcId)` | Shows the result line and continues the switch or challenge flow. |
 
-The class core (constructor, `startDialogue`, `startEncounterDialogue`, `cancelDialogue`, `isDialogueActive`, `getCurrentNPC`, `getProgress`) is in `dialogueLogic.js`. The other methods are grouped by topic into mixin scripts loaded right after it (`Object.assign(DialogueManager.prototype, ...)`, same pattern as the amulet and party scripts): `dialogueLines.js` (text crawl and line progress), `dialogueComplete.js` (`completeDialogue`, `checkAndCompleteQuests`), `dialogueMenu.js` (the interaction menu), `dialogueSwitch.js` (the switch flow and `handleMiniGameComplete`), `dialogueSpecialCases.js` (healing, mini-game challenge and result) and `dialogueWeapons.js` (the steal talk and the axe gift). The file map below lists them.
+The class core (constructor, `startDialogue`, `startEncounterDialogue`, `cancelDialogue`, `getCurrentNPC`) is in `dialogueLogic.js`. The other methods are grouped by topic into mixin scripts loaded right after it (`Object.assign(DialogueManager.prototype, ...)`, same pattern as the amulet and party scripts): `dialogueLines.js` (text crawl and line progress), `dialogueComplete.js` (`completeDialogue`, `checkAndCompleteQuests`), `dialogueMenu.js` (the interaction menu), `dialogueSwitch.js` (the switch flow and `handleMiniGameComplete`), `dialogueSpecialCases.js` (healing, mini-game challenge and result) and `dialogueWeapons.js` (the steal talk and the axe gift). The file map below lists them.
 
 `normalizeDialogue(dialogue)` turns a plain array of strings into alternating `npc` and `player` lines, so short entries can be written as arrays. Entries with `speaker` set are used as they are.
 
@@ -74,10 +74,8 @@ Extends `BaseOrchestrator`. It holds `dialogueManager`, the dialogue box and tex
 
 - `startDialogue(npcId)`, `startEncounterDialogue(agent)`, `showMinigameResultDialogue`, `handleMiniGameComplete`.
 - `openAxePick()` (creates `axePickUI`, a `MapAxePickUI`, on first use) and `pickAxe(axeId, axeName)` (the axe handover dialogue).
-- `update(deltaTime)` advances the text crawl while a line is showing and refreshes the dialogue UI. `render(ctx)` draws nothing; dialogue is HTML, not canvas.
-- `advanceDialogue()`, `endDialogue()`, `selectMenuOption`, `navigateMenu`, `confirmMenuSelection`.
-- `getNearbyNPCs(position)`, `canInteractWithNPC(npcId)`, `hasCompletedDialogue`, `isDialogueActive`, `isShowingMenu`, `getCurrentNPC`, `getCurrentLine`.
-- `pause()` and `resume()`: used when a battle starts.
+- `update(deltaTime)` advances the text crawl while a line is showing and refreshes the dialogue UI. Dialogue is HTML, not canvas.
+- `advanceDialogue()`, `endDialogue()`, `confirmMenuSelection()`, `showInteractionMenuMode(npcId)`.
 
 ## Portraits (`dialoguePortraitLogic.js`)
 
@@ -92,7 +90,7 @@ Portrait images are under `images/characters/`.
 
 ## The game-side glue (`gameDialogue.js`)
 
-`SwitchGame` mixin methods (`showDialogueUI`, `showInteractionMenu`, `startDialogue`, `advanceDialogue`, `closeDialogue`) call the orchestrator and show or hide `#dialogueBox`, and the menu in `#interactionMenu`. `closeDialogue` sets `showingDialogue` back to false.
+`SwitchGame` mixin methods `showDialogueUI` and `closeDialogue` show or hide `#dialogueBox`, and the menu in `#interactionMenu`. `closeDialogue` sets `showingDialogue` back to false.
 
 ## Files
 
@@ -111,6 +109,6 @@ Portrait images are under `images/characters/`.
 | `dialogue/dialogueAmulet.js` | Classic script. Adds the Ability Amulet hand-over (`amuletMenuOption`, `startAmuletDialogue`) to `DialogueManager.prototype`. |
 | `dialogue/dialoguePortraitLogic.js` | Classic script. `DialoguePortraitManager`: portrait slots, per-line portrait choice, encounter layout. |
 | `gameDialogue.js` | `SwitchGame` mixin: dialogue UI show and hide, interaction menu, advance and close. |
-| `orchestration/GameOrchestrator.js` | `switchToDialogueMode`, `switchToEncounterDialogueMode`, `onDialogueStarted`, `onDialogueEnded`, `onMinigameRequested`. |
+| `orchestration/GameOrchestrator.js` | `switchToDialogueMode`, `switchToEncounterDialogueMode`, `showInteractionMenu`, `onDialogueEnded`, `onMinigameRequested`. |
 | `map/mapInteractions.js` | Starts the interaction menu when Space is pressed near an NPC. |
 | `css/switch-dialogue.css` | Dialogue box (a child of `<body>`, fixed and centred in the window; `speaker-player` and `speaker-npc` pad the text away from the portrait; `encounter-mode` moves it to the bottom), name plate (on the speaker's side: left for the NPC, right for the player), portraits (`.sw-portrait`, shown with `.is-shown`, hidden when the image is missing) and the interaction menu (`.menu-option.is-selected`). The markup is `#dialogueName`, `#dialogueText`, `#dialoguePrompt`, filled by `showDialogueUI()` in `gameDialogue.js`. |

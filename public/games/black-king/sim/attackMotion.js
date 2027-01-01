@@ -75,7 +75,7 @@ export function haul(world, a) {
 // `behind` moves: during start-up she runs round her target to its far side, facing it, inside the arena. Round, not
 // through: the enemy is pushed off by her body (enemies/index.js separate). It loses sight of her for a moment, so a
 // raised shield does not turn with her.
-export function moveBehind(world, a, dt) {
+export function moveBehind(world, a) {
   const p = world.player, t = a.def.behind && !p.drifting ? targetOf(world, a) : null;
   if (!t) return;
   const from = flat(sub(p.pos, t.pos), p.up), l = len(from);

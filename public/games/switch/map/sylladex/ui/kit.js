@@ -102,7 +102,7 @@ function imageForPalette(pal) {
 
 // Turns a palette argument into { frame, shade, ink, img, ... }. Accepts a PALETTES key or an object. Unknown keys fall
 // back to array.
-export function resolvePalette(palette) {
+function resolvePalette(palette) {
   if (palette && typeof palette === 'object') {
     return { ...palette, img: palette.img || imageForPalette(palette) };
   }

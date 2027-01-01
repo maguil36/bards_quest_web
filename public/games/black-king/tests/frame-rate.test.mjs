@@ -3,7 +3,7 @@
 // busiest code makes no Math.hypot calls. Built in Node: a stub document stands in where a module makes a canvas.
 import * as THREE from '../vendor/three.module.js';
 import { readFileSync, readdirSync } from 'node:fs';
-import { test, eq, ok } from './kit.mjs';
+import { test, eq, ok, drawn } from './kit.mjs';
 import { createGuardFx } from '../render/guardFx.js';
 import { createStuckArrows } from '../render/stuckArrows.js';
 import { createCardFx } from '../render/cardFx.js';
@@ -13,8 +13,6 @@ import { createEffects } from '../render/effects.js';
 import { createGristFx } from '../render/gristFx.js';
 import { createTempestFx } from '../render/tempestFx.js';
 import { createFugueFx } from '../render/fugueFx.js';
-import { createEpic } from '../render/epic.js';
-import { createMotifFx } from '../render/motifFx.js';
 import { createVibratoFx } from '../render/vibratoFx.js';
 import { createCrescendoFx } from '../render/crescendoFx.js';
 import { createAxeFx } from '../render/axeFx.js';
@@ -52,8 +50,6 @@ const world = () => ({
   enemies: [], projectiles: [], stuck: [], time: 0,
   sylladex: { cards: [], deck: { hand: [] } }
 });
-// What is drawn: the object and every object above it are visible.
-const drawn = (o) => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
 const visibleIn = (obj) => { let n = 0; obj.traverse((o) => { if (o !== obj && drawn(o)) n++; }); return n; };
 
 // Two-sided and see-through, and not flagged: what the renderer draws twice.

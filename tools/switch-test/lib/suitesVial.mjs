@@ -144,7 +144,7 @@ export async function vialTests({ t, page, freshBattle }) {
     });
 
     // ---- melee: flash and dash ----
-    const melee = (scope) => page.evaluate(async (sc) => {
+    const melee = (scope) => page.evaluate(async () => {
         const ui = SwitchDebug.game.battleUI, a = ui.animations, c = ui.container;
         // Let the intro slide-in finish: wait until both sprites hold still for 300 ms.
         const pos = () => ['.player-sprite', '.enemy-sprite'].map((q) => { const b = c.querySelector(q).getBoundingClientRect(); return Math.round(b.x / 10); }).join();   // the stepped idle shifts a few px: ignore that
@@ -155,7 +155,7 @@ export async function vialTests({ t, page, freshBattle }) {
         const rest = (e) => { const keep = e.style.animation; e.style.animation = 'none'; const p = centre(e); e.style.animation = keep; return p; };
         const ra0 = rest(att), rd0 = rest(def);
         const a0 = centre(att), d0 = centre(def), gap0 = Math.hypot(a0.x - d0.x, a0.y - d0.y);
-        let flashes = 0, flashMax = 0;
+        let flashes = 0;
         const mo = new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList && n.classList.contains('battle-hit-flash')) flashes++; })));
         mo.observe(document.body, { childList: true });
         let done = false, minGap = gap0, defMove = 0;

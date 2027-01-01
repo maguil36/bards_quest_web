@@ -4,6 +4,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { rageSpeed } from '../sim/rage.js';
 import { TUNING } from '../data/tuning.js';
+import { ease } from './fxParts.js';
 
 const LINE_MIN = 0.08;     // share of a chain that is out while a weapon is put away
 const GROW = 0.09;         // s for a weapon to reach full size after a cut
@@ -11,8 +12,6 @@ const AWAY = 0.16;         // s for a put-away weapon to shrink to nothing
 const CUT_GROW = 0.3;      // size of the new weapon when a cut puts it in her hand during the stow
 const DRAW_GROW = 0.15;    // size of the new weapon at the start of its draw
 const AWAY_AT = new THREE.Vector3(0, 0.02, -0.16);   // where a put-away weapon goes, in the chest's space
-
-const smooth = (k) => k * k * (3 - 2 * k);
 
 // Takes a put-away piece off the scene and frees what it owns. Weapon geometry and materials are shared (render/rig.js), so
 // those stay.
@@ -106,7 +105,7 @@ export function createWeaponSwap({ clips }) {
     for (let i = list.length - 1; i >= 0; i--) {
       const p = list[i];
       p.t += dt;
-      const k = smooth(Math.min(1, p.t / AWAY));
+      const k = ease(Math.min(1, p.t / AWAY));
       p.mesh.position.lerpVectors(p.from, AWAY_AT, k);
       p.mesh.scale.setScalar(Math.max(0.001, p.size * (1 - k)));
       if (k >= 1) { list.splice(i, 1); disposeTree(p.mesh); }

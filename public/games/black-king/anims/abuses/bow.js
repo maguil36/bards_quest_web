@@ -2,9 +2,9 @@
 import { KITS } from '../weapons/kits.js';
 import { scene, on, hers, FLAT, PRONE, HANDS_KNEES, LIMP, FLAIL } from './stage.js';
 const K = KITS.bow;
-const DRAWN = (up = 0) => ({ yaw: -64, lean: -2, az2: 2, el2: 15 + up, ext2: 0.62, wz2: -2, we2: -15, cant2: -8, az: -116, el: 62 - up * 0.6, ext: 0.21, wz: 116, we: 0, elbow: 0.75, head: -up * 0.5, headYaw: 4 });
+export const DRAWN = (up = 0) => ({ yaw: -64, lean: -2, az2: 2, el2: 15 + up, ext2: 0.62, wz2: -2, we2: -15, cant2: -8, az: -116, el: 62 - up * 0.6, ext: 0.21, wz: 116, we: 0, elbow: 0.75, head: -up * 0.5, headYaw: 4 });
 const NOCK = (up = 0) => ({ az: -4, el: 6 + up, ext: 0.42, wz: 4, we: 0, elbow: 0.3, yaw: -50, az2: 4, el2: 8 + up, ext2: 0.58, wz2: -4, we2: -6 });
-const FLY = { az: -128, el: 24, ext: 0.46, elbow: 0.3 };
+export const FLY = { az: -128, el: 24, ext: 0.46, elbow: 0.3 };
 
 // 1. Slap Happy: the bow goes over its head, so the string is across its nose. Then the slingshot.
 const HOOK = { yaw: -36, lean: 8, hy: 0.8, az2: 4, el2: 12, ext2: 0.6, wz2: -4, we2: -12, cant2: 0, az: -4, el: 10, ext: 0.4, wz: 0, we: 0, elbow: 0.2, head: 0, headYaw: 0, feet: 'lungeL', hz: 0.14 };

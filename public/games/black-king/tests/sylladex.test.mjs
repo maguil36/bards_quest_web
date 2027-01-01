@@ -47,7 +47,6 @@ const tap = (w) => playSteps(w, 5, TAP);
 const HOLD_STEPS = Math.ceil(CARDS.hold / DT) + 10;
 const HOLD = (i) => (i <= HOLD_STEPS ? { pressed: i === 0 ? { item: true } : {}, held: { item: true } } : {});
 const hold = (w) => playSteps(w, HOLD_STEPS + 1, HOLD);
-const abusePress = (w) => frame(w, { pressed: { abuse: true } });
 
 // Her deck, set by hand: the slots and the hand as START_DECKS writes them. Clears the field of anything it held.
 // (The fight starts her with the Switch deck, the jawbreaker in her hand moved into slot 1: setDeck gives the old 5 cards back.)

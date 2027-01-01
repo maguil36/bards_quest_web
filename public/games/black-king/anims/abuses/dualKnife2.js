@@ -109,7 +109,7 @@ const EL = { ...KN, az: -15, el: 40, az2: 15, el2: 40 };                    // e
 const VA = { ...FLAT, Z: 1.25, roll: 0, feet: 'ball', az: -60, el: 60, az2: 60, el2: 50, headYaw: 20 };
 const VB7 = { ...VA, roll: 30, feet: 'tuck', az: -80, el: 20, az2: 80, el2: 10, headYaw: -20 };
 const VC = { ...VA, roll: -30, feet: 'tuck', az: -80, el: 20, az2: 80, el2: 10, headYaw: -20 };
-const eight = scene('dualKnife', 8, K, (S) => ({
+const eight = scene('dualKnife', 8, K, () => ({
   it: [[0.4, { ...VSTAND, Z: 1.1 }], [0.45, { ...VSTAND, side: 4, lean: 6 }], [0.5, { ...VSTAND, side: 30, lean: 25, head: 10 }], [0.8, { ...FLAT, Z: 1.25 }],
     [1.1, VA], [1.2, VB7], [1.28, VB7], [1.3, VC], [1.4, VA], [1.5, VB7], [1.6, VC], [1.7, VB7], [1.8, VA], [1.9, VA],
     [2.1, VA], [2.4, { ...FLAT, Z: 1.25, az: -20, el: 40, ext: 0.4, az2: 20, el2: 40, ext2: 0.4, feet: 'tuck', headYaw: 0, head: 0 }], [2.45, { ...FLAT, Z: 1.25, az: -20, el: 40, ext: 0.4, az2: 20, el2: 40, ext2: 0.4, feet: 'tuck', head: -20 }], [2.8, { ...FLAT, Z: 1.25, head: -20, az: -20, el: 40, az2: 20, el2: 40, feet: 'tuck' }],
@@ -128,7 +128,7 @@ const LEGS_UP = [[0.1, 0.92, 0.8], [-0.1, 0.92, 0.8]], LEGS_BEND = [[0.12, 1, 0.
 const LYING = { flip: -88, py: -0.72, hy: 0.9, lean: 0, head: 20, headYaw: 0, side: 0, roll: 0, turn: 0, pz: 0, px: 0, feet: LEGS_UP, az: -90, el: 0, ext: 0.5, wz: 0, we: 0, az2: 90, el2: 0, ext2: 0.5, wz2: 0, we2: 0 };
 const PLANE = { Z: 0.16, X: 0, Y: 0.3, flip: 84, roll: 0, lean: -12, headYaw: 0, head: -40, az: -88, el: 6, ext: 0.56, az2: 88, el2: 6, ext2: 0.56, side: 0, feet: [[0.14, 0.05, -0.12], [-0.14, 0.05, -0.12]] };
 const TILT = (r) => [[0.1, 0.92, 0.8 + r * 0.004], [-0.1, 0.92, 0.8 - r * 0.004]];
-const nine = scene('dualKnife', 9, K, (S) => ({
+const nine = scene('dualKnife', 9, K, () => ({
   it: [[0.26, { Z: 1.1, Y: 0, X: 0, flip: 0, roll: 0, lean: 0, feet: 'ready', az: -20, el: -40, az2: 20, el2: -40, side: 0, head: 0, headYaw: 0 }], [0.4, { Z: 0.95, Y: 0.05, lean: 34, head: -10, flip: 10 }],
     [0.5, { ...PLANE, Y: 0.1, Z: 0.5, flip: 50, ...FLAIL }], [0.66, { ...PLANE, Y: 0.36 }], [0.8, PLANE], [1.0, { ...PLANE, headYaw: 40 }], [1.15, { ...PLANE, headYaw: -40 }], [1.3, PLANE],
     [1.5, { ...PLANE, roll: 24, side: 6 }], [1.66, PLANE], [1.74, { ...PLANE, Y: 0.02 }], [1.82, { ...PLANE, Y: 0.5, ...FLAIL }], [1.94, PLANE], [2.12, { ...PLANE, roll: -24, side: -6 }], [2.3, PLANE],

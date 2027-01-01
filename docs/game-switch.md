@@ -47,22 +47,22 @@ Shared stylesheets, in load order: `../../styles.css` (site theme), `css/switch-
 
 `orchestration/BaseOrchestrator.js` is a small event base (`on`, `emit`, `isActive`). Three orchestrators extend it:
 
-- `MapOrchestrator` (`map/MapOrchestrator.js`): player movement, camera, NPC and agent updates, interactions, pet and party following, the stair walkers, and the spire sentries (`map/mapSentries.js`). It emits `combatTriggered`, `dialogueRequested`, `questCompleted`.
+- `MapOrchestrator` (`map/MapOrchestrator.js`): player movement, camera, NPC and agent updates, interactions, pet and party following, the stair walkers, and the spire sentries (`map/mapSentries.js`). It emits no events: the encounter and dialogue starts are direct calls.
 - `BattleOrchestrator` (`battle/BattleOrchestrator.js`): builds the combatants, starts the battle and emits `battleEnd`.
 - `DialogueOrchestrator` (`dialogue/DialogueOrchestrator.js`): drives dialogue lines and the menu, emits `dialogueEnd` and `minigameRequested`.
 
 `GameOrchestrator` (`orchestration/GameOrchestrator.js`) creates all three and wires their events to mode changes:
 
-- `switchToMapMode`, `switchToBattleMode(agent)`, `switchToDialogueMode(npcId)`, `switchToEncounterDialogueMode(agent)`, `switchToMinigameMode(gameType)`.
+- `switchToMapMode`, `switchToBattleMode(agent)`, `switchToDialogueMode(npcId)`, `switchToEncounterDialogueMode(agent)`, `showInteractionMenu(npcId)`, `onMinigameRequested(targetChar)`.
 - `onCombatEnded(result)` applies XP (`awardXP`, `levelUp`), records boss results, and returns to the map. `awardXP` levels up in a loop, so one win can add several levels (XP is cumulative and the overflow carries over).
-- `saveGame`, `loadGame`, `resetGame`, `switchCharacter`, `unlockCharacter`.
+- `switchCharacter(characterId)`.
 
 Events emitted (listen with `on(name, fn)`):
 
 - `MapOrchestrator`: `combatTriggered`, `dialogueRequested`, `questCompleted`, `playerMoved`.
-- `BattleOrchestrator`: `battleStart`, `battleEnd`.
-- `DialogueOrchestrator`: `dialogueStart`, `encounterDialogueStart`, `minigameRequested`, `dialogueEnd`.
-- `GameOrchestrator`: `modeChanged` (`map`, `battle`, `dialogue`, `minigame`), `characterSwitched`, `characterUnlocked`, `gameSaved`, `gameLoaded`, `gameReset`, `combatStarted`, `combatEnded`, `dialogueStarted`, `dialogueEnded`, `questCompleted`.
+- `BattleOrchestrator`: `battleEnd` (`{ won, resetOnly, summary }`).
+- `DialogueOrchestrator`: `dialogueEnd`, `minigameRequested` (the target character).
+- `GameOrchestrator`: `modeChanged` (`map`, `battle`, `dialogue`).
 
 The encounter path is: map AI sees the player → `SwitchGame.startAgentCombat()` (`gameAgents.js`) → `GameOrchestrator.onCombatTriggered()` → `switchToBattleMode()` → `BattleOrchestrator.startBattle()` → `BattleController.startAgentCombat()`. Battle ends when `BattleController.endCombat()` calls `battleOrchestrator.endBattle()`, which emits `battleEnd` to `onCombatEnded()`.
 

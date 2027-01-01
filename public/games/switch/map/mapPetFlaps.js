@@ -15,7 +15,7 @@ export function findPet(game) {
 }
 
 // Chloe is playing and her pet follows her (not in a pocket).
-export function petFollowsChloe(gs) {
+function petFollowsChloe(gs) {
     return !!gs.petGivenToChloe && gs.getCurrentCharacter()?.id === 'chloe' && !gs.petPocket;
 }
 
@@ -52,7 +52,7 @@ function say(game, text, color) {
 }
 
 // Sends the pet through the flap into `pocket`: it appears behind the flap and walks to the pocket's petOnly plate.
-export function sendPetThrough(game, front, pocket) {
+function sendPetThrough(game, front, pocket) {
     const pet = findPet(game);
     const { gameState: gs, tileSize: t } = game;
     if (!pet || !pet.position) return false;
@@ -67,7 +67,7 @@ export function sendPetThrough(game, front, pocket) {
 }
 
 // Calls the pet back through the flap in front of Chloe: it comes to her and follows her again.
-export function callPetBack(game) {
+function callPetBack(game) {
     const pet = findPet(game);
     const { gameState: gs, player } = game;
     if (!pet) return false;

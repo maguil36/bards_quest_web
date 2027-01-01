@@ -8,7 +8,7 @@ import { blockedTiles, canStand } from './mapFollow.js';
 import { petFollowsPlayer } from './mapPet.js';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-export const TRAIL_LENGTH = 12;  // tiles remembered
+const TRAIL_LENGTH = 12;  // tiles remembered
 const SEARCH_TILES = 40;         // the fallback search stops after this many tiles
 
 const key = (col, row) => `${col},${row}`;
@@ -52,7 +52,7 @@ export function followerList(game) {
 // One goal tile per follower (Map id -> {col,row}, or null when nothing is free). Goals are distinct and never the
 // player's tile (or the tile the player is stepping into). Walks the trail first, then searches outward from the
 // last goal with a 4-way BFS on the player's floor.
-export function lineSlots(game, followers) {
+function lineSlots(game, followers) {
     const slots = new Map();
     const floor = game.currentFloor;
     if (!floor || !followers.length) {

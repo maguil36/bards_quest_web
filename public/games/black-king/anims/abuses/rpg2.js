@@ -13,7 +13,7 @@ const BREATHE = { az: 0, el: 8, ext: 0.36, wz: 0, we: 0, az2: 30, el2: 40, ext2:
 const SHOUT = { ...BREATHE, az: 0, el: 6, ext: 0.4, lean: 18, hy: 0.9 };
 const EARS = { az: -40, el: 70, ext: 0.24, az2: 40, el2: 70, ext2: 0.24, lean: 6, head: 6 };
 const BLOWN = { lean: -30, head: -20, az: -70, el: 30, ext: 0.5, az2: 70, el2: 30, ext2: 0.5, hy: 0.8, feet: 'split' };
-const megaphone = scene('rpg', 4, K, (S) => ({
+const megaphone = scene('rpg', 4, K, () => ({
   it: [[0.3, UP], [0.44, { ...UP, lean: -4, head: 6 }], [0.45, { lean: -12, head: -30, headYaw: 20, az: -100, el: 40, ext: 0.3, az2: 100, el2: 40, ext2: 0.3 }], [0.6, { head: -10, lean: -6, az: -10, el: 60, ext: 0.22, az2: 10, el2: 60, ext2: 0.22 }], [0.85, { head: -10, lean: -6, az: -10, el: 60, ext: 0.22, az2: 10, el2: 60, ext2: 0.22 }],
     [1.0, UP], [1.15, { ...UP, lean: 4 }], [1.3, BLOWN], [1.45, { ...BLOWN, Z: 1.2 }], [1.6, { ...BLOWN, Z: 1.3 }], [1.8, UP],
     [2.0, EARS], [2.3, { ...EARS, headYaw: 25 }], [2.42, { ...EARS, headYaw: -25 }], [2.55, { ...EARS, headYaw: 25 }], [2.7, { ...EARS, headYaw: 0 }],
@@ -33,7 +33,7 @@ const EYE = { lean: 44, head: -14, headYaw: 26, side: 6, flip: 0, X: 0, Y: 0, Z:
 const SHRUG = { ...EYE, lean: -4, head: -4, headYaw: 0, side: 0, hy: 0.88, az: -60, el: 6, ext: 0.4, az2: 60, el2: 6, ext2: 0.4 };
 const KICKS = [[[0.12, 0.1, 0.2], [-0.12, 0.3, -0.2]], [[0.12, 0.3, -0.2], [-0.12, 0.1, 0.2]]];
 const peekaboo = scene('rpg', 5, K, (S) => ({
-  it: [[0.3, UP], [0.44, { ...UP, lean: 8 }], [0.52, { ...UP, lean: 40, head: 20, hy: 0.76, Z: 1.4, ...LIMP }], [0.8, { ...SHRUG, Z: 1.9 }], [1, { ...SHRUG, Z: 2.02, lean: 10, Z: 1.86 }],
+  it: [[0.3, UP], [0.44, { ...UP, lean: 8 }], [0.52, { ...UP, lean: 40, head: 20, hy: 0.76, Z: 1.4, ...LIMP }], [0.8, { ...SHRUG, Z: 1.9 }], [1, { ...SHRUG, lean: 10, Z: 1.86 }],
     [1.2, EYE], [1.32, EYE], [1.44, SHRUG], [1.54, SHRUG], [1.66, { ...EYE, headYaw: -20 }], [1.72, { ...SHRUG, lean: -26, head: -34, Z: 1.96, ...FLAIL }], [1.86, { ...SHRUG, lean: 20, head: 20, az: -10, el: 40, ext: 0.24, az2: 10, el2: 40, ext2: 0.24 }], [2, { ...SHRUG, lean: 16, head: 10, az: -10, el: 40, ext: 0.24, az2: 10, el2: 40, ext2: 0.24 }], [2.2, EYE],
     [2.44, { ...EYE, headYaw: 0, side: 0 }], [2.66, { lean: 20, head: -30, hy: 0.9 }], [2.84, { lean: -4, head: -40, hy: 0.94, feet: KICKS[0], az: -70, el: -20, az2: 70, el2: -20 }], [2.96, { feet: KICKS[1] }], [3.08, { feet: KICKS[0] }], [3.16, { feet: KICKS[1] }],
     [3.24, { Y: 1.4, Z: 1.3, flip: 0, ...FLAIL, feet: 'split', head: -20 }], [3.5, { Y: 7, flip: -400 }], [3.76, { Y: 6, flip: -760 }], [4, { ...FLAT, flip: -900, Y: -0.1, Z: 1.5 }], [4.08, { flip: -808, Y: -0.72 }], [4.16, { Y: -0.62 }], [4.24, { Y: -0.72 }]],

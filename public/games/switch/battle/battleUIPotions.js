@@ -8,8 +8,8 @@ import { POTION_STAGE_MAX } from './battleCombatShared.js';
 import { escapeHtml } from './battleUIShared.js';
 import { battlerName } from './battleNames.js';
 
-export const noPotionsMessage = () => fill('No potions! Brew some in the Alchemizer ({alchemy}).');
-export const LONELY_POTION_MESSAGE = 'That potion is lonely: it needs a partner first';
+const noPotionsMessage = () => fill('No potions! Brew some in the Alchemizer ({alchemy}).');
+const LONELY_POTION_MESSAGE = 'That potion is lonely: it needs a partner first';
 
 export const potionMethods = {
   // Only paired potions can be drunk (usablePotion).
@@ -49,7 +49,6 @@ export const potionMethods = {
   showPotionUI(notice = '') {
     this.focusedButtonIndex = 0;
     this.currentPhase = 'potion';
-    this.commandPrompt = '==> Drink a POTION...';
     this.potionNotice = notice;
     this.render();
   },
@@ -58,7 +57,6 @@ export const potionMethods = {
   showStrifeNotice(message) {
     this.strifeNotice = message;
     this.currentPhase = 'selecting';
-    this.commandPrompt = '==> What will you do?';
     this.render();
   },
 
@@ -72,7 +70,6 @@ export const potionMethods = {
     if (this.potionPick) { this.potionPick.onCancel(); return; }
     this.potionNotice = '';
     this.currentPhase = 'selecting';
-    this.commandPrompt = '==> What will you do?';
     this.render();
   },
 
@@ -89,7 +86,6 @@ export const potionMethods = {
 
   givePotion(potionId, targetId) {
     this.currentPhase = 'animating';
-    this.commandPrompt = '==> Drinking a potion...';
     this.potionNotice = '';
     this.render();
 
@@ -109,7 +105,6 @@ export const potionMethods = {
   showPotionTargetUI(potionId) {
     this.pendingPotionId = potionId;
     this.currentPhase = 'potionTarget';
-    this.commandPrompt = `==> Give the ${POTIONS[potionId].name} to...`;
     this.render();
   },
 

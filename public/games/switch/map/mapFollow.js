@@ -12,7 +12,7 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const RUN_BEYOND_TILES = 2;   // farther than this, a follower runs
 const RUN_FACTOR = 1.5;
 const SAVE_EVERY_MS = 1000;   // position is saved at most this often while it walks
-export const STAIR_FOLLOW_TILES = 6; // a follower this close to the leader on a stair comes along (the line is up to 3 behind, and forms slowly after a warp)
+const STAIR_FOLLOW_TILES = 6; // a follower this close to the leader on a stair comes along (the line is up to 3 behind, and forms slowly after a warp)
 
 const key = (col, row) => `${col},${row}`;
 

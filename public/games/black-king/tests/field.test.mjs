@@ -16,7 +16,7 @@ import { startWave } from '../sim/waves.js';
 import { HILLS, HILL_TIME, PADS, STATUES, OPEN } from '../data/field.js';
 import { v } from '../sim/vec.js';
 
-const H = TUNING.arena.half, WALL = TUNING.arena.wallHeight;
+const H = TUNING.arena.half;
 const fresh = () => createWorld({ seed: 5, scenario: 'empty' });
 const seconds = (s) => Math.round(s / DT);
 // The hills by place, so the tests do not depend on the order of data/field.js.

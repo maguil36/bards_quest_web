@@ -5,7 +5,7 @@
 // checkMapProgress.mjs (the three spire stages);
 // this file is the CLI entry point and re-exports the functions other scripts use.
 import { pathToFileURL } from 'node:url';
-import { FLOOR_ORDER, SPAWNS, TILE, buildMap } from './mapData.js';
+import { FLOOR_ORDER, buildMap } from './mapData.js';
 import { fail, failureCount, inRect, indexWorld, resetFailures, uniqueRects } from './checkMapModel.mjs';
 import { analyseBoulderArea, analyseHoleFloor, buildPuzzle } from './checkMapSolvers.mjs';
 import { analyseSoftLocks, checkSoftLocks } from './checkMapSoftLock.mjs';

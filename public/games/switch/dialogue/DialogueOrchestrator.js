@@ -8,7 +8,6 @@ export class DialogueOrchestrator extends BaseOrchestrator {
         this.game = game;
         this.dialogueManager = game.dialogueManager;
         this.dialogueBox = game.dialogueBox;
-        this.dialogueText = game.dialogueText;
 
         if (typeof DialoguePortraitManager !== 'undefined') {
             this.portraitManager = new DialoguePortraitManager(game);
@@ -17,30 +16,12 @@ export class DialogueOrchestrator extends BaseOrchestrator {
         }
     }
 
-    initialize() {
-        super.initialize();
-    }
-
     startDialogue(npcId) {
         this.dialogueManager.delayTextCrawlStart = true;
 
         if (this.dialogueManager.startDialogue(npcId)) {
             this.isActive = true;
-
-            if (this.portraitManager) {
-                this.portraitManager.setEncounterMode(false);
-                const currentLine = this.dialogueManager.getCurrentLine();
-                const currentCharacter = this.game.gameState.getCurrentCharacter();
-
-                this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, npcId);
-            }
-
-            setTimeout(() => {
-                this.dialogueManager.delayTextCrawlStart = false;
-                this.dialogueManager.startTextCrawl();
-            }, 400);
-
-            this.emit('dialogueStart', npcId);
+            this.beginLine(npcId);
             return true;
         }
         return false;
@@ -56,11 +37,7 @@ export class DialogueOrchestrator extends BaseOrchestrator {
                 this.portraitManager.setEncounterMode(true);
             }
 
-            if (this.dialogueBox) {
-                this.dialogueBox.style.display = 'block';
-            }
-            this.game.showDialogueUI();
-            this.emit('encounterDialogueStart', agent);
+            this.showBox();
             return true;
         }
         return false;
@@ -71,23 +48,8 @@ export class DialogueOrchestrator extends BaseOrchestrator {
 
         if (this.dialogueManager.showMinigameResultDialogue(npcId, success)) {
             this.isActive = true;
-
-            if (this.portraitManager) {
-                this.portraitManager.setEncounterMode(false);
-                const currentLine = this.dialogueManager.getCurrentLine();
-                const currentCharacter = this.game.gameState.getCurrentCharacter();
-                this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, npcId);
-            }
-
-            setTimeout(() => {
-                this.dialogueManager.delayTextCrawlStart = false;
-                this.dialogueManager.startTextCrawl();
-            }, 400);
-
-            if (this.dialogueBox) {
-                this.dialogueBox.style.display = 'block';
-            }
-            this.game.showDialogueUI();
+            this.beginLine(npcId);
+            this.showBox();
             return true;
         }
         return false;
@@ -98,23 +60,8 @@ export class DialogueOrchestrator extends BaseOrchestrator {
 
         if (this.dialogueManager.handleMiniGameComplete(success, targetNpcId)) {
             this.isActive = true;
-
-            if (this.portraitManager) {
-                this.portraitManager.setEncounterMode(false);
-                const currentLine = this.dialogueManager.getCurrentLine();
-                const currentCharacter = this.game.gameState.getCurrentCharacter();
-                this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, targetNpcId);
-            }
-
-            setTimeout(() => {
-                this.dialogueManager.delayTextCrawlStart = false;
-                this.dialogueManager.startTextCrawl();
-            }, 400);
-
-            if (this.dialogueBox) {
-                this.dialogueBox.style.display = 'block';
-            }
-            this.game.showDialogueUI();
+            this.beginLine(targetNpcId);
+            this.showBox();
             return true;
         }
         return false;
@@ -123,17 +70,12 @@ export class DialogueOrchestrator extends BaseOrchestrator {
     update(deltaTime = 16) {
         if (!this.isActive) return;
 
-
         if (this.dialogueManager && this.dialogueManager.showingMenu) {
             this.game.showDialogueUI();
         } else if (this.dialogueManager && this.dialogueManager.isActive) {
             this.dialogueManager.updateTextCrawl(deltaTime);
             this.game.showDialogueUI();
         }
-    }
-
-    render(ctx) {
-        if (!this.isActive) return;
     }
 
     advanceDialogue() {
@@ -153,12 +95,10 @@ export class DialogueOrchestrator extends BaseOrchestrator {
             return null;
         }
 
-
         if (this.portraitManager && this.dialogueManager.isActive) {
             const currentLine = this.dialogueManager.getCurrentLine();
             const currentCharacter = this.game.gameState.getCurrentCharacter();
             const npcId = this.dialogueManager.currentNPC ? this.dialogueManager.currentNPC.id : null;
-
 
             this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, npcId);
         }
@@ -181,27 +121,12 @@ export class DialogueOrchestrator extends BaseOrchestrator {
         if (!this.dialogueManager.startAxeGiftDialogue(axeId, axeName)) return;
 
         this.isActive = true;
-        if (this.portraitManager) {
-            this.portraitManager.setEncounterMode(false);
-            const currentLine = this.dialogueManager.getCurrentLine();
-            const currentCharacter = this.game.gameState.getCurrentCharacter();
-            this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, 'isabela');
-        }
-
-        setTimeout(() => {
-            this.dialogueManager.delayTextCrawlStart = false;
-            this.dialogueManager.startTextCrawl();
-        }, 400);
-
-        if (this.dialogueBox) {
-            this.dialogueBox.style.display = 'block';
-        }
+        this.beginLine('isabela');
         this.game.showingDialogue = true;
-        this.game.showDialogueUI();
+        this.showBox();
     }
 
     endDialogue() {
-        const npcId = this.currentNPC ? this.currentNPC.id : null;
         this.isActive = false;
 
         if (this.dialogueBox) {
@@ -214,19 +139,7 @@ export class DialogueOrchestrator extends BaseOrchestrator {
             this.portraitManager.cleanup();
         }
 
-        this.emit('dialogueEnd', npcId);
-    }
-
-    selectMenuOption(optionId) {
-        this.dialogueManager.selectMenuOption(optionId);
-    }
-
-    navigateMenu(direction) {
-        if (direction === 'up') {
-            this.dialogueManager.navigateMenuUp();
-        } else if (direction === 'down') {
-            this.dialogueManager.navigateMenuDown();
-        }
+        this.emit('dialogueEnd');
     }
 
     confirmMenuSelection() {
@@ -238,20 +151,7 @@ export class DialogueOrchestrator extends BaseOrchestrator {
         if (wasShowingMenu && !this.dialogueManager.showingMenu) {
             if (this.dialogueManager.isActive) {
                 this.dialogueManager.delayTextCrawlStart = true;
-
-                if (this.portraitManager) {
-                    this.portraitManager.setEncounterMode(false);
-                    const currentLine = this.dialogueManager.getCurrentLine();
-                    const currentCharacter = this.game.gameState.getCurrentCharacter();
-
-
-                    this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, npcId);
-                }
-
-                setTimeout(() => {
-                    this.dialogueManager.delayTextCrawlStart = false;
-                    this.dialogueManager.startTextCrawl();
-                }, 400);
+                this.beginLine(npcId);
             } else {
                 const interactionMenu = document.getElementById('interactionMenu');
                 if (interactionMenu) {
@@ -262,69 +162,36 @@ export class DialogueOrchestrator extends BaseOrchestrator {
         }
     }
 
-    isDialogueActive() {
-        return this.isActive && this.dialogueManager.isActive;
-    }
-
-    isShowingMenu() {
-        return this.dialogueManager.showingMenu;
-    }
-
-    getCurrentNPC() {
-        return this.dialogueManager.currentNPC;
-    }
-
-    getCurrentLine() {
-        return this.dialogueManager.getCurrentLine();
-    }
-
-    hasCompletedDialogue(charId, npcId) {
-        return this.game.gameState.hasCompletedDialogue(charId, npcId);
-    }
-
-    getNearbyNPCs(position) {
-        return this.game.npcs.filter(npc => {
-            const dx = npc.position.x - position.x;
-            const dy = npc.position.y - position.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            return distance < 100;
-        });
-    }
-
-    canInteractWithNPC(npcId) {
-        const npc = this.game.npcs.find(n => n.id === npcId);
-        if (!npc) return false;
-        
-        const player = this.game.player;
-        const dx = npc.position.x - player.x;
-        const dy = npc.position.y - player.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-        
-        return distance < 100;
-    }
-
-    showInteractionMenu(npcId) {
-        return this.dialogueManager.showInteractionMenu(npcId);
-    }
-
     showInteractionMenuMode(npcId) {
         if (this.dialogueManager.showInteractionMenu(npcId)) {
             this.isActive = true;
             this.game.showingDialogue = true;
-            if (this.dialogueBox) {
-                this.dialogueBox.style.display = 'block';
-            }
-            this.game.showDialogueUI();
+            this.showBox();
             return true;
         }
         return false;
     }
 
-    pause() {
-        super.pause();
+    // Puts the current line's portraits up, then starts the text crawl after a short pause.
+    beginLine(npcId) {
+        if (this.portraitManager) {
+            this.portraitManager.setEncounterMode(false);
+            const currentLine = this.dialogueManager.getCurrentLine();
+            const currentCharacter = this.game.gameState.getCurrentCharacter();
+            this.portraitManager.updatePortraitsForLine(currentLine, currentCharacter.id, npcId);
+        }
+
+        setTimeout(() => {
+            this.dialogueManager.delayTextCrawlStart = false;
+            this.dialogueManager.startTextCrawl();
+        }, 400);
     }
 
-    resume() {
-        super.resume();
+    // Shows the dialogue box and redraws the dialogue UI.
+    showBox() {
+        if (this.dialogueBox) {
+            this.dialogueBox.style.display = 'block';
+        }
+        this.game.showDialogueUI();
     }
 }

@@ -1,6 +1,6 @@
 // abuses/whip.js: she plays with them. A ride, a bad dog and a spinning top. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { scene, on, tie, pts, FLAT, PRONE, HANDS_KNEES, KNEEL, PINNED, CHOKE, LIMP, FLAIL } from './stage.js';
+import { scene, on, FLAT, PRONE, HANDS_KNEES, KNEEL, PINNED, CHOKE, LIMP, FLAIL } from './stage.js';
 const K = KITS.whip, D = Math.PI / 180;
 
 // 1. Giddy Up: reins, saddle, rodeo. She stands up on its back, somersaults off, and pulls it over her shoulder.

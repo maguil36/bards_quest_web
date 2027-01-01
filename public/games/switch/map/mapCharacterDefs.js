@@ -123,8 +123,7 @@ export const CHARACTERS = {
      quest: {
        unlockCriteria: 'beOpalCompleted',
        completionCriteria: 'findNotebook',
-       description: 'Find Nicholas\'s notebook to complete.',
-       onlySwappableBy: ['opal']
+       description: 'Find Nicholas\'s notebook to complete.'
      },
      abilities: ['largeInventory']
    },

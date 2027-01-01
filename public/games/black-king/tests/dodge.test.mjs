@@ -1,6 +1,6 @@
 // The dodge (sim/avenge.js): which attacks it counts, when she can, and what it covers.
 import { test, eq, ok, near, run, inStance } from './kit.mjs';
-import { foe, tonicWorld, once, input, dodgeStarts } from './dodgeKit.mjs';
+import { foe, tonicWorld, input, dodgeStarts } from './dodgeKit.mjs';
 import { createWorld, step, DT } from '../sim/world.js';
 import { WEAPONS } from '../data/weapons.js';
 import { TUNING } from '../data/tuning.js';

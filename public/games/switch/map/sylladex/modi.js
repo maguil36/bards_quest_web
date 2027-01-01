@@ -14,7 +14,7 @@ export const SYLLADEX_GATE = {
 
 // The deck grid. Columns = the letters in the name; rows = the vowels in the name, counting a, e, i, o, u and y (Y
 // counts, so Tyson is 5 x 2). The deck size (capacity) is columns x rows. The ring is the slots in reading order.
-export function sylladexGrid(name) {
+function sylladexGrid(name) {
   const s = String(name);
   const cols = (s.match(/[a-z]/gi) || []).length;
   const rows = Math.max(1, (s.match(/[aeiouy]/gi) || []).length);

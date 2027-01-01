@@ -234,7 +234,6 @@ export const movesMethods = {
         totalDamage += damage;
         landed++;
         results.multiHitData.push({
-          hitNumber: landed,
           damage: damage,
           defenderHp: defender.hp
         });

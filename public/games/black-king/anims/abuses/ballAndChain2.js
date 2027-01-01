@@ -1,10 +1,7 @@
 // abuses/ballAndChain2.js: seven more. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { curve } from '../choreo.js';
-import { scene, on, hers, FLAT, PRONE, PINNED, SIT, FLAIL, CURL } from './stage.js';
+import { track, scene, on, hers, FLAT, PRONE, PINNED, SIT, FLAIL, CURL } from './stage.js';
 const K = KITS.ballAndChain;
-// The ball's way through [seconds, x, y, z] points as one smooth curve.
-const track = (list, n = 110) => (rope) => { const c = [1, 2, 3].map((i) => curve(list.map((p) => [p[0], p[i]]))), a = list[0][0], b = list[list.length - 1][0]; return rope.pts(Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [t, ...c.map((f) => f(t))]; })); };
 
 // 4. Strike: stand there. There. No, back. Then she bowls.
 const STIFF = { ...PINNED, hy: 0.94, lean: 0, head: 0, side: 0, headYaw: 0, feet: 'together' };

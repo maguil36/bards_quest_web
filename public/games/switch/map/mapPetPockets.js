@@ -9,7 +9,7 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 export const tileKey = (col, row) => `${col},${row}`;
 
 // The tiles a pet can stand on: floor with nothing solid on it (no flap, chest, sign, obstacle, gap, hole, stair or boulder).
-export function petWalkableKeys(world) {
+function petWalkableKeys(world) {
     const blocked = new Set();
     const add = (o) => blocked.add(tileKey(o.x, o.y));
     [...world.flaps, ...world.chests, ...world.signs, ...world.obstacles, ...world.chasms, ...world.holes,

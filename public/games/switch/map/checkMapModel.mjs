@@ -57,7 +57,7 @@ export function gateOpen(gate, on) {
     return mainOpen || (gate.alsoOpens || []).some(s => on.has(s));
 }
 // A rock on a plate: its signal is on while it is whole. Smashing it adds this marker to `on` and removes the signal.
-export const smashKey = (i) => `smashed:${i}`;
+const smashKey = (i) => `smashed:${i}`;
 // Dreamer rooms (world.dreamerRooms, indexed by tile as m.dreamer): a verb done inside one (smash, fill) counts only
 // when the room's dreamer is in the set (played, or following and lending it, as in hasAbilityOf). Any other
 // character's verb does nothing there. Outside the rooms, any character in the set with the ability counts.

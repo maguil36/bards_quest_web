@@ -7,6 +7,7 @@ Every move is code: a short list of keys in `public/games/black-king/anims/`. Th
 | File | What is in it |
 |---|---|
 | `anims/choreo.js` | The tool. Turns keys like "hand here, lean this much" into full poses. Its header lists every field |
+| `anims/vec.js` | Array vector maths (`add`, `sub`, `scl`, `dot`, `len`, `nrm`, `crs`) on `[x, y, z]` arrays. No DOM, so the clip worker can use it. |
 | `anims/fk.js` | Where a hand, foot or bone of a clip is at time t, so one body can hold another |
 | `anims/weapons/kits.js` | How each weapon is held: one hand, two, dual; the guard pose; how heavy it feels |
 | `anims/weapons/<id>.js` | The attacks of one weapon |

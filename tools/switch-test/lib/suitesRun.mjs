@@ -6,7 +6,8 @@
 // preventDefault only for Ctrl+WASD/arrows on the map, blur clearing the held keys, and Shift/Ctrl held in a dialogue
 // or a battle doing nothing.
 import { Session } from './session.mjs';
-import { installHelpers, makeRunner, collectorRecord, rng } from './suitesLine.mjs';
+import { installHelpers, makeRunner, settleLine, rng } from './suitesLine.mjs';
+import { collectorRecord } from './runner.mjs';
 
 const ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
 const RUN_KEYS = { none: null, ctrl: 'Control', shift: 'Shift' };
@@ -48,19 +49,7 @@ export async function run(ctx, emit) {
         await page.waitForTimeout(700); // the floor banner holds the player for a moment
     };
     const state = () => page.evaluate(() => __ln.state());
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    const settle = async (maxMs = 9000) => {
-        const t0 = Date.now();
-        let prev = null;
-        while (Date.now() - t0 < maxMs) {
-            const st = await state();
-            const still = !st.p.step && st.f.every((f) => !f.moving);
-            if (still && prev && same(prev, [st.p.x, st.p.y, st.f.map((f) => [f.x, f.y])])) return st;
-            prev = still ? [st.p.x, st.p.y, st.f.map((f) => [f.x, f.y])] : null;
-            await page.waitForTimeout(220);
-        }
-        return state();
-    };
+    const settle = (maxMs) => settleLine(page, maxMs);
     const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
     const room = async () => {
         await setup('alexis', 'base1', 20, 10);

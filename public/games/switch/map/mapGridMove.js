@@ -27,7 +27,7 @@ const RUN_MULTIPLIER = GAME_CONSTANTS.PLAYER_RUN_MULTIPLIER;
 export { DIR_KEYS, RUN_KEYS };
 
 // Opal (current, or lending her ability from the party on this floor) may push boulders.
-export function canPushBoulders(game) {
+function canPushBoulders(game) {
     return hasAbilityOf(game, 'opal');
 }
 

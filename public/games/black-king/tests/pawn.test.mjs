@@ -53,7 +53,7 @@ test('spawning an unknown type throws and lists the types', () => {
 test('a group attacks and at most 2 hold a token or strike at once', () => {
   const w = fresh();
   ringOf(w, 8, 9);
-  let maxTokens = 0, maxAttacking = 0, swings = 0;
+  let maxTokens = 0, maxAttacking = 0;
   run(w, 30, (i, world) => {
     let t = 0, a = 0;
     for (const e of world.enemies) { if (e.hasToken) t++; if (e.state === 'windup' || e.state === 'strike') a++; }
@@ -142,7 +142,7 @@ test('antagonized pawns never flee or regroup', () => {
   e.antagonized = true;
   leaderDies(w, 0, -30);
   const seen = new Set();
-  run(w, 10, (i, world) => { seen.add(e.state); return {}; });
+  run(w, 10, () => { seen.add(e.state); return {}; });
   ok(!seen.has('scared') && !seen.has('flee') && !seen.has('regroup'), `states seen: ${[...seen].join(',')}`);
 });
 
@@ -248,7 +248,7 @@ test('a launched pawn stays down 0.4 s after landing', () => {
   e.state = 'launched';
   e.vel.y = 8;
   const log = [];
-  run(w, 3, (i, world) => { log.push({ state: e.state, grounded: e.grounded }); return {}; });
+  run(w, 3, () => { log.push({ state: e.state, grounded: e.grounded }); return {}; });
   const air = log.findIndex((x) => !x.grounded);
   const land = log.findIndex((x, i) => i > air && x.grounded);
   const up = log.findIndex((x, i) => i > land && x.state !== 'launched');

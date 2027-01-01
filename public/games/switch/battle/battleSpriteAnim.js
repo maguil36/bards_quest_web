@@ -18,7 +18,7 @@ const loadingUrls = new Map();    // frame url -> Promise<boolean>
 const playing = new WeakMap();    // sprite img -> { idle, stop } for the playback on it
 
 // Fetches the manifest once and caches it. A missing or broken manifest is {}.
-export function loadAnimManifest() {
+function loadAnimManifest() {
   if (!manifestPromise) {
     manifestPromise = fetch(`${ANIM_ROOT}/manifest.json`)
       .then((r) => (r.ok ? r.json() : {}))
@@ -31,10 +31,10 @@ export function loadAnimManifest() {
   return manifestPromise;
 }
 
-export const animFrameUrl = (id, animKey, n) => `${ANIM_ROOT}/${id}/${animKey}_${n}.png`;
+const animFrameUrl = (id, animKey, n) => `${ANIM_ROOT}/${id}/${animKey}_${n}.png`;
 
 // The manifest entry for one animation, or null (also null before the manifest has loaded).
-export function getAnimEntry(id, animKey) {
+function getAnimEntry(id, animKey) {
   const entry = manifest && manifest[id] && manifest[id][animKey];
   return entry && entry.frames > 0 ? entry : null;
 }

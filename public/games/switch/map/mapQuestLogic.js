@@ -3,13 +3,13 @@ import { CHARACTER_QUESTS } from './mapQuestData.js';
 import { SYLLADEX_ITEMS } from './sylladex/items.js';
 
 // Queue lines for the map to show as floating text (pendingQuestNotices, shown by MapOrchestrator.showQuestNotices).
-export function queueNotice(gameState, lines) {
+function queueNotice(gameState, lines) {
   if (!lines) return;
   gameState.pendingQuestNotices = [...(gameState.pendingQuestNotices || []), ...lines];
 }
 
 // Queue a quest's completionNotice (if it has one) when the quest finishes.
-export function queueCompletionNotice(gameState, characterId) {
+function queueCompletionNotice(gameState, characterId) {
   queueNotice(gameState, CHARACTER_QUESTS[characterId]?.completionNotice);
 }
 
@@ -107,30 +107,6 @@ export class MapQuestLogic {
     return { success: false, reason: 'Character already unlocked' };
   }
 
-  getActiveQuests() {
-    const activeQuests = [];
-
-    for (const [characterId, questData] of Object.entries(CHARACTER_QUESTS)) {
-      const progress = this.getCurrentQuestStep(characterId);
-
-      if (!progress.completed) {
-        const currentStep = questData.steps[progress.currentStep];
-        if (currentStep) {
-          activeQuests.push({
-            characterId,
-            questName: questData.name,
-            currentStep: progress.currentStep,
-            totalSteps: questData.steps.length,
-            stepName: currentStep.name,
-            stepDescription: currentStep.description
-          });
-        }
-      }
-    }
-
-    return activeQuests;
-  }
-
   isQuestCompleted(characterId) {
     const progress = this.getCurrentQuestStep(characterId);
     return progress.completed;
@@ -155,12 +131,6 @@ export class MapQuestLogic {
         characterRequired: currentStep.characterRequired
       } : null
     };
-  }
-
-  getAllQuestProgress() {
-    return Object.keys(CHARACTER_QUESTS).map(characterId =>
-      this.getQuestProgress(characterId)
-    );
   }
 
   getCompletedQuestCount() {

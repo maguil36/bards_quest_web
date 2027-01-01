@@ -5,29 +5,31 @@
 // a TAB switch, save then load, a waiting member who is not in the line, and the pet (in the line, or Chloe's).
 import path from 'node:path';
 import { Session } from './session.mjs';
+import { makeRunner as makeBaseRunner, collectorRecord } from './runner.mjs';
 
+// The line suite's runner: the same as runner.mjs, and with LINE_ONLY set to a pattern only the tests whose names match it run.
 export function makeRunner(out, onTest) {
+    const run = makeBaseRunner(out, onTest);
     return async (name, fn) => {
         if (process.env.LINE_ONLY && !new RegExp(process.env.LINE_ONLY).test(name)) return { ok: true, problems: [] };
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
+        return run(name, fn);
     };
 }
 
-export function collectorRecord(s) {
-    const problems = [
-        ...s.pageErrors.map((e) => `page error: ${e}`),
-        ...s.csp.map((e) => `CSP: ${e}`),
-        ...s.consoleErrors.map((e) => `console error: ${e}`)
-    ];
-    const uniq = [...new Set(problems)];
-    return uniq.length ? { name: 'page-errors', ok: false, ms: 0, problems: uniq.slice(0, 12) } : null;
+// Waits until the line has stopped: her and every follower still, and where they were on the last look. Gives the last state.
+export async function settleLine(page, maxMs = 9000) {
+    const state = () => page.evaluate(() => __ln.state());
+    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    let prev = null;
+    const t0 = Date.now();
+    while (Date.now() - t0 < maxMs) {
+        const st = await state();
+        const still = !st.p.step && st.f.every((f) => !f.moving);
+        if (still && prev && same(prev, [st.p.x, st.p.y, st.f.map((f) => [f.x, f.y])])) return st;
+        prev = still ? [st.p.x, st.p.y, st.f.map((f) => [f.x, f.y])] : null;
+        await page.waitForTimeout(220);
+    }
+    return state();
 }
 
 // Page helpers on window.__ln.
@@ -199,20 +201,8 @@ export async function line(ctx, emit) {
     };
     const state = () => page.evaluate(() => __ln.state());
     const key = (k, ms) => page.keyboard.down(k).then(() => page.waitForTimeout(ms)).then(() => page.keyboard.up(k));
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
     // Wait until the player and every follower stand still.
-    const settle = async (maxMs = 9000) => {
-        const t0 = Date.now();
-        let prev = null;
-        while (Date.now() - t0 < maxMs) {
-            const st = await state();
-            const still = !st.p.step && st.f.every((f) => !f.moving);
-            if (still && prev && same(prev, [st.p.x, st.p.y, st.f.map((f) => [f.x, f.y])])) return st;
-            prev = still ? [st.p.x, st.p.y, st.f.map((f) => [f.x, f.y])] : null;
-            await page.waitForTimeout(220);
-        }
-        return state();
-    };
+    const settle = (maxMs) => settleLine(page, maxMs);
     // Hold a direction for exactly `n` tiles (released while the n-th step is under way), then settle.
     const walk = async (dir, n) => {
         const p0 = await state();
@@ -261,7 +251,7 @@ export async function line(ctx, emit) {
     };
 
     await t('3 followers walk a straight line and an L: distinct tiles, one tile apart, nobody on the player', async (r) => {
-        const found = await startRoom(await room());
+        await startRoom(await room());
         let st = await settle();
         r.problems.push(...lineProblems(st, 'standing', false));
         st = await walk('right', 8);
@@ -349,7 +339,7 @@ export async function line(ctx, emit) {
     });
 
     await t('SPACE: Talk shows over a faced follower and only that one', async (r) => {
-        const found = await startRoom(await room());
+        await startRoom(await room());
         await walk('right', 7);
         let st = await settle();
         let info = await page.evaluate(() => __ln.talkInfo());
@@ -455,7 +445,7 @@ export async function line(ctx, emit) {
     });
 
     await t('TAB switch and save then load: followers re-form on distinct tiles', async (r) => {
-        const found = await startRoom(await room());
+        await startRoom(await room());
         await walk('right', 6);
         // TAB: control goes to the next party member; the old player waits where she stands.
         await page.keyboard.press('Tab');

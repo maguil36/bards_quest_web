@@ -97,7 +97,7 @@ const rendererHudMethods = {
 
   // The text of any plaque the player is standing beside.
   drawRoomHud(ctx, canvas, state) {
-    const { player, floor, signs = [], playerBusy } = state;
+    const { player, signs = [], playerBusy } = state;
     if (playerBusy || state.inMiniGame) return;
 
     ctx.save();

@@ -1,10 +1,7 @@
 // abuses/ballAndChain.js: a tent peg, its toes, and a bouncy castle. Times are seconds (stage.js `scene`).
 import { KITS } from '../weapons/kits.js';
-import { curve } from '../choreo.js';
-import { scene, FLAT, PINNED, LIMP, FLAIL } from './stage.js';
+import { track, scene, FLAT, PINNED, LIMP, FLAIL } from './stage.js';
 const K = KITS.ballAndChain;
-// The ball's way through [seconds, x, y, z] points as one smooth curve.
-const track = (list, n = 110) => (rope) => { const c = [1, 2, 3].map((i) => curve(list.map((p) => [p[0], p[i]]))), a = list[0][0], b = list[list.length - 1][0]; return rope.pts(Array.from({ length: n + 1 }, (_, i) => { const t = a + ((b - a) * i) / n; return [t, ...c.map((f) => f(t))]; })); };
 
 // 1. Tent Peg: bonk. It wriggles back up a little, so she does it again.
 const LIFT = { az: 0, el: 96, ext: 0.5, wz: 0, we: 20, lean: -22, hy: 0.94, yaw: 0, side: 0, feet: 'square', head: 0 }, DROP = { az: 0, el: -14, ext: 0.48, wz: 0, we: 10, lean: 34, hy: 0.68, feet: 'deepL' };

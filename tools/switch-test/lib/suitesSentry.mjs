@@ -2,19 +2,7 @@
 // (spireState): A Opal's quest open (sentries for everyone), B complete (sentries only for Opal, who is also left behind
 // as a follower), C complete and Alexis has talked to her since (no sentries, Opal climbs). Moved from suites.mjs.
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
+import { makeRunner, collectorRecord } from './runner.mjs';
 
 async function open(ctx) {
     const s = await new Session(ctx.browser, ctx.base, ctx.outDir).open();
@@ -23,16 +11,6 @@ async function open(ctx) {
 }
 
 // Page-level problems seen during a suite (page errors, CSP violations, console errors) as one extra record.
-function collectorRecord(s) {
-    const problems = [
-        ...s.pageErrors.map((e) => `page error: ${e}`),
-        ...s.csp.map((e) => `CSP: ${e}`),
-        ...s.consoleErrors.map((e) => `console error: ${e}`)
-    ];
-    const uniq = [...new Set(problems)];
-    return uniq.length ? { name: 'page-errors', ok: false, ms: 0, problems: uniq.slice(0, 12) } : null;
-}
-
 export async function sentry(ctx, emit) {
     const s = await open(ctx);
     const out = [];

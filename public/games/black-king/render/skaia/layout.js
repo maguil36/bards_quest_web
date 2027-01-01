@@ -2,6 +2,8 @@
 // every landscape piece uses. Pieces come out non-indexed with position, normal and colour only, so they merge.
 import * as THREE from '../../vendor/three.module.js';
 import { TUNING } from '../../data/tuning.js';
+import { createRng } from '../../sim/rng.js';
+import { smooth } from '../fxParts.js';
 
 export const HALF = TUNING.arena.half;            // the arena is a square of twice this, centred on the origin
 export const WALL_H = TUNING.arena.wallHeight;
@@ -15,11 +17,6 @@ export const CASTLE_SITES = {
   prospit: { x: 170, z: -150, scale: 1 },
   derse: { x: -178, z: 128, scale: 1 }
 };
-
-function smooth(a, b, x) {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
 
 // Yaw that turns a local +Z front towards the arena centre.
 export function yawToArena(x, z) {
@@ -50,16 +47,8 @@ export function outside(x, z, gap) {
   return [x * k, z * k];
 }
 
-export function seeded(seed) {
-  let s = seed >>> 0;
-  return () => {
-    s = (s + 0x6d2b79f5) >>> 0;
-    let t = s;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+// A seeded random function (sim/rng.js): the same numbers for the same seed.
+export const seeded = (seed) => createRng(seed).next;
 
 // Vertices that agree in every attribute to a ten-thousandth become one, and the geometry gets an index. The result is that
 // of three's mergeVertices, which builds a string for each vertex and takes ten times as long.

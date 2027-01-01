@@ -8,12 +8,12 @@
 // knee follows from that. The left foot lands at t = 0, the right one at 0.5: the right side is the left side half a cycle later.
 import { solve, qVec } from '../author.js';
 import { curve } from '../choreo.js';
+import { add } from '../vec.js';
 import { REST_DIR, REST_OFFSET } from '../bones.js';
 import { eulerToQuat, qFromTo } from '../../render/clipMath.js';
 
 const D = Math.PI / 180, L1 = 0.45, L2 = 0.43, BALL = 0.13, ANKLE = 0.07;   // thigh, shin, ankle to ball of the foot, ankle height
 const { sin, cos, hypot } = Math;
-const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const mirror = (v) => [-v[0], v[1], v[2]];
 const wave = (t, peak) => cos((t - peak) * 360 * D);   // 1 at `peak`, -1 half a cycle later
 const round = (keys) => curve([-1, 0, 1].flatMap((n) => keys.map(([t, v]) => [t + n, v])));   // a closed curve

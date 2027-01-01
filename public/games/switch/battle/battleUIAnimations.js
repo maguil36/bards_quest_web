@@ -33,15 +33,7 @@ export const animationMethods = {
     // The frame animations of everyone in the fight load now, so the first attack can play them (battleSpriteAnim.js).
     const squad = this.squadView ? [...this.squadView.allies, ...this.squadView.enemies] : [];
     preloadAnims([...squad, this.combatData.player, this.combatData.enemy].filter(Boolean).map((b) => b.id));
-    const playerName = this.combatData.player.name || this.combatData.player.id;
-    const startIntro = () => this.animations.playIntroAnimation(
-      callback,
-      (prompt) => {
-        this.commandPrompt = prompt;
-        this.render();
-      },
-      playerName
-    );
+    const startIntro = () => this.animations.playIntroAnimation(callback);
     const boss = strongestBoss(this.squadView ? this.squadView.enemies : [this.combatData.enemy]);
     if (!boss) {
       startIntro();
@@ -67,10 +59,6 @@ export const animationMethods = {
       this.bossVs.cancel();
       this.bossVs = null;
     }
-  },
-
-  playDamageAnimation(isPlayer = false) {
-    this.animations.playDamageAnimation(isPlayer);
   },
 
   // The acting sprite of a side: the 1 vs 1 sprite, or the acting pair's sprite in a squad battle (battleUIParty.js).
@@ -175,7 +163,7 @@ export const animationMethods = {
   },
 
   // Prints a multi-hit move's hits one by one. Each hit moves the HP snapshot so the bars match the text.
-  showMultiHitMessages(attackerName, moveName, hitData, finalCallback, isPlayerAttacking = true, color = '#0f0') {
+  showMultiHitMessages(moveName, hitData, finalCallback, isPlayerAttacking = true, color = '#0f0') {
     const combat = this.gameState.combatSystem;
     const context = {
       onRender: () => this.render(),
@@ -193,7 +181,7 @@ export const animationMethods = {
       }
     };
 
-    this.textRenderer.showMultiHitMessages(attackerName, moveName, hitData, finalCallback, { ...context, color });
+    this.textRenderer.showMultiHitMessages(moveName, hitData, finalCallback, { ...context, color });
   },
 
   // The strife buttons are disabled for 600 ms after each render (a mash guard); the class dims them (battle/battleEffects.css).

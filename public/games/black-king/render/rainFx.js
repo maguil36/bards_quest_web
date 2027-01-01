@@ -11,14 +11,12 @@ import * as THREE from '../vendor/three.module.js';
 import { STORM } from '../data/visuals.js';
 import { groundAt } from '../sim/ground.js';
 import { rainMaterial, curtainMaterial, waterUniforms, pictureOf } from './rainLook.js';
+import { clamp01, smooth } from './fxParts.js';
 
 const RA = STORM.rain, G = 9.8, TAU = Math.PI * 2, FALL = 1.6;   // FALL: m, from a cloud to the floor on average
 const LIFE = (Math.sqrt(RA.start * RA.start + 2 * G * FALL) - RA.start) / G;   // s a drop falls
 const CURTAIN_FALL = 5.5, LEAN = 1.1;   // m/s the curtain falls; m its foot hangs behind at most
 const M = new THREE.Matrix4(), ID = new THREE.Quaternion(), SC = new THREE.Vector3(), PV = new THREE.Vector3();
-
-const clamp01 = (x) => Math.max(0, Math.min(1, x));
-const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 
 // How fast a drop `d` mm wide falls in the end, m/s (Atlas and others, 1973).
 const fastest = (d) => 9.65 - 10.3 * Math.exp(-0.6 * d);

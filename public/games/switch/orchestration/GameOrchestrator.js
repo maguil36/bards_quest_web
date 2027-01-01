@@ -10,6 +10,7 @@ import { SYLLADEX_ITEMS } from '../map/sylladex/items.js';
 import { debugLog } from '../constants.js';
 
 const BOSS_TYPES = ['dd', 'ss', 'hb', 'cd'];
+const STAT_GROWTH_KEYS = ['hp', 'attack', 'defense', 'specialAttack', 'specialDefense', 'speed'];
 
 export class GameOrchestrator extends BaseOrchestrator {
     constructor(game) {
@@ -19,30 +20,18 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.currentMode = 'map';
         
         this.mapOrchestrator = new MapOrchestrator(game);
-        this.battleOrchestrator = new BattleOrchestrator({ game: game });
+        this.battleOrchestrator = new BattleOrchestrator(game);
         this.dialogueOrchestrator = new DialogueOrchestrator(game);
         
         this.setupEventListeners();
     }
 
     setupEventListeners() {
-        this.mapOrchestrator.on('combatTriggered', (agent) => {
-            this.onCombatTriggered(agent);
-        });
-        
-        this.mapOrchestrator.on('dialogueRequested', (npcId) => {
-            this.switchToDialogueMode(npcId);
-        });
-        
-        this.mapOrchestrator.on('questCompleted', (questId) => {
-            this.onQuestCompleted(questId);
-        });
-        
         this.battleOrchestrator.on('battleEnd', (result) => {
             this.onCombatEnded(result);
         });
         
-        this.dialogueOrchestrator.on('dialogueEnd', (npcId) => {
+        this.dialogueOrchestrator.on('dialogueEnd', () => {
             this.onDialogueEnded();
         });
         
@@ -65,24 +54,6 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.mapOrchestrator.resume();
     }
 
-    pause() {
-        super.pause();
-        this.mapOrchestrator.pause();
-        this.battleOrchestrator.pause();
-        this.dialogueOrchestrator.pause();
-    }
-
-    resume() {
-        super.resume();
-        if (this.currentMode === 'map') {
-            this.mapOrchestrator.resume();
-        } else if (this.currentMode === 'battle') {
-            this.battleOrchestrator.resume();
-        } else if (this.currentMode === 'dialogue') {
-            this.dialogueOrchestrator.resume();
-        }
-    }
-
     update(deltaTime) {
         if (!this.isActive) return;
 
@@ -101,16 +72,10 @@ export class GameOrchestrator extends BaseOrchestrator {
 
         if (this.currentMode === 'map' && !this.game.inCombat && (!this.game.showingDialogue || this.game.isEncounterDialogue)) {
             this.mapOrchestrator.update(deltaTime);
-        } else if (this.currentMode === 'battle' && this.game.inCombat) {
-            this.battleOrchestrator.update(deltaTime);
         } else if (this.currentMode === 'dialogue' && this.game.showingDialogue) {
             this.dialogueOrchestrator.update(deltaTime);
             this.mapOrchestrator.updateNPCAnimations();
         }
-    }
-
-    render(ctx) {
-        if (!this.isActive) return;
     }
 
     switchToMapMode() {
@@ -237,69 +202,14 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.emit('modeChanged', 'dialogue');
     }
 
-    switchToMinigameMode(gameType) {
-        this.currentMode = 'minigame';
-        this.game.inMiniGame = true;
-        
-        this.mapOrchestrator.pause();
-        this.battleOrchestrator.pause();
-        this.dialogueOrchestrator.pause();
-        
-        this.emit('modeChanged', 'minigame');
-    }
-
     switchCharacter(characterId) {
-        const success = this.game.switchToCharacter(characterId);
-        if (success) {
-            this.emit('characterSwitched', characterId);
-        }
-        return success;
-    }
-
-    getCurrentCharacter() {
-        return this.game.gameState.getCurrentCharacter();
-    }
-
-    unlockCharacter(characterId) {
-        this.game.gameState.unlockCharacter(characterId);
-        this.emit('characterUnlocked', characterId);
-    }
-
-    saveGame() {
-        this.game.gameState.save();
-        this.emit('gameSaved');
-    }
-
-    loadGame() {
-        this.game.gameState.load();
-        this.emit('gameLoaded');
-    }
-
-    resetGame() {
-        this.game.gameState.reset();
-        this.emit('gameReset');
-    }
-
-    getGameState() {
-        return this.game.gameState;
-    }
-
-    getPlayerPosition() {
-        return {
-            x: this.game.player.x,
-            y: this.game.player.y
-        };
-    }
-
-    isSystemBusy() {
-        return this.game.inCombat || this.game.showingDialogue || this.game.inMiniGame;
+        return this.game.switchToCharacter(characterId);
     }
 
     onCombatTriggered(agent) {
         if (this.game.inCombat || this.game.showingDialogue) return;
         
         this.switchToBattleMode(agent);
-        this.emit('combatStarted', agent);
     }
 
     onCombatEnded(result) {
@@ -333,7 +243,6 @@ export class GameOrchestrator extends BaseOrchestrator {
             if (!sentryFight && summary && summary.enemy && summary.playerCharacter) {
                 const enemyId = summary.enemy.id;
                 const playerId = summary.playerCharacter.id;
-                const enemyStats = CHARACTER_STATS[enemyId];
 
                 // A squad fight pays the XP of every enemy in it, to you and to each ally who fought.
                 const xpTotal = this.battleXp(summary);
@@ -403,7 +312,6 @@ export class GameOrchestrator extends BaseOrchestrator {
                 '#FFD700'
             );
         }
-        this.emit('combatEnded', { won, resetOnly });
     }
 
     // The XP a won battle pays: the guard's drop plus the drop of every enemy of its squad.
@@ -440,7 +348,6 @@ export class GameOrchestrator extends BaseOrchestrator {
                 }
             }
         }
-
     }
 
     calculateXpForLevel(level) {
@@ -457,38 +364,16 @@ export class GameOrchestrator extends BaseOrchestrator {
 
         const charStats = CHARACTER_STATS[characterId];
         if (charStats) {
-            const statGrowth = {
-                hp: Math.floor(charStats.maxHp / 100),
-                attack: Math.floor(charStats.attack / 100),
-                defense: Math.floor(charStats.defense / 100),
-                specialAttack: Math.floor(charStats.specialAttack / 100),
-                specialDefense: Math.floor(charStats.specialDefense / 100),
-                speed: Math.floor(charStats.speed / 100)
-            };
-
-            if (!this.game.gameState.characters[characterId].statGrowth) {
-                this.game.gameState.characters[characterId].statGrowth = {
-                    hp: 0,
-                    attack: 0,
-                    defense: 0,
-                    specialAttack: 0,
-                    specialDefense: 0,
-                    speed: 0
-                };
+            const character = this.game.gameState.characters[characterId];
+            if (!character.statGrowth) {
+                character.statGrowth = { hp: 0, attack: 0, defense: 0, specialAttack: 0, specialDefense: 0, speed: 0 };
             }
-
-            this.game.gameState.characters[characterId].statGrowth.hp += statGrowth.hp;
-            this.game.gameState.characters[characterId].statGrowth.attack += statGrowth.attack;
-            this.game.gameState.characters[characterId].statGrowth.defense += statGrowth.defense;
-            this.game.gameState.characters[characterId].statGrowth.specialAttack += statGrowth.specialAttack;
-            this.game.gameState.characters[characterId].statGrowth.specialDefense += statGrowth.specialDefense;
-            this.game.gameState.characters[characterId].statGrowth.speed += statGrowth.speed;
+            // Each level adds 1% of the base stat (hp uses the max HP).
+            for (const stat of STAT_GROWTH_KEYS) {
+                const base = stat === 'hp' ? charStats.maxHp : charStats[stat];
+                character.statGrowth[stat] += Math.floor(base / 100);
+            }
         }
-
-    }
-
-    onDialogueStarted(npcId) {
-        this.emit('dialogueStarted', npcId);
     }
 
     onDialogueEnded() {
@@ -506,31 +391,10 @@ export class GameOrchestrator extends BaseOrchestrator {
         // A pending ending (a switch to Victor, see switchToCharacter) starts once the dialogue has closed.
         if (this.game.endingPending) this.game.startFinalEnding();
 
-        this.emit('dialogueEnded');
-    }
-
-    onQuestCompleted(questId) {
-        this.emit('questCompleted', questId);
-    }
-
-    onCharacterSwitched(newChar) {
-        this.emit('characterSwitched', newChar);
     }
 
     onMinigameRequested(targetChar) {
         this.game.dialogueManager.pendingSwitch = targetChar;
         this.game.startSwitchMiniGame();
-        this.emit('minigameRequested', targetChar);
-    }
-
-
-
-
-
-    destroy() {
-        super.destroy();
-        this.mapOrchestrator.destroy();
-        this.battleOrchestrator.destroy();
-        this.dialogueOrchestrator.destroy();
     }
 }

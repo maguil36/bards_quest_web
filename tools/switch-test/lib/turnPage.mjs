@@ -49,7 +49,6 @@ export function installTurnTests() {
     }
     const expect = (rec, cond, msg) => { if (!cond) rec.problems.push(msg); };
     const constRandom = (v) => { Math.random = () => v; };
-    const seqRandom = (...vs) => { let i = 0; Math.random = () => vs[Math.min(i++, vs.length - 1)]; };
 
     // A fresh combat system (not the live one) with `charId` against a plain enemy.
     function makeCombat(charId, enemyId = 'derseAgent') {
@@ -129,7 +128,6 @@ export function installTurnTests() {
     const isEnemyLine = (l) => l.startsWith(`${enemyName()} `);
     // Which side's action line came first in the log: the enemy's (starts with its name) or the player's (`${id} used ...`).
     function whoFirst(rec) {
-        const ename = enemyName();
         const e = firstIndex(rec, isEnemyLine);
         const pid = cs().player.id;
         const p = firstIndex(rec, (l) => l.toLowerCase().startsWith(pid) && / used |aggrieved|drank|vanishes|flees/.test(l));

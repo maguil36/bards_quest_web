@@ -1,10 +1,10 @@
 # Switch map: mini-games, logic puzzles and endings
 
-Covers the three non-battle play modes on the map: Nicholas's target game (used to unlock him), the logic puzzle chests (Lights-Out style boards), and the endings (the complete ending video, the Victor swap ending, and the battle-defeat ending).
+Covers the three non-battle play modes on the map: Nicholas's target game (which unlocks him), the logic puzzle chests (Lights-Out style boards), and the endings (the complete ending video, the Victor swap ending, and the battle-defeat ending).
 
 ## Nicholas's target game
 
-- Entered when the player asks to switch to Nicholas (`switchToMinigameMode` in `GameOrchestrator`). `SwitchGame.startSwitchMiniGame()` (`gameMiniGames.js`) sets `inMiniGame` and calls `miniGame.start(id, speed)` with the current character's battle speed (`CHARACTER_STATS` from `battle/battleCombatData.js`).
+- Entered when the player asks to switch to Nicholas (`DialogueOrchestrator` emits `minigameRequested`, and `GameOrchestrator.onMinigameRequested` handles it). `SwitchGame.startSwitchMiniGame()` (`gameMiniGames.js`) sets `inMiniGame` and calls `miniGame.start(id, speed)` with the current character's battle speed (`CHARACTER_STATS` from `battle/battleCombatData.js`).
 - **Rules:** 5 shots and 7 targets per run. Targets fall from the top, at most 2 on screen at once, with at least 1.1 s between spawns, and sway side to side. Every click on the field spends a shot. A click within 12 px of a target's centre is a bullseye (the target shatters); within 32 px is a ring hit (the target cracks and falls at twice the speed); anything else misses. Win with 5 bullseyes (every shot must be a bullseye; `TG.REQUIRED`). The run also ends early when the shots run out or when every target is gone. Clicks do nothing during the 1.8 s intro. Esc or the close button quits without spending a shot.
 - **Speed:** the fall factor is `(306 / speed)^4`, clamped to [0.5, 10]. Alexis (306) is the reference with factor 1. Fall speed is `min(600, 70 * factor)` px/s, and sway is `min(40, 14 * (factor - 1))` px (floored at 0). Faster characters fall more slowly. The table is computed from these formulas:
 
@@ -63,7 +63,7 @@ Some chests hold a logic puzzle instead of an item. Any character can open them,
 
 | Entry | Trigger | What plays |
 |-------|---------|-------------|
-| `triggerGlitchEnding()` | Nothing for now (kept for the planned Victor unlock). It used to run when switching to Victor once `getRemainingInteractionsToFinishGame() === 0` | Switches to Victor, completes his historical steps, then `startEndingSequence()` |
+| `triggerGlitchEnding()` | Nothing for now (kept for the planned Victor unlock). | Switches to Victor, completes his historical steps, then `startEndingSequence()` |
 
 | `startEndingSequence()` | Above | `checkEndingType()` picks the ending |
 | `triggerFailureEnding()` | Battle defeat, called from `battleController.js` | The incomplete (Victor swap) ending with a Start again button |
@@ -107,4 +107,4 @@ Audio: the break stops the background track (`startGlitchSequence()` calls `stop
 | `gameMiniGames.js` | `SwitchGame` mixin: start the Nicholas game, handle its result (unlock or challenge), start and finish logic puzzles. |
 | `dialogue/dialogueSpecial.js` | Result lines for the Nicholas game (`nicholasMinigame`). |
 | `map/mapInteractions.js` | `handlePuzzleChest` and `onLogicPuzzleComplete`: opens puzzles from chests and records the result. |
-| `css/switch-base.css` | Styling for the glitch overlay (`#glitchOverlay` in `index.html`). The overlay stays hidden now; the time break draws on the canvas. |
+| `css/switch-base.css` | Styling for the glitch overlay (`#glitchOverlay` in `index.html`). The overlay stays hidden; the time break draws on the canvas. |
