@@ -1,5 +1,5 @@
 // sylladexSprite.js: the doom aspect's sprite, the POV character's sylladex (see src/sprites/doom.ts).
-// Exports renderSylladex(container, config), called by leftSprite.js for a { type: 'inventory' } config.
+// Exports render(container, config), called by leftSprite.js for a { type: 'inventory' } config.
 //
 // It is the Switch game's sylladex look (docs/game-switch-map-sylladex.md, the example_sylladex reference):
 // - Closed: the sprite corner. For a binary deck with a gate, the three modus cards stacked (array at the back, binary in
@@ -420,13 +420,13 @@ function remember(node, key) {
   if (document.activeElement === node) UI.focus = key;
 }
 
-export function renderSylladex(container, config) {
+export function render(container, config) {
   var d = deck(config || {});
   var binary = d.modus === 'binary';
   var pal = binary ? binaryPalette(d) : (PALETTES[MODUS_PALETTE[d.modus]] || PALETTES.stack);
   var wasOpen = container.dataset.sylladexOpen === '1' || container.dataset.sylladexPinned === '1';
   lastContainer = container;
-  function again() { renderSylladex(container, config); }
+  function again() { render(container, config); }
 
   // The live deck: a new character starts the view fresh; the game's answer is taken; a selection that no longer
   // exists is dropped. The shake lasts this one render.

@@ -176,9 +176,9 @@ The user requires a 1-for-1 conversion of the reference images, so the game ship
 | `modi/BinaryModus.png` | The binary modus card (296 x 376), the second of the three: green (#39b54a / #267a32), the seed bits `1010` over `0101` in white, "binary" in the band. Built from `ArrayModus.png` like the gate cards. |
 | `modi/<Gate>Modus.png` | The eight gate modus cards (296 x 376), the third of the three: `NotModus.png`, `AndModus.png`, `OrModus.png`, `NorModus.png`, `XorModus.png`, `XnorModus.png`, `NandModus.png`, `BufferModus.png`. Built from the canon `modi/ArrayModus.png` (the stepped grey backing, the coloured face, "fetch modus" on top) with the gate's colours, the gate symbol as a white pixel silhouette, and the gate word at the bottom. |
 | `cards/card-<gate>.png` | The captchalogue card (325 x 412) for each gate, recoloured from `cards/card-array.png`. |
-| `cards/card-array.png`, `cards/card-recipe.png`, `cards/card-face.png`, `cookbook.png` | The canon array card (the default palette), the recipe card (the alchemizer's punched cards), the bare white face (`card-face.png`), and Jane's red cookbook (Isabela's cookbook reference). |
+| `cards/card-array.png`, `cards/card-recipe.png`, `cards/card-face.png` | The canon array card (the default palette), the recipe card (the alchemizer's punched cards), and the bare white face (`card-face.png`). |
 
-The other canon modus cards (`modi/` stack, queuestack, tree, encryption, wallet, memory, miracle, pair, and their card art) are unused. They stay in the folder; nothing references them.
+The card art of the other canon modi (`cards/card-stack.png`, `card-queue.png`, `card-tree.png`, `card-encryption.png`, `card-wallet.png`, `card-memory.png`, `card-pair.png`) is for the comic page's doom sprite (`src/scripts/sylladexSprite.js`). The modus pictures they come from, the miracle and pair cards, the cookbook and the wallet are in `reference-images/` (see its `README.md`).
 
 The art is rebuilt by `tools/sylladex-art/build.mjs` (see `tools/sylladex-art/README.md`): `node tools/sylladex-art/build.mjs`, from the repo root, with the repo's `sharp`. Add `--sheet <out.png>` for a contact sheet. The build throws on any colour it does not map, so a changed palette or canon file fails loudly.
 

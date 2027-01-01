@@ -1,4 +1,5 @@
-// clock.js: the time aspect's clock (src/sprites/time.ts describes its config). startClock(canvas, dateLabel, config).
+// clockSprite.js: the time aspect's clock (src/sprites/time.ts describes its config). render(container, config) fills
+// the left sprite with it and starts the hands.
 //
 // Modes 'loop' and 'final' run through a list of times. An entry is a number of seconds, { jump, value } (go there at
 // once) or { pause, value } (stay there for `pause` seconds). The dates are a list of the same length: { year, month,
@@ -86,7 +87,17 @@ function draw(ctx, label, seconds, date) {
   ctx.fill();
 }
 
-export function startClock(canvas, label, config) {
+export function render(container, config) {
+  container.innerHTML = `
+        <div style="position: relative; width: 72px; height: 72px;">
+          <div id="clock-date" style="position: absolute; top: -16px; left: 0; right: 0; font-size: 10px; font-weight: bold; color: #FF2106; font-family: monospace; text-align: center;"></div>
+          <canvas id="clock-canvas" width="72" height="72" style="display: block;"></canvas>
+        </div>
+      `;
+  startClock(container.querySelector('#clock-canvas'), container.querySelector('#clock-date'), config);
+}
+
+function startClock(canvas, label, config) {
   const ctx = canvas.getContext('2d');
   const live = (config.mode || 'default') === 'default';
   const speed = config.speed || 1;
@@ -123,9 +134,22 @@ export function startClock(canvas, label, config) {
 
   if (config.trigger === 'click') {
     canvas.style.cursor = 'pointer';
-    canvas.addEventListener('click', () => { if (!running) { running = true; last = Date.now(); } });
+    canvas.addEventListener('click', () => { if (!running) { running = true; last = Date.now(); frame(); } });
   }
   if (!live) enter(0, true);
+
+  // Real seconds until the drawing can change. Infinity: it never will (until a click).
+  function untilChange() {
+    if (!running) return Infinity;
+    if (live) return 1 - (Date.now() % 1000) / 1000;
+    if (pause > 0) return pause / speed;
+    const hasNext = index + 1 < times.length || config.mode === 'loop';
+    const target = valueOf(times[index]);
+    if (times[index].jump) return hasNext || !Object.is(seconds, target) ? 0 : Infinity;
+    if (seconds < target) return (Math.min(Math.floor(seconds) + 1, target) - seconds) / speed;
+    if (seconds >= target) return hasNext ? 0 : Infinity;
+    return Infinity;
+  }
 
   function frame() {
     if (!canvas.isConnected) return;   // the sprite was replaced
@@ -139,7 +163,11 @@ export function startClock(canvas, label, config) {
     last = +now;
     const shown = `${Math.floor(seconds)} ${JSON.stringify(date)}`;
     if (shown !== drawn) { drawn = shown; draw(ctx, label, seconds, date); }
-    requestAnimationFrame(frame);
+    // Sleeps until the next change when that is more than a frame away. A hidden page sleeps on until it is shown.
+    const wait = untilChange();
+    if (wait === Infinity) return;
+    if (wait > 0.02) setTimeout(() => (document.hidden ? requestAnimationFrame(frame) : frame()), Math.min(wait, 3600) * 1000);
+    else requestAnimationFrame(frame);
   }
   frame();
 }

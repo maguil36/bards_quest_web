@@ -3,3 +3,6 @@ node_modules
 .astro/
 tools/switch-test/out/
 dist/
+# Unused reference pictures: only the list of them is in git.
+reference-images/*
+!reference-images/README.md

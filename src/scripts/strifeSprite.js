@@ -1,9 +1,9 @@
 // strifeSprite.js: the rage aspect's sprite, the POV character's strife portfolio (see src/sprites/rage.ts).
-// Exports renderStrife(container, config, pov), called by leftSprite.js for a { type: 'strife' } config.
+// Exports render(container, config, pov), called by leftSprite.js for a { type: 'strife' } config.
 //
 // Closed, it is only the PRIMARY weapon's strife card in the 72px sprite corner. Hovering (or focusing, or tapping)
 // opens the strife portfolio over the page, without moving anything. The folio copies
-// public/images/rage/strifeportfolio.jpg: the frame is StrifeportfolioFrame.webp (474 x 328), the character's
+// reference-images/strifeportfolio.jpg: the frame is StrifeportfolioFrame.webp (474 x 328), the character's
 // strife cards are slid diagonally into the stage's pockets (the dotted stripes), so each card's lower-right corner is
 // tucked in, and the stage's stepped corners cut off whatever reaches them. The strip under the title holds every
 // weapon's art. The first card and the first strip slot are PRIMARY: dragging a weapon (a strip slot, or a card that
@@ -159,7 +159,7 @@ function noticeText(p) {
   return null;
 }
 
-export function renderStrife(container, config, pov) {
+export function render(container, config, pov) {
   // A drag is going on: redraw when it ends.
   if (container.dataset.strifeDragging === '1') {
     container.dataset.strifePending = '1';

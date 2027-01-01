@@ -82,6 +82,7 @@ COMIC STRUCTURE (content.js)
 | Sprites data (src/sprites/*.ts) | `docs/sprites-data.md` |
 | Centerpiece (all content types, GameEmbed) | `docs/centerpiece.md` |
 | Reader JS (src/scripts/reader.js, options.js, resume.js) | `docs/reader-js.md` |
+| Unused reference pictures (ignored by git), what each one shows and led to | `reference-images/README.md` |
 | Build steps, SITE_URL, security headers (`public/_headers`), packages and `overrides` | `docs/build-and-headers.md` |
 | Switch game overview, orchestration, file map for the whole game | `docs/game-switch.md` |
 | Map: towers design and ASCII format (`buildMap()` contract) | `docs/game-switch-map-towers.md` |

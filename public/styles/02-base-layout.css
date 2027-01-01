@@ -141,7 +141,7 @@
 
 /* ---- Rage aspect: strife portfolio sprite (src/scripts/strifeSprite.js) ----
    Closed: only the PRIMARY strife card in the 72px corner. Open (.is-open): the folio, a copy of
-   /images/rage/strifeportfolio.jpg at 474 x 328, grows up and right over the page (scaled down when the window is
+   reference-images/strifeportfolio.jpg at 474 x 328, grows up and right over the page (scaled down when the window is
    narrow, --strife-scale). Card and slot positions are set by the script in frame pixels. */
 @font-face {
   font-family: 'Press Start 2P';
@@ -216,7 +216,7 @@
   image-rendering: pixelated; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
 }
 
-/* The breath sprite's echeladder (src/scripts/sprites.js) */
+/* The breath sprite's echeladder (src/scripts/breathSprite.js) */
 .echeladder-outer-frame {
   position: relative;
   background: #fff;

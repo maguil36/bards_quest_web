@@ -4,9 +4,12 @@
 //    ?v=<hash>, so browsers may keep it for good (public/_headers).
 // 3. preloadModules: the games load hundreds of small modules, each found only when the one before it has arrived. Their
 //    pages get a <link rel="modulepreload"> for every module, so they all load at once. A missing module stops the build.
-// 4. linkPagesDirectly: a page is a folder with an index.html, and a host answers /map with a redirect to /map/. The links
+// 4. preloadSprites: each aspect's code is its own file (src/scripts/*Sprite.js). A page gets a <link rel="modulepreload">
+//    for the code of its own theme and its original theme, so the sprite is ready when the page draws it. A file that is
+//    missing or not unique stops the build.
+// 5. linkPagesDirectly: a page is a folder with an index.html, and a host answers /map with a redirect to /map/. The links
 //    between pages get that last slash, which saves the extra trip on every page turn.
-// 5. allowInlineScripts: puts the hash of every inline script into the Content-Security-Policy, in place of the word
+// 6. allowInlineScripts: puts the hash of every inline script into the Content-Security-Policy, in place of the word
 //    'inline-script-hashes' in public/_headers, so those scripts run and no others do.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -76,6 +79,42 @@ function preloadModules(dist) {
   });
 }
 
+// The code of each theme's sprite (src/scripts/*Sprite.js), by the name of its built file.
+const SPRITE_CODE = { time: 'clockSprite', breath: 'breathSprite', life: 'healthSprite', blood: 'gristSprite', rage: 'strifeSprite', doom: 'sylladexSprite' };
+const ENTITIES = { quot: '"', '#34': '"', '#39': "'", amp: '&', lt: '<', gt: '>' };
+
+function preloadSprites(dist, pages) {
+  const assets = path.join(dist, '_astro');
+  const built = fs.readdirSync(assets);
+  const file = {};
+  for (const [theme, name] of Object.entries(SPRITE_CODE)) {
+    const found = built.filter((f) => new RegExp(`^${name}\\.[^.]+\\.js$`).test(f));
+    if (found.length !== 1) throw new Error(`${name}: expected one built file in _astro, found ${found.length}`);
+    file[theme] = path.join(assets, found[0]);
+  }
+  let count = 0;
+  for (const page of pages) {
+    const html = read(page);
+    const attr = /\sdata-page-theme="([^"]*)"/.exec(html);
+    if (!attr) continue;
+    let config;
+    try {
+      config = JSON.parse(attr[1].replace(/&(quot|#34|#39|amp|lt|gt);/g, (all, name) => ENTITIES[name]));
+    } catch (e) {
+      throw new Error(`${page}: data-page-theme is not JSON`);
+    }
+    const modules = new Set();
+    for (const theme of new Set([config.theme, config.originalTheme])) {
+      if (Object.hasOwn(file, theme)) moduleGraph(file[theme], modules);
+    }
+    if (modules.size === 0) continue;
+    const links = [...modules].map((f) => `<link rel="modulepreload" href="/${path.relative(dist, f).split(path.sep).join('/')}">`);
+    fs.writeFileSync(page, html.replace('</head>', `${links.join('\n')}\n</head>`));
+    count++;
+  }
+  return count;
+}
+
 function linkPagesDirectly(dist, pages) {
   const isPage = new Map();
   const needsSlash = (address) => {
@@ -113,9 +152,10 @@ export default function buildSteps() {
         const pages = walk(dist).filter((f) => f.endsWith('.html'));
         const styles = joinStyles(dist, pages);
         const modules = preloadModules(dist);
+        const sprites = preloadSprites(dist, pages);
         linkPagesDirectly(dist, pages);
         const scripts = allowInlineScripts(dist, pages);
-        logger.info(`${styles} style sheets joined, ${modules.join(' + ')} game modules preloaded, ${scripts} inline scripts allowed`);
+        logger.info(`${styles} style sheets joined, ${modules.join(' + ')} game modules preloaded, ${sprites} pages with sprite code preloaded, ${scripts} inline scripts allowed`);
       }
     }
   };

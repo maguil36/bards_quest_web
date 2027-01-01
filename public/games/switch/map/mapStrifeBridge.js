@@ -19,7 +19,7 @@
 //                 result: { ok, message, action, slot?, hand? }.
 // game -> page: { type: 'SWITCH_HEALTH', character, name, color, hp, maxHp }
 //   The playing character's HP, as the stats window shows it (current HP, max from CHARACTER_STATS). The page draws it as
-//   the HEALTH VIAL in the life sprite (src/scripts/sprites.js) and keeps the last one in localStorage.
+//   the HEALTH VIAL in the life sprite (src/scripts/healthSprite.js) and keeps the last one in localStorage.
 //   Sent the same way: when it changes, and after every request.
 // Both directions use the page's own origin, and the game only listens to its parent window.
 import { strifeCards, strifeDeck, captchaCode } from './mapStrife.js';

@@ -135,7 +135,7 @@ const navGroups = [
 - `config` is `pageConfigs[page]` from `src/components/SpriteConfig.astro`, or `defaultPageConfig` when the page has no entry.
 - `grist` is the grist of every page, `{ character: { pageNumber: deltas } }`. Pages with no deltas are left out.
 
-`src/scripts/leftSprite.js` reads this block and draws the left sprite. The JSON is written with `<` escaped, so it cannot end the script early.
+`src/scripts/leftSprite.js` reads this block and draws the left sprite. It loads the code of each aspect when a page first shows it (see `docs/sprites-system.md`). The JSON is written with `<` escaped, so it cannot end the script early.
 
 The two sprite elements are:
 ```html

@@ -11,8 +11,9 @@ The site is built with Astro into a static `dist/` folder. The folder is not in 
 1. **Prune.** Removes what only developers use: the game test and tool folders, the map checker scripts, the sylladex binary check, the Markdown files and `.DS_Store`.
 2. **Join styles.** `public/styles.css` is a list of `@import` lines. The build joins the imported files into one `styles.css`. Every page that links it gets `?v=<hash>`, so the browser can keep it for good.
 3. **Preload game modules.** The two game pages (`games/switch/index.html` and `games/black-king/index.html`) get a `<link rel="modulepreload">` for every module in their import graph, so the modules load at once. A module that is missing stops the build.
-4. **Link pages directly.** Every page is a folder with an `index.html`, and a host answers `/map` with a redirect to `/map/`. The links between pages get the last slash, which saves that extra trip on every page turn.
-5. **Allow inline scripts.** The hash of every inline script of every page goes into the Content-Security-Policy of `dist/_headers`, in place of the word `'inline-script-hashes'`. The build stops if that word is missing.
+4. **Preload sprite code.** A page whose `data-page-theme` names a theme gets a `<link rel="modulepreload">` for the code of that theme's sprite (`src/scripts/*Sprite.js`), and of the sprite of its original theme, with the modules that code imports. A built file that is missing, or that is not unique, stops the build. The build log says how many pages got sprite code.
+5. **Link pages directly.** Every page is a folder with an `index.html`, and a host answers `/map` with a redirect to `/map/`. The links between pages get the last slash, which saves that extra trip on every page turn.
+6. **Allow inline scripts.** The hash of every inline script of every page goes into the Content-Security-Policy of `dist/_headers`, in place of the word `'inline-script-hashes'`. The build stops if that word is missing.
 
 Astro copies `public/` into `dist/` first, so `public/_headers` becomes `dist/_headers`. Edit the files in `public/` and `src/`, never in `dist/`.
 

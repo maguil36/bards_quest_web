@@ -1,6 +1,6 @@
 # Sprites Data
 
-Each file in `src/sprites/` defines the config type and the factory function for one aspect sprite. `src/components/SpriteConfig.astro` imports the factories. The renderers are in `src/scripts/` (see `docs/sprites-system.md`).
+Each file in `src/sprites/` defines the config type and the factory function for one aspect sprite. `src/components/SpriteConfig.astro` imports the factories. The renderer of each aspect is in `src/scripts/`, one file per aspect (see `docs/sprites-system.md`).
 
 ---
 
@@ -63,7 +63,7 @@ Icon files are in `public/images/blood/`. Zillium's icon is `Zillium.webp` (`/im
 
 ## `src/sprites/rage.ts`: Strife Portfolio
 
-The rage aspect's sprite: the POV character's strife portfolio, drawn by `src/scripts/strifeSprite.js` (`renderStrife`).
+The rage aspect's sprite: the POV character's strife portfolio, drawn by `src/scripts/strifeSprite.js` (`render`).
 
 ### Exports
 
@@ -84,7 +84,7 @@ Two kinds of picture: a **kind icon** (black silhouette) fills a strife card's w
 
 Closed, it is only the PRIMARY weapon's strife card in the 72px corner. Hovering, focusing or tapping it opens the strife portfolio over the page (absolutely placed, nothing moves; scaled down when the window is too narrow).
 
-The folio copies the reference `public/images/rage/strifeportfolio.jpg` at its size (474 x 328). `StrifeportfolioFrame.webp` is the empty frame: stacked green sheets, the dark stage with its dotted diagonal pocket stripes and stepped corners, the "strife portfolio" title and 16 strip slots. On it:
+The folio copies the reference `reference-images/strifeportfolio.jpg` at its size (474 x 328). `StrifeportfolioFrame.webp` is the empty frame: stacked green sheets, the dark stage with its dotted diagonal pocket stripes and stepped corners, the "strife portfolio" title and 16 strip slots. On it:
 
 - **Strife cards**, one per kind, on the `Strifecard.webp` template: the kind silhouette in the window, up to three of the kind's weapons (colour art) in the side slots, and the kind word left of the printed "kind". Cards alternate between an upper and a lower row from left to right, so they run diagonally, and each is slid into a pocket: its lower-right corner is hidden along a stripe as a 7px staircase. The stage's stepped corners cut off any card that reaches them. Up to 4 cards use the reference size; more use smaller cards.
 - **The strip**: every weapon's colour art, one per slot.
@@ -208,7 +208,7 @@ Returns a static config. Its `svg` is an inline `<svg>` with an `<image>` of `/i
 
 ## `src/sprites/time.ts`: Animated Clock
 
-The configuration of the time aspect's clock. `src/scripts/clock.js` draws it.
+The configuration of the time aspect's clock. `src/scripts/clockSprite.js` draws it.
 
 ### Exports
 
@@ -248,7 +248,7 @@ export function createTimeConfig(
 - `mode: 'loop'`: cycles start, middles, end, and starts again.
 - `mode: 'final'`: plays once and stops at the end.
 - `speed` is stored only when it is not 1.
-- `trigger` is stored only when it is not `'automatic'`. `clock.js` reads `'click'`. `'game'` is accepted by the type but `clock.js` does not read it.
+- `trigger` is stored only when it is not `'automatic'`. `clockSprite.js` reads `'click'`. `'game'` is accepted by the type but `clockSprite.js` does not read it.
 
 ---
 
@@ -301,7 +301,7 @@ Pass an empty array for an empty deck. `code` is an optional captchalogue code (
 
 ### The sprite
 
-Drawn by `src/scripts/sylladexSprite.js` (`renderSylladex`), styled by `public/styles/05-sylladex.css`. A doom page with no doom config gets an empty 8-card deck.
+Drawn by `src/scripts/sylladexSprite.js` (`render`), styled by `public/styles/05-sylladex.css`. A doom page with no doom config gets an empty 8-card deck.
 
 It is the Switch game's sylladex look (the example_sylladex reference): the game's card art (`/games/switch/images/sylladex/cards/card-<palette>.png`) in the fetch modus colours, copied from the game kit's `PALETTES` (`map/sylladex/ui/kit.js`). The modus picks the palette: queuestack and queue the pink and orange queue cards, stack pink, array blue, tree green, encryption grey, wallet brown, memory purple, pair crimson. The colours reach the CSS as `--syl-frame`, `--syl-shade`, `--syl-ink`, `--syl-band`, `--syl-deck`, set with CSSOM.
 
@@ -335,7 +335,7 @@ export function createLifeConfig(
 
 ### Drawing
 
-The life sprite is the game's HEALTH VIAL, drawn by `renderHealthBar` in `src/scripts/sprites.js`. The vial's styles are in the Switch game's `switch-battle-vial.css`, which `public/styles.css` loads. It shows the current HP and max HP above the vial, and the character's name below it, in the character's colour.
+The life sprite is the game's HEALTH VIAL, drawn by `render` in `src/scripts/healthSprite.js`. The vial's styles are in the Switch game's `switch-battle-vial.css`, which `public/styles.css` loads. It shows the current HP and max HP above the vial, and the character's name below it, in the character's colour.
 
 On the game page and every page after it, the vial shows the HP the player last had in the game. The game sends that as `SWITCH_HEALTH` (see `docs/game-switch-map-characters.md`). `src/scripts/gameBridge.js` saves it in the localStorage key `mspa:switch-health`. Nothing on the site clears that key. Earlier pages use their own life config.
 

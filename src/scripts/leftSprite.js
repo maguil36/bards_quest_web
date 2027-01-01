@@ -1,10 +1,7 @@
 // leftSprite.js: the left sprite (the aspect config of the current theme) and the aspect symbol on the right.
 // The page data comes from the <script id="sprite-data"> that MSPALayout writes: the page number, its config, and the
 // grist of every page ({ character: { pageNumber: deltas } }).
-import { renderClock, renderStatic, renderBreath, renderGodTier, renderHealthBar, renderGrist } from './sprites.js';
-import { renderStrife } from './strifeSprite.js';
-import { renderSylladex } from './sylladexSprite.js';
-import { getCharacterLevel } from '../sprites/breath';
+import { lightCharacterPaths } from '../sprites/light';
 
 const data = JSON.parse(document.getElementById('sprite-data').textContent);
 const currentPage = data.page;
@@ -38,9 +35,63 @@ function getGameHealth() {
   return h && typeof h.hp === 'number' && typeof h.maxHp === 'number' && h.maxHp > 0 ? h : null;
 }
 
+// The small sprites are drawn here.
+function renderStatic(container, config, theme, pov) {
+  if (theme === 'light') {
+    const characterPath = lightCharacterPaths[pov.toLowerCase()];
+
+    if (characterPath && config.tooltip) {
+      container.innerHTML = `
+            <div class="light-tooltip-container">
+              <img src="${characterPath}" alt="${pov}" class="light-character-icon" />
+              <span class="light-tooltip">${config.tooltip}</span>
+            </div>
+          `;
+    } else {
+      container.innerHTML = config.svg;
+    }
+  } else {
+    container.innerHTML = config.svg;
+  }
+}
+
+function renderGodTier(container, config) {
+  const aspectName = config.aspect.toLowerCase();
+  container.innerHTML = `
+        <img src="/images/aspects/${aspectName}.svg" alt="${config.aspect} aspect" style="width: 72px; height: 72px;" title="${config.characterName} - ${config.class} of ${config.aspect}" />
+      `;
+}
+
+// The code of each aspect that has its own file, by config type. The paths are literal, so the build makes a file for
+// each. The code is loaded the first time a page shows the aspect.
+const LOAD = {
+  clock: () => import('./clockSprite.js'),
+  breath: () => import('./breathSprite.js'),
+  healthbar: () => import('./healthSprite.js'),
+  grist: () => import('./gristSprite.js'),
+  strife: () => import('./strifeSprite.js'),
+  inventory: () => import('./sylladexSprite.js')
+};
+// The render function of each aspect whose code has arrived, by config type.
+const ready = {};
+
 let voidMessageLogged = false;
+// Counts the calls of updateLeftSprite, so a load that arrives late does not draw over a newer call.
+let spriteCall = 0;
+
+// Draws an aspect whose code is in ready.
+function drawLoaded(type, container, config, pov) {
+  if (type === 'grist') {
+    // The Switch game's grist totals stand in for the page's own while they are set.
+    const inventory = window.__switchGameGrist || gristAt(config.character || pov, config.pageNumber);
+    ready.grist(container, config, pov, inventory);
+  } else {
+    ready[type](container, config, pov);
+  }
+}
 
 function updateLeftSprite() {
+  const call = ++spriteCall;
   const theme = document.documentElement.getAttribute('data-theme') || 'space';
   let config = configs[theme];
   const pov = configs.pov || 'alexis';
@@ -65,12 +116,7 @@ function updateLeftSprite() {
 
   if (!config) {
     if (theme === 'breath') {
-      const level = getCharacterLevel(pov);
-      config = {
-        type: 'breath',
-        currentLevel: level,
-        pov: pov
-      };
+      config = { type: 'breath', pov };
     } else if (theme === 'rage') {
       config = { type: 'strife' };
     } else if (theme === 'doom') {
@@ -88,25 +134,21 @@ function updateLeftSprite() {
     voidMessageLogged = false;
   }
 
-  if (config.type === 'clock') {
-    renderClock(container, config);
+  if (Object.hasOwn(LOAD, config.type)) {
+    const type = config.type;
+    if (ready[type]) {
+      drawLoaded(type, container, config, pov);
+    } else {
+      // The sprite that is there stays until the code arrives.
+      LOAD[type]().then((module) => {
+        ready[type] = module.render;
+        if (call === spriteCall) updateLeftSprite();
+      }, () => {});
+    }
   } else if (config.type === 'static') {
     renderStatic(container, config, theme, pov);
-  } else if (config.type === 'breath') {
-    renderBreath(container, config, pov);
   } else if (config.type === 'godtier') {
     renderGodTier(container, config);
-  } else if (config.type === 'healthbar') {
-    renderHealthBar(container, config);
-  } else if (config.type === 'grist') {
-    // The Switch game's grist totals stand in for the page's own while they are set.
-    const character = config.character || pov;
-    const inventory = window.__switchGameGrist || gristAt(character, config.pageNumber);
-    renderGrist(container, inventory);
-  } else if (config.type === 'strife') {
-    renderStrife(container, config, pov);
-  } else if (config.type === 'inventory') {
-    renderSylladex(container, config);
   } else if (config.type === 'hidden') {
     container.innerHTML = '';
   } else if (configs.space) {
@@ -116,6 +158,22 @@ function updateLeftSprite() {
 }
 
 window.updateLeftSprite = updateLeftSprite;
+
+// On a page with a game the theme can change at any time, so once the window has loaded, the code of every aspect loads
+// while the browser is idle. Only ready is filled: the page's sprite is not drawn again here.
+if (document.querySelector('iframe.game-iframe')) {
+  const loadAll = () => {
+    for (const [type, load] of Object.entries(LOAD)) {
+      if (!ready[type]) load().then((module) => { ready[type] = module.render; }, () => {});
+    }
+  };
+  const whenIdle = () => {
+    if ('requestIdleCallback' in window) requestIdleCallback(loadAll);
+    else setTimeout(loadAll, 1500);
+  };
+  if (document.readyState === 'complete') whenIdle();
+  else window.addEventListener('load', whenIdle, { once: true });
+}
 
 // The aspect symbol on the right. It shows the theme the page is in, and redraws the left sprite, but only when the
 // theme has really changed since the last one drawn (a page may set the same attribute again).

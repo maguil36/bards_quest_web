@@ -11,9 +11,11 @@ Sprites are the small 72×72 decorative panels beside the comic panel. The left 
 | `src/components/SpriteConfig.astro` | `pageConfigs` (the data for each page) and `defaultPageConfig` |
 | `src/sprites/*.ts` | One file per aspect: its config type and factory function (see `docs/sprites-data.md`) |
 | `src/layouts/MSPALayout.astro` | Writes the page's sprite data into `<script id="sprite-data">` |
-| `src/scripts/leftSprite.js` | Reads that data, picks the config of the current theme, draws it, and redraws on theme changes. Exposes `window.updateLeftSprite`. |
-| `src/scripts/sprites.js` | Renderers for clock, static, breath, god tier, health bar and grist |
-| `src/scripts/clock.js` | The animated clock (`startClock`), used by the time aspect |
+| `src/scripts/leftSprite.js` | Reads that data, picks the config of the current theme, draws it, and redraws on theme changes. Draws the static and god tier sprites, and loads the code of the others. Exposes `window.updateLeftSprite`. |
+| `src/scripts/clockSprite.js` | The time aspect's clock. `startClock` runs the hands. |
+| `src/scripts/breathSprite.js` | The breath aspect's echeladder |
+| `src/scripts/healthSprite.js` | The life aspect's health vial |
+| `src/scripts/gristSprite.js` | The blood aspect's grist counter |
 | `src/scripts/strifeSprite.js` | The rage aspect's strife portfolio |
 | `src/scripts/sylladexSprite.js` | The doom aspect's sylladex |
 | `src/scripts/gameBridge.js` | Receives the live data from the Switch and Black King games |
@@ -26,17 +28,17 @@ Sprites are the small 72×72 decorative panels beside the comic panel. The left 
 
 | Aspect (theme) | Config `type` | Renderer | Notes |
 |----------------|---------------|----------|-------|
-| time | `clock` | `startClock` in `clock.js` | Animated clock, with dates above it |
+| time | `clock` | `render` in `clockSprite.js` | Animated clock, with dates above it |
 | space | `static` | `renderStatic` | An SVG picture of a planet or location |
-| breath | `breath` | `renderBreath` | Echeladder of 50 named levels, for the POV character |
+| breath | `breath` | `render` in `breathSprite.js` | Echeladder of 50 named levels, for the POV character |
 | light | `static` | `renderStatic` | Character icon with a tooltip. Only on the light theme, and only when the POV has an icon. |
 | heart | `static` | `renderStatic` | A relationship quadrant picture |
 | mind | `tooltip` | none | No renderer takes this type: the page's space sprite stands in |
 | hope | `godtier` | `renderGodTier` | God tier symbol of the POV character |
-| rage | `strife` | `renderStrife` | The POV's strife portfolio (closed: the primary weapon's card) |
-| life | `healthbar` | `renderHealthBar` | The game's health vial |
-| doom | `inventory` | `renderSylladex` | The POV's sylladex |
-| blood | `grist` | `renderGrist` | Grist counter |
+| rage | `strife` | `render` in `strifeSprite.js` | The POV's strife portfolio (closed: the primary weapon's card) |
+| life | `healthbar` | `render` in `healthSprite.js` | The game's health vial |
+| doom | `inventory` | `render` in `sylladexSprite.js` | The POV's sylladex |
+| blood | `grist` | `render` in `gristSprite.js` | Grist counter |
 | void | `hidden` | none | Nothing is drawn. The message is logged to the console once. |
 
 The right sprite (`#aspect-sprite`) shows `/images/aspects/<theme>.svg`.
@@ -58,7 +60,7 @@ When a page has no config for the current theme, `leftSprite.js` uses these defa
 
 | Theme | Default when the page has no config for it |
 |-------|--------------------------------------------|
-| breath | `{ type: 'breath' }` with the POV's last known level (`getCharacterLevel`) |
+| breath | `{ type: 'breath', pov }`, at the POV's last known level (`getCharacterLevel`) |
 | rage | `{ type: 'strife' }` (the POV's own portfolio) |
 | doom | An empty deck of 8 slots |
 | any other | Nothing is drawn |
@@ -120,31 +122,46 @@ The config of a page that has no entry in `pageConfigs`. Its `pov` is `'redacted
 
 ---
 
+## Loading
+
+`leftSprite.js` loads the code of each aspect only when a page shows it:
+
+- Each file with code of its own (the `*Sprite.js` files above) exports one function, `render(container, config, pov)`. The grist counter also takes the `inventory`.
+- `LOAD` in `leftSprite.js` maps each config `type` to its file. The import is made the first time the type is shown. Until the code arrives, the sprite that was there stays. Then it is drawn, unless a newer update has started in the meantime. A failed import leaves the sprite as it was.
+- On a page with a game (`iframe.game-iframe`), the theme can change at any time. Once the window has loaded, the code of every aspect loads while the browser is idle (`requestIdleCallback`, or after 1.5 s where that is missing). This only fills the loaded code. It does not draw anything.
+- At build time, a page whose `data-page-theme` names a theme (its `theme` or `originalTheme`) gets a `<link rel="modulepreload">` for the file of that theme's sprite (`preloadSprites` in `tools/site/buildSteps.mjs`). The code starts loading with the page.
+
+The static and god tier sprites are small, so they are in `leftSprite.js` and always load with it.
+
+---
+
 ## Renderers
 
-### Clock (`renderClock`)
+### Clock (`render` in `clockSprite.js`)
 
-Fills the container with a `#clock-canvas` (72×72) and a `#clock-date` label above it, then calls `startClock(canvas, label, config)` from `clock.js`.
+Fills the container with a `#clock-canvas` (72×72) and a `#clock-date` label above it, then starts the hands with `startClock(canvas, label, config)`.
 
-### Static (`renderStatic`)
+The clock sleeps between changes. After each frame it works out how many real seconds pass until what it draws can change: the next second for a live clock, the end of a pause, the next step of a time, or the next click for a clock that waits for one. It then waits that long, and does not draw or run frames in between. A clock that will not change again stops. A wait longer than an hour ends after an hour, and the clock then works out the wait again.
+
+### Static (`renderStatic` in `leftSprite.js`)
 
 Sets `container.innerHTML` to `config.svg`. On the light theme, with a character icon for the POV and a `tooltip` in the config, it draws the icon with the tooltip instead.
 
-### Breath (`renderBreath`)
+### Breath (`render` in `breathSprite.js`)
 
-A scrollable echeladder of 50 levels, with the level names of the POV (`getLevelName`). The rungs have colours from a seeded random palette per character. It has up and down buttons, a draggable thumb and wheel scrolling. It scrolls to the current level when drawn. Its styles are in `public/styles/02-base-layout.css`.
+The current level is `config.currentLevel`, then `config.level`, then the POV's last known level (`getCharacterLevel`). A scrollable echeladder of 50 levels, with the level names of the POV (`getLevelName`). The rungs have colours from a seeded random palette per character. It has up and down buttons, a draggable thumb and wheel scrolling. It scrolls to the current level when drawn. Its styles are in `public/styles/02-base-layout.css`.
 
-### God tier (`renderGodTier`)
+### God tier (`renderGodTier` in `leftSprite.js`)
 
 An image of `/images/aspects/<aspect>.svg` at 72×72, with a title such as `Alexis - page of time`.
 
-### Health bar (`renderHealthBar`)
+### Health bar (`render` in `healthSprite.js`)
 
 The game's HEALTH VIAL, scaled into the 72×72 box. It shows the current and maximum HP above the vial (unless `showNumbers` is false), and the character's name below it. The vial's styles are in the Switch game's `switch-battle-vial.css`, loaded by `public/styles.css`.
 
 On the game page and on every page after it, the vial shows the HP the player last had in the game. Earlier pages use their own life config.
 
-### Grist (`renderGrist`)
+### Grist (`render` in `gristSprite.js`)
 
 The grist counter. Its totals come from:
 
@@ -155,7 +172,7 @@ Only grist types above zero are shown. Each amount is shown as `1,600`, `12.5k`,
 
 ### Strife and sylladex
 
-`renderStrife` (`strifeSprite.js`) and `renderSylladex` (`sylladexSprite.js`) are described in `docs/sprites-data.md`, with the config they read.
+`render` in `strifeSprite.js` and `render` in `sylladexSprite.js` are described in `docs/sprites-data.md`, with the config they read.
 
 ---
 
