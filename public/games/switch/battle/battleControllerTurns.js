@@ -75,15 +75,6 @@ export const turnFlowMethods = {
     }
   },
 
-  // Old entry point kept for gameAgents.js / BattleOrchestrator: the enemy acts, then the turn ends.
-  executeEnemyTurn() {
-    const enemy = this.combatSystem.enemy;
-    const player = this.combatSystem.player;
-    if (!enemy || !player) return;
-    this.turn = { order: ['enemy'], enemyMoveIndex: this.battleAI.selectEnemyMove(enemy, player), runPlayer: () => {}, playerDone: true, enemyDone: false };
-    this._nextInTurn();
-  },
-
   // The player's action could not be carried out after the turn was committed (a check that slipped through). If the enemy
   // has not acted yet the turn is simply cancelled and `reopen` gives the menu back; if it already acted the turn is spent.
   _playerActionFailed(reason, reopen) {
@@ -132,7 +123,6 @@ export const turnFlowMethods = {
     const enemyMoveIndex = this.turn ? this.turn.enemyMoveIndex : 0;
     const enemyMove = enemy.moves[enemyMoveIndex];
 
-    this.battleUI.commandPrompt = `==> ${enemyName} ${enemyMove.itemId ? 'uses' : 'used'} ${enemyMove.name}!`;
     this.battleUI.render();
 
     const preAttackPlayerHp = player.hp;
@@ -173,7 +163,7 @@ export const turnFlowMethods = {
         (enemyResult.messages || []).filter(m => /strikes \d+ times!$/.test(m)).forEach(m => this.battleUI.addLogMessage(m, ec));
 
         this.battleUI.waitForInput(() => {
-          this.battleUI.showMultiHitMessages(enemyName, enemyMove.name, enemyResult.multiHitData, () => {
+          this.battleUI.showMultiHitMessages(enemyMove.name, enemyResult.multiHitData, () => {
             this._logEnemyExtras(enemyResult);
             this._enemyPhaseDone({ counter: enemyResult.counter, immediate: true });
           }, false, ec);
@@ -181,7 +171,7 @@ export const turnFlowMethods = {
         return;
       }
 
-      if (enemyResult.success) this._logEnemyResult(enemy, enemyMove, enemyResult, { skipConfusion: true });
+      if (enemyResult.success) this._logEnemyResult(enemy, enemyMove, enemyResult);
       this._enemyPhaseDone({ counter: enemyResult.counter });
     }, strikeExtra);
   },
@@ -194,7 +184,7 @@ export const turnFlowMethods = {
   },
 
   // The one-line summary of an enemy move, then block and counter lines, then the snap-out line.
-  _logEnemyResult(enemy, enemyMove, enemyResult, { skipConfusion = false } = {}) {
+  _logEnemyResult(enemy, enemyMove, enemyResult) {
     const enemyName = enemy.name;
     const ec = logColor(enemy);
     const at = this._at(this.combatSystem.player);

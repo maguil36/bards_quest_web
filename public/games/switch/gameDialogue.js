@@ -1,5 +1,4 @@
 // gameDialogue.js: dialogue methods of SwitchGame. Mixed into SwitchGame.prototype by game.js; `this` is the game.
-import { CHARACTERS } from './map/mapCharacters.js';
 
 // Character colours can be very dark (Tyson, Alexis); lift them so the name plate and border read on the dark panel,
 // and pick black or white ink for the plate text.
@@ -55,40 +54,6 @@ export const gameDialogueMethods = {
                 this.dialogueBox.classList.toggle('encounter-mode', this.isEncounterDialogue || false);
                 this.dialogueBox.style.display = 'block';
             }
-        }
-    },
-
-    showInteractionMenu(npcId) {
-        if (this.dialogueManager.showInteractionMenu(npcId)) {
-            this.showingDialogue = true;
-            this.showDialogueUI();
-        }
-    },
-
-    startDialogue(npcId) {
-        if (this.dialogueManager.startDialogue(npcId)) {
-            this.showingDialogue = true;
-            this.showDialogueUI();
-        }
-    },
-
-    advanceDialogue() {
-        const result = this.dialogueManager.nextLine();
-
-        if (result && typeof result === 'object' && result.action === 'minigame') {
-            this.closeDialogue();
-            this.dialogueManager.pendingSwitch = result.target;
-            this.startSwitchMiniGame();
-        } else if (!result) {
-            if (this.isEncounterDialogue && this.encounteringAgent) {
-                this.closeDialogue();
-                this.startAgentCombat(this.encounteringAgent);
-                this.encounteringAgent = null;
-            } else {
-                this.closeDialogue();
-            }
-        } else {
-            this.showDialogueUI();
         }
     },
 

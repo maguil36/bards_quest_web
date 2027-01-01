@@ -53,13 +53,9 @@ export const FRAYMOTIF_ANIMATIONS = { ...OPAL_ANIMS, ...ALEXIS_ANIMS, ...TYSON_A
 // Persistent auras for multi-turn effects: { id, side, active(battler), draw(g, t, box, view) }.
 export const FRAYMOTIF_AURAS = [...OPAL_AURAS, ...ALEXIS_AURAS, ...TYSON_AURAS, ...NICHOLAS_AURAS, ...AUSTINE_AURAS, ...CHLOE_AURAS, ...ISABELA_AURAS];
 
-export function hasCustomAnimation(fraymotifId) {
-  return !!FRAYMOTIF_ANIMATIONS[fraymotifId];
-}
-
 // args: { characterId, fraymotifId, name, result, player, enemy, before? }. Resolves { cancelled } when done.
 export function playFraymotifAnimation(ui, args) {
-  const info = buildInfo(ui, args);
+  const info = buildInfo(args);
   const anim = FRAYMOTIF_ANIMATIONS[args.fraymotifId] || generic;
   return runAnimation(ui, info, anim, NAME_LEAD_MS);
 }

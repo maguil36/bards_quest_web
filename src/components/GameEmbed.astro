@@ -55,6 +55,7 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
         height={height}
         class="game-iframe"
         title={`${gameType} game`}
+        allow="fullscreen; gamepad; autoplay"
         loading="lazy"
         style={`max-width: ${width}px; aspect-ratio: ${width} / ${height};`}
     ></iframe>
@@ -82,6 +83,8 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
         const embed = document.currentScript.parentElement;
         const gameIframe = embed.querySelector('.game-iframe');
         const playButton = embed.querySelector('.game-touch-play');
+        // ?debug=1 on the comic page opens the game in the frame in debug mode too.
+        if (gameIframe && new URLSearchParams(window.location.search).get('debug') === '1') gameIframe.src += '&debug=1';
         const urlTouch = new URLSearchParams(window.location.search).get('touch');
         const touchDevice = urlTouch === '1' || (urlTouch !== '0' && window.matchMedia('(pointer: coarse)').matches);
         if (touchDevice && gameIframe && playButton) {

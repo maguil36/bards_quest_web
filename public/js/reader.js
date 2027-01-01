@@ -521,12 +521,12 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   function onKey(e) {
     if (!getKbd()) return;
+    if (e.altKey || e.ctrlKey || e.metaKey) return; // Alt/Cmd + Left is the browser's own Back
     if (e.key === 'ArrowRight' && cur < total) {
       if (getAuto()) saveData(chapterId, cur + 1);
       location.href = `/read/${chapterId}/${cur + 1}`;
-    } else if (e.key === 'ArrowLeft' && cur > 1) {
-      // closer to screenshot behavior
-      history.back();
+    } else if (e.key === 'ArrowLeft' && linkBack) {
+      location.href = linkBack.href;
     } else if (e.code === 'Space' || e.key === ' ') {
       // Space toggles log visibility
       if (pesterlog && btnToggleLog) {
@@ -545,7 +545,6 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', onKey);
 
   // Links / buttons
-  linkBack && linkBack.addEventListener('click', (e) => { e.preventDefault(); history.back(); });
   linkSave && linkSave.addEventListener('click', (e) => { e.preventDefault(); saveData(chapterId, cur); alert('Game saved.'); });
   linkAuto && linkAuto.addEventListener('click', (e) => { e.preventDefault(); setAuto(!getAuto()); });
   linkLoad && linkLoad.addEventListener('click', (e) => {

@@ -94,7 +94,7 @@ export const FRAYMOTIFS = [
     base: 'Austine gets {up:+1 to every stat} for {turn:4 turns}, or {up:+2} with Tactician.',
     condition: 'Two or more different enemies hit Austine this round.',
     bonus: 'At round end, Austine heals {heal:50% HP}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const me = ctx.caster;
       ctx.stat(me, { ...ALL_UP }, 4);
@@ -120,7 +120,7 @@ export const FRAYMOTIFS = [
     base: 'The target gets {down:every stat -1} for {turn:4 turns}.',
     condition: 'The target\'s planned attack deals the most damage of all enemies this round.',
     bonus: 'The target {status:flinches} and loses its turn.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const target = ctx.target;
       ctx.planEnemyMoves();
@@ -145,7 +145,7 @@ export const FRAYMOTIFS = [
     base: 'Austine uses the chosen potion for free: {up:+2} ({up:+3} with Tactician) to its stat for {turn:4 turns}, or {heal:25% HP} for a heal potion. Then he hits the chosen enemy for {dmg:1x power}.',
     condition: 'DEF, SP.DEF or heal potion: enemies attack Austine more than any other ally this round. ATK, SP.ATK or SPEED potion: he could hurt the chosen enemy more than any other.',
     bonus: 'Isabela gets the same potion effect.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const me = ctx.caster;
       const target = ctx.target;
@@ -156,7 +156,6 @@ export const FRAYMOTIFS = [
       const stat = potion ? potion.stage : null;
       const offensive = !!potion && !potion.heal && ['attack', 'specialAttack', 'speed'].includes(stat);
       let met = false;
-      let applyBonus = () => {};
 
       if (offensive) {
         // Judged on cast, before the potion. The chosen enemy must be the one with the highest expected damage from Austine.
@@ -194,7 +193,7 @@ export const FRAYMOTIFS = [
     base: 'Austine fires his loaded bolt at the target for {dmg:1x power}, then Nicholas fires a shot for {dmg:2x power} that cannot miss.',
     condition: 'Austine\'s bolt would deal the most damage to the target of any enemy.',
     bonus: 'Nicholas\'s shot always crits and ignores the target\'s raised DEF and SP.DEF, and Austine and Nicholas each gain fraymotif charge equal to their ATK.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const me = ctx.caster;
       const target = ctx.target;
@@ -223,7 +222,7 @@ export const FRAYMOTIFS = [
     base: 'Austine fires four bolts (red, yellow, green, blue) at four picked enemies for {dmg:1x power} each, with that bolt\'s damage rules. Chloe does not attack.',
     condition: 'Each bolt is optimal if its enemy takes the most damage from that colour of all enemies.',
     bonus: 'For each optimal bolt, Austine and Chloe each get {up:+1} to ATK (red), DEF (yellow), SP.ATK (green) or SP.DEF (blue) for {turn:4 turns}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const me = ctx.caster;
       const chloe = ctx.allies.find((b) => b.id === 'chloe');

@@ -69,7 +69,7 @@ class GameRenderer {
     // NPCs only show on the floor the camera is on (each floor is its own area).
     const npcsHere = floor ? (npcs || []).filter(n => n.position && inFloor(floor, n.position, this.tileSize)) : npcs;
     this.drawNPCs(ctx, canvas, camera, npcsHere, sprites, gameState.gameState);
-    this.drawAgents(ctx, canvas, camera, onFloor(agents), sprites);
+    this.drawAgents(ctx, canvas, camera, onFloor(agents));
     this.drawPlayer(ctx, canvas, camera, player, sprites, gameState.gameState);
     // Fog of memory: tiles never seen are darkened (map/mapSeen.js). Labels, prompts and HUD sit above it.
     if (floor && typeof MapSeen !== 'undefined') MapSeen.drawUnseen(ctx, canvas, camera, floor, gameState.gameState?.seenTiles, mapCols, this.tileSize);
@@ -644,7 +644,7 @@ class GameRenderer {
     this.queueLabel(belongsToChloe ? "Chloe's pet" : (pet.name || 'Lost Pet'), belongsToChloe ? '#f4d8a8' : '#ffffff', x + t / 2, y - 4);
   }
 
-  drawAgents(ctx, canvas, camera, agents, sprites) {
+  drawAgents(ctx, canvas, camera, agents) {
     const tile = this.tileSize;
 
     for (const agent of agents) {

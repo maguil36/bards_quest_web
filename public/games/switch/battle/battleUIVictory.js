@@ -2,6 +2,7 @@
 // the XP, a level-up line and a blinking SPACE prompt). It only shows; GameOrchestrator awards the XP after the battle.
 // Mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance. Styles: css/switch-battle.css.
 // The panel is built with DOM calls (no innerHTML, no style attributes) so it runs under the site CSP.
+import { fill } from '../gameKeys.js';
 
 // A click is ignored for this long after the panel opens, so the click that ended the fight cannot dismiss it at once.
 const VICTORY_INPUT_LOCK_MS = 300;
@@ -46,7 +47,7 @@ export const victoryMethods = {
     if (data.maxed) addLine('battle-victory-xp', 'LV MAX');
     else if (data.xp > 0) addLine('battle-victory-xp', `XP +${data.xp.toLocaleString()}`);
     if (data.levelLine) addLine('battle-victory-level', data.levelLine);
-    addLine('battle-victory-prompt', 'SPACE to continue');
+    addLine('battle-victory-prompt', fill('{interact} to continue'));
 
     panel.appendChild(box);
     this.victoryEl = panel;

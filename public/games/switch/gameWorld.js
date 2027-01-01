@@ -6,10 +6,6 @@ import { signalTurnedOn } from './map/mapLevers.js';
 import { petPockets } from './map/mapPetPockets.js';
 
 export const gameWorldMethods = {
-    saveChestStates() {
-        this.mapInteractions.saveChestStates();
-    },
-
     restoreChestStates() {
         this.mapInteractions.restoreChestStates();
     },
@@ -34,7 +30,7 @@ export const gameWorldMethods = {
         sprites.side_walk.src = `images/map/characters/${characterId}/${characterId}_side_walk.png`;
 
         await Promise.all(
-            Object.values(sprites).map(img => new Promise((resolve, reject) => {
+            Object.values(sprites).map(img => new Promise((resolve) => {
                 img.onload = resolve;
                 img.onerror = () => {
                     console.warn(`Failed to load ${characterId} sprite:`, img.src);

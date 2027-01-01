@@ -2,9 +2,9 @@ import { TimeBreak } from './mapTimeBreak.js';
 
 // Path of the complete-ending video, relative to public/games/switch/.
 // Put the file at public/games/switch/assets/ending/ending.mp4.
-export const ENDING_VIDEO_SRC = 'assets/ending/ending.mp4';
+const ENDING_VIDEO_SRC = 'assets/ending/ending.mp4';
 // Reaching this comic page (read/2/1) unlocks the complete ending.
-export const COMPLETE_ENDING_PAGE = { chapter: 2, page: 1 };
+const COMPLETE_ENDING_PAGE = { chapter: 2, page: 1 };
 const ENDING_FALLBACK_TEXT = 'Thanks for playing Bards Quest.';
 const ENDING_VIDEO_TIMEOUT_MS = 15000;
 const READER_VISITED_KEY = 'progress:visited-series-1';

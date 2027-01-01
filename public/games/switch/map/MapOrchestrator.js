@@ -12,13 +12,8 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.game = game;
         this.mapInteractions = game.mapInteractions;
         this.mapAI = game.mapAI;
-        this.mapQuests = game.mapQuests;
         this.mapWalkers = new MapWalkers(game);
         this.mapSentries = game.mapSentries;
-    }
-
-    initialize() {
-        super.initialize();
     }
 
     update(deltaTime) {
@@ -36,7 +31,6 @@ export class MapOrchestrator extends BaseOrchestrator {
         this.checkForInteractions();
         this.showQuestNotices();
         this.updateFloatingTexts();
-        this.updateUI();
         this.updateUI();
     }
 
@@ -135,65 +129,5 @@ export class MapOrchestrator extends BaseOrchestrator {
         if (this.game.updateQuestUI) {
             this.game.updateQuestUI();
         }
-    }
-
-
-
-
-    movePlayer(direction) {
-        const player = this.game.player;
-        player.direction = direction;
-    }
-
-    teleportPlayer(x, y) {
-        this.game.player.x = x;
-        this.game.player.y = y;
-    }
-
-    getPlayerPosition() {
-        return {
-            x: this.game.player.x,
-            y: this.game.player.y
-        };
-    }
-
-    isPlayerNearNPC(npcId) {
-        return this.mapInteractions.isPlayerNearNPC(npcId);
-    }
-
-    canPlayerMove() {
-        return !this.game.playerFrozen && !this.game.inCombat && !this.game.showingDialogue;
-    }
-
-    getVisibleNPCs() {
-        return this.game.npcs.filter(npc => {
-            const dx = npc.position.x - this.game.player.x;
-            const dy = npc.position.y - this.game.player.y;
-            const distance = Math.sqrt(dx * dx + dy * dy);
-            return distance < 500;
-        });
-    }
-
-    onCombatTriggered(agent) {
-        this.emit('combatTriggered', agent);
-    }
-
-    onQuestCompleted(questId) {
-        this.emit('questCompleted', questId);
-    }
-
-    onPlayerMoved(position) {
-        this.emit('playerMoved', position);
-    }
-
-    render(ctx, camera) {
-    }
-
-    pause() {
-        super.pause();
-    }
-
-    resume() {
-        super.resume();
     }
 }

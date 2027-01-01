@@ -2,21 +2,9 @@
 // noteCharacterLeft, opalWaitsForAlexis; dialogue/dialogueLogic.js startSwitchDialogue; map/mapSentries.js noteTalk).
 // Flows use the real conversation menu, the real story switch, TAB and the real save/load.
 import { Session } from './session.mjs';
+import { makeRunner } from './runner.mjs';
 
 const REFUSAL = 'Not right now. I need to talk to Alexis first. Have them come find me.';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
 
 export async function opalLock(ctx, emit) {
     const s = await new Session(ctx.browser, ctx.base, ctx.outDir).open();
@@ -229,28 +217,12 @@ export async function opalLock(ctx, emit) {
     });
 
     // Old saves: write the old shape into localStorage, reload, let the quest sync run.
-    const oldSave = async (patch) => {
-        await page.evaluate((p) => {
-            const gs = SwitchDebug.game.gameState;
-            gs.save();
-            gs.saveLocked = true;
-            const data = JSON.parse(localStorage.getItem('switchGameState'));
-            p.apply(data);
-            localStorage.setItem('switchGameState', JSON.stringify(data));
-        }, { apply: patch });
-    };
     const reloadState = async () => {
         await s.reload();
         await page.bringToFront();
         await page.waitForTimeout(800);
         return state();
     };
-    const patchOld = (cur, extra) => new Function('data', `
-        data.currentCharacter = ${JSON.stringify(cur)};
-        data.questProgress.opal = { unlocked: true, completed: true, currentStep: 3, progress: {} };
-        data.unlockedCharacters = ['opal', 'alexis', 'tyson', 'isabela'];
-        delete data.opalLeftAfterPart; delete data.alexisMetOpalAfterQuest;
-        ${extra}`);
 
     await t('old save: Opal complete at step 3, someone else playing, Opal in the party -> reopened at opal_4, locked, dropped from the party', async (r) => {
         await reset('alexis', 0);
@@ -317,7 +289,7 @@ export async function opalLock(ctx, emit) {
     // are imported by the URL the page loaded them from. `pocketInfo` finds a base2 tile no walker reaches from the
     // player's tile (a pocket behind a gap, a closed gate or a boulder room) and a free tile beside the player.
     const pocketInfo = () => page.evaluate(async () => {
-        const g = SwitchDebug.game, gs = g.gameState, t = g.tileSize;
+        const g = SwitchDebug.game, t = g.tileSize;
         const url = (n) => performance.getEntriesByType('resource').map((e) => e.name).find((u) => u.includes(n));
         const F = await import(url('/map/mapFollow.js'));
         const floor = g.rooms.find((f) => f.id === 'base2');

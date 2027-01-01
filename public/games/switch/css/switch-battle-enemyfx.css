@@ -175,7 +175,6 @@
 .efx-bounce { animation: efx-jiggle 0.5s steps(4, end) both; }
 .efx-gas-tint { animation: efx-gas-tint 0.55s steps(4, end) both; }
 .efx-arrive { animation: efx-arrive 0.5s steps(5, end) both; }
-.efx-stung { animation: efx-blink 0.18s steps(1, end) 3; }
 
 /* ---- Keyframes (stepped, 25 fps feel) ---- */
 @keyframes efx-pop {

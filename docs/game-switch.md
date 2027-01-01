@@ -34,7 +34,7 @@ The game has four modes: **map** (walking the Derse towers), **battle** (turn-ba
 
 Shared stylesheets, in load order: `../../styles.css` (site theme), `css/switch-theme.css`, `battle/battleEffects.css`, `css/switch-base.css`, `css/switch-dialogue.css`, `css/switch-hud.css`, `css/switch-stats.css`, `css/switch-stats-strife.css`, `css/switch-stats-fray.css`, `css/switch-stats-portfolio.css`, `css/switch-menus.css`, `css/switch-alchemy.css`, `css/switch-torrent.css`, `css/switch-strife.css`, `css/switch-battle-fx.css`, `css/switch-battle.css`, `css/switch-battle-party.css`, `css/switch-battle-vial.css`, `css/switch-battle-motion.css`, `css/switch-battle-statfx.css`, `css/switch-battle-strife-fx.css`, `css/switch-fraymotif-fx.css`, `css/switch-ending.css`.
 
-**Theme and stage.** `css/switch-theme.css` is the one theme: variables (`--sw-bg`, `--sw-panel`, `--sw-purple`, `--sw-gold`, `--sw-text`, `--sw-muted`, per-character `--sw-<id>`, `--sw-char` = current player, `--sw-font`, `--sw-fs-title/body/small` = 14/10/8px) and the shared classes `.sw-panel` (2px gold border, inner dark line, no soft shadows), `.sw-button` (dark fill, gold border and text, hover/focus invert), `.sw-range`, `.sw-confirm` (the in-game confirm used by Restart), `.sw-nameplate`, `.sw-title`. The font is self-hosted in `fonts/` (Press Start 2P, OFL licence in `fonts/OFL.txt`) because the CSP allows only `'self'`. Use the classes, not inline styles. Everything sits in `#gameStage`, a fixed 640x480 space that `stageFit.js` scales (integer scale when close to the fit, otherwise the exact fit) inside `#gameFrame`. The canvas, HUD panels, modals and the battle (`#combatUI`, authored at 700x500 and scaled to 0.9143) are all inside it, so they scale together. Mouse code maps clicks with `getBoundingClientRect()`, which already accounts for the scale. The one exception is the dialogue: `#dialogueBox` and the portraits are children of `<body>` and cover the whole window (see `game-switch-dialogue-core.md`).
+**Theme and stage.** `css/switch-theme.css` is the one theme: variables (`--sw-bg`, `--sw-panel`, `--sw-purple`, `--sw-gold`, `--sw-text`, `--sw-muted`, per-character `--sw-<id>`, `--sw-char` = current player, `--sw-font`, `--sw-fs-title/body/small` = 14/10/8px) and the shared classes `.sw-panel` (2px gold border, inner dark line, no soft shadows), `.sw-button` (dark fill, gold border and text, hover/focus invert), `.sw-nameplate`, `.sw-title`. The menus (Settings, Controls, Stats, Quests) use the shared look in `public/games/shared/menu.css` (`gs-` classes, see `game-shared-menu.md`). The font is self-hosted in `fonts/` (Press Start 2P, OFL licence in `fonts/OFL.txt`) because the CSP allows only `'self'`. Use the classes, not inline styles. Everything sits in `#gameStage`, a fixed 640x480 space that `stageFit.js` scales (integer scale when close to the fit, otherwise the exact fit) inside `#gameFrame`. The canvas, HUD panels, modals and the battle (`#combatUI`, authored at 700x500 and scaled to 0.9143) are all inside it, so they scale together. Mouse code maps clicks with `getBoundingClientRect()`, which already accounts for the scale. The one exception is the dialogue: `#dialogueBox` and the portraits are children of `<body>` and cover the whole window (see `game-switch-dialogue-core.md`).
 
 ## Main loop
 
@@ -47,22 +47,22 @@ Shared stylesheets, in load order: `../../styles.css` (site theme), `css/switch-
 
 `orchestration/BaseOrchestrator.js` is a small event base (`on`, `emit`, `isActive`). Three orchestrators extend it:
 
-- `MapOrchestrator` (`map/MapOrchestrator.js`): player movement, camera, NPC and agent updates, interactions, pet and party following, the stair walkers, and the spire sentries (`map/mapSentries.js`). It emits `combatTriggered`, `dialogueRequested`, `questCompleted`.
+- `MapOrchestrator` (`map/MapOrchestrator.js`): player movement, camera, NPC and agent updates, interactions, pet and party following, the stair walkers, and the spire sentries (`map/mapSentries.js`). It emits no events: the encounter and dialogue starts are direct calls.
 - `BattleOrchestrator` (`battle/BattleOrchestrator.js`): builds the combatants, starts the battle and emits `battleEnd`.
 - `DialogueOrchestrator` (`dialogue/DialogueOrchestrator.js`): drives dialogue lines and the menu, emits `dialogueEnd` and `minigameRequested`.
 
 `GameOrchestrator` (`orchestration/GameOrchestrator.js`) creates all three and wires their events to mode changes:
 
-- `switchToMapMode`, `switchToBattleMode(agent)`, `switchToDialogueMode(npcId)`, `switchToEncounterDialogueMode(agent)`, `switchToMinigameMode(gameType)`.
+- `switchToMapMode`, `switchToBattleMode(agent)`, `switchToDialogueMode(npcId)`, `switchToEncounterDialogueMode(agent)`, `showInteractionMenu(npcId)`, `onMinigameRequested(targetChar)`.
 - `onCombatEnded(result)` applies XP (`awardXP`, `levelUp`), records boss results, and returns to the map. `awardXP` levels up in a loop, so one win can add several levels (XP is cumulative and the overflow carries over).
-- `saveGame`, `loadGame`, `resetGame`, `switchCharacter`, `unlockCharacter`.
+- `switchCharacter(characterId)`.
 
 Events emitted (listen with `on(name, fn)`):
 
 - `MapOrchestrator`: `combatTriggered`, `dialogueRequested`, `questCompleted`, `playerMoved`.
-- `BattleOrchestrator`: `battleStart`, `battleEnd`.
-- `DialogueOrchestrator`: `dialogueStart`, `encounterDialogueStart`, `minigameRequested`, `dialogueEnd`.
-- `GameOrchestrator`: `modeChanged` (`map`, `battle`, `dialogue`, `minigame`), `characterSwitched`, `characterUnlocked`, `gameSaved`, `gameLoaded`, `gameReset`, `combatStarted`, `combatEnded`, `dialogueStarted`, `dialogueEnded`, `questCompleted`.
+- `BattleOrchestrator`: `battleEnd` (`{ won, resetOnly, summary }`).
+- `DialogueOrchestrator`: `dialogueEnd`, `minigameRequested` (the target character).
+- `GameOrchestrator`: `modeChanged` (`map`, `battle`, `dialogue`).
 
 The encounter path is: map AI sees the player → `SwitchGame.startAgentCombat()` (`gameAgents.js`) → `GameOrchestrator.onCombatTriggered()` → `switchToBattleMode()` → `BattleOrchestrator.startBattle()` → `BattleController.startAgentCombat()`. Battle ends when `BattleController.endCombat()` calls `battleOrchestrator.endBattle()`, which emits `battleEnd` to `onCombatEnded()`.
 
@@ -72,7 +72,7 @@ Large classes are split across files without changing `this`. Each helper file e
 
 | Host | Host file | Mixin files | Assembled at |
 |------|-----------|-------------|--------------|
-| `SwitchGame` | `game.js` | `gameInput.js`, `gameWorld.js`, `gameStairs.js`, `gameAgents.js`, `gameCharacters.js`, `gameUI.js`, `gameDialogue.js`, `gameMiniGames.js` | `game.js` bottom |
+| `SwitchGame` | `game.js` | `gameInput.js`, `gameMenus.js`, `gameWorld.js`, `gameStairs.js`, `gameAgents.js`, `gameCharacters.js`, `gameUI.js`, `gameDialogue.js`, `gameMiniGames.js` | `game.js` bottom |
 | `PokemonCombatSystem` | `battle/battleCombat.js` | `battleCombatDamage.js`, `battleCombatMoves.js`, `battleCombatStrife.js`, `battleCombatStrifeStatus.js`, `battleCombatEndTurn.js`, `battleCombatTurns.js`, `battleCombatSquad.js` | `battleCombat.js` bottom |
 | `MapCharacterStatsUI` | `map/mapCharacterStatsUI.js` | `map/mapStatsAreas.js` (its area modules `mapStatsStrife.js`, `mapStatsFray.js` and `mapStatsPortfolio.js` are plain functions it calls, not mixins) | `mapCharacterStatsUI.js` bottom |
 | `BattleUI` | `battle/battleUI.js` | `battleUIPanels.js`, `battleUIBadges.js`, `battleUIFraymotif.js`, `battleUILog.js`, `battleUIAnimations.js`, `battleUIHandlers.js`, `battleUIEffects.js`, `battleUIVictory.js`, `battleUIPotions.js`, `battleUIParty.js` | `battleUI.js` bottom |
@@ -85,9 +85,11 @@ Shared constants and helpers that more than one mixin needs go in a `*Shared.js`
 
 | File | What it does |
 |------|--------------|
-| `index.html` | The game page. Canvas `#gameCanvas` (640x480), HUD, settings, quest and stats modals, and the script list above. |
+| `index.html` | The game page. Canvas `#gameCanvas` (640x480), HUD, the settings host `#settingsModal` (Settings, Controls and the reset question are built inside it), quest and stats windows, and the script list above. `gameKeys.js` is the first module script. |
 | `game.js` | `SwitchGame`: constructor (creates every subsystem), `update`, `render`, `gameLoop`. Mixes in the `game*.js` helpers. |
-| `gameInput.js` | Keyboard and canvas click handling (`handleKeyPress`, `handleCanvasClick`, interact and party keys). E (character window), Q (quest log) and G (Alchemizer, `tryOpenAlchemizer`) open their windows. Also registers the web-page brew listener. |
+| `gameKeys.js` | The player's keys: the table of controls (`CONTROLS`, `TRICKS`), the saved set (`switchControls`), the key translation (a capture listener on window that turns the player's key into the table's key before the game sees it), `capture()` for the Controls page, and `fill()` / `fillPlain()` for texts that name a key (`window.swKeys` for the classic scripts). Loads in Node. |
+| `gameInput.js` | Keyboard and canvas click handling (`handleKeyPress`, `handleCanvasClick`, interact and party keys), the audio unlock on the first key, and the G Alchemizer (`tryOpenAlchemizer`). |
+| `gameMenus.js` | The menus (mixin): the Settings host, the Controls page, the Stats window and the Quest Log. C, E and Q open their pages in play and from one another; Back goes to where the page was opened from (`menuView`, `menuFrom`). Also the reset question (`resetGame`). See `game-shared-menu.md`. |
 | `gameWorld.js` | Builds the world (`initializeMap` via `buildMap`), chest and map-state save and restore, floor lookup, signal latch and gate refresh. |
 | `gameStairs.js` | Stair checks, floor fade transitions, warping to the partner stair, floor banner. The spire refusal is silent (sentries stand guard; the three spire states are in `map/mapSentries.js`). |
 | `map/mapSentries.js` | The three spire states (`spireState`: closed until Opal's quest is complete, then closed to Opal until Alexis has talked to her, then open) and `MapSentries`: the two spire sentries on 2F while the player is barred: solid guards, SPACE to fight, replacement walks in from off the map, `noteTalk` sets `alexisMetOpalAfterQuest`; built in `game.js`, updated by `MapOrchestrator`. |
@@ -97,15 +99,15 @@ Shared constants and helpers that more than one mixin needs go in a `*Shared.js`
 | `map/mapPuzzleReset.js` | Puzzle areas: `resetPuzzlesOutOfView(game)` rolls the loose boulders of each area that is out of view back home (not the ones on a plate). Called every tick from `update()`. See `docs/game-switch-map-interactions.md`. |
 | `gameAgents.js` | Bridge from map guards to combat (`startAgentCombat`) and battle calls forwarded to `BattleController`. |
 | `gameCharacters.js` | Character switching, switch rules (including Victor's ending), character theme application. |
-| `gameUI.js` | Floating text, inventory and quest HUD, Alchemizer HUD button, settings panel, in-game menu. The conversation menu: `renderMenu`, mouse listeners, and `confirmInteractionMenu()`, which SPACE and a mouse click both use so an option that ends the conversation also returns the game to map mode. |
+| `gameUI.js` | Floating text, inventory and quest HUD, Alchemizer HUD button, the conversation menu's hint. The conversation menu: `renderMenu`, mouse listeners, and `confirmInteractionMenu()`, which SPACE and a mouse click both use so an option that ends the conversation also returns the game to map mode. |
 | `gameDialogue.js` | Dialogue UI glue: show dialogue, interaction menu, start, advance and close. |
 | `gameMiniGames.js` | Nicholas minigame and logic puzzle start, completion and result dialogue. |
 | `constants.js` | `GAME_CONSTANTS` (tile size, timings, ranges), aspect colours, character to aspect map, `getInteractionRange()`, and the `DEBUG` flag with `debugLog()` (off by default). |
 | `error-overlay.js` | Classic script. Shows uncaught errors in `#errorMessage` so a black screen is diagnosable. |
 | `orchestration/BaseOrchestrator.js` | Event base class for the three orchestrators. |
 | `orchestration/GameOrchestrator.js` | Mode switching, event wiring, save, load, reset, XP and level-up, boss tracking. |
-| `css/switch-theme.css` | The theme: variables, font-face, `.sw-panel`, `.sw-button`, `.sw-range`, `.sw-confirm`, `.sw-nameplate`. |
-| `css/switch-base.css` | Page layout, scaled stage and canvas, settings panel. |
+| `css/switch-theme.css` | The theme: variables, font-face, `.sw-panel`, `.sw-button`, `.sw-nameplate`. |
+| `css/switch-base.css` | Page layout, scaled stage and canvas, the gear's place and the settings host. |
 | `css/switch-dialogue.css` | Dialogue box, name plate, portraits, interaction menu. |
 | `css/switch-hud.css` | Inventory, current quest and abilities panels. |
 | `css/switch-ending.css` | Ending overlays, themed fallback title card and end card. |
@@ -174,7 +176,7 @@ Working notes in this folder are not part of the game and are not documented her
 
 ## Where the save lives
 
-Progress is stored in `localStorage` under `switchGameState` (see `game-switch-map-characters.md`). Audio settings are stored under `switchAudioSettings`. The ending reads the reader's progress keys (`progress:visited-series-1`, `progress:series-1`) from `game-switch-map-minigames.md`'s ending section.
+Progress is stored in `localStorage` under `switchGameState` (see `game-switch-map-characters.md`). Audio settings (music and sound effects volume, mute) are stored under `switchAudioSettings`, and the controls under `switchControls` (only what differs from the defaults). The ending reads the reader's progress keys (`progress:visited-series-1`, `progress:series-1`) from `game-switch-map-minigames.md`'s ending section.
 
 ## Tests and checks
 

@@ -340,7 +340,6 @@ export function installPartyBattleTests() {
         const [opal, alexis] = cs().allies;
         cs().enemies.forEach(x => { x.hp = 1; });
         opal.hp = 200; opal.fraymotifCharge = 420; alexis.hp = 0; alexis.fraymotifCharge = 310;
-        const xpBefore = { opal: gs().xp.opal || 0, alexis: gs().xp.alexis || 0 };
         // Alexis is fainted, so Opal's command alone starts each round. Two guards at 1 HP fall within a few rounds.
         let won = false;
         for (let round = 0; round < 6 && !won; round++) {

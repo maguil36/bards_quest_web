@@ -1,12 +1,11 @@
 // austine.js: Austine's five Mind Fraymotif animations (circuit beam, weak-point brackets, chessboard stat icons, shield and sword swaps) and her circuit aura.
 
-import { PAL, clamp, lerp, prog, ease, rng } from './shared.js';
+import { PAL, clamp, lerp, prog, ease, rng, hasMod } from './shared.js';
 
 const MIND = '#008141', MIND_L = '#2fd37a', MIND_P = '#9dffc6', MIND_D = '#003d1f', FOE = '#ff8a8a';
 const TAU = Math.PI * 2;
 const hub = (s) => ({ x: s.player.x + Math.round(s.player.w * 0.3), y: s.player.y - 6 });   // where thought leaves Austine
 
-const hasMod = (b, stat, sign) => (b.stageModifiers || []).some(m => m.stat === stat && m.turnsRemaining > 0 && Math.sign(m.stages) === sign);
 
 // Dark green tint over the battle box with a dithered lift at the horizon.
 function mindDim(g, a) {

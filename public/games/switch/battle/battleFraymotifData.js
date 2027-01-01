@@ -19,13 +19,13 @@ import { FRAYMOTIFS as NICHOLAS } from './fraymotifs/nicholas.js';
 import { FRAYMOTIFS as AUSTINE } from './fraymotifs/austine.js';
 
 const FRAYMOTIF_BACKGROUNDS = {
-  opal: 'fraymotifs/fraymotif_space.png',
-  isabela: 'fraymotifs/fraymotif_blood.png',
-  tyson: 'fraymotifs/fraymotif_doom.png',
-  chloe: 'fraymotifs/fraymotif_life.png',
-  austine: 'fraymotifs/fraymotif_mind.png',
-  nicholas: 'fraymotifs/fraymotif_light.png',
-  alexis: 'fraymotifs/fraymotif_rage.png'
+  opal: 'fraymotifs/fraymotif_space.webp',
+  isabela: 'fraymotifs/fraymotif_blood.webp',
+  tyson: 'fraymotifs/fraymotif_doom.webp',
+  chloe: 'fraymotifs/fraymotif_life.webp',
+  austine: 'fraymotifs/fraymotif_mind.webp',
+  nicholas: 'fraymotifs/fraymotif_light.webp',
+  alexis: 'fraymotifs/fraymotif_rage.webp'
 };
 
 // Victor has no fraymotifs (no module).
@@ -53,7 +53,7 @@ function getFraymotifBackground(characterId) {
 
 // The partner hexagons of a character's fraymotif screen: [{ aspect, path }] (path under images/battleUI/), one per
 // aspect of a joint fraymotif's partner. Every background has the same hexagon banner, and hex/<aspect>.png is a
-// full-size transparent image holding only that aspect's coloured hexagon, cut from fraymotif_<aspect>.png, so laid
+// full-size transparent image holding only that aspect's coloured hexagon, cut from fraymotif_<aspect>.webp, so laid
 // over the background with the same background-size and position it lands exactly on the banner. The screen keeps them
 // hidden and shows one only while a joint fraymotif with that partner is hovered or focused
 // (css/switch-fraymotif-hover.css, .fm-hex). Only aspects with a background have a hexagon file.

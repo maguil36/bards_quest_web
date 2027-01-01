@@ -5,7 +5,7 @@
 // ABILITY_TEXT (per ability code), the stat/on-hit phrasing below, or WEAPON_TEXT (a whole line for one weapon).
 import { WEAPON_DATABASE } from '../battle/battleCombatData.js';
 
-export const NO_ABILITY = 'No special ability';
+const NO_ABILITY = 'No special ability';
 
 const STAT_NAME = { attack: 'ATK', defense: 'DEF', specialAttack: 'SP. ATK', specialDefense: 'SP. DEF', speed: 'SPEED', accuracy: 'ACC', evasion: 'EVA' };
 

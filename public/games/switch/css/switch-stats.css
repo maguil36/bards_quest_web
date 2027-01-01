@@ -35,7 +35,7 @@
 }
 
 /* The purple/gold header of the Quest Log and Settings windows (the stats window has its own header below). */
-#questLogModalHeader, #settingsHeader.modal-head {
+#questLogModalHeader {
    display: flex;
    align-items: center;
    justify-content: space-between;
@@ -209,7 +209,6 @@
 .stats-abilities-list li:last-child { border-bottom: 0; }
 .stats-abilities-list li .stats-ability-title, .stats-abilities-list li .stats-ability-desc { display: block; }
 .stats-abilities-list li .stats-ability-title { margin-bottom: 2px; }
-.stats-ability-note { font-size: 11px; color: #777; line-height: 1.4; margin-top: 6px; }
 .stats-empty { color: #777; padding: 4px 0; }
 #characterStatsModal .sw-juju {
    margin-left: 4px; padding: 0 3px; font-size: 9px; background: #1b1b1b; border: 1px solid;
@@ -239,33 +238,10 @@
 
 /* Boxes on the wide areas: white panels with a light grey border. */
 .items-page { display: flex; flex-direction: column; gap: 10px; }
-.items-heading {
-   font-size: 13px; font-weight: bold; color: var(--sb-blue); padding-bottom: 4px; margin-bottom: 8px; border-bottom: 1px solid #d0d0d0;
-}
 
 /* Sylladex: the "coming soon" box, then the captchalogue deck. */
-.items-soon { flex: none; padding: 10px 12px; background: #fff; border: 1px solid #d0d0d0; border-radius: 6px; }
-.items-soon-title { font-size: 13px; font-weight: bold; color: var(--sb-blue); }
-.items-soon-text { margin-top: 4px; font-size: 11px; color: #777; line-height: 1.4; }
-.items-captcha { flex: none; padding: 10px 12px; background: #fff; border: 1px solid #d0d0d0; border-radius: 6px; }
-.items-captcha-grid { display: grid; grid-template-columns: repeat(auto-fill, 56px); justify-content: start; gap: 6px; }
 
 /* Strife Portfolio: the portfolio (its art unchanged) above, then the Holding box, then every specibus. */
-.items-strife-top { flex: none; display: flex; flex-direction: column; gap: 10px; }
-.items-folio { flex: none; }
-.items-holding { flex: none; padding: 10px 12px; background: #fff; border: 1px solid #d0d0d0; border-radius: 6px; }
-.items-holding .items-w-name { font-size: 13px; font-weight: bold; color: #333; }
-.items-w-desc { margin-top: 4px; color: #555; line-height: 1.4; }
-.items-w-stats { margin-top: 6px; font-size: 11px; color: #777; }
-.items-w-ability { margin-top: 2px; font-size: 11px; color: #555; line-height: 1.4; overflow-wrap: anywhere; }
-.items-hint { margin-top: 6px; font-size: 11px; color: #777; line-height: 1.4; }
-.items-specibi { flex: none; }
-.items-specibi-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.items-specibus { padding: 8px 10px; background: #fff; border: 1px solid #d0d0d0; border-radius: 6px; }
-.items-specibus-kind { font-size: 12px; font-weight: bold; color: var(--sb-blue); margin-bottom: 4px; }
-.items-w { padding: 5px 0; border-top: 1px solid #ececec; }
-.items-w.is-held .items-w-name::after { content: ' (held)'; font-weight: normal; font-size: 11px; color: var(--sb-blue); }
-.items-w-name { font-size: 12px; font-weight: bold; color: #333; overflow-wrap: anywhere; }
 
 /* Grist: the gristTorrent view fills the area (its rules are in css/switch-torrent.css). */
 .stats-grist { height: 100%; box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; }

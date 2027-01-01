@@ -2,29 +2,7 @@
 // or TAB with a follower right beside you moves the character you left off the new player (separateAfterSwitch), and
 // the player can always walk out of a character, guard or object they already overlap (isBlocked).
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
-
-function collectorRecord(s) {
-    const problems = [
-        ...s.pageErrors.map((e) => `page error: ${e}`),
-        ...s.csp.map((e) => `CSP: ${e}`),
-        ...s.consoleErrors.map((e) => `console error: ${e}`)
-    ];
-    const uniq = [...new Set(problems)];
-    return uniq.length ? { name: 'page-errors', ok: false, ms: 0, problems: uniq.slice(0, 12) } : null;
-}
+import { makeRunner, collectorRecord, holdKey } from './runner.mjs';
 
 // Page helpers on window.__ov. Tiles are floor-local, as SwitchDebug.teleport takes them.
 function installHelpers() {
@@ -116,7 +94,7 @@ export async function overlap(ctx, emit) {
         await page.evaluate(installHelpers);
         await page.waitForFunction(() => SwitchDebug.mode() === 'map' && !SwitchDebug.game.transition, null, { timeout: 5000 });
     };
-    const hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+    const hold = (key, ms) => holdKey(page, key, ms);
     const where = () => page.evaluate(() => __ov.where());
     const KEYS = [['ArrowLeft', -1, 0], ['ArrowRight', 1, 0], ['ArrowUp', 0, -1], ['ArrowDown', 0, 1]];
     // From the current spot, every direction whose next tile is free must move the player; then back to the spot.

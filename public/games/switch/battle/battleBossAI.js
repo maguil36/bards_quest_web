@@ -3,13 +3,9 @@
 // the Golf Club (the turn is skipped by battleCombatBoss.js). Otherwise the choice follows its phase and its loadout (battleBossData.js):
 // an item not in the current phase's five is never picked. Phase numbers are 1-based (battler.bossPhase).
 
-import { BOSS_THRESHOLDS } from './battleBossData.js';
 import { ddItem } from './battleBossDDBrain.js';
 
 const frac = (b) => (b && b.maxHp ? b.hp / b.maxHp : 1);
-const hasRaised = (b) => Object.values(b.stages || {}).some(v => v > 0);
-const hasNegativeStatus = (b) => ['poison', 'bleed', 'residualDamage'].some(key => b.statusEffects && b.statusEffects[key]);
-const negativeStages = (b) => Object.values(b.stages || {}).filter(v => v < 0).length;
 
 // Whether the phase's list holds the item.
 const has = (boss, id) => boss.moves.some(m => m.itemId === id);
@@ -100,7 +96,7 @@ function hbItem(boss, target) {
 
 // Hegemonic Brute's strike item for a turn (weights: TV Antenna 2, Spiked Club 1, Morning Star 1, War Hammer 1, and the Executioner's
 // Axe 1 unless noAxe).
-export function pickStrikeItem(boss, noAxe) {
+function pickStrikeItem(boss, noAxe) {
   return pickWeighted({
     antenna: weigh(boss, 'antenna'),
     spikedClub: weigh(boss, 'spikedClub'),

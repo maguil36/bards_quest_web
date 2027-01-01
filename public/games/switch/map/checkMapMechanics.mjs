@@ -68,7 +68,6 @@ const world = buildMap([TEST_FLOOR, TEST_BASE2]);
 const floor = world.floors.find(f => f.id === 'base1');
 const at = (col, row) => ({ x: floor.x + col, y: floor.y + row, floor: 'base1' });
 const same = (a, b) => a.x === b.x && a.y === b.y;
-const find = (list, col, row) => list.find(o => same(o, at(col, row)));
 const obstacleAt = (col, row) => world.obstacles.find(o => same(o, at(col, row)));
 const chasmAt = (col, row) => world.chasms.find(o => same(o, at(col, row)));
 

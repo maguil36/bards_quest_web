@@ -25,7 +25,7 @@ export const jackMethods = {
           results.messages.push(`${battlerName(attacker)} is too fast!`);
         }
       }
-      // A phase's damageBoost (the Dignitary's phase 3: all his attacks x1.5, battleBossDD.js DD_PHASE3_SCALE).
+      // A phase's damageBoost (the Dignitary's phase 3: all his attacks x1.5).
       if (flags.damageBoost) scale *= flags.damageBoost;
     }
     if ((defender.marked || defender === this.focus) && this.enemies.includes(attacker)) scale *= MARKED_SCALE;

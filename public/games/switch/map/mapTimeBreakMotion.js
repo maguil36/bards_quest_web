@@ -31,7 +31,7 @@ export function inRect(floor, pos, t) {
     return col >= floor.x && col < floor.x + floor.width && row >= floor.y && row < floor.y + floor.height;
 }
 // The base tile plus up to `max` open FLOOR tiles along (dx, dy); stops at the first tile that is not open.
-export function trackFor(tb, floor, base, dx, dy, max) {
+function trackFor(tb, floor, base, dx, dy, max) {
     const track = [base];
     for (let i = 1; i <= max; i++) {
         const x = base.x + dx * i;
@@ -42,7 +42,7 @@ export function trackFor(tb, floor, base, dx, dy, max) {
     return track;
 }
 // Tile coords at track position s (in tiles from the track's first tile).
-export function trackPoint(track, s) {
+function trackPoint(track, s) {
     const L = track.length;
     const i = Math.min(L - 1, Math.floor(s));
     const f = s - i;

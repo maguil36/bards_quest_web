@@ -13,10 +13,10 @@ import { battlerName } from './battleNames.js';
 // Consecutive use (any block move, tracked in this.blockStreak): the 1st use works, the 2nd fails 75% of the time, the 3rd
 // and later always fail. Using any other action resets the count (resetBlockStreak).
 
-export const ABJURE_REDUCTION = 0.75; // the blocker takes only 25% of each hit
-export const AVENGE_BLOCK_MAX = 50;
-export const AVENGE_COUNTER_MULTIPLIER = 0.5;
-export const BLOCK_SECOND_USE_FAIL_CHANCE = 0.75;
+const ABJURE_REDUCTION = 0.75; // the blocker takes only 25% of each hit
+const AVENGE_BLOCK_MAX = 50;
+const AVENGE_COUNTER_MULTIPLIER = 0.5;
+const BLOCK_SECOND_USE_FAIL_CHANCE = 0.75;
 
 export const blockMethods = {
   resetBlockStreak() {

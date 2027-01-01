@@ -12,8 +12,8 @@ import { battlerName } from './battleNames.js';
 // handleEndOfTurn moves 'winding' to 'ready' and drops a 'ready' one, used or not. Winding again on the ready turn keeps it
 // ready for one more turn; it never stacks past x3.
 
-export const WIND_UP_MULTIPLIER = 3;
-export const WIND_UP_OPTION_IDS = ['abstain', 'avenge'];
+const WIND_UP_MULTIPLIER = 3;
+const WIND_UP_OPTION_IDS = ['abstain', 'avenge'];
 
 export const windUpMethods = {
   hasWindUpWeapon(battler) {

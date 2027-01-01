@@ -1,4 +1,5 @@
 // mapInteractions.js: player map interactions: talk, chests, boulders, holes, signals and gates.
+import { fill } from '../gameKeys.js';
 import { getInteractionRange } from '../constants.js';
 import { TILE } from './mapData.js';
 import { sealLabel, useSeal, finishSealPuzzle } from './mapSeals.js';
@@ -57,11 +58,11 @@ function gateHint(gate, obstacles = []) {
 // SPACE prompt text for the obstacle SPACE would act on (party-lent abilities count, see hasAbilityOf).
 function obstacleLabel(obstacle, game) {
     switch (obstacle.type) {
-        case 'lever': return game.latchedSignals.has(obstacle.signal) ? (obstacle.oneWay ? 'SPACE: Inspect' : 'SPACE: Push back') : 'SPACE: Pull';
+        case 'lever': return game.latchedSignals.has(obstacle.signal) ? (obstacle.oneWay ? fill('{interact}: Inspect') : fill('{interact}: Push back')) : fill('{interact}: Pull');
         case 'seal': return sealLabel(game, obstacle);
         case 'rubble':
-        case 'rock': return hasAbilityOf(game, 'alexis') ? 'SPACE: Smash' : 'SPACE: Inspect';
-        default: return 'SPACE: Inspect';
+        case 'rock': return hasAbilityOf(game, 'alexis') ? fill('{interact}: Smash') : fill('{interact}: Inspect');
+        default: return fill('{interact}: Inspect');
     }
 }
 
@@ -404,7 +405,7 @@ export class MapInteractions {
     // Alexis smashes rubble, anyone solves a mind seal (Austine with the amulet reads it at once), anyone pulls levers.
     // Alexis and Austine's abilities can be lent by a party member on this floor (hasAbilityOf, map/mapParty.js).
     handleObstacleInteraction(currentChar, interactionRange) {
-        const { player, obstacles, tileSize } = this.game;
+        const { player, tileSize } = this.game;
         const say = (o, text, color) => this.game.showFloatingText(o.x + tileSize / 2, o.y, text, color);
         const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < interactionRange;
 
@@ -487,7 +488,7 @@ export class MapInteractions {
 
     // The prompt for the obstacle SPACE would act on (same rules as handleObstacleInteraction).
     obstaclePrompt() {
-        const { player, obstacles, tileSize: t } = this.game;
+        const { player, tileSize: t } = this.game;
         const range = getInteractionRange();
         const near = (o) => Math.hypot(player.x - o.x, player.y - o.y) < range;
         const at = (o, label) => ({ x: o.x + t / 2, y: o.y + t + 4, label });
@@ -507,17 +508,17 @@ export class MapInteractions {
         if (item) return item;
 
         const sentry = this.sentryInReach();
-        if (sentry) return at(sentry, 'SPACE: Fight');
+        if (sentry) return at(sentry, fill('{interact}: Fight'));
 
         const chest = chests.find(c => !c.opened && Math.hypot(player.x - c.x, player.y - c.y) < range);
-        if (chest) return at(chest, 'SPACE: Open');
+        if (chest) return at(chest, fill('{interact}: Open'));
 
         const pet = npcs.find(n => n.id === 'pet');
         if (pet && pet.position && !petIsFollowing(gameState)) {
             const cx = player.x + player.width / 2;
             const cy = player.y + player.height / 2;
             if (Math.hypot(cx - (pet.position.x + 16), cy - (pet.position.y + 16)) < TALK_REACH) {
-                return { x: pet.position.x + t / 2, y: pet.position.y + t + 4, label: 'SPACE: Free the pet' };
+                return { x: pet.position.x + t / 2, y: pet.position.y + t + 4, label: fill('{interact}: Free the pet') };
             }
         }
 
@@ -531,7 +532,7 @@ export class MapInteractions {
         if (obstacle) return obstacle;
 
         const gap = fillableChasms.find(c => !c.filled && Math.hypot(player.x - c.x, player.y - c.y) < range);
-        if (gap) return at(gap, hasAbilityOf(this.game, 'isabela') ? 'SPACE: Fill gap' : 'SPACE: Inspect gap');
+        if (gap) return at(gap, hasAbilityOf(this.game, 'isabela') ? fill('{interact}: Fill gap') : fill('{interact}: Inspect gap'));
         return null;
     }
 
@@ -542,7 +543,7 @@ export class MapInteractions {
         if (!talk) return null;
         // A following teammate is at your side, so no icon is drawn for them, unless they are the one you face.
         if (gameState.partyMode(talk.id) === 'follow' && talk !== this.npcInFront()) return null;
-        return { x: talk.position.x + t / 2, y: talk.position.y + t + 4, label: 'SPACE: Talk' };
+        return { x: talk.position.x + t / 2, y: talk.position.y + t + 4, label: fill('{interact}: Talk') };
     }
 
     // Can SPACE talk to this NPC at all? Not the player's character, not a pet that already follows.
@@ -772,7 +773,7 @@ export class MapInteractions {
 
     // Records what SPACE would act on, so the renderer can show a prompt.
     checkForInteractions() {
-        const { player, gameState } = this.game;
+        const { player } = this.game;
         const centerX = player.x + player.width / 2;
         const centerY = player.y + player.height / 2;
         // Same order as SPACE: objects first, then the NPC it would talk to.

@@ -2,19 +2,18 @@
 // Everything is visual only. It reads the battle result, never changes combat data, and cleans up in stopFraymotifFx().
 
 import { getAspectColor, getCharacterAspect, GAME_CONSTANTS } from '../../constants.js';
+import { reducedMotion } from '../reducedMotion.js';
 
-export const LOGICAL_W = 320;            // the overlay canvas is 320 px wide; the height follows the battle box
+const LOGICAL_W = 320;            // the overlay canvas is 320 px wide; the height follows the battle box
 export const NAME_LEAD_MS = 650;         // the name banner gets this long on its own before the animation starts
 export const REDUCED_MS = 300;           // prefers-reduced-motion: one static frame for this long
 
 export const PAL = {
-  void: '#03040d', navy: '#080b26', deep: '#10174a', blue: '#26308f', haze: '#4a4fb8',
+  void: '#03040d', deep: '#10174a', blue: '#26308f', haze: '#4a4fb8',
   lav: '#c9c1ff', lavDark: '#8f86d8', white: '#ffffff', gold: GAME_CONSTANTS.COLORS?.GOLD || '#FFD700',
   ember: '#ff9a3c'
 };
 
-export const reducedMotion = () => typeof window !== 'undefined'
-  && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 // ---- Math and easing ----
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -184,7 +183,7 @@ function placeCanvas(canvas, rect) {
 
 // Battler anchor in overlay pixels: centre, size, feet. The battle box is scaled by stageFit, so everything goes
 // through getBoundingClientRect (already scaled) and is divided by the box's own scale.
-export function anchorOf(ui, side, rect = boxRect(ui)) {
+function anchorOf(ui, side, rect = boxRect(ui)) {
   const el = ui.container?.querySelector(`.${side}-sprite-container`);
   const r = el?.getBoundingClientRect();
   const k = rect.width / LOGICAL_W;
@@ -401,7 +400,7 @@ export function syncAuras(ui, specs) {
 }
 
 // Everything a character module needs to build info for the runner.
-export function buildInfo(ui, args) {
+export function buildInfo(args) {
   const { characterId, result = {}, player, enemy, before } = args;
   let hits = Array.isArray(result.hitResults) ? result.hitResults : null;
   const hasDamage = !!(hits ? hits.length : result.damage > 0);
@@ -414,3 +413,17 @@ export function buildInfo(ui, args) {
 }
 
 export { runAnimation };
+
+// True when the battler has a stage modifier on `stat` with turns left, raised (sign 1) or lowered (sign -1).
+export function hasMod(b, stat, sign) {
+  return (b.stageModifiers || []).some(m => m.stat === stat && m.turnsRemaining > 0 && Math.sign(m.stages) === sign);
+}
+
+// Moves a battler's sprite container by overlay pixels (restored by the framework's sprite cleanup).
+export function shove(s, side, dx, dy) {
+  const el = s.ui.container?.querySelector(`.${side}-sprite-container`);
+  if (!el || s.reduced) return;
+  const u = (s.ui.container.offsetWidth || 640) / s.W;
+  el.style.transform = dx || dy ? `translate(${Math.round(dx * u)}px, ${Math.round(dy * u)}px)` : '';
+  s.ui._fray.nudged.add(el);
+}

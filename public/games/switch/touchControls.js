@@ -15,9 +15,14 @@
   var root = document.documentElement;
   root.classList.add('sw-touch');
 
-  // Comic page for the Back pill and the next page for gameComplete: same-origin relative paths only.
+  // Comic page for the Back pill and the next page for gameComplete: paths on this site only. The URL parser decides, as
+  // the browser does, because it drops tabs and newlines ("/<tab>/evil.com" is another site).
   function localPath(p) {
-    return p && p[0] === '/' && p[1] !== '/' && p[1] !== '\\' ? p : null;
+    if (!p || p[0] !== '/') return null;
+    try {
+      var url = new URL(p, window.location.origin);
+      return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
+    } catch (e) { return null; }
   }
   var returnUrl = localPath(params.get('return'));
   var nextUrl = localPath(params.get('next'));

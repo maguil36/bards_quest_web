@@ -2,7 +2,7 @@
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
-import { missingPartners, partnerNames, pooledCharge } from './battleFraymotifData.js';
+import { partnerNames } from './battleFraymotifData.js';
 import { fraymotifPlainText, fraymotifTextTokens } from './fraymotifs/registry.js';
 
 // A strife option's tooltip appears after this long on the button (the CSS shine in css/switch-battle-fx.css runs for the same 2 s).

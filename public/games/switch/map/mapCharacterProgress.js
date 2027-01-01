@@ -1,7 +1,7 @@
 // mapCharacterProgress.js: dialogue and switch progress, the quest checks on GameState, the counts toward Victor, and the
 // party and Opal rules. A method object (characterProgressMethods) that mapCharacters.js mixes into GameState, so `this` is the GameState.
 
-import { CHARACTERS, NPCS } from './mapCharacterDefs.js';
+import { CHARACTERS } from './mapCharacterDefs.js';
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 
 export const characterProgressMethods = {
@@ -13,15 +13,6 @@ export const characterProgressMethods = {
   // Mark a dialogue as completed
   completeDialogue(characterId, npcId) {
     this.completedDialogues.add(`${characterId}:${npcId}`);
-  },
-
-  // Check if all required NPCs have been talked to as a specific character
-  hasCompletedAllDialogues(characterId) {
-    // Must talk to every NPC except yourself and your former swap partner (Victor included)
-    const former = this.formerSwapPartnerByCharacter && this.formerSwapPartnerByCharacter[characterId];
-    return NPCS
-      .filter((npc) => npc.id !== characterId && npc.id !== former)
-      .every((npc) => this.hasCompletedDialogue(characterId, npc.id));
   },
 
   // Check if a character can be switched to
@@ -48,35 +39,6 @@ export const characterProgressMethods = {
     return hasCompletedUnlockStep;
   },
 
-  completeQuest(characterId) {
-    if (!this.questProgress[characterId]) return false;
-    this.questProgress[characterId].completed = true;
-    this.completedQuests.add(characterId);
-    return true;
-  },
-
-  checkQuestCompletion(characterId) {
-    const character = CHARACTERS[characterId];
-    if (!character || !character.quest) return false;
-
-    switch (character.quest.completionCriteria) {
-      case 'reachFinalLevel':
-        return this.combatStats.level >= 10;
-
-      case 'upgradeWeapon':
-        return this.weaponUpgrades?.[characterId] === true;
-
-      case 'collect10Weapons':
-        return this.combatStats.weaponsCollected.length >= 10;
-
-      case 'triggerEnding':
-        return true;
-
-      default:
-        return false;
-    }
-  },
-
   // Count total completed interactions across all non-final characters (toward Victor)
   getCompletedInteractionsTowardVictor() {
     // Count only non-final -> non-final (exclude self and exclude Victor in either role)
@@ -95,32 +57,6 @@ export const characterProgressMethods = {
   getTotalInteractionsTowardVictor() {
     return 42;
   },
-  // Progress helpers for UI
-  // Count how many NPCs this character has already talked to (excluding self, and excluding the former swap partner)
-  getCompletedCountForCharacter(characterId) {
-    // Include Victor, exclude self, and exclude the former swap partner for this character
-    const former = this.formerSwapPartnerByCharacter && this.formerSwapPartnerByCharacter[characterId];
-    return NPCS
-      .filter((npc) => npc.id !== characterId)
-      .filter((npc) => npc.id !== former)
-      .reduce((acc, npc) => acc + (this.hasCompletedDialogue(characterId, npc.id) ? 1 : 0), 0);
-  },
-
-  // Total targets this character needs to talk to (include Victor, exclude self and former partner)
-  getTotalTargetsPerCharacter(forCharacterId) {
-    const characterId = forCharacterId || this.currentCharacter;
-    const former = this.formerSwapPartnerByCharacter && this.formerSwapPartnerByCharacter[characterId];
-    // All NPCs except self and former partner
-    const eligible = NPCS.filter((npc) => npc.id !== characterId && npc.id !== former);
-    return Math.max(0, eligible.length);
-  },
-
-  // Remaining interactions for this character to be considered "ready to switch"
-  getRemainingForCharacterProgress(characterId) {
-    const total = this.getTotalTargetsPerCharacter(characterId);
-    const done = this.getCompletedCountForCharacter(characterId);
-    return Math.max(0, total - done);
-  },
 
   // Remaining interactions across all characters to reach the game's completion condition (Victor unlock)
   getRemainingInteractionsToFinishGame() {
@@ -132,11 +68,6 @@ export const characterProgressMethods = {
   // Get current character data
   getCurrentCharacter() {
     return CHARACTERS[this.currentCharacter];
-  },
-
-  // Check if ready to switch (completed all dialogues as current character)
-  isReadyToSwitch() {
-    return this.hasCompletedAllDialogues(this.currentCharacter);
   },
 
   // Unlock a character for switching

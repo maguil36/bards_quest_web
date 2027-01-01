@@ -422,5 +422,3 @@ export const CHARACTER_QUESTS = {
     ]
   }
 };
-
-export const QUESTS = CHARACTER_QUESTS;

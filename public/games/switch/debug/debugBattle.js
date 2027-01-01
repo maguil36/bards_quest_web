@@ -501,7 +501,7 @@ export function createBattle(game, core) {
         const startOpts = baseOpts({ character: 'tyson', enemy, enemyHp: max, seed: 11, phase: 1 });
         return withFastUi(() => runTest('threshold: a hit across one line and across both', startOpts, async (rec) => {
             const boss = cs.enemy;
-            const line1 = Math.floor(max * 0.66), line2 = Math.floor(max * 0.33);
+            const line1 = Math.floor(max * 0.66);
             // One line: the boss is 4 HP above the 66% line and a 100-damage hit goes through it.
             boss.hp = line1 + 4;
             const dmg1 = cs.bossCap(boss, 100);

@@ -47,7 +47,7 @@ export const FRAYMOTIFS = [
     base: 'Removes all stat changes from the chosen battler, then gives every ally those same changes for {turn:4 turns}.',
     condition: '',
     bonus: '',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const target = ctx.target;
       if (!target || target.hp <= 0) return;
@@ -79,7 +79,7 @@ export const FRAYMOTIFS = [
     base: 'Chloe takes 20% of her max HP as damage (stopping at 1 HP), and the chosen ally heals {heal:50% HP}.',
     condition: 'The heal fills that ally to full HP.',
     bonus: 'That ally gets {up:DEF +2} and {up:SP.DEF +2} for {turn:4 turns}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const caster = ctx.caster;
       const target = ctx.target;
@@ -105,7 +105,7 @@ export const FRAYMOTIFS = [
     base: 'Pools the HP of Chloe, Austine and the target: Chloe and Austine get 25% each, and the target gets 50%, each capped at max HP.',
     condition: '',
     bonus: '',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const caster = ctx.caster;
       const enemy = ctx.target;
@@ -134,7 +134,7 @@ export const FRAYMOTIFS = [
     base: 'Deals {dmg:250 damage} to the target.',
     condition: 'The target is under 50% HP after the hit.',
     bonus: 'The target gets {down:SPEED -1}, {down:ATK -1} and {down:DEF -1} for {turn:4 turns}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const target = ctx.target;
       if (!target || target.hp <= 0) return;
@@ -158,7 +158,7 @@ export const FRAYMOTIFS = [
     base: 'Nicholas fires an extra shot at the target for {dmg:2x power}.',
     condition: 'The shot KOs the target.',
     bonus: 'Chloe and Nicholas each get {up:SPEED +1}, {up:ATK +1} and {up:SP.ATK +1} for {turn:4 turns}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const nicholas = ctx.allies.find((b) => b.id === 'nicholas');
       const target = ctx.target;

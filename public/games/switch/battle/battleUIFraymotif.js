@@ -5,9 +5,6 @@ import { getFraymotifAbilities, getFraymotifBackground, fraymotifCast, missingPa
 import { escapeHtml } from './battleUIShared.js';
 import { paintFraymotifButton, paintChargeBar, buildPartnerHexes, chargeColor } from './fraymotifStyle.js';
 
-// Charge is capped at 1000 (the full bar).
-export const FRAYMOTIF_CHARGE_MAX = 1000;
-
 export const fraymotifMethods = {
   // The battlers in this strife (solo: just the player; squad: every ally). A joint fraymotif's partners must be among them.
   strifeAllies() {
@@ -35,7 +32,7 @@ export const fraymotifMethods = {
     return verdict === true ? '' : verdict;
   },
 
-  renderFragmotifSelection(player, aspectColor) {
+  renderFragmotifSelection(player) {
     const fraymotifAbilities = getFraymotifAbilities(player.id);
     const charge = player.fraymotifCharge || 0;
     const notice = this.fraymotifNotice || '';
@@ -123,7 +120,6 @@ export const fraymotifMethods = {
   showFraymotifUI() {
     this.focusedButtonIndex = 0;
     this.currentPhase = 'fraymotif';
-    this.commandPrompt = '==> Choose a FRAYMOTIF...';
     this.fraymotifNotice = '';
     this.render();
   },
@@ -131,14 +127,12 @@ export const fraymotifMethods = {
   // Back to the main strife menu (the BACK TO STRIFE button, or Esc: battleUIHandlers.js).
   closeFraymotifMenu() {
     this.currentPhase = 'selecting';
-    this.commandPrompt = '==> What will you do?';
     this.fraymotifNotice = '';
     this.render();
   },
 
   handleFragmotifSelection(abilityIndex) {
     this.currentPhase = 'animating';
-    this.commandPrompt = '==> Activating FRAYMOTIF...';
     this.render();
 
     if (this.onFragmotifSelected) {

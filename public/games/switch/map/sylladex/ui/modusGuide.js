@@ -9,7 +9,7 @@ import { gateLabel, ringLeft, ringRight, graceOf, GATE_MIN_CARDS } from '../bina
 import { el, truthTable, GATE_RULE } from './binaryParts.js';
 
 // The tabs, in the order of the modus cards: the first is the array (Isabela's is the recipe).
-export function guideTabs(charId, gate) {
+function guideTabs(charId, gate) {
   const first = charId === 'isabela' ? 'recipe' : 'array';
   return [
     { key: first, label: first === 'recipe' ? 'RECIPE' : 'ARRAY', page: first },
@@ -150,7 +150,7 @@ function exampleLine(gate, view, selIndex) {
 }
 
 // The grace sentence of the gate page: the cards a new deck can keep (graceOf) and the fewest cards the gate needs.
-function graceLine(gate, view) {
+function graceLine(gate) {
   const grace = graceOf(gate);
   const min = GATE_MIN_CARDS[gate];
   const first = grace === 2 ? 'Your first two cards are free' : 'Your first card is free';
@@ -167,7 +167,7 @@ function gatePage(ctx) {
   wrap.append(
     para('Your gate decides which cards you can fetch. It looks only at the card\'s two neighbours, never at the card\'s own bit.'),
     para(`${label}: ${GATE_RULE[gate] || ''}.`, 'syl-guide-rule'),
-    para(graceLine(gate, view))
+    para(graceLine(gate))
   );
   const table = el('div', 'syl-guide-part');
   table.append(el('div', 'syl-guide-label', 'Truth table:'), truthTable(gate));
@@ -214,7 +214,7 @@ export function modusGuideEl(ctx) {
   scroll.append(el('div', 'syl-guide-title', title));
   if (page === 'array') scroll.append(arrayPage(ctx));
   else if (page === 'recipe') scroll.append(recipePage(ctx));
-  else if (page === 'binary') scroll.append(binaryPage(ctx));
+  else if (page === 'binary') scroll.append(binaryPage());
   else scroll.append(gatePage(ctx));
   root.append(scroll);
   setGuideEscape(onClose);

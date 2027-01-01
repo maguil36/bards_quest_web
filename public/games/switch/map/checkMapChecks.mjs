@@ -1,6 +1,6 @@
 // checkMapChecks.mjs: the individual design checks (completability, requirements, quest items, Opal alone, pet, patrols, walker routes, signals, spawns, items).
 // Part of the checker split: checkMap.mjs (the CLI entry point) imports these and re-exports the public functions.
-import { ADJACENT_KINDS, BOSSES, DIRS, GRIST_TYPES, CHARACTERS, NO_BASE1, REQUIRED_ITEMS, SOLID_KINDS, allObjects, at, between, fail, gateOpen, idx, inRect, kindAt, neighbours, placeOf, pocketSendable, pushable, reach, reachOn, warn } from './checkMapModel.mjs';
+import { ADJACENT_KINDS, BOSSES, DIRS, GRIST_TYPES, CHARACTERS, NO_BASE1, REQUIRED_ITEMS, SOLID_KINDS, allObjects, at, fail, gateOpen, idx, inRect, kindAt, neighbours, placeOf, pocketSendable, pushable, reach, reachOn, warn } from './checkMapModel.mjs';
 import { pocketAt, tileKey } from './mapPetPockets.js';
 import { petWalk } from './checkMapSolvers.mjs';
 import { SPAWNS, TILE } from './mapData.js';
@@ -238,7 +238,7 @@ export function checkQuestItems(m) {
 // A guard's drop (Courtyard Droll's amulet) is available to `who` when the guard is theirs (onlyFor, or anyone) and every tile
 // of its patrol is reached by the party (the same reach as the chests: the stairs need Alexis in the party). The drop lands on
 // the patrol (gameOrchestrator dropGuardItem). Null `who` means anyone.
-export function dropReachable(m, a, who) {
+function dropReachable(m, a, who) {
     if (a.onlyFor && who && !a.onlyFor.includes(who)) return false;
     const seen = reach(m, new Set(CHARACTERS), true);
     return (a.patrolPath ?? [[a.x, a.y]]).every(([x, y]) => seen[idx(m, x, y)]);
@@ -268,9 +268,9 @@ export function checkItems(world) {
 // boulder's home, and not inside a puzzle area (the boulder rooms). Each is reachable by someone. Isabela's three
 // are each placed once, restricted to her, and reachable by her (alone, or with Alexis, the party for the skia stairs).
 // TODO: take the ids from SYLLADEX_ITEMS (map/sylladex/items.js) once that catalogue exists.
-export const FLOOR_ITEM_IDS = ['coldPizza', 'rubberDuck', 'glowStick', 'zilliumSandingBlock', 'yoyo', 'zilliumSantaStatue',
+const FLOOR_ITEM_IDS = ['coldPizza', 'rubberDuck', 'glowStick', 'zilliumSandingBlock', 'yoyo', 'zilliumSantaStatue',
     'bottleCap', 'lostMitten', 'aceOfZillyhoo'];
-export const ISABELA_ITEMS = ['zilliumSandingBlock', 'zilliumSantaStatue', 'aceOfZillyhoo'];
+const ISABELA_ITEMS = ['zilliumSandingBlock', 'zilliumSantaStatue', 'aceOfZillyhoo'];
 
 export function checkFloorItems(m) {
     const { world } = m;
@@ -311,8 +311,8 @@ export function checkFloorItems(m) {
 // A guard's optional `squad` lists the extra enemies that fight beside it (see docs/game-switch-map-towers.md, "Squads").
 // Known enemy types only, at most 4 enemies in all (the guard plus its squad), and floors base1 and base2 stay 1 vs 1 except
 // the guard at the pet's wing (base2 (23,2): a derseAgent with two derseGuards). Squads of four are allowed on base2 (Nicholas and Austine).
-export const SQUAD_TYPES = ['derseGuard', 'derseAgent', 'derseArchagent', 'hb', 'ss', 'dd', 'cd'];
-export const PET_WING_GUARD = { floor: 'base2', place: 'base2 (23,2)', type: 'derseAgent', squad: ['derseGuard', 'derseGuard'] };
+const SQUAD_TYPES = ['derseGuard', 'derseAgent', 'derseArchagent', 'hb', 'ss', 'dd', 'cd'];
+const PET_WING_GUARD = { floor: 'base2', place: 'base2 (23,2)', type: 'derseAgent', squad: ['derseGuard', 'derseGuard'] };
 
 export function checkSquads(m) {
     for (const a of m.world.agents) {

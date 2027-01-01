@@ -201,15 +201,18 @@ Nothing is rendered on the last page of a chapter.
 
 **File:** `src/components/UtilityLinks.astro`
 
-**Props:** none
+**Props:**
+```ts
+{ chapter: any; currentPage: number }
+```
 
-Renders a fixed set of reader utility controls:
+Calls `getPrevHref(chapter, currentPage)` to get `prevHref`. Renders a fixed set of reader utility controls:
 ```html
 <div class="mspa-utility">
   <div class="left">
     <a id="link-start" href="/read/1/1">Begin Anew</a>
     <span class="sep">|</span>
-    <a id="link-back" href="#">Go Back</a>
+    <a id="link-back" href="{prevHref}">Go Back</a>
   </div>
   <div class="right">
     <a id="link-save" href="#">Log Location</a>
@@ -224,6 +227,8 @@ Renders a fixed set of reader utility controls:
 ```
 
 The `href="#"` links and the `aria-pressed` toggle are wired up by `public/js/reader.js`.
+
+`prevHref` comes from `getPrevHref()`: page 1 of a chapter links to the last page of the previous chapter, and on 1/1 Go Back is not rendered (no separator either).
 
 ---
 

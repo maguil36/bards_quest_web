@@ -52,7 +52,7 @@ function contrast(rgbA, rgbB) {
 }
 
 // The colour itself while it reads on the log; otherwise mixed toward white until it does.
-export function readableOnLog(hex) {
+function readableOnLog(hex) {
   const rgb = hexToRgb(hex);
   if (!rgb) return hex;
   const bg = hexToRgb(LOG_BACKGROUND);
@@ -63,7 +63,7 @@ export function readableOnLog(hex) {
   return toHex(out);
 }
 
-export function heroLogColor(id) {
+function heroLogColor(id) {
   return readableOnLog(CHARACTERS[id]?.color || '#ffffff');
 }
 

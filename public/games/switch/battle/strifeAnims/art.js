@@ -4,7 +4,7 @@
 const cache = new Map();
 
 // rows: strings of palette keys ('.' or a key missing from pal is clear). pal: { key: '#rrggbb' }.
-export function pixelArt(rows, pal) {
+function pixelArt(rows, pal) {
   const key = `${rows.join('/')}|${JSON.stringify(pal)}`;
   if (cache.has(key)) return cache.get(key);
   const w = Math.max(...rows.map((r) => r.length)), h = rows.length;

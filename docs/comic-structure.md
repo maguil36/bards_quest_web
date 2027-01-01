@@ -116,6 +116,14 @@ getNextPage(chapter: any, currentPage: number): number | null
 
 Returns `currentPage + 1` if `currentPage < chapter.totalPages`, otherwise `null`. Returns `null` if `chapter.totalPages` is not a number.
 
+### `getPrevHref(chapter, page)`
+
+```ts
+getPrevHref(chapter: any, currentPage: number): string | null
+```
+
+Returns the URL of the page before this one in reading order: `/read/{chapter.id}/{currentPage - 1}` when `currentPage > 1`. On page 1 it returns the last page of the previous chapter (`/read/{id-1}/{totalPages}`), or `null` on the first page of the first chapter.
+
 ### `GameConfig` interface
 
 ```ts

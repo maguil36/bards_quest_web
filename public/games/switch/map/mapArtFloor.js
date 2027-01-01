@@ -78,8 +78,8 @@ Object.assign(DerseArt, {
       g.fillStyle = '#d9a441'; g.fillRect(x + rx, y + ry, rw, rh);
       g.fillStyle = '#f4c85a'; g.fillRect(x + fx2, y + fy2, fw, fh);
     };
-    if (!has(0, -1)) { edge(0, 0, 32, 3, 0, 0, 32, 1); this.fringe(g, x, y - 3, 32, 1, U); }
-    if (!has(0, 1)) { edge(0, 29, 32, 3, 0, 29, 32, 1); this.fringe(g, x, y + 32, 32, 1, U); }
+    if (!has(0, -1)) { edge(0, 0, 32, 3, 0, 0, 32, 1); this.fringe(g, x, y - 3, 32); }
+    if (!has(0, 1)) { edge(0, 29, 32, 3, 0, 29, 32, 1); this.fringe(g, x, y + 32, 32); }
     if (!has(-1, 0)) { edge(0, 0, 3, 32, 0, 0, 1, 32); }
     if (!has(1, 0)) { edge(29, 0, 3, 32, 29, 0, 1, 32); }
     g.fillStyle = 'rgba(6,40,18,0.8)';
@@ -91,7 +91,7 @@ Object.assign(DerseArt, {
   },
 
   // Gold tassels hanging off a runner end; vertical=1 means they point along y.
-  fringe(g, x, y, w, vertical, U) {
+  fringe(g, x, y, w) {
     g.fillStyle = '#f4c85a';
     for (let i = 1; i < w; i += 3) g.fillRect(x + i, y, 1, 3);
   },

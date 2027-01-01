@@ -66,21 +66,8 @@ export const characterItemMethods = {
     return parts.join(', ');
   },
 
-  addWeapon(weaponId) {
-    if (!this.combatStats.weaponsCollected.includes(weaponId)) {
-      this.combatStats.weaponsCollected.push(weaponId);
-    }
-  },
-
   levelUp() {
     this.combatStats.level++;
   },
 
-  buildBridge(bridgeId) {
-    if (!this.buildProgress.bridgesBuilt.includes(bridgeId)) {
-      this.buildProgress.bridgesBuilt.push(bridgeId);
-      return true;
-    }
-    return false;
-  }
 };

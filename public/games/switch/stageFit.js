@@ -1,8 +1,8 @@
 // stageFit.js: scales the fixed 640x480 game stage (#gameStage, holding the canvas and every overlay) to fit the window.
-// Integer scale when it wastes little space, otherwise the exact fit, aspect ratio kept. The frame is sized to the
+// The scale is shared/stageScale.js, the aspect ratio is kept. The frame is sized to the
 // scaled stage so layout, getBoundingClientRect() and mouse mapping all agree. Classic script, runs before the game.
 (function () {
-  var W = 640, H = 480, MARGIN = 8;
+  var W = 640, H = 480;
 
   function fit() {
     var frame = document.getElementById('gameFrame');
@@ -18,10 +18,7 @@
       var container = document.getElementById('gameContainer');
       if (container) room = { w: container.clientWidth, h: container.clientHeight };
     }
-    var s = Math.min((room.w - MARGIN * 2) / W, (room.h - MARGIN * 2) / H);
-    if (!(s > 0)) s = 1;
-    var whole = Math.floor(s);
-    if (whole >= 1 && whole >= s * 0.85) s = whole;       // crisp pixels when an integer is close to the fit
+    var s = window.gsStageScale(room.w, room.h);
     frame.style.width = Math.round(W * s) + 'px';
     frame.style.height = Math.round(H * s) + 'px';
     stage.style.transform = 'scale(' + s + ')';

@@ -4,29 +4,7 @@
 // not onto an NPC), snapping an off-grid save, Opal's teleport, a stair taken mid-walk, and the Character Stats window
 // refreshing after a TAB switch.
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
-
-function collectorRecord(s) {
-    const problems = [
-        ...s.pageErrors.map((e) => `page error: ${e}`),
-        ...s.csp.map((e) => `CSP: ${e}`),
-        ...s.consoleErrors.map((e) => `console error: ${e}`)
-    ];
-    const uniq = [...new Set(problems)];
-    return uniq.length ? { name: 'page-errors', ok: false, ms: 0, problems: uniq.slice(0, 12) } : null;
-}
+import { makeRunner, collectorRecord, holdKey } from './runner.mjs';
 
 // Page helpers on window.__gr.
 function installHelpers() {
@@ -113,7 +91,7 @@ export async function grid(ctx, emit) {
     };
     const pos = () => page.evaluate(() => __gr.pos());
     const settle = () => page.waitForFunction(() => __gr.idle(), null, { timeout: 5000 });
-    const hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+    const hold = (key, ms) => holdKey(page, key, ms);
     const ARROW = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' };
     const onGrid = (p) => p.x % 32 === 0 && p.y % 32 === 0;
 
@@ -391,7 +369,7 @@ export async function grid(ctx, emit) {
         if (after.char === before.char) { r.problems.push('TAB did not switch the character'); return; }
         if (!after.open) r.problems.push('the stats window closed');
         if (after.title === before.title) r.problems.push(`the title still reads "${before.title}"`);
-        const name = await page.evaluate((id) => SwitchDebug.game.gameState.getCurrentCharacter().name, after.char);
+        const name = await page.evaluate(() => SwitchDebug.game.gameState.getCurrentCharacter().name, after.char);
         if (!after.title.includes(name)) r.problems.push(`the title "${after.title}" does not name ${name}`);
         if (after.html === before.html) r.problems.push('the stats contents did not change');
         await page.keyboard.press('e');

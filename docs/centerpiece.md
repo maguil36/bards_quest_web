@@ -118,6 +118,8 @@ Throws `Error: Unknown game type: {gameType}` if the key is not present.
 
 The URL comes from the `gameFiles` map in `GameEmbed.astro` — it is not derived mechanically from `gameType`. The pattern `/games/{gameType}/index.html` happens to be correct for the `switch` entry, but custom entries in the map can use any path.
 
+**Debug mode:** `?debug=1` on the comic page is passed on to the game in the frame, so `/read/1/12?debug=1` opens the Switch game in debug mode.
+
 ```
 {gameFiles[gameType]}?seed={seed}[&chapter={chapter.id}][&page={page}][&grist={name}:{n},{name}:{n}]
 ```

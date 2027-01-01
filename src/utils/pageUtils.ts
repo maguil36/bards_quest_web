@@ -3,6 +3,8 @@
  * Centralized logic to avoid duplication between components
  */
 
+import { chapters } from '../content.js';
+
 export function getPageTitle(chapter: any, page: number): string {
   // Special titles for Bard's Quest first 
 
@@ -71,6 +73,13 @@ export function getNextPage(chapter: any, currentPage: number): number | null {
   const total = typeof chapter?.totalPages === 'number' ? chapter.totalPages : null;
   if (total === null) return null;
   return currentPage < total ? currentPage + 1 : null;
+}
+
+// Link to the page before this one in reading order; page 1 goes to the last page of the previous chapter.
+export function getPrevHref(chapter: any, currentPage: number): string | null {
+  if (currentPage > 1) return `/read/${chapter.id}/${currentPage - 1}`;
+  const prev = chapters.find((c) => c.id === chapter.id - 1);
+  return prev ? `/read/${prev.id}/${prev.totalPages}` : null;
 }
 
 // Game configuration for specific pages

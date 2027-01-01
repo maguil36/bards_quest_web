@@ -18,26 +18,18 @@ export const GAME_CONSTANTS = {
   // Running (Ctrl or Shift held, map/mapGridMove.js moveSpeed): the player's speed is multiplied by this.
   PLAYER_RUN_MULTIPLIER: 2,
 
-  SPRITE_FRAME_SIZE: 32,
-  SPRITE_SHEET_SIZE: 128,
-  
-  ANIMATION_FRAME_DELAY: 10,
-  
   INTERACTION_RANGE_MULTIPLIER: 1.5,
   
   GRIST_COST_FILL_CHASM: 10,
   
   COLORS: {
-    SUCCESS: '#00ff00',
     ERROR: '#ff6666',
     GOLD: '#FFD700',
-    PURPLE: '#6a5a7a',
-    DARK_PURPLE: '#5a4a6a',
-    DARKER_PURPLE: '#4a3a5a'
+    PURPLE: '#6a5a7a'
   }
 };
 
-export const ASPECT_COLORS = {
+const ASPECT_COLORS = {
   space: '#000000',
   time: '#ff0000',
   breath: '#00d5f2',
@@ -54,7 +46,7 @@ export const ASPECT_COLORS = {
 
 // The two colours of each aspect's emblem (public/images/aspects/*.svg): `bg` is the disc, `fg` the symbol.
 // Fraymotif buttons use them (battle/fraymotifStyle.js).
-export const ASPECT_PALETTES = {
+const ASPECT_PALETTES = {
   space:  { bg: '#000000', fg: '#FFFFFF' },
   time:   { bg: '#B70D0E', fg: '#FF2106' },
   breath: { bg: '#4379E6', fg: '#47DFF9' },
@@ -80,17 +72,12 @@ export const CHARACTER_ASPECTS = {
   victor: 'time',
 };
 
-export const DEFAULT_ASPECT = 'void';
+const DEFAULT_ASPECT = 'void';
 
 export const getInteractionRange = () => GAME_CONSTANTS.TILE_SIZE * GAME_CONSTANTS.INTERACTION_RANGE_MULTIPLIER;
 
 export const getCharacterAspect = (characterId) => CHARACTER_ASPECTS[characterId] || DEFAULT_ASPECT;
 
 export const getAspectColor = (aspect) => ASPECT_COLORS[aspect] || ASPECT_COLORS[DEFAULT_ASPECT];
-
-export const getCharacterAspectColor = (characterId) => {
-  const aspect = getCharacterAspect(characterId);
-  return getAspectColor(aspect);
-};
 
 export const getCharacterPalette = (characterId) => ASPECT_PALETTES[getCharacterAspect(characterId)] || ASPECT_PALETTES[DEFAULT_ASPECT];

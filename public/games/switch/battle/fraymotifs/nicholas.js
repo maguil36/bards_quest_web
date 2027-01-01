@@ -13,7 +13,7 @@ export const FRAYMOTIFS = [
     base: 'Every enemy gets {down:ACCURACY -2} for {turn:4 turns}.',
     condition: 'Nicholas is faster than every enemy.',
     bonus: 'Every enemy {status:flinches}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const caster = ctx.caster;
       const foes = ctx.combat.livingEnemies();
@@ -36,7 +36,7 @@ export const FRAYMOTIFS = [
     base: 'Hits the target for {dmg:1x power} that always hits and always crits.',
     condition: 'Nicholas has missed at least once this battle.',
     bonus: 'The hit does {dmg:double damage}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const missed = ctx.caster.missedThisBattle === true;
       if (missed) ctx.log('Condition met: Nicholas has missed this battle, so the hit does x2 damage!');
@@ -54,7 +54,7 @@ export const FRAYMOTIFS = [
     base: 'Every enemy takes {dmg:0.5x power}, and Nicholas gets {up:SP.ATK +2} for {turn:4 turns}.',
     condition: 'Each enemy Nicholas is faster than takes {dmg:1x power} instead.',
     bonus: '',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const caster = ctx.caster;
       for (const enemy of ctx.combat.livingEnemies()) {
@@ -76,7 +76,7 @@ export const FRAYMOTIFS = [
     base: 'Hits the target for {dmg:400 power} that always hits. Nicholas must recharge and loses his next turn.',
     condition: 'The target is KO\'d before it acts this round.',
     bonus: 'Nicholas does not have to recharge.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const target = ctx.target;
       const targetActed = !!(target && target.actedThisRound);
@@ -102,7 +102,7 @@ export const FRAYMOTIFS = [
     base: 'Fires ten shots for {dmg:0.3x power} each, each at a random enemy with its own accuracy roll.',
     condition: 'All ten shots hit.',
     bonus: 'Every enemy that was hit gets {down:ACCURACY -1} for {turn:4 turns}.',
-    usable(ctx) { return true; },
+    usable() { return true; },
     run(ctx) {
       const hitEnemies = new Set();
       let allLanded = true;

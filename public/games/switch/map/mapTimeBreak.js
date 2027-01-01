@@ -10,13 +10,13 @@ import { timeBreakMotion, rnd, clamp, offscreen } from './mapTimeBreakMotion.js'
 import { timeBreakCycle } from './mapTimeBreakCycle.js';
 
 // ---- timing (ms) ----
-export const CALM_MS = 1000;         // the clean map, nobody moves
-export const WALK_MS = 1200;         // the central character walks
-export const SPREAD_MS = 3000;       // static; the floor breaks and the break races over the screen
-export const ALONE_MS = 2500;        // only the player and the floor under them are left
-export const FREEZE_MS = 1000;       // the last glitched frame holds
-export const SNAP_MS = 350;          // the whip, then the next cycle's frame flies back together
-export const SNAP_WHIP_MS = 120;     // the whip; the impact (next cycle set up, static stops) is at its end
+const CALM_MS = 1000;         // the clean map, nobody moves
+const WALK_MS = 1200;         // the central character walks
+const SPREAD_MS = 3000;       // static; the floor breaks and the break races over the screen
+const ALONE_MS = 2500;        // only the player and the floor under them are left
+const FREEZE_MS = 1000;       // the last glitched frame holds
+const SNAP_MS = 350;          // the whip, then the next cycle's frame flies back together
+const SNAP_WHIP_MS = 120;     // the whip; the impact (next cycle set up, static stops) is at its end
 
 // ---- glitch tuning ----
 const SPREAD_POWER = 1.2;            // the break radius grows as p^1.2 (p = SPREAD progress 0..1): it races outward

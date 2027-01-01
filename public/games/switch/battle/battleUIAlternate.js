@@ -29,7 +29,6 @@ export const alternateMethods = {
     const first = choices.findIndex(c => !c.current);
     this.focusedButtonIndex = Math.max(0, first);
     this.currentPhase = 'alternate';
-    this.commandPrompt = '==> Choose with ALTERNATE...';
     this.alternateNotice = notice;
     this.render();
   },
@@ -37,7 +36,6 @@ export const alternateMethods = {
   closeAlternateMenu() {
     this.alternateNotice = '';
     this.currentPhase = 'selecting';
-    this.commandPrompt = '==> What will you do?';
     this.render();
   },
 
@@ -49,7 +47,6 @@ export const alternateMethods = {
       return;
     }
     this.currentPhase = 'animating';
-    this.commandPrompt = '==> Switching...';
     this.alternateNotice = '';
     this.render();
     if (this.onAlternateSelected) this.onAlternateSelected(choiceId);

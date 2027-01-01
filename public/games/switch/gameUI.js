@@ -1,4 +1,5 @@
 // gameUI.js: uI methods of SwitchGame. Mixed into SwitchGame.prototype by game.js; `this` is the game.
+import { fill } from './gameKeys.js';
 import { itemName } from './map/mapItems.js';
 
 export const gameUIMethods = {
@@ -59,27 +60,20 @@ export const gameUIMethods = {
         const inventory = this.gameState.inventory[currentChar.id] || [];
         const capacity = this.gameState.inventoryCapacity[currentChar.id] || 5;
 
-        if (inventory.length === 0) {
-            itemsEl.innerHTML = '<div>Empty</div>';
-        } else {
-            itemsEl.innerHTML = inventory.map(item => `<div>• ${itemName(item)}</div>`).join('');
-        }
-        itemsEl.innerHTML += `<div class="hud-slots">${inventory.length}/${capacity} slots</div>`;
+        const rows = inventory.length === 0
+            ? '<div>Empty</div>'
+            : inventory.map(item => `<div>• ${itemName(item)}</div>`).join('');
+        const html = `${rows}<div class="hud-slots">${inventory.length}/${capacity} slots</div>`;
+
+        // This runs every frame, so the DOM is only rewritten when the list changed.
+        if (html === this._inventoryHtml && itemsEl === this._inventoryEl) return;
+        this._inventoryHtml = html;
+        this._inventoryEl = itemsEl;
+        itemsEl.innerHTML = html;
     },
 
     updateQuestUI() {
         this.mapQuests.updateQuestUI();
-    },
-
-    updateFloatingTexts() {
-        if (!this.floatingTexts) return;
-
-        this.floatingTexts = this.floatingTexts.filter(text => {
-            text.y -= 1;
-            text.alpha -= 0.016;
-            text.lifetime--;
-            return text.lifetime > 0 && text.alpha > 0;
-        });
     },
 
     renderMenu() {
@@ -103,7 +97,7 @@ export const gameUIMethods = {
             menuHTML += `<div data-option-idx="${idx}" data-option-id="${option.id}" data-enabled="${option.enabled}" class="${cls.join(' ')}">${option.label}</div>`;
         });
 
-        menuHTML += '<div class="menu-hint">W/S MOVE &middot; SPACE PICK</div>';
+        menuHTML += `<div class="menu-hint">${fill('{up}')}/${fill('{down}')} MOVE &middot; ${fill('{interact}')} PICK</div>`;
 
         // Rebuild only when something changed. The loop calls this every frame, and replacing the nodes under the
         // pointer would swallow real mouse clicks (mousedown and mouseup would land on different elements).

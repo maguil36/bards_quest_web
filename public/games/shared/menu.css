@@ -1,0 +1,106 @@
+/* menu.css: the shared menus (shared/settingsPanel.js, controlsPanel.js, and each game's quest and stats pages). A dark
+   panel with a 2 px gold border, Press Start 2P, square corners, on a see-through scrim, copied from the Switch game's
+   settings panel. Each game loads its own @font-face. Every rule is prefixed gs- so a page's own styles cannot reach it. */
+
+/* The scrim behind a menu. A game shows it when a menu is open. */
+.gs-scrim { position: absolute; inset: 0; background: rgba(11, 9, 20, 0.6); }
+
+/* The comic site's styles.css (which the Switch game loads) fades every colour over 2 s; a menu answers at once. */
+.gs-panel, .gs-panel *, button.gs-gear { transition: none; }
+
+/* The panels: SETTINGS (420 wide), the reset question (400), CONTROLS (600 x 460). Each fits a 640 x 480 frame and is
+   scaled by --fit, which the game sets on its root. */
+.gs-panel {
+  position: relative; flex: none; width: 420px; box-sizing: border-box; padding: 14px 16px; flex-direction: column; gap: 10px;
+  background: rgba(18, 16, 28, 0.96); color: #f2ecff; border: 2px solid #e8b64c; box-shadow: inset 0 0 0 2px #0b0914;
+  font-family: 'Press Start 2P', 'Courier New', monospace; font-size: 10px; line-height: 1.7;
+  transform: scale(var(--fit, 1)); pointer-events: auto;
+}
+.gs-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 10px; border-bottom: 2px solid #6b3fa0; }
+.gs-title { font-size: 14px; line-height: 1.3; color: #e8b64c; text-transform: uppercase; letter-spacing: 1px; margin: 0; }
+.gs-label { font-size: 8px; line-height: 1.6; color: #e8b64c; text-transform: uppercase; margin-top: 2px; }
+
+/* The three pages in one row: CONTROLS, STATS, QUESTS. */
+.gs-trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.gs-trio .gs-button { font-size: 8px; padding: 8px 4px; }
+
+/* Buttons: dark fill, gold border and text; hover and focus invert. */
+.gs-button {
+  appearance: none; background: #0b0914; color: #e8b64c; font-family: inherit; font-size: 9px; line-height: 1.2;
+  border: 2px solid #e8b64c; border-radius: 2px; padding: 8px 10px; margin: 0; cursor: pointer; text-transform: uppercase;
+}
+.gs-button:hover, .gs-button:focus-visible { background: #e8b64c; color: #0b0914; outline: none; }
+.gs-button.is-nav { background: #e8b64c; color: #0b0914; outline: 2px solid #e8b64c; outline-offset: 3px; }
+.gs-button:active { transform: translateY(1px); }
+.gs-button:disabled { opacity: 0.45; cursor: default; background: #0b0914; color: #e8b64c; }
+.gs-icon { padding: 4px 8px; line-height: 1; }
+.gs-block { display: block; width: 100%; }
+
+/* The gear that opens the settings: a 28 px square. button.gs-gear wins over the page's own button rules. */
+button.gs-gear {
+  appearance: none; width: 28px; height: 28px; padding: 0; margin: 0; flex: none; display: flex; align-items: center;
+  justify-content: center; color: #e8b64c; background: #0b0914; border: 2px solid #e8b64c; border-radius: 2px;
+  box-shadow: inset 0 0 0 2px #0b0914; cursor: pointer; box-sizing: border-box;
+}
+button.gs-gear svg { width: 16px; height: 16px; fill: currentColor; shape-rendering: crispEdges; }
+button.gs-gear:hover, button.gs-gear:focus-visible { background: #e8b64c; color: #0b0914; outline: none; }
+
+/* The danger look (RESET GAME, RESET CONTROLS): red border and text, inverted on hover, focus and the pad's focus. */
+.gs-danger, .gs-cp-reset { color: #e0556b; border-color: #e0556b; }
+.gs-danger:hover, .gs-danger:focus-visible, .gs-cp-reset:hover, .gs-cp-reset:focus-visible { background: #e0556b; color: #0b0914; }
+.gs-danger.is-nav, .gs-cp-reset.is-nav { background: #e0556b; color: #0b0914; outline-color: #e0556b; }
+.gs-danger:disabled, .gs-cp-reset:disabled { color: #e0556b; border-color: #e0556b; background: #0b0914; }
+.gs-reset { margin-top: 8px; }
+
+/* The reset question: 400 wide, the title in the danger colour, CANCEL and RESET GAME on the right. */
+.gs-ask { width: 400px; gap: 12px; padding: 16px 18px; }
+.gs-ask-title { font-size: 12px; line-height: 1.4; color: #e0556b; text-transform: uppercase; }
+.gs-ask-text { font-size: 9px; line-height: 1.7; color: #f2ecff; }
+.gs-ask-row { display: flex; justify-content: flex-end; gap: 10px; margin-top: 4px; }
+.gs-ask-row .gs-button { min-width: 120px; }
+
+/* Volume: a slider with its percent. */
+.gs-volume { display: flex; align-items: center; gap: 10px; }
+.gs-vtext { min-width: 40px; text-align: right; font-size: 8px; color: #f2ecff; }
+.gs-range { appearance: none; -webkit-appearance: none; flex: 1; height: 16px; background: transparent; cursor: pointer; margin: 0; }
+.gs-range::-webkit-slider-runnable-track { height: 8px; background: #0b0914; border: 2px solid #8a6a2a; border-radius: 0; }
+.gs-range::-moz-range-track { height: 4px; background: #0b0914; border: 2px solid #8a6a2a; border-radius: 0; }
+.gs-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; margin-top: -7px; background: #e8b64c; border: 2px solid #0b0914; border-radius: 0; }
+.gs-range::-moz-range-thumb { width: 8px; height: 14px; background: #e8b64c; border: 2px solid #0b0914; border-radius: 0; }
+.gs-range:focus-visible, .gs-range.is-nav { outline: 2px solid #f2ecff; outline-offset: 3px; }
+
+/* CONTROLS: the bar (the device segment and RESET CONTROLS), the list in two columns, the last line. */
+.gs-cp-panel { width: 600px; height: 460px; }
+.gs-cp-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.gs-cp-bar.is-solo { justify-content: flex-end; }
+.gs-cp-seg { display: flex; border: 2px solid #e8b64c; }
+.gs-cp-segbtn {
+  font-family: inherit; font-size: 8px; padding: 7px 12px; background: #0b0914; color: #e8b64c; border: 0; cursor: pointer; text-transform: uppercase;
+}
+.gs-cp-segbtn.is-on { background: #e8b64c; color: #0b0914; }
+.gs-cp-segbtn:focus-visible, .gs-cp-segbtn.is-nav { outline: 2px solid #f2ecff; outline-offset: -4px; }
+.gs-cp-reset { font-size: 8px; padding: 7px 10px; }
+.gs-cp-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #8a6a2a transparent; padding-right: 4px; }
+.gs-cp-list.is-nav { outline: 2px solid #f2ecff; outline-offset: 2px; }
+.gs-cp-cols { columns: 2; column-gap: 18px; }
+.gs-cp-group { break-inside: avoid; margin-bottom: 10px; }
+.gs-cp-title { font-size: 9px; color: #e8b64c; text-transform: uppercase; border-bottom: 1px solid #6b3fa0; padding-bottom: 4px; margin-bottom: 4px; }
+.gs-cp-row { break-inside: avoid; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 26px; padding: 2px 0; }
+.gs-cp-name { flex: none; font-size: 8px; line-height: 1.4; color: #b8a9d6; max-width: 95px; }
+.gs-cp-caps { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.gs-cp-cap {
+  min-width: 26px; height: 22px; padding: 0 6px; font-family: inherit; font-size: 8px; line-height: 1; color: #f2ecff;
+  background: #0b0914; border: 2px solid #e8b64c; border-radius: 2px; cursor: pointer; white-space: nowrap;
+}
+.gs-cp-cap:hover { background: #2a1646; }
+.gs-cp-cap.is-fixed { background: transparent; border: 0; color: #b8a9d6; cursor: default; padding: 0 2px; }
+.gs-cp-cap.is-wait { background: #e8b64c; color: #0b0914; box-shadow: 0 0 0 2px #0b0914, 0 0 0 4px #e8b64c; }
+.gs-cp-cap.is-nav, .gs-cp-cap:focus-visible { outline: 2px solid #f2ecff; outline-offset: 2px; }
+.gs-cp-cap.is-blink { animation: gs-cp-blink 0.2s steps(2, end) 3 alternate; }
+.gs-cp-cap.is-shake { animation: gs-cp-shake 0.4s linear; }
+@keyframes gs-cp-blink { from { background: #e8b64c; color: #0b0914; } to { background: #0b0914; color: #f2ecff; } }
+@keyframes gs-cp-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-4px); } 40% { transform: translateX(4px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(2px); } }
+.gs-cp-trick { break-inside: avoid; padding: 4px 0; }
+.gs-cp-tname { font-size: 8px; color: #e8b64c; margin-bottom: 2px; }
+.gs-cp-ttext { font-size: 8px; line-height: 1.6; color: #f2ecff; }
+.gs-cp-foot { font-size: 8px; line-height: 1.6; color: #b8a9d6; }

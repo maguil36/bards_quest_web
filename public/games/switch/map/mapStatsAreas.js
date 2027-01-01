@@ -5,6 +5,7 @@
 // map/mapStatsStrife.js, map/mapStatsFray.js and map/mapStatsPortfolio.js; the styles are in css/switch-stats.css.
 import { ABILITIES, CHARACTER_STATS } from '../battle/battleCombatData.js';
 import { MAP_ABILITY_TEXTS } from './mapAbilityTexts.js';
+import { fill, fillPlain } from '../gameKeys.js';
 import { questStepText } from './mapQuestLogUI.js';
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 import { CHARACTERS } from './mapCharacters.js';
@@ -25,9 +26,9 @@ STATS_AREAS.forEach((_, i) => { AREA_KEY_INDEX[`Digit${i + 1}`] = i; AREA_KEY_IN
 const ACTIVATE_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 const ARROW_DIR = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
 const KEY_HINTS = {
-  sylladex: 'Arrows: move  ·  Enter / Space: choose  ·  A / D: character  ·  1-6: area  ·  Esc: close',
-  portfolio: 'Arrows: move  ·  Enter / Space: pick this weapon  ·  A / D: character  ·  1-6: area  ·  Esc: close',
-  grist: 'Arrows: move  ·  Enter / Space: download  ·  A / D: character  ·  1-6: area  ·  Esc: close'
+  sylladex: 'Arrows: move  ·  Enter / {interact}: choose  ·  A / D: character  ·  1-6: area  ·  Esc: close',
+  portfolio: 'Arrows: move  ·  Enter / {interact}: pick this weapon  ·  A / D: character  ·  1-6: area  ·  Esc: close',
+  grist: 'Arrows: move  ·  Enter / {interact}: download  ·  A / D: character  ·  1-6: area  ·  Esc: close'
 };
 // The areas with a keyboard selection, and what it can land on (CSS selectors inside #statsModalContent).
 const KBD_TARGETS = {
@@ -90,7 +91,7 @@ export const statsAreaMethods = {
       html += '<div class="stats-section-title">Map Abilities</div>';
       html += '<ul class="stats-abilities-list">';
       mapTexts.lines.forEach((line) => {
-        html += `<li class="stats-ability-item">${line}</li>`;
+        html += `<li class="stats-ability-item">${fill(line)}</li>`;
       });
       html += '</ul>';
       html += '</div>';
@@ -222,7 +223,6 @@ export const statsAreaMethods = {
   activateKbd() {
     const node = this.kbdTargets()[this.kbdIndex];
     if (!node) return;
-    if (this.area === 'portfolio') this.pickKeyed = true;
     node.click();
   },
 
@@ -230,7 +230,7 @@ export const statsAreaMethods = {
   renderKeyHint() {
     const hint = document.getElementById('statsKeyHint');
     if (!hint) return;
-    const text = KEY_HINTS[this.area] || '';
+    const text = KEY_HINTS[this.area] ? fillPlain(KEY_HINTS[this.area]) : '';
     hint.textContent = text;
     hint.hidden = !text;
   },

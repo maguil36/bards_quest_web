@@ -4,7 +4,8 @@ class AudioManager {
     constructor() {
         this.backgroundMusic = document.getElementById('backgroundMusic');
         this.currentTrack = null;
-        this.volume = 0.5;
+        this.volume = 0.5;      // the music
+        this.sfxVolume = 0.5;   // the sound effects: the victory jingle and the time-break static
         this.isMuted = false;
         this.isEnabled = true;
         this.isFading = false; // Track if music is currently fading out
@@ -198,21 +199,48 @@ class AudioManager {
         this.saveSettings();
     }
 
-    // Pushes the current volume (0 while muted) to every music element: the map music, the encounter track and
+    // The sound effects volume (0.0 to 1.0), its own slider in the settings.
+    setSfxVolume(volume) {
+        this.sfxVolume = Math.max(0, Math.min(1, volume));
+        this.applyVolume();
+        this.saveSettings();
+    }
+
+    getSfxVolume() {
+        return this.sfxVolume;
+    }
+
+    // Plays a short sound effect so the effects slider can be heard as it moves. It stops 1.2 s after the last move, and
+    // restarts at most every 0.4 s; the volume follows the slider while it plays.
+    previewSfx() {
+        if (!this.previewAudio) this.previewAudio = new Audio('audio/vs_derse_victory.mp3');
+        const audio = this.previewAudio;
+        const now = Date.now();
+        audio.volume = this.isMuted ? 0 : this.sfxVolume;
+        clearTimeout(this.previewStop);
+        this.previewStop = setTimeout(() => audio.pause(), 1200);
+        if (!audio.paused && now - (this.previewAt || 0) < 400) return;
+        this.previewAt = now;
+        audio.currentTime = 0;
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.catch === 'function') playPromise.catch(() => {});
+    }
+
+    // Pushes the current volumes (0 while muted) to every music element: the map music, the encounter track and
     // every listener (battle music, victory jingle, time-break static: see onVolumeChange).
     applyVolume() {
         const v = this.isMuted ? 0 : this.volume;
         if (!this.isFading) this.backgroundMusic.volume = v;
         this.encounterAudio.volume = v;
         for (const fn of this.volumeListeners || []) {
-            try { fn(this.volume, this.isMuted); } catch (_) {}
+            try { fn(this.volume, this.isMuted, this.sfxVolume); } catch (_) {}
         }
     }
 
-    // Registers fn(volume, isMuted), called on every volume or mute change and once right away.
+    // Registers fn(volume, isMuted, sfxVolume), called on every volume or mute change and once right away.
     onVolumeChange(fn) {
         (this.volumeListeners = this.volumeListeners || []).push(fn);
-        fn(this.volume, this.isMuted);
+        fn(this.volume, this.isMuted, this.sfxVolume);
     }
 
     // Get current volume
@@ -220,37 +248,11 @@ class AudioManager {
         return this.volume;
     }
 
-    // Toggle mute
-    toggleMute() {
-        this.isMuted = !this.isMuted;
-        this.applyVolume();
-        this.saveSettings();
-        return this.isMuted;
-    }
-
-    // Check if muted
-    isMutedState() {
-        return this.isMuted;
-    }
-
-    // Enable/disable audio system
-    setEnabled(enabled) {
-        this.isEnabled = enabled;
-        if (!enabled) {
-            this.stopMusic();
-        }
-        this.saveSettings();
-    }
-
-    // Check if audio is enabled
-    isAudioEnabled() {
-        return this.isEnabled;
-    }
-
     // Save audio settings to localStorage
     saveSettings() {
         const settings = {
             volume: this.volume,
+            sfxVolume: this.sfxVolume,
             isMuted: this.isMuted,
             isEnabled: this.isEnabled
         };
@@ -264,6 +266,8 @@ class AudioManager {
             try {
                 const data = JSON.parse(settings);
                 this.volume = data.volume !== undefined ? data.volume : 0.5;
+                // Saves from before the effects slider had the music volume.
+                this.sfxVolume = data.sfxVolume !== undefined ? data.sfxVolume : this.volume;
                 this.isMuted = data.isMuted !== undefined ? data.isMuted : false;
                 this.isEnabled = data.isEnabled !== undefined ? data.isEnabled : true;
 

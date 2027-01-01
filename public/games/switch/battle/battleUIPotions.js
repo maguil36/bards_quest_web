@@ -2,13 +2,14 @@
 // the potion button handlers. Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 // Potions come from the GameState (map/mapGrist.js); the drink itself is BattleController.usePotion (battleController.js).
 
+import { fill } from '../gameKeys.js';
 import { POTIONS, POTION_IDS } from '../map/mapGrist.js';
 import { POTION_STAGE_MAX } from './battleCombatShared.js';
 import { escapeHtml } from './battleUIShared.js';
 import { battlerName } from './battleNames.js';
 
-export const NO_POTIONS_MESSAGE = 'No potions! Brew some in the Alchemizer (G).';
-export const LONELY_POTION_MESSAGE = 'That potion is lonely: it needs a partner first';
+const noPotionsMessage = () => fill('No potions! Brew some in the Alchemizer ({alchemy}).');
+const LONELY_POTION_MESSAGE = 'That potion is lonely: it needs a partner first';
 
 export const potionMethods = {
   // Only paired potions can be drunk (usablePotion).
@@ -39,7 +40,7 @@ export const potionMethods = {
   openPotionMenu() {
     if (!this.hasAnyPotion()) {
       const held = POTION_IDS.some((id) => this.gameState.getPotion(id) > 0);
-      this.showStrifeNotice(held ? LONELY_POTION_MESSAGE : NO_POTIONS_MESSAGE);
+      this.showStrifeNotice(held ? LONELY_POTION_MESSAGE : noPotionsMessage());
       return;
     }
     this.showPotionUI();
@@ -48,7 +49,6 @@ export const potionMethods = {
   showPotionUI(notice = '') {
     this.focusedButtonIndex = 0;
     this.currentPhase = 'potion';
-    this.commandPrompt = '==> Drink a POTION...';
     this.potionNotice = notice;
     this.render();
   },
@@ -57,7 +57,6 @@ export const potionMethods = {
   showStrifeNotice(message) {
     this.strifeNotice = message;
     this.currentPhase = 'selecting';
-    this.commandPrompt = '==> What will you do?';
     this.render();
   },
 
@@ -71,7 +70,6 @@ export const potionMethods = {
     if (this.potionPick) { this.potionPick.onCancel(); return; }
     this.potionNotice = '';
     this.currentPhase = 'selecting';
-    this.commandPrompt = '==> What will you do?';
     this.render();
   },
 
@@ -88,7 +86,6 @@ export const potionMethods = {
 
   givePotion(potionId, targetId) {
     this.currentPhase = 'animating';
-    this.commandPrompt = '==> Drinking a potion...';
     this.potionNotice = '';
     this.render();
 
@@ -108,7 +105,6 @@ export const potionMethods = {
   showPotionTargetUI(potionId) {
     this.pendingPotionId = potionId;
     this.currentPhase = 'potionTarget';
-    this.commandPrompt = `==> Give the ${POTIONS[potionId].name} to...`;
     this.render();
   },
 

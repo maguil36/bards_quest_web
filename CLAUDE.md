@@ -99,6 +99,7 @@ COMIC STRUCTURE (content.js)
 | Dialogue: orchestrator, engine, portraits | `docs/game-switch-dialogue-core.md` |
 | Dialogue: talk, switch and encounter lines | `docs/game-switch-dialogue-content.md` |
 | Switch debug mode (`?debug=1`, `window.SwitchDebug`) and the `test:switch` auto tests | `docs/game-switch-debug.md` |
+| Shared menu pieces (`public/games/shared/`): settings, controls, bindings, nav, fullscreen | `docs/game-shared-menu.md` |
 
 ## Adding a New Game
 

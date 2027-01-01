@@ -4,7 +4,7 @@ import { isBoss } from './battleBossData.js';
 // No combat-system or DOM state here, so the headless balance sim (tools/switch-test/lib/squadSim.mjs) shares it.
 
 export const MAX_SIDE = 4;            // allies and enemies, each
-export const JOIN_RADIUS_TILES = 6;   // a follower this close (same floor) joins the fight
+const JOIN_RADIUS_TILES = 6;   // a follower this close (same floor) joins the fight
 
 // HP multiplier of every enemy in a squad fight (the map guard too), by how many enemies fight. A lone guard keeps its base
 // HP (1 vs 1 balance is untouched). Tuned with the headless sim (tools/switch-test/lib/squadSim.mjs, docs/game-switch-battle-core.md,
@@ -12,7 +12,7 @@ export const JOIN_RADIUS_TILES = 6;   // a follower this close (same floor) join
 export const SQUAD_HP_SCALE = { 1: 1, 2: 0.6, 3: 0.3, 4: 0.25 };
 
 // Strife options that act on the user (or open a menu) and so never ask for a target.
-export const SELF_STRIFE_IDS = ['abjure', 'avenge', 'apparate', 'abscond', 'abstain', 'ameliorate', 'avoid', 'aggress', 'accuse',
+const SELF_STRIFE_IDS = ['abjure', 'avenge', 'apparate', 'abscond', 'abstain', 'ameliorate', 'avoid', 'aggress', 'accuse',
   'analyze', 'align', 'alternate', 'alchemize', 'anthem'];
 export function strifeNeedsTarget(actionId) {
   return !SELF_STRIFE_IDS.includes(actionId);

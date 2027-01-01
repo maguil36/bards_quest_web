@@ -22,7 +22,7 @@ State and the `GameState` side:
 
 - `map/sylladex/sylladexState.js`: `sylladexMethods`, mixed into `GameState`: the decks (`sylladexMetaFor`, `deckOf`, `commitDeck`), `sylladexView`, `sylladexAction`, `sylladexPreview`, `captchalogue` (the getting-items rule), `canFetch`, `fetchBlockReason`, `canUseItem`, `takeCardOut`, `removeFromInventory`, the start decks, the save load and the old-save migration (`migrateDeck`, `restoreDeck`), and the drop and spill (`dropFloorItem`, `sylladexDropSpot`).
 - `map/sylladex/items.js`: the item catalogue (names, descriptions, heal, JUJU) and each character's starting deck (`START_DECKS`: the slots by index, and the hand).
-- `map/pairDeck.js`: Isabela's side (`pairDeckMethods`). Her tokens are the items of her binary deck. It keeps the method names the Alchemizer, potions, battle and the axe move call (`sylladexCards`, `isPaired`, `pairedCount`, `pairedTokens`, `lonelyItems`, `usablePotion`, `addSylladexCard`, `removeSylladexCard`, `usePotionCard`, `setPotionCount`, `usePairItem`, `moveAxeToSpecibus`, ...), reimplemented on the ring. `pairsView()` is `[]`.
+- `map/pairDeck.js`: Isabela's side (`pairDeckMethods`). Her tokens are the items of her binary deck. It keeps the method names the Alchemizer, potions, battle and the axe move call (`sylladexCards`, `isPaired`, `pairedCount`, `pairedTokens`, `lonelyItems`, `usablePotion`, `addSylladexCard`, `removeSylladexCard`, `usePotionCard`, `setPotionCount`, `usePairItem`, ...), reimplemented on the ring.
 - `map/mapAlchemy.js`: `KIT_ITEMS`, `CRAFTED_ITEMS`, `FOUND_ITEMS`, `RECIPES`, `findRecipe`, `tokenName`, `tokenPic`, the alchemy methods.
 - `map/mapAlchemizerPages.js`: the Alchemizer window's pages (Punch Designix, Alchemiter) that use her fetchable cards.
 - `map/mapFloorItems.js`: floor items: seeding, SPACE pickup, drop spot, the drawing.
@@ -113,7 +113,7 @@ The hand holds `HAND_SIZE` (2) cards. A fetched card goes to a free hand. A fetc
 - **Used**, if the item has a use (snacks heal the holder on the map). Healing is `use.heal` times the holder's max HP, capped at max.
 - **Dropped** onto the floor at the character's feet.
 - **Given**, by talking to the recipient (`give_item` quest steps, the amulet hand-over).
-- **Captchalogued** back into a chosen slot: an empty slot, or any slot when the deck is full (a swap; the old card goes back to a hand).
+- **Captchalogued** back into a chosen slot: an empty slot, or any slot when the deck is full (a swap; the card in the slot goes back to a hand).
 
 ### Getting items
 
@@ -230,7 +230,7 @@ Exit code 1 on any failure. The `modus` suite runs it: `npm run test:switch -- m
 From the Sylladex page, a fetchable card can be:
 
 - **Fetched** into a hand (FETCH), **used** straight out of its slot (USE), or **dropped** straight out (DROP). A fetch empties the slot (its bit becomes 0). Taking a card out of a hand changes no bit.
-- **Given**, by talking to the recipient as before (`give_item` quest steps, the amulet hand-over). This needs the card fetchable (`canFetch`). If not, the talk says why, using `fetchBlockReason`.
+- **Given**, by talking to the recipient (`give_item` quest steps, the amulet hand-over). This needs the card fetchable (`canFetch`). If not, the talk says why, using `fetchBlockReason`.
 
 A fetch that the gate refuses returns its reason and changes nothing.
 
@@ -255,7 +255,7 @@ The new starting items (one line each, in `items.js`): Bent Fork, Spark Plug, Gu
 
 Found on the map (anyone, unless restricted): Cold Pizza (heal 0.3), Glow Stick, Rubber Duck, Yo-yo, Bottle Cap, Lost Mitten.
 
-Quest items (names as in `map/mapItems.js`): Guidebook, Compass to the Queen and Ability Amulet (both JUJU). The Ability Amulet is Courtyard Droll's drop on West 5F (Tyson takes it), then Austine's, and it passes to Chloe later. The old Necessary Item is gone (an older save's copy becomes the amulet on load, `renameRetiredItems`).
+Quest items (names as in `map/mapItems.js`): Guidebook, Compass to the Queen and Ability Amulet (both JUJU). The Ability Amulet is Courtyard Droll's drop on West 5F (Tyson takes it), then Austine's, and it passes to Chloe later. An older save's Necessary Item becomes the amulet on load (`renameRetiredItems`).
 
 Isabela's found items are in `map/mapAlchemy.js` (`FOUND_ITEMS`), not here. See "Isabela" below.
 
@@ -276,7 +276,7 @@ Floor items are captchalogue cards lying on a map tile. Data: `gameState.floorIt
 
 ## Isabela: the AND deck and recipes
 
-Isabela's deck is the binary ring with the AND gate and **28 slots** (7 x 4). Her cards hold her **tokens**; a card is fetchable when both its neighbours hold cards (or while she holds no more than two cards, the AND grace). The old pair modus is gone. "Paired" in the code now means **fetchable**: a card in her hand, or in a slot the AND gate lets out. A "lonely" card is a locked one. Her side is `map/pairDeck.js` (over the binary deck); the recipes are in `map/mapAlchemy.js`.
+Isabela's deck is the binary ring with the AND gate and **28 slots** (7 x 4). Her cards hold her **tokens**; a card is fetchable when both its neighbours hold cards (or while she holds no more than two cards, the AND grace). "Paired" in the code means **fetchable**: a card in her hand, or in a slot the AND gate lets out. A "lonely" card is a locked one. Her side is `map/pairDeck.js` (over the binary deck); the recipes are in `map/mapAlchemy.js`.
 
 ### Tokens
 
@@ -369,12 +369,12 @@ Three items are found on the map, all restricted to her (`dupCost` in `mapAlchem
 
 ### Pair solver
 
-The old pair solver (`checkPairModus.mjs`) is gone. Isabela's deck is covered by `checkBinaryModus.mjs` (the AND rows) and the `alchemy` suite (see "Checks").
+Isabela's deck is covered by `checkBinaryModus.mjs` (the AND rows) and the `alchemy` suite (see "Checks").
 
 ## Item tooltips and keyboard selection (stats window)
 
 - **Hover tooltip** (`map/sylladex/ui/itemTip.js`): every sylladex card (the grid cells and the hand cards, on the Sylladex area of the stats window) gets `setItemTip(node, info)`. Hovering or keyboard-focusing it shows one floating box with the item's name, its `description`, and the `howTo` line under it when the item has one. Items without `howTo` show the name and description only. Styles: `.syl-item-tip` in `css/switch-sylladex-binary.css`.
-- **`howTo`** (`map/sylladex/items.js`) is the item's short "what it does and what to do with it" line. (`use` is already taken: it holds the heal effect `{ heal }` that USE reads.) Filled now for `ability_amulet` and `queen_map`; the rest are added later.
+- **`howTo`** (`map/sylladex/items.js`) is the item's short "what it does and what to do with it" line. (`use` is already taken: it holds the heal effect `{ heal }` that USE reads.) Filled for `ability_amulet` and `queen_map`; the rest are added later.
 - **Website bar**: `map/mapStrifeBridge.js` sends each slot and hand card's `desc` and `how`; `src/components/GameStrifeBridge.astro` keeps them (capped at 240 characters); `src/components/SylladexSprite.astro` `setTip` puts them in `data-tip` and one fixed box (`.syl-tip` in `public/styles/09-sylladex.css`) shows them on hover or focus. A fixed box, not CSS, because the bar clips and scrolls.
 - **Keyboard selection** (`map/mapStatsAreas.js`): on the Sylladex, Strife Portfolio and Grist areas the arrows move a visible ring (`.is-kbd`) over the targets (`KBD_TARGETS`: the cells and hand cards, the detail buttons and modus badges; the `.strife-pick` weapons; the Grist tiles, filters, pager, peer heads and Clear). The first arrow starts on the first target (on the Portfolio, the equipped weapon). Enter or Space clicks the target, so it does what a click does. The selection stays on the same position across re-renders. On these areas A and D step the character (the arrows do not), and the arrows are left alone inside a `[data-syl-arrows]` dial.
 - **Key hint**: `#statsKeyHint` (index.html) at the bottom of the window shows the keys of the open area (`KEY_HINTS`, `renderKeyHint`). It is absolutely positioned, so the layout does not move.

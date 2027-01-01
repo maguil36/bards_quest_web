@@ -4,7 +4,7 @@ Each playable character has a quest: an ordered list of steps. A step with `unlo
 
 ## How it connects
 
-- `game.js` creates `this.questLogic = new MapQuestLogic(gameState)`, which is the engine. `questLogic.syncAll()` checks every active step and advances it when its condition is met; `game.js` runs it when a save is loaded and saves if anything changed. `MapOrchestrator.onQuestCompleted()` emits `questCompleted`, which `GameOrchestrator.onQuestCompleted()` handles.
+- `game.js` creates `this.questLogic = new MapQuestLogic(gameState)`, which is the engine. `questLogic.syncAll()` checks every active step and advances it when its condition is met; `game.js` runs it when a save is loaded and saves if anything changed.
 - Dialogue completes switch steps through `questLogic.completeQuestStep()` (`dialogueLogic.js`). Dialogue, battle, minigame, interaction, character-switch and ending code call `questLogic.autoCompleteHistoricalActions(id)` so a player who already did a step's work is not stuck on it (see "Backwards compatibility" below).
 - `game.mapQuests` (`MapQuests`) does not advance steps. It supplies the unlock requirement message (`getUnlockRequirementMessage`, used by `gameCharacters.js`) and the quest description and progress text in the HUD (`updateQuestUI`, called from `gameUI.js`). It also has its own copy of the step checks (`checkQuestStepCondition` and the `check*` methods). Those are not used for progression, but the HUD progress text calls them to show each step's status and reason, so they must stay in sync with `MapQuestLogic.checkStepConditionMet`.
 - The quest HUD box (`#questUI`, with `#questDescription` and `#questProgress`) is updated by `MapQuests.updateQuestUI()`, which only writes the DOM when the text has changed since the last call (it runs every frame). The quest log modal (`#questLogModal`, opened with `Q`) is drawn by `MapQuestLogUI.updateQuestLog()`.
@@ -57,12 +57,12 @@ The engine reads the game state directly:
 
 `completeQuestStep(characterId)` marks the step done and moves `currentStep` on. When the last step is done it sets `completed`, pushes the completion notice, and unlocks the playable character if the step had `unlockPlayable`. `unlockCharacter(id)` adds the character to `unlockedCharacters`.
 
-`getQuestProgress`, `getAllQuestProgress`, `getCompletedQuestCount` and `getActiveQuests` give the views the UI needs.
+`getQuestProgress` and `getCompletedQuestCount` give the views the UI needs.
 
 ## Backwards compatibility
 
 - `repairQuestProgress(gameState, characterId)` (`mapQuestLogic.js`, imported by `mapQuests.js`) settles saves where a quest's position is past its last step. The quest is marked complete.
-- `autoCompleteAllQuests()` runs `autoCompleteHistoricalActions` for every quest in data order. Every call site that used to list the eight characters by hand calls this instead.
+- `autoCompleteAllQuests()` runs `autoCompleteHistoricalActions` for every quest in data order. Call sites that need every character use this instead of listing the eight by hand.
 - `recordItemsGiven(characterId, npcId)` marks a `give_item` step done when its giver (`characterRequired`) talks to the recipient while still holding the item (`hasInInventory`). The item is not removed. Tyson's and Nicholas's steps are both data-driven, so no talk alone completes them.
 - `autoCompleteHistoricalActions(characterId)` looks at what the save already records (interactions, dialogues, items, defeated bosses, switches) and moves a quest past every step the player has already done. It is called from the code paths that produce those records, so a quest that was shortened or re-ordered in an update does not leave a player stuck.
 - Opal's old saves completed at her third step, before `opal_4` and `opal_5` existed. `repairQuestProgress` reopens a completed quest whose `currentStep` is before its last step, so she is at `opal_4` on load. `settleOpalLeft` then finishes `opal_4` when someone else is playing (or Alexis has talked to her), and the quest sync finishes `opal_5` when `alexisMetOpalAfterQuest` is set. Only Opal's old quest completed before its last step, so no other quest is reopened.

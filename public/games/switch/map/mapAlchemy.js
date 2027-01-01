@@ -8,7 +8,7 @@
 // (CRAFTED_ITEMS), 'card:blank' (the Captchalogue Card) and 'card:deck' (the Captchalogue Deck). The order of the two
 // cards in a recipe does not matter.
 
-import { POTIONS, POTION_MAX, ZILLION, ALCHEMIST, gristType, formatCost } from './mapGrist.js';
+import { POTIONS, POTION_MAX, ZILLION, ALCHEMIST, gristType } from './mapGrist.js';
 import { WEAPON_DATABASE } from '../battle/battleCombatData.js';
 import { weaponIcon } from './mapStrife.js';
 import { SYLLADEX_ITEMS } from './sylladex/items.js';
@@ -28,8 +28,8 @@ export const KIT_ITEMS = [
   { id: 'diamond', name: 'Diamond', grist: 'diamond' }
 ];
 const KIT_BY_ID = Object.fromEntries(KIT_ITEMS.map((k) => [k.id, k]));
-export const KIT_COST = { build: 100 };
-export const AXE_COPY_COST = { build: 500 };
+const KIT_COST = { build: 100 };
+const AXE_COPY_COST = { build: 500 };
 
 // Items made by recipes (|| and &&). `from` is the pair of kit items that makes it (see RECIPES). They have no art yet:
 // `pic` is a placeholder in images/sburb/. None of the costs use Zillium (the Axe of Zillyhoo needs all of it, as grist).
@@ -54,7 +54,7 @@ export const FOUND_ITEMS = [
 const CRAFTED_BY_ID = Object.fromEntries([...CRAFTED_ITEMS, ...FOUND_ITEMS].map((c) => [c.id, c]));
 
 // Alchemizing a second Captchalogue Card from a punched one costs this much Build.
-export const BLANK_CARD_COST = { build: 20 };
+const BLANK_CARD_COST = { build: 20 };
 export const BLANK_TOKEN = 'card:blank';
 export const DECK_TOKEN = 'card:deck';
 export const GENERIC_NAME = 'Perfectly Generic Object';
@@ -69,13 +69,13 @@ export const AXES = {
   flameAxe: { id: 'flameAxe', name: 'Flame Axe', forAlexis: true },
   zillyhooAxe: { id: 'zillyhooAxe', name: 'The Axe of Zillyhoo', forAlexis: false }
 };
-export const ALEXIS_BASE_WEAPON = 'whip';
+const ALEXIS_BASE_WEAPON = 'whip';
 // Alexis's own weapons (whipkind and rpgkind); the whip is the one she starts holding.
-export const ALEXIS_OWN_WEAPONS = [ALEXIS_BASE_WEAPON, 'rpg'];
+const ALEXIS_OWN_WEAPONS = [ALEXIS_BASE_WEAPON, 'rpg'];
 
 // What Alexis gets when she steals from someone (gameState.stolenWeapons.stolen holds the owners' ids, in order).
 // Isabela is not here: she hands Alexis one of her axes instead (giveAxeToAlexis). Victor's blade is never taken.
-export const STOLEN_WEAPONS = {
+const STOLEN_WEAPONS = {
   opal: 'inferiorPolearm',
   nicholas: 'inferiorRifle',
   austine: 'inferiorCrossbow',
@@ -144,7 +144,7 @@ export function isItemToken(token) {
 }
 
 // The cost to duplicate one card of a token (see duplicatePreview). null when it cannot be duplicated.
-export function duplicateCost(token) {
+function duplicateCost(token) {
   const [kind, id] = String(token || '').split(':');
   if (token === BLANK_TOKEN) return BLANK_CARD_COST;
   if (kind === 'kit') return KIT_COST;
@@ -263,7 +263,7 @@ export const alchemyMethods = {
   },
 
   previewOf(p) {
-    return { ...p, costText: formatCost(p.cost), canAfford: this.canAffordGrist(p.cost, ALCHEMIST), missing: this.missingGrist(p.cost, ALCHEMIST) };
+    return { ...p, canAfford: this.canAffordGrist(p.cost, ALCHEMIST), missing: this.missingGrist(p.cost, ALCHEMIST) };
   },
 
   // Makes whatever the card(s) in the slots combine into. The cards must be punched and paired. The cards are never

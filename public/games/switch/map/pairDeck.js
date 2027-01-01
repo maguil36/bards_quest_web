@@ -11,7 +11,7 @@
 
 import { POTION_IDS, POTION_MAX } from './mapGrist.js';
 import {
-  AXES, BLANK_TOKEN, DECK_TOKEN, KIT_ITEMS, CRAFTED_ITEMS, FOUND_ITEMS, lonelyMessage, tokenName, isItemToken
+  BLANK_TOKEN, DECK_TOKEN, KIT_ITEMS, CRAFTED_ITEMS, FOUND_ITEMS, lonelyMessage, tokenName, isItemToken
 } from './mapAlchemy.js';
 import { SYLLADEX_ITEMS } from './sylladex/items.js';
 import { SYLLADEX_GATE } from './sylladex/modi.js';
@@ -21,10 +21,9 @@ import { captchaCode } from './mapStrife.js';
 
 // Isabela's start cards, in order (they fill slots 0..10, then the seed bits). The blank card and the deck are first.
 export const PAIR_START_TOKENS = [BLANK_TOKEN, DECK_TOKEN, 'weapon:axe', ...KIT_ITEMS.map((k) => `kit:${k.id}`)];
-export const SYLLADEX_FULL_MESSAGE = "Isabela's sylladex is full";
 
 // Every token a card may hold: items, potions, axes, the blank card and the deck.
-export function isSylladexToken(token) {
+function isSylladexToken(token) {
   return isItemToken(token) || token === BLANK_TOKEN || token === DECK_TOKEN;
 }
 
@@ -37,21 +36,16 @@ export const pairDeckMethods = {
   },
 
   // Every card she holds, as the old callers read them: the deck's cards in ring order, then her hand. Each is
-  // { uid, token, paired (fetchable), partnerUid: null, slot (index or null), hand (index or null) }.
+  // { uid, token, paired (fetchable), slot (index or null), hand (index or null) }.
   sylladexCards() {
     const deck = this.deckOf('isabela');
     const gate = SYLLADEX_GATE.isabela;
     const out = [];
     deck.slots.forEach((s, i) => {
-      if (s.item) out.push({ uid: s.uid, token: s.item, paired: slotCheck(gate, deck, i).ok, partnerUid: null, slot: i, hand: null });
+      if (s.item) out.push({ uid: s.uid, token: s.item, paired: slotCheck(gate, deck, i).ok, slot: i, hand: null });
     });
-    deck.hand.forEach((h, k) => out.push({ uid: h.uid, token: h.item, paired: true, partnerUid: null, slot: null, hand: k }));
+    deck.hand.forEach((h, k) => out.push({ uid: h.uid, token: h.item, paired: true, slot: null, hand: k }));
     return out;
-  },
-
-  // Pairs no longer exist: always [].
-  pairsView() {
-    return [];
   },
 
   // Cards of a token (all of them, fetchable or not).
@@ -145,15 +139,6 @@ export const pairDeckMethods = {
     POTION_IDS.forEach((id) => { this.potions[id] = this.sylladexCount(`potion:${id}`); });
   },
 
-  // A map pickup: refused when nothing fits (the caller shows the message). Returns { ok, message }. Saves.
-  pickUpSylladexItem(token) {
-    if (!isSylladexToken(token)) return { ok: false, message: 'That is not an item' };
-    const res = this.captchalogue('isabela', token, { refuse: true });
-    if (!res.ok) return { ok: false, message: SYLLADEX_FULL_MESSAGE };
-    const note = this.isPaired(token) ? '' : ' It is locked until it can be fetched.';
-    return { ok: true, message: `Picked up the ${tokenName(token)}.${note}${res.jam ? res.jam.text : ''}` };
-  },
-
   // What the page shows for a token: { name, initials, description, use, juju, code }. Her items are the catalogue's.
   pairItemInfo(token) {
     const name = tokenName(token) || String(token);
@@ -189,20 +174,6 @@ export const pairDeckMethods = {
     this.removeSylladexCard(uid);
     this.save();
     return { ok: true, message: `Ate the ${tokenName(token)} (+${healed} HP).` };
-  },
-
-  // Moves one fetchable axe card out of the deck into her specibus (alchemy.isabelaWeapons). Returns { ok, message }.
-  // Saves on success.
-  moveAxeToSpecibus(token) {
-    const [kind, id] = String(token || '').split(':');
-    if (kind !== 'weapon' || !AXES[id]) return { ok: false, message: 'Only an axe can go to her specibus' };
-    const name = AXES[id].name;
-    if (this.alchemy.isabelaWeapons.includes(id)) return { ok: false, message: `The ${name} is already in her specibus` };
-    if (!this.isPaired(token)) return { ok: false, message: lonelyMessage(token, 'moved') };
-    this.removeSylladexCard(this.newestCardUid(token, true));
-    this.alchemy.isabelaWeapons.push(id);
-    this.save();
-    return { ok: true, message: `Moved the ${name} to her specibus.` };
   },
 
   // A new game's deck for Isabela: the start cards, then the seed bits.

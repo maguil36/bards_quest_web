@@ -11,7 +11,6 @@
 
 import { CHARACTERS } from '../map/mapCharacters.js';
 
-export const VIAL_W = 160;      // the capsule's width
 export const VIAL_GEL = 148;    // gel length at full HP
 const CLIP_L = 2;               // the capsule's inside, which clips the rod: x 2 to 158
 const ROD_LEN = 156;            // the rod fills that inside at full HP

@@ -21,7 +21,7 @@ function liftToward(b, f, toward) {
   }
   return { f, i: 99 };
 }
-export function readableText(bg, fg) {
+function readableText(bg, fg) {
   const b = rgb(bg);
   const f = rgb(fg);
   const light = liftToward(b, f, [255, 255, 255]);

@@ -4,14 +4,14 @@ export class BattleAudio {
     constructor() {
         this.audio = new Audio();
         this.currentTrack = null;
-        this.volume = 0.5;
+        this.volume = 0.5;      // the music
+        this.sfxVolume = 0.5;   // the victory jingle
         this.isMuted = false;
         this.isEnabled = true;
         this.loopStart = 0;
         this.loopEnd = 0;
         this.loopBackTo = 0;
         this.isLooping = false;
-        this.hasStarted = false;
         this.victoryJingle = null;
 
         this.audio.volume = this.volume;
@@ -21,7 +21,6 @@ export class BattleAudio {
             if (this.isLooping && this.audio.currentTime >= this.loopEnd) {
                 const backToTime = this.loopBackTo > 0 ? this.loopBackTo : this.loopStart;
                 this.audio.currentTime = backToTime;
-                this.hasStarted = true;
             }
         });
     }
@@ -48,7 +47,6 @@ export class BattleAudio {
             this.loopEnd = loopEnd;
             this.loopBackTo = loopBackTo || 0;
             this.isLooping = true;
-            this.hasStarted = false;
 
             this.audio.currentTime = loopStart;
             this.audio.volume = this.isMuted ? 0 : this.volume;
@@ -166,10 +164,11 @@ export class BattleAudio {
         this.applyVolume();
     }
 
-    // Follows the game's volume slider and mute (AudioManager.onVolumeChange, wired in game.js): the battle music
-    // and a playing victory jingle change right away.
-    syncVolume(volume, muted) {
+    // Follows the game's sliders and mute (AudioManager.onVolumeChange, wired in game.js): the battle music follows the
+    // music slider, a playing victory jingle the sound effects slider, and both change right away.
+    syncVolume(volume, muted, sfxVolume = this.sfxVolume) {
         this.volume = Math.max(0, Math.min(1, volume));
+        this.sfxVolume = Math.max(0, Math.min(1, sfxVolume));
         this.isMuted = !!muted;
         this.applyVolume();
     }
@@ -177,11 +176,7 @@ export class BattleAudio {
     applyVolume() {
         const v = this.isMuted ? 0 : this.volume;
         this.audio.volume = v;
-        if (this.victoryJingle && !this.victoryJingle.paused) this.victoryJingle.volume = v;
+        if (this.victoryJingle && !this.victoryJingle.paused) this.victoryJingle.volume = this.isMuted ? 0 : this.sfxVolume;
     }
     
-    toggleMute() {
-        this.isMuted = !this.isMuted;
-        this.audio.volume = this.isMuted ? 0 : this.volume;
-    }
 }

@@ -852,8 +852,9 @@ const navGroups = [
           const list = document.getElementById('grist-list');
           if (!counter || !list) return;
 
-          let currentIndex = 0;
           const items = list.querySelectorAll('.grist-item');
+          // A game redraws the sprite each time grist is picked up: it stays on the type the reader scrolled to.
+          let currentIndex = Math.max(0, [...items].findIndex((item) => item.dataset.grist === window.__gristShown));
 
           function updateDisplay(isExpanded = false) {
             items.forEach((item, index) => {
@@ -892,7 +893,7 @@ const navGroups = [
             }
           }
 
-          updateDisplay(false);
+          updateDisplay(counter.matches(':hover'));
 
           counter.addEventListener('mouseenter', () => {
             updateDisplay(true);
@@ -910,6 +911,7 @@ const navGroups = [
             } else {
               currentIndex = (currentIndex - 1 + totalItems) % totalItems;
             }
+            window.__gristShown = items[currentIndex]?.dataset.grist;
 
             const isHovering = counter.matches(':hover');
             updateDisplay(isHovering);

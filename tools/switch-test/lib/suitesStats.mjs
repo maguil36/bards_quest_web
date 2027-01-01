@@ -2,19 +2,7 @@
 // portrait's bottom-right corner instead of the old green bar: inside the portrait box, rod and gel at the HP, the grey slid-off
 // rod at low HP, snap on open, slide when re-rendered while open, an empty capsule (not hidden) at 0 HP, no page errors or CSP.
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
+import { makeRunner } from './runner.mjs';
 
 // Page side: everything about the stats vial, in screen pixels and in the vial's own pixels (160 px capsule).
 function probe() {

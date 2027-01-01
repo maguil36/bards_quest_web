@@ -11,7 +11,7 @@ const OVERLAY = 'rgba(0, 0, 0, 0.22)';
 const bitOf = (game, col, row) => row * game.mapCols + col;
 
 // The record for the world grid, created (empty) when missing or the wrong size. Null before the world is loaded.
-export function ensureSeen(game) {
+function ensureSeen(game) {
   if (!game.mapRows || !game.mapCols) return null;
   const gs = game.gameState;
   const size = Math.ceil((game.mapRows * game.mapCols) / 8);
@@ -38,7 +38,7 @@ const inFloor = (floor, col, row) =>
 // Marks every tile on the player's floor that the player can see from where they stand: the tile itself and its 8
 // neighbours always, and every tile in the view (camera now and where it is heading, plus a 1-tile margin) whose line
 // of sight is clear (through closed gate bars, like Opal's teleport). Returns how many tiles became seen.
-export function updateSeen(game) {
+function updateSeen(game) {
   const bits = ensureSeen(game);
   const { player, tileSize: t, camera, mapInteractions } = game;
   const floor = game.getFloorAt(player.x + player.width / 2, player.y + player.height / 2);

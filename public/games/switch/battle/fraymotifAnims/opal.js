@@ -1,6 +1,6 @@
 // opal.js: Opal's five Space Fraymotif animations (starfield, constellation blade, folding grid, vortex, ghosts, meteor) and her auras.
 
-import { PAL, clamp, lerp, prog, ease, rng, makeStars, drawStars, silhouette } from './shared.js';
+import { PAL, clamp, lerp, prog, ease, rng, makeStars, drawStars, silhouette, hasMod } from './shared.js';
 
 // Deep-space dim over the battle box: a flat dark fill with a dithered lighter haze toward the horizon.
 function backdrop(g, a) {
@@ -508,7 +508,6 @@ export const OPAL_ANIMS = {
 };
 
 // ---- Auras ----
-const hasMod = (b, stat, sign) => (b.stageModifiers || []).some(m => m.stat === stat && m.turnsRemaining > 0 && Math.sign(m.stages) === sign);
 
 export const OPAL_AURAS = [
   {   // Celestial Cadenza: faint twinkling stars drift up around Opal while her Sp. Atk / Sp. Def boost lasts.

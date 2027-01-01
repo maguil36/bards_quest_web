@@ -12,9 +12,8 @@ import { playArrival, playMarked, fxElsOf } from './battleEnemyFx.js';
 import { MAX_SIDE, SQUAD_HP_SCALE, nameDuplicates } from './battleSquad.js';
 
 const BUFF_CAP = 3;               // The Gray Ladies and the Radio: +1 per use, at most +3 from each source per battler
-export const REINFORCE_EVERY = 2; // phases 2 and 3: a reinforcement on every second squad round (2, 4, 6...). Phase 1: every round.
+const REINFORCE_EVERY = 2; // phases 2 and 3: a reinforcement on every second squad round (2, 4, 6...). Phase 1: every round.
 export const MARKED_SCALE = 1.2;  // every enemy's hit on the focused party member (the phase 2 focus, the coordinated focus)
-export const DD_PHASE3_SCALE = 1.5; // phase 3: every one of the Dignitary's own attacks (flags.damageBoost, battleBossJack.js)
 
 // The reinforcement's type roll: 60% Derse Guard, 30% Derse Agent, 10% Derse High Agent.
 function reinforcementType() {
@@ -24,7 +23,6 @@ function reinforcementType() {
   return 'derseArchagent';
 }
 
-const frac = (b) => (b && b.maxHp ? b.hp / b.maxHp : 1);
 
 // The Dignitary's fight avoids Isabela (ABJURE) and Alexis (AVENGE) unless the block was used last round (lastActions): that round
 // she is a valid target, and may be preferred. If they are the only living party members, they are targeted normally.
@@ -34,13 +32,6 @@ export const ddMethods = {
   // The living Draconian Dignitary (a boss in the enemy list), or null.
   ddBoss() {
     return this.enemies.find(e => e.id === 'dd' && e.hp > 0 && this.isBossBattler(e)) || null;
-  },
-
-  // The living party member with the lowest HP fraction (ties: the first in party order).
-  weakestAlly() {
-    let best = null;
-    for (const a of this.livingAllies()) if (!best || frac(a) < frac(best)) best = a;
-    return best;
   },
 
   // Sets the round's focus: the member every enemy's damage hits this round (x MARKED_SCALE, battleBossJack.js). Only the phase 2
@@ -104,7 +95,7 @@ export const ddMethods = {
     this.fillSlotsIfEmpty(dd);
     const n = this.arrivalsQueued || 0;
     this.arrivalsQueued = 0;
-    for (let i = 0; i < n; i++) this.reinforce(dd);
+    for (let i = 0; i < n; i++) this.reinforce();
   },
 
   // A line for the start of the round (the battle log shows it with the first action).
@@ -115,7 +106,7 @@ export const ddMethods = {
 
   // A new enemy (reinforcementType) takes the first fainted slot (or a new one) at the squad's HP scale for four enemies.
   // Skipped when the four slots are full. Runs in every phase (battleControllerBoss.js _bossRoundSetup) and from the Radio.
-  reinforce(dd) {
+  reinforce() {
     if (this.livingEnemies().length >= MAX_SIDE) return false;
     const type = reinforcementType();
     const base = getCombatantData(type);
@@ -147,7 +138,7 @@ export const ddMethods = {
   fillSlotsIfEmpty(dd) {
     if (!dd || !dd.fillSlots) return;
     dd.fillSlots = false;
-    while (this.livingEnemies().length < MAX_SIDE && this.reinforce(dd)) { /* each call adds one */ }
+    while (this.livingEnemies().length < MAX_SIDE && this.reinforce()) { /* each call adds one */ }
   },
 
   // One buff of a stat for the Dignitary and every living minion, at most BUFF_CAP from this source each (lady or radio).
@@ -166,13 +157,13 @@ export const ddMethods = {
   // The Gray Ladies: ATK +1 for the Dignitary and every living minion (at most +3 each from this source). The minions use their
   // physical damage items this round (battleEnemyAI.js, group.ladyRound) and go for the coordinated focus (battleBossDDBrain.js).
   // The focus flinches if it has not acted yet (flinchFocus, battleControllerParty.js _squadNext).
-  ladiesBuff(dd, results) {
+  ladiesBuff(results) {
     this._squadBuff('ladyBuffs', 'attack', results);
   },
 
   // The Ten-Four Radio: a minion summoned into a free slot (reinforce, 60/30/10), then SP.ATK +1 for the Dignitary and every
   // minion (at most +3 each from this source). The minions go for the coordinated focus (battleBossDDBrain.js).
-  radioBuff(dd, results) {
+  radioBuff(results) {
     this.queueArrival();
     this._squadBuff('radioBuffs', 'specialAttack', results);
   },

@@ -89,7 +89,7 @@ function blankCaches() {
 }
 
 // Parses ?grist=Ruby:15,Quartz:12 (names in any case). Unknown names and bad numbers are skipped.
-export function comicGrist() {
+function comicGrist() {
   const out = {};
   let raw = null;
   try { raw = new URLSearchParams(window.location.search).get('grist'); } catch (e) { raw = null; }
@@ -158,11 +158,6 @@ export function formatGristShort(n) {
   return n.toLocaleString('en-US');
 }
 const trim1 = (x) => (Math.floor(x * 10) / 10).toString();
-
-// "1,000 Build + 1,500 Ruby", "a zillion Zillium"
-export function formatCost(cost) {
-  return Object.entries(cost).map(([type, n]) => `${formatGristAmount(n)} ${GRIST_NAMES[type] || type}`).join(' + ');
-}
 
 // Every grist method takes an optional charId: the player whose cache it reads or changes (default: the current
 // character). Chests and battle drops pay the current character; alchemy and chasms pay ALCHEMIST.

@@ -346,11 +346,11 @@ export const bossMethods = {
         return true;
 
       case 'ladies':
-        this.ladiesBuff(attacker, results);
+        this.ladiesBuff(results);
         return true;
 
       case 'radio':
-        this.radioBuff(attacker, results);
+        this.radioBuff(results);
         return true;
 
       case 'resetStages':

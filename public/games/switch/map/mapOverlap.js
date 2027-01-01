@@ -10,7 +10,7 @@ import { centreTile } from './mapSignals.js';
 import { blockedTiles, canStand, newWalk, passesThrough } from './mapFollow.js';
 
 // Overlap area of two boxes, 0 when they don't overlap.
-export function overlapArea(ax, ay, aw, ah, bx, by, bw, bh) {
+function overlapArea(ax, ay, aw, ah, bx, by, bw, bh) {
     const w = Math.min(ax + aw, bx + bw) - Math.max(ax, bx);
     const h = Math.min(ay + ah, by + bh) - Math.max(ay, by);
     return w > 0 && h > 0 ? w * h : 0;

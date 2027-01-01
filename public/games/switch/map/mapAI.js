@@ -335,7 +335,6 @@ export class MapAI {
         if (this.game && !this.canSee(agent)) return;
         // Once Opal's part is done she can't start fights: guards don't spot her.
         if (this.game && this.game.gameState.currentCharacter === 'opal' && this.game.gameState.opalPartDone()) return;
-        const detectionDistance = agent.detectionRange * this.tileSize;
         let checkX = agent.x;
         let checkY = agent.y;
 

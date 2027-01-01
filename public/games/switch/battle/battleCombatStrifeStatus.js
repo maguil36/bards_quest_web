@@ -134,7 +134,6 @@ export const strifeStatusMethods = {
     results.messages.push(cleared.length
       ? `Lowered stats were restored: ${cleared.join(', ')}!`
       : 'No one on the team has a lowered stat.');
-    results.cleansed = cleared.length;
     return results;
   },
 

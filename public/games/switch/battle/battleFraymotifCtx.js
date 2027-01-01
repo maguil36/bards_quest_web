@@ -18,7 +18,7 @@ const STAT_KEYS = {
 };
 
 // Maps { atk: -1, spAtk: 2, ... } to engine stage names. Unknown keys throw, so a typo never fails silently.
-export function toStageChanges(changes) {
+function toStageChanges(changes) {
   const out = {};
   for (const [key, value] of Object.entries(changes || {})) {
     const stat = STAT_KEYS[String(key).toLowerCase().replace(/[^a-z]/g, '')];

@@ -19,22 +19,6 @@ export const gameInputMethods = {
     setupEventListeners() {
         // Keyboard input
         document.addEventListener('keydown', (e) => {
-            // Attempt to unlock audio on first interaction (for autoplay policies)
-            if (!this._audioUnlocked) {
-                const currentChar = this.gameState.getCurrentCharacter();
-
-                // Refresh CSS variable-driven character colors in case styles are applied after load
-                if (typeof refreshCharacterColors === 'function') {
-                    refreshCharacterColors();
-                }
-
-                if (this.audioManager && typeof this.audioManager.playCharacterMusic === 'function') {
-                    this.audioManager.playCharacterMusic(currentChar.id);
-                }
-                this._audioUnlocked = true;
-                // Apply theme in case styles loaded later
-                this.applyCharacterTheme(currentChar);
-            }
             if (SCROLL_KEYS.has(e.code) && !isTypingTarget()) e.preventDefault();
             this.keys[e.code] = true;
             // Most recently pressed direction wins (map/mapGridMove.js wantedDirection). Auto-repeat doesn't reorder.
@@ -48,13 +32,9 @@ export const gameInputMethods = {
         });
 
         // A key released while the window is unfocused (or the tab hidden) never sends its keyup: forget held keys.
-        const clearHeldKeys = () => {
-            this.keys = {};
-            this.dirOrder = [];
-        };
-        window.addEventListener('blur', clearHeldKeys);
+        window.addEventListener('blur', () => this.clearHeldKeys());
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) clearHeldKeys();
+            if (document.hidden) this.clearHeldKeys();
         });
 
         document.addEventListener('keyup', (e) => {
@@ -65,60 +45,6 @@ export const gameInputMethods = {
             }
         });
 
-        // Settings UI
-        const settingsBtn = document.getElementById('settingsButton');
-        const settingsModal = document.getElementById('settingsModal');
-        const settingsClose = document.getElementById('settingsClose');
-        const volSlider = document.getElementById('volumeSlider');
-        const volValue = document.getElementById('volumeValue');
-        const restartBtn = document.getElementById('restartGameBtn');
-
-        const openSettings = () => {
-            if (typeof this.updateSettingsPanel === 'function') {
-                this.updateSettingsPanel();
-            }
-            if (settingsModal) settingsModal.style.display = 'block';
-        };
-        const closeSettings = () => {
-            if (settingsModal) settingsModal.style.display = 'none';
-        };
-
-        if (settingsBtn) settingsBtn.addEventListener('click', openSettings);
-        if (settingsClose) settingsClose.addEventListener('click', closeSettings);
-
-        // Restart game (hard reset), behind the themed in-game confirm (#swConfirm).
-        const confirmEl = document.getElementById('swConfirm');
-        const confirmYes = document.getElementById('swConfirmYes');
-        const confirmNo = document.getElementById('swConfirmNo');
-        const closeConfirm = () => {
-            if (confirmEl) confirmEl.classList.remove('show');
-            if (restartBtn) restartBtn.focus();
-        };
-        const doRestart = () => {
-            this.isGameRunning = false;
-            this.gameState?.reset?.();
-            this.gameState?.wipeSave?.(); // back to the spawn: nothing saves again before the reload
-            localStorage.removeItem('switchAudioSettings');
-            window.location.reload();
-        };
-        if (restartBtn && confirmEl) {
-            restartBtn.addEventListener('click', () => {
-                confirmEl.classList.add('show');
-                if (confirmNo) confirmNo.focus();
-            });
-            if (confirmYes) confirmYes.addEventListener('click', doRestart);
-            if (confirmNo) confirmNo.addEventListener('click', closeConfirm);
-            confirmEl.addEventListener('click', (e) => { if (e.target === confirmEl) closeConfirm(); });
-            // Capture phase so Escape closes only the confirm, not the settings panel under it.
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape' && confirmEl.classList.contains('show')) {
-                    e.preventDefault();
-                    e.stopImmediatePropagation();
-                    closeConfirm();
-                }
-            }, true);
-        }
-
         // A missing portrait image is hidden instead of showing a broken-image icon.
         const statsPortrait = document.getElementById('statsPortraitImage');
         if (statsPortrait) {
@@ -126,145 +52,15 @@ export const gameInputMethods = {
             statsPortrait.addEventListener('load', () => statsPortrait.classList.remove('is-missing'));
         }
 
-        // Character window (E): one window with six areas (map/mapStatsAreas.js). The Items button in the Esc menu opens it on
-        // the Sylladex area. A click passes an event to the open handler, so only a string argument picks an area.
-        const statsModal = document.getElementById('characterStatsModal');
-        const statsModalClose = document.getElementById('statsModalClose');
-        const openStatsModalBtn = document.getElementById('openStatsModalBtn');
-        const viewCharacterStatsBtn = document.getElementById('viewCharacterStatsBtn');
-        const statsInfo = document.getElementById('statsInfoSection');
+        // Settings, Controls, Stats and Quests: gameMenus.js.
+        this.setupMenus();
 
-        const openStatsModal = (area) => {
-            // Each open starts on the character you play now (party browsing resets) and on the area last used (or `area`).
-            this.characterStatsUI?.resetStatsView?.(typeof area === 'string' ? area : undefined);
-            if (this.characterStatsUI && typeof this.characterStatsUI.updateStatsModal === 'function') {
-                this.characterStatsUI.updateStatsModal();
-            }
-            if (statsModal) {
-                statsModal.style.display = 'block';
-                statsModal.classList.add('show');
-            }
-            // After the window is shown, so the right panel starts at the top.
-            if (statsInfo) statsInfo.scrollTop = 0;
-            if (settingsModal) {
-                settingsModal.style.display = 'none';
-            }
-        };
-
-        const closeStatsModal = () => {
-            if (statsModal) {
-                statsModal.style.display = 'none';
-                statsModal.classList.remove('show');
-            }
-        };
-
-        if (openStatsModalBtn) openStatsModalBtn.addEventListener('click', openStatsModal);
-        if (viewCharacterStatsBtn) viewCharacterStatsBtn.addEventListener('click', openStatsModal);
-        if (statsModalClose) statsModalClose.addEventListener('click', closeStatsModal);
-
-        // The one window-level key listener for the character window while it is open. Capture phase on window, so the map
-        // never sees these keys (the map also stops moving while the window is open, see chromeHidden). Esc and E close it;
-        // the other keys (roster, areas, the strife portfolio's focus and pick) are in map/mapStatsAreas.js handleStatsKey.
-        window.addEventListener('keydown', (e) => {
-            if (!statsModal || statsModal.style.display !== 'block') return;
-            // An open modus guide on the sylladex page takes the Escape: it closes the guide, not the window.
-            if (e.key === 'Escape' && window.SylladexGuide?.escape?.()) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                return;
-            }
-            const closeKey = e.key === 'Escape' || ((e.key === 'e' || e.key === 'E') && !e.ctrlKey && !e.altKey && !e.metaKey);
-            if (closeKey) {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                if (!e.repeat) closeStatsModal();
-                return;
-            }
-            this.characterStatsUI?.handleStatsKey?.(e);
-        }, true);
-
-        // E opens the window (closing it is the capture listener above).
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'e' || e.key === 'E') {
-                if (this.showingDialogue || this.inBattle) return;
-                if (settingsModal && settingsModal.style.display === 'block') return;
-                if (statsModal && statsModal.style.display === 'block') return;
-                e.preventDefault();
-                openStatsModal();
-            }
-        });
-
-        // Quest log modal
-        const questLogModal = document.getElementById('questLogModal');
-        const questModalClose = document.getElementById('questLogModalClose');
-        const openQuestLogBtn = document.getElementById('openQuestLogBtn');
-        const viewQuestLogBtn = document.getElementById('viewQuestLogBtn');
-
-        const openQuestLogModal = () => {
-            if (this.questLogUI && typeof this.questLogUI.updateQuestLog === 'function') {
-                this.questLogUI.updateQuestLog();
-            }
-            if (questLogModal) {
-                questLogModal.style.display = 'block';
-                questLogModal.classList.add('show');
-            }
-            if (settingsModal) {
-                settingsModal.style.display = 'none';
-            }
-        };
-
-        const closeQuestLogModal = () => {
-            if (questLogModal) {
-                questLogModal.style.display = 'none';
-                questLogModal.classList.remove('show');
-            }
-        };
-
-        if (openQuestLogBtn) openQuestLogBtn.addEventListener('click', openQuestLogModal);
-        if (viewQuestLogBtn) viewQuestLogBtn.addEventListener('click', openQuestLogModal);
-        if (questModalClose) questModalClose.addEventListener('click', closeQuestLogModal);
-
-        // Q key to toggle quest log modal
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'q' || e.key === 'Q') {
-                if (this.showingDialogue || this.inBattle) return;
-                if (settingsModal && settingsModal.style.display === 'block') return;
-                e.preventDefault();
-                if (questLogModal && questLogModal.style.display === 'block') {
-                    closeQuestLogModal();
-                } else {
-                    openQuestLogModal();
-                }
-            }
-        });
-
-        // Escape to close quest log modal
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && questLogModal && questLogModal.style.display === 'block') {
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                closeQuestLogModal();
-            }
-        });
-
-        // Close settings with Escape
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && settingsModal && settingsModal.style.display === 'block') {
-                // Prevent other Escape handlers from re-opening settings in the same keypress
-                e.preventDefault();
-                e.stopImmediatePropagation();
-                closeSettings();
-            }
-        });
-
-        // Global Escape behavior:
+        // Global Escape behavior (an open menu takes Escape first, see gameMenus.js):
         // - If any in-game window is open (dialogue or switch prompt), close it
-        // - Otherwise, open the options/settings window
+        // - Otherwise, open the settings window
         document.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
-
-            // If settings already open, the previous listener will close it; don't double-handle
-            if (settingsModal && settingsModal.style.display === 'block') return;
+            if (this.menuView) return;
 
             // If a minigame is active, close it
             if (this.inMiniGame && this.miniGame && this.miniGame.active) {
@@ -298,10 +94,7 @@ export const gameInputMethods = {
 
             // Otherwise, open settings/options
             e.preventDefault();
-            if (typeof this.updateSettingsPanel === 'function') {
-                this.updateSettingsPanel();
-            }
-            if (settingsModal) settingsModal.style.display = 'block';
+            this.openSettings();
         });
 
         // G opens the Alchemizer (Isabela only). While it is open, its own key listener takes the keys first.
@@ -314,26 +107,35 @@ export const gameInputMethods = {
             }
         });
 
-        // Initialize slider from audio manager
-        if (volSlider && volValue && this.audioManager && typeof this.audioManager.getVolume === 'function') {
-            const v = Math.round(this.audioManager.getVolume() * 100);
-            volSlider.value = String(v);
-            volValue.textContent = `${v}%`;
-
-            volSlider.addEventListener('input', () => {
-                const pct = parseInt(volSlider.value, 10) || 0;
-                if (this.audioManager && typeof this.audioManager.setVolume === 'function') {
-                    this.audioManager.setVolume(pct / 100);
-                }
-                if (volValue) volValue.textContent = `${pct}%`;
-            });
-        }
-
         if (this.canvas) {
             this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
             this.canvas.addEventListener('click', (e) => this.handleCanvasClick(e));
         }
+    },
+
+    // The first key or click starts the music (browsers let audio play only after one).
+    unlockAudio() {
+        if (this._audioUnlocked) return;
+        const currentChar = this.gameState.getCurrentCharacter();
+
+        // Refresh CSS variable-driven character colors in case styles are applied after load
+        if (typeof refreshCharacterColors === 'function') {
+            refreshCharacterColors();
+        }
+
+        if (this.audioManager && typeof this.audioManager.playCharacterMusic === 'function') {
+            this.audioManager.playCharacterMusic(currentChar.id);
+        }
+        this._audioUnlocked = true;
+        // Apply theme in case styles loaded later
+        this.applyCharacterTheme(currentChar);
+    },
+
+    // Forgets the held keys (a key released while the window is unfocused never sends its keyup).
+    clearHeldKeys() {
+        this.keys = {};
+        this.dirOrder = [];
     },
 
     // G or the HUD button. Opens the Alchemizer while Isabela is playing and nothing else is on screen.
@@ -351,13 +153,6 @@ export const gameInputMethods = {
     handleCanvasClick(e) {
         if (!this.isGameRunning || this.awaitingEnding) return;
         this.mapInteractions.handleCanvasClick(e);
-    },
-
-    checkAbilityUsage(x, y) {
-        const currentChar = this.gameState.getCurrentCharacter();
-        if (!currentChar || !currentChar.abilities) return;
-
-        this.mapInteractions.handleClickAbility(x, y);
     },
 
     // Ctrl+W/A/S/D and Ctrl+arrow while walking the map are movement keys here, so the browser must not act on them
@@ -444,10 +239,6 @@ export const gameInputMethods = {
     // Called by the dialogue when the player talks to Chloe (see map/mapPet.js).
     deliverPetToChloe() {
         return deliverPetToChloe(this);
-    },
-
-    checkForInteractions() {
-        this.mapInteractions.checkForInteractions();
     },
 
     tryInteract() {

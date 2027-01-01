@@ -22,7 +22,7 @@ export const fraymotifTargetMethods = {
     const ability = cs.player && getFraymotifAbilities(cs.player.id)[abilityIndex];
     if (!ability) return;
     const why = cs.fraymotifBlockReason(abilityIndex);
-    if (why !== true) { this._returnToFraymotifMenu(why); return; }
+    if (why !== true) { this._returnToFraymotifMenu(); return; }
     if (!fraymotifNeedsTarget(ability)) { proceed(null); return; }
 
     const enemies = cs.livingEnemies();
@@ -79,7 +79,6 @@ export const fraymotifTargetMethods = {
       this._pickSteps(count, stepFor, done, [...picks, candidates[0]]);
       return;
     }
-    this.battleUI.commandPrompt = step.prompt;
     this.battleUI.beginTargetSelect(candidates, candidates[0], {
       onMove: (b) => this._previewFraymotifTarget(b, step.blast),
       onPick: (b) => {
@@ -111,7 +110,6 @@ export const fraymotifTargetMethods = {
       onCancel: () => { this.battleUI.potionPick = null; onCancel(); }
     };
     this.battleUI.showPotionUI();
-    this.battleUI.commandPrompt = '==> Pick a POTION for the FRAYMOTIF...';
     this.battleUI.render();
   },
 

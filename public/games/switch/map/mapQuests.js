@@ -1,6 +1,6 @@
 // mapQuests.js: quest progress and the current-quest HUD (#questUI). Quest data and step checks live in mapQuestData.js and mapQuestLogic.js.
 import { CHARACTER_QUESTS } from './mapQuestData.js';
-import { repairQuestProgress } from './mapQuestLogic.js';
+import { MapQuestLogic } from './mapQuestLogic.js';
 import { itemName } from './mapItems.js';
 import { gristType, formatGristAmount } from './mapGrist.js';
 
@@ -11,33 +11,11 @@ export class MapQuests {
         } else {
             this.gameState = config.gameState;
         }
+        this.logic = new MapQuestLogic(this.gameState);
     }
 
     getCurrentQuestStep(characterId) {
-        if (!this.gameState.questProgress) {
-            this.gameState.questProgress = {};
-        }
-
-        if (!this.gameState.questProgress[characterId]) {
-            this.gameState.questProgress[characterId] = {
-                currentStep: 0,
-                completed: false
-            };
-        }
-
-        const progress = this.gameState.questProgress[characterId];
-
-        if (typeof progress.currentStep !== 'number') {
-            progress.currentStep = 0;
-        }
-
-        if (typeof progress.completed !== 'boolean') {
-            progress.completed = false;
-        }
-
-        repairQuestProgress(this.gameState, characterId);
-
-        return progress;
+        return this.logic.getCurrentQuestStep(characterId);
     }
 
     checkQuestStepCondition(step, characterId = null) {
@@ -49,10 +27,10 @@ export class MapQuests {
 
         switch (step.checkType) {
             case 'interaction':
-                return this.checkInteraction(step.checkData, currentChar);
+                return this.checkInteraction(step.checkData);
 
             case 'dialogue':
-                return this.checkDialogue(step.checkData, currentChar);
+                return this.checkDialogue(step.checkData);
 
             case 'item':
                 return this.checkItem(step.checkData, currentChar);
@@ -64,16 +42,16 @@ export class MapQuests {
                 return this.checkTalkToAll(step.checkData, currentChar);
 
             case 'defeat_boss':
-                return this.checkDefeatBoss(step.checkData, currentChar);
+                return this.checkDefeatBoss(step.checkData);
 
             case 'collect_weapons':
                 return this.checkCollectWeapons(step.checkData, currentChar);
 
             case 'minigame':
-                return this.checkMinigame(step.checkData, currentChar);
+                return this.checkMinigame(step.checkData);
 
             case 'quest_complete':
-                return this.checkQuestComplete(step.checkData, currentChar);
+                return this.checkQuestComplete(step.checkData);
 
             case 'step_done':
                 return this.checkStepDone(step.checkData);
@@ -85,7 +63,7 @@ export class MapQuests {
                 return this.checkAlexisMetOpal();
 
             case 'enter_boss_combat':
-                return this.checkEnterBossCombat(step.checkData, currentChar);
+                return this.checkEnterBossCombat(step.checkData);
 
             case 'level':
                 return this.checkLevel(step.checkData, currentChar);
@@ -97,7 +75,7 @@ export class MapQuests {
                 return this.checkFragmotifs(step.checkData, currentChar);
 
             case 'interaction_count':
-                return this.checkInteractionCount(step.checkData, currentChar);
+                return this.checkInteractionCount(step.checkData);
 
             case 'character_switch':
                 return this.checkCharacterSwitch(step.checkData, currentChar);
@@ -106,7 +84,7 @@ export class MapQuests {
                 return this.checkAllQuestsComplete(step.checkData);
 
             case 'location':
-                return this.checkLocation(step.checkData, currentChar);
+                return this.checkLocation(step.checkData);
 
             case 'weapon_upgrade':
                 return this.checkWeaponUpgrade(step.checkData, currentChar);
@@ -122,13 +100,13 @@ export class MapQuests {
         }
     }
 
-    checkInteraction(data, character) {
+    checkInteraction(data) {
         if (!this.gameState.interactions) this.gameState.interactions = {};
         const talked = this.gameState.interactions[data.character] > 0;
         return { met: talked, reason: talked ? '' : `Talk to ${data.character}` };
     }
 
-    checkDialogue(data, character) {
+    checkDialogue(data) {
         if (!this.gameState.dialogues) this.gameState.dialogues = {};
         const dialogueKey = `${data.character}_${data.dialogueKey}`;
         const completed = this.gameState.dialogues[dialogueKey] === true;
@@ -158,7 +136,7 @@ export class MapQuests {
         return { met, reason: met ? '' : `Talk to ${talked}/${data.count} characters` };
     }
 
-    checkDefeatBoss(data, character) {
+    checkDefeatBoss(data) {
         if (!this.gameState.bossesDefeated) this.gameState.bossesDefeated = {};
         const defeated = data.bosses.filter(boss =>
             this.gameState.bossesDefeated[boss] === true
@@ -175,14 +153,14 @@ export class MapQuests {
         return { met, reason: met ? '' : `Collect ${collected}/${data.count} weapons` };
     }
 
-    checkMinigame(data, character) {
+    checkMinigame(data) {
         if (!this.gameState.miniGameScores) this.gameState.miniGameScores = {};
         const score = this.gameState.miniGameScores.nicholas || 0;
         const met = score >= data.score;
         return { met, reason: met ? '' : `Win minigame (score ${score}/${data.score})` };
     }
 
-    checkQuestComplete(data, character) {
+    checkQuestComplete(data) {
         const progress = this.getCurrentQuestStep(data.quest);
         const met = progress.completed === true;
         return { met, reason: met ? '' : `Complete ${data.quest}'s quest` };
@@ -206,7 +184,7 @@ export class MapQuests {
         return { met, reason: met ? '' : 'Play as Alexis and talk to Opal' };
     }
 
-    checkEnterBossCombat(data, character) {
+    checkEnterBossCombat(data) {
         if (!this.gameState.bossesEntered) this.gameState.bossesEntered = {};
         const entered = data.bosses.some(boss =>
             this.gameState.bossesEntered[boss] === true
@@ -236,7 +214,7 @@ export class MapQuests {
         return { met, reason: met ? '' : `Use ${used}/${data.count} fraymotifs` };
     }
 
-    checkInteractionCount(data, character) {
+    checkInteractionCount(data) {
         if (!this.gameState.interactions) this.gameState.interactions = {};
         const count = this.gameState.interactions[data.character] || 0;
         const met = count >= data.count;
@@ -265,7 +243,7 @@ export class MapQuests {
         return { met, reason: met ? '' : `Complete ${completed}/${data.count} quests` };
     }
 
-    checkLocation(data, character) {
+    checkLocation(data) {
         if (!this.gameState.visitedLocations) this.gameState.visitedLocations = {};
         const visited = this.gameState.visitedLocations[data.location] === true;
         return { met: visited, reason: visited ? '' : `Visit ${data.location}` };

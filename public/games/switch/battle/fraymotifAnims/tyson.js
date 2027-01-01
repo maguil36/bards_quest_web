@@ -1,6 +1,6 @@
 // tyson.js: Tyson's five Doom Fraymotif animations (doom sigil, cracked chains, doom clock, colour drain, debuff spikes) and his auras.
 
-import { PAL, clamp, lerp, prog, ease, rng } from './shared.js';
+import { PAL, clamp, lerp, prog, ease, rng, shove } from './shared.js';
 
 // Doom green (#497e15) with lifted tones so it reads on the dark overlay.
 const D = {
@@ -18,13 +18,6 @@ function veil(g, a, strength = 1) {
     g.dither(i * th, 0, th, g.h, D.dark, lv); g.dither(g.w - (i + 1) * th, 0, th, g.h, D.dark, lv);
   }
 }
-function shove(s, side, dx, dy) {
-  const el = s.ui.container?.querySelector(`.${side}-sprite-container`);
-  if (!el || s.reduced) return;
-  const u = (s.ui.container.offsetWidth || 640) / s.W;
-  el.style.transform = dx || dy ? `translate(${Math.round(dx * u)}px, ${Math.round(dy * u)}px)` : '';
-  s.ui._fray.nudged.add(el);
-}
 function sparks(g, x, y, k, seed, n, reach, cols) {
   if (k <= 0 || k >= 1) return;
   const r = rng(seed);
@@ -34,7 +27,6 @@ function sparks(g, x, y, k, seed, n, reach, cols) {
   }
 }
 const modVal = (b, stat) => (b.stageModifiers || []).filter(m => m.stat === stat && m.turnsRemaining > 0).reduce((n, m) => n + m.stages, 0);
-const spriteImg = (side) => document.querySelector(`#combatUI .${side}-sprite img`);
 
 // ---------------------------------------------------------------------------------------------
 // Oblivion Oratorio: the screen darkens, a doom sigil swells with Tyson's missing HP, then collapses onto the enemy.

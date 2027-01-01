@@ -155,7 +155,7 @@ export const timeBreakCycle = {
                 this.sfx.preload = 'auto';
             }
             const am = this.game.audioManager;
-            this.sfx.volume = am ? (am.isMuted ? 0 : am.volume) : NO_STATIC_VOLUME;
+            this.sfx.volume = am ? (am.isMuted ? 0 : am.getSfxVolume()) : NO_STATIC_VOLUME;
             const d = this.sfx.duration;
             this.sfx.currentTime = Number.isFinite(d) && d > STATIC_CLIP_S ? rnd(0, d - STATIC_CLIP_S) : 0;
             const p = this.sfx.play();

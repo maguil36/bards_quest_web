@@ -70,16 +70,12 @@ const RULES = {
 
 export const GATE_KEYS = Object.keys(RULES);
 
-export function isGate(gate) {
-  return Object.prototype.hasOwnProperty.call(RULES, gate);
-}
-
 export function gateLabel(gate) {
   return RULES[gate]?.label || String(gate).toUpperCase();
 }
 
 // The inputs a gate reads: ['L', 'R'], ['L'] (NOT) or ['prevL'] (BUFFER).
-export function gateInputs(gate) {
+function gateInputs(gate) {
   return [...(RULES[gate]?.inputs || [])];
 }
 

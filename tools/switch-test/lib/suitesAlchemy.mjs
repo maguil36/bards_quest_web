@@ -2,21 +2,7 @@
 // window; the rules (punching, && and ||, duplicating, old saves) are checked through the GameState methods and the
 // window's own buttons. Registered in suites.mjs. See docs/game-switch-map-characters.md (Alchemizer section).
 import { Session } from './session.mjs';
-
-function makeRunner(out, onTest) {
-    return async (name, fn) => {
-        const rec = { name, ok: true, ms: 0, problems: [] };
-        const t0 = Date.now();
-        try { await fn(rec); } catch (e) { rec.problems.push(String(e.message || e).split('\n')[0]); }
-        rec.ok = rec.problems.length === 0;
-        rec.ms = Date.now() - t0;
-        out.push(rec);
-        onTest(rec);
-        return rec;
-    };
-}
-
-const MODULE = '/games/switch/map/mapAlchemy.js';
+import { makeRunner } from './runner.mjs';
 
 export async function alchemy(ctx, emit) {
     const s = await new Session(ctx.browser, ctx.base, ctx.outDir).open();
