@@ -189,79 +189,12 @@ html[data-theme="void"] {
   --border: #00000000;
 }
 
-html[data-transition="smooth"],
-html[data-transition="smooth"] body,
-html[data-transition="smooth"] * {
-  transition: background 2s ease-in-out,
-              background-color 2s ease-in-out,
-              border-color 2s ease-in-out,
-              color 2s ease-in-out;
-}
-
-html[data-transition="instant"],
-html[data-transition="instant"] body,
-html[data-transition="instant"] * {
-  transition: none;
-}
-
-html[data-transition="fast"],
-html[data-transition="fast"] body,
-html[data-transition="fast"] * {
-  transition: background 0.5s ease-in-out,
-              background-color 0.5s ease-in-out,
-              border-color 0.5s ease-in-out,
-              color 0.5s ease-in-out;
-}
-
-html[data-transition="slow"],
-html[data-transition="slow"] body,
-html[data-transition="slow"] * {
-  transition: background 4s ease-in-out,
-              background-color 4s ease-in-out,
-              border-color 4s ease-in-out,
-              color 4s ease-in-out;
-}
-
-html[data-transition="fade"],
-html[data-transition="fade"] body,
-html[data-transition="fade"] * {
-  transition: background 2s ease-in-out,
-              background-color 2s ease-in-out,
-              border-color 2s ease-in-out,
-              color 2s ease-in-out,
-              opacity 2s ease-in-out;
-}
-
 /* Default: smooth transitions for all theme changes */
-html,
-html body,
-html * {
-  transition: background 2s ease-in-out,
-              background-color 2s ease-in-out,
-              border-color 2s ease-in-out,
-              color 2s ease-in-out;
-}
 /* =============================
    Theme Transition Animations
    ============================= */
 
 /* Default: smooth transitions for all theme changes (applies even without data-transition attribute) */
-html {
-  transition: background-color 2s ease-in-out;
-}
-
-html body {
-  transition: background 2s ease-in-out,
-              background-color 2s ease-in-out,
-              color 2s ease-in-out;
-}
-
-html * {
-  transition: background 2s ease-in-out,
-              background-color 2s ease-in-out,
-              border-color 2s ease-in-out,
-              color 2s ease-in-out;
-}
 
 /* Default: smooth transitions for all theme changes */
 html,
@@ -311,22 +244,5 @@ html[data-transition="slow"] * {
 }
 
 /* Fade: transition with opacity */
-html[data-transition="fade"],
-html[data-transition="fade"] body,
-html[data-transition="fade"] * {
-  transition: background 2s ease-in-out,
-              background-color 2s ease-in-out,
-              border-color 2s ease-in-out,
-              color 2s ease-in-out,
-              opacity 2s ease-in-out;
-}
 
 /* Scroll: gradient overlay controlled by JavaScript */
-html[data-transition="scroll"],
-html[data-transition="scroll"] body,
-html[data-transition="scroll"] * {
-  transition: background-color 0.1s ease-out,
-              color 0.1s ease-out,
-              border-color 0.1s ease-out;
-}
-

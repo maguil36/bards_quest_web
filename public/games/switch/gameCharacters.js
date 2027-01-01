@@ -194,7 +194,7 @@ export const gameCharactersMethods = {
                 window.parent.postMessage({
                     type: 'GAME_THEME_CHANGE',
                     theme: theme
-                }, '*');
+                }, window.location.origin);
             } catch (e) {
                 // If we can't communicate with parent, that's okay — just fail silently.
             }

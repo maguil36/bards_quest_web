@@ -6,7 +6,7 @@ export interface BreathConfig extends SpriteConfig {
   pov: string;
 }
 
-export const characterLevelNames: Record<string, string[]> = {
+const characterLevelNames: Record<string, string[]> = {
   alexis: [
     'Tantrum Tosser', 'Angry Ankle Biter', 'Grumpy Grabber', 'Pouty Pilferer', 'Cranky Collector',
     'Moody Marauder', 'Irritable Invader', 'Testy Taker', 'Furious Filcher', 'Wrathful Wanderer',
@@ -299,7 +299,3 @@ export function createBreathConfig(levelOrPov: number | string, pov?: string): B
     pov: actualPov
   };
 }
-
-export const breathSprite = (config: BreathConfig): string => {
-  return '';
-};

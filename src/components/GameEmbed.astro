@@ -49,7 +49,7 @@ const gristParam = Object.entries(grist)
 const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=${gristParam}` : ''}`;
 ---
 
-<div class="game-embed-container" data-game-type={gameType}>
+<div class="game-embed-container" data-game-type={gameType} data-next={`/read/${chapter?.id || 1}/${(page || 1) + 1}`}>
     <iframe
         src={fullGameUrl}
         width={width}
@@ -65,52 +65,9 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
          controls, so it is hidden and this opens the game on its own page instead. -->
     <button type="button" class="game-touch-play" hidden>Tap to play</button>
 
-    <!-- Game completion handler -->
-    <script is:inline define:vars={{ chapter, page }}>
-        // Listen for game completion messages
-        window.addEventListener('message', (event) => {
-            if (event.data === 'gameComplete') {
-                // Navigate to next comic page
-                const currentChapter = chapter?.id || 1;
-                const currentPage = page || 1;
-                const nextPage = currentPage + 1;
-
-                // Try to go to next page in same chapter first
-                window.location.href = `/read/${currentChapter}/${nextPage}`;
-            }
-        });
-
-        // Tap to play: the game opens in this tab, with its own controls, and "Back to comic" returns here.
-        const embed = document.currentScript.parentElement;
-        const gameIframe = embed.querySelector('.game-iframe');
-        const playButton = embed.querySelector('.game-touch-play');
-        // ?debug=1 on the comic page opens the game in the frame in debug mode too.
-        if (gameIframe && new URLSearchParams(window.location.search).get('debug') === '1') gameIframe.src += '&debug=1';
-        const urlTouch = new URLSearchParams(window.location.search).get('touch');
-        const touchDevice = urlTouch === '1' || (urlTouch !== '0' && window.matchMedia('(pointer: coarse)').matches);
-        if (touchDevice && gameIframe && playButton) {
-            gameIframe.hidden = true;
-            playButton.hidden = false;
-            playButton.addEventListener('click', () => {
-                const here = window.location.pathname + window.location.search;
-                const nextPage = (page || 1) + 1;
-                const next = `/read/${chapter?.id || 1}/${nextPage}`;
-                window.location.href = `${gameIframe.getAttribute('src')}&touch=1` +
-                    `&return=${encodeURIComponent(here)}&next=${encodeURIComponent(next)}`;
-            });
-        }
-
-        // Keyboard focus goes to the game as soon as it loads, so arrows and Space move the player instead of
-        // scrolling the comic page. Not while the reader is typing in a field on the page, and not on touch devices.
-        if (gameIframe && !touchDevice) {
-            const focusGame = () => {
-                const active = document.activeElement;
-                const typing = !!active && (active.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName));
-                if (!typing) gameIframe.focus();
-            };
-            gameIframe.addEventListener('load', focusGame);
-            focusGame();
-        }
+    <script>
+        import '../scripts/gameEmbed.js';
+        import '../scripts/gameBridge.js';
     </script>
 </div>
 

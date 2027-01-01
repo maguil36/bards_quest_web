@@ -52,32 +52,6 @@ const spaceImagePaths: Record<string, string> = {
 export type SpaceImageName = keyof typeof spaceImagePaths;
 
 /**
- * Helper function to load SVG content from file path
- */
-async function loadSVG(path: string): Promise<string> {
-  try {
-    const response = await fetch(path);
-    return await response.text();
-  } catch (error) {
-    console.error(`Failed to load SVG from ${path}:`, error);
-    return `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'>
-      <circle cx='36' cy='36' r='32' fill='%23000000'/>
-    </svg>`;
-  }
-}
-
-/**
- * Default space sprite (black circle)
- * This is a synchronous fallback - use createSpaceConfig for actual images
- */
-export const spaceSprite = {
-  type: 'static',
-  svg: `<svg xmlns='http://www.w3.org/2000/svg' width='72' height='72' viewBox='0 0 72 72'>
-  <circle cx='36' cy='36' r='32' fill='%23000000'/>
-</svg>`
-};
-
-/**
  * Planet data structure containing names and descriptions for all 16 characters
  */
 export interface PlanetData {

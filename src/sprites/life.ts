@@ -5,13 +5,6 @@ export interface LifeHealthConfig {
   showNumbers?: boolean;
 }
 
-export const lifeSprite = {
-  type: 'healthbar' as const,
-  currentHealth: 100,
-  maxHealth: 100,
-  showNumbers: true
-};
-
 export function createLifeConfig(
   currentHealth: number,
   maxHealth: number = 100,

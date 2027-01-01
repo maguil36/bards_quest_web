@@ -73,48 +73,11 @@ export interface GristDelta {
   [gristType: string]: number;
 }
 
-export interface PageGristConfig {
-  character: string;
-  pageNumber: number;
-  deltas: GristDelta;
-}
-
 export interface BloodGristConfig {
   type: 'grist';
   character: string;
   pageNumber: number;
   deltas: GristDelta;
-}
-
-const characterGristInventory: Map<string, Map<number, GristDelta>> = new Map();
-
-export function setPageGrist(character: string, pageNumber: number, deltas: GristDelta): void {
-  if (!characterGristInventory.has(character)) {
-    characterGristInventory.set(character, new Map());
-  }
-  characterGristInventory.get(character)!.set(pageNumber, deltas);
-}
-
-export function getCharacterGristAtPage(character: string, pageNumber: number): Record<GristType, number> {
-  const inventory: Record<string, number> = {};
-
-  if (!characterGristInventory.has(character)) {
-    return inventory as Record<GristType, number>;
-  }
-
-  const characterPages = characterGristInventory.get(character)!;
-  const sortedPages = Array.from(characterPages.keys()).sort((a, b) => a - b);
-
-  for (const page of sortedPages) {
-    if (page > pageNumber) break;
-
-    const deltas = characterPages.get(page)!;
-    for (const [gristType, amount] of Object.entries(deltas)) {
-      inventory[gristType] = (inventory[gristType] || 0) + amount;
-    }
-  }
-
-  return inventory as Record<GristType, number>;
 }
 
 export function createBloodConfig(
@@ -129,10 +92,3 @@ export function createBloodConfig(
     deltas
   };
 }
-
-export const bloodSprite = {
-  type: 'grist' as const,
-  character: '',
-  pageNumber: 0,
-  deltas: {}
-};

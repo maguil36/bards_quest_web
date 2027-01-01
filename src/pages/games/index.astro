@@ -25,4 +25,9 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
       Jump into the story: <a class="button" href="/read/1/1">Start at Chapter 1 →</a>
     </p>
   </main>
+
+  <script>
+    import { listenForGameTheme } from '../../scripts/theme.js';
+    listenForGameTheme();
+  </script>
 </BaseLayout>

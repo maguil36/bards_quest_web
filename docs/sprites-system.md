@@ -1,24 +1,79 @@
 # Sprites System
 
-Sprites are the small 72×72 decorative panels that flank the centerpiece on each comic page. Their content is aspect-themed and page-specific, configured in `SpriteConfig.astro` and rendered by `SpriteRenderers.astro`.
+Sprites are the small 72×72 decorative panels beside the comic panel. The left sprite shows the aspect config of the page's current theme. The right sprite shows the aspect symbol of that theme.
 
 ---
 
-## SpriteConfig.astro
+## Files
 
-`src/components/SpriteConfig.astro` is the single source of truth for all per-page sprite data.
+| File | Role |
+|------|------|
+| `src/components/SpriteConfig.astro` | `pageConfigs` (the data for each page) and `defaultPageConfig` |
+| `src/sprites/*.ts` | One file per aspect: its config type and factory function (see `docs/sprites-data.md`) |
+| `src/layouts/MSPALayout.astro` | Writes the page's sprite data into `<script id="sprite-data">` |
+| `src/scripts/leftSprite.js` | Reads that data, picks the config of the current theme, draws it, and redraws on theme changes. Exposes `window.updateLeftSprite`. |
+| `src/scripts/sprites.js` | Renderers for clock, static, breath, god tier, health bar and grist |
+| `src/scripts/clock.js` | The animated clock (`startClock`), used by the time aspect |
+| `src/scripts/strifeSprite.js` | The rage aspect's strife portfolio |
+| `src/scripts/sylladexSprite.js` | The doom aspect's sylladex |
+| `src/scripts/gameBridge.js` | Receives the live data from the Switch and Black King games |
 
-### The `pageConfigs` map
+---
+
+## Which Sprite Shows
+
+`leftSprite.js` takes the config of the theme on `<html data-theme>` (the `space` config when no theme is set), and draws it with the renderer for its `type`.
+
+| Aspect (theme) | Config `type` | Renderer | Notes |
+|----------------|---------------|----------|-------|
+| time | `clock` | `startClock` in `clock.js` | Animated clock, with dates above it |
+| space | `static` | `renderStatic` | An SVG picture of a planet or location |
+| breath | `breath` | `renderBreath` | Echeladder of 50 named levels, for the POV character |
+| light | `static` | `renderStatic` | Character icon with a tooltip. Only on the light theme, and only when the POV has an icon. |
+| heart | `static` | `renderStatic` | A relationship quadrant picture |
+| mind | `tooltip` | none | No renderer takes this type: the page's space sprite stands in |
+| hope | `godtier` | `renderGodTier` | God tier symbol of the POV character |
+| rage | `strife` | `renderStrife` | The POV's strife portfolio (closed: the primary weapon's card) |
+| life | `healthbar` | `renderHealthBar` | The game's health vial |
+| doom | `inventory` | `renderSylladex` | The POV's sylladex |
+| blood | `grist` | `renderGrist` | Grist counter |
+| void | `hidden` | none | Nothing is drawn. The message is logged to the console once. |
+
+The right sprite (`#aspect-sprite`) shows `/images/aspects/<theme>.svg`.
+
+---
+
+## Page Data
+
+`MSPALayout.astro` writes this JSON into the page:
+
+```js
+{ page, config, grist }
+```
+
+- `config`: `pageConfigs[page]` from `SpriteConfig.astro`, or `defaultPageConfig` when the page has no entry. The whole page entry is passed, not one aspect at a time.
+- `grist`: every page's grist deltas, `{ character: { pageNumber: deltas } }`.
+
+When a page has no config for the current theme, `leftSprite.js` uses these defaults:
+
+| Theme | Default when the page has no config for it |
+|-------|--------------------------------------------|
+| breath | `{ type: 'breath' }` with the POV's last known level (`getCharacterLevel`) |
+| rage | `{ type: 'strife' }` (the POV's own portfolio) |
+| doom | An empty deck of 8 slots |
+| any other | Nothing is drawn |
+
+The POV is `config.pov`, or `'alexis'` when the page has none.
+
+### `pageConfigs` (SpriteConfig.astro)
 
 ```ts
 export const pageConfigs: Record<number, Record<string, any>>
 ```
 
-Key: integer page number (e.g., `1`, `12`).
-Value: an object with a `pov` field plus one entry per aspect.
+The key is the page number. The value has a `pov` field (the lowercase character name) and one entry per aspect. The file has entries for pages 1 to 20. Example:
 
 ```ts
-// Example — page 1
 1: {
   pov: 'victor',
   time: createTimeConfig('loop', '12:30:50', '+ 0', { startDate: '2026:01:01', middleTimes: ['+ 5', '= 5', '+ 0', '+ 5'] }),
@@ -27,139 +82,111 @@ Value: an object with a `pov` field plus one entry per aspect.
   light: createLightConfig('Alexis appears'),
   heart: await createHeartConfig('heart'),
   mind: createMindConfig('observing'),
-  life: createLifeConfig(50, 100),
-  doom: createDoomConfig([]),
-  blood: createBloodConfig(1, { 'Build': 10 }),
-  void: createVoidConfig({ page: 1 }, '')
-}
+  doom: createDoomConfig([{ name: 'Trophy' }]),
+  blood: createBloodConfig(20, { 'Build': 50, 'Amethyst': 10 }),
+  void: createVoidConfig({ page: 1 }, 'The journey begins in silence.'),
+},
 ```
 
-### Fields in a page config entry
+| Field | Factory (in `src/sprites/`) | Config `type` |
+|-------|-----------------------------|---------------|
+| `time` | `createTimeConfig(mode, startTime?, endTime?, options?)` | `clock` |
+| `space` | `createSpaceConfig(name)` | `static` |
+| `breath` | `createBreathConfig(levelOrPov, pov?)` | `breath` |
+| `light` | `createLightConfig(tooltip?)` | `static` |
+| `heart` | `await createHeartConfig(quadrant, targetName?)` | `static` |
+| `mind` | `createMindConfig(mentalState)` | `tooltip` |
+| `hope` | `createHopeConfig(pov?)` | `godtier` |
+| `rage` | `createRageConfig(cards?, primary?)` | `strife` |
+| `life` | `createLifeConfig(currentHealth, maxHealth?, showNumbers?)` | `healthbar` |
+| `doom` | `createDoomConfig(items, maxSlots?, modus?)` | `inventory` |
+| `blood` | `createBloodConfig(pageNumber, deltas, character?)` | `grist` |
+| `void` | `createVoidConfig(metadata, message?)` | `hidden` |
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `pov` | `string` | yes | Lowercase character name. Drives automatic weapon, character icon, grist character, and breath level lookups. |
-| `time` | `TimeClockConfig` | no | Clock sprite config (time aspect). Falls back to `defaultPageConfig.time`. |
-| `space` | `{ type: 'static', svg: string }` | no | Planet image sprite (space aspect). Falls back to `defaultPageConfig.space`. |
-| `breath` | `BreathConfig` | no | Echeladder level sprite (breath aspect). If omitted, system fills it using `getCharacterLevel(pov)`. |
-| `light` | `LightTooltipConfig` | no | Character icon with tooltip (light aspect). Falls back to `defaultPageConfig.light`. |
-| `heart` | `HeartQuadrantConfig` | no | Quadrant card suit sprite (heart aspect). `await` is required. Falls back to `defaultPageConfig.heart`. |
-| `mind` | `MindTooltipConfig` | no | Mental state tooltip (mind aspect). Falls back to `defaultPageConfig.mind`. |
-| `hope` | `HopeGodTierConfig` | no | God tier symbol (hope aspect). Falls back to `defaultPageConfig.hope`. |
-| `rage` | `RageStrifeConfig` | no | Strife portfolio sprite (rage aspect, `StrifeSprite.astro`; see `docs/sprites-data.md`). Without one the page uses `{ type: 'strife' }`. |
-| `life` | `LifeHealthConfig` | no | Health sprite (life aspect): the game's HEALTH VIAL. On the game page and later pages it shows the game's last HP (localStorage `mspa:switch-health`); earlier pages use this config. Falls back to `defaultPageConfig.life`. |
-| `doom` | `DoomInventoryConfig` | no | The sylladex: captchalogue deck under a fetch modus, or a binary deck under a logic `gate` with `bits` (`SylladexSprite.astro`; live from the game on game pages). Falls back to `defaultPageConfig.doom`, else an empty 8-card deck. |
-| `blood` | `BloodGristConfig` | no | Grist counter sprite (blood aspect). Falls back to `defaultPageConfig.blood`. |
-| `void` | `VoidMetadataConfig` | no | Hidden metadata (void aspect). Not rendered visibly. Falls back to `defaultPageConfig.void`. |
+Any aspect a page leaves out is not drawn, unless `leftSprite.js` has a default for it (see the table above).
 
-### Fallback chain
+### Breath levels
 
-`getSpriteConfig(page, aspect)` resolves in this order:
+`SpriteConfig.astro` sets the levels after the page list is built, in two passes:
 
-1. `pageConfigs[page][aspect]`
-2. `defaultPageConfig[aspect]` (pov `'redacted'`, all aspects at safe defaults)
-3. `defaultConfig` — `{ type: 'static', svg: defaultSprite }` (grey gradient circle)
+- **Pass 1**: every page with a `breath` config sets the level of its POV (`setCharacterLevel`).
+- **Pass 2**: every page with a `pov` but no `breath` config gets the POV's last known level.
 
-### Breath post-processing
+So a `breath` config is only needed where the level changes.
 
-After the `configs` object is built, two passes run:
+### `defaultPageConfig`
 
-- **Pass 1**: For each page that has an explicit `breath` config, call `setCharacterLevel(pov, level)` to record the level.
-- **Pass 2**: For each page without a `breath` config, inject `createBreathConfig(getCharacterLevel(pov), pov)` so the last known level is displayed.
-
-This means you only need to specify `breath` when the level changes.
-
-### Exported symbols
-
-```ts
-export const pageConfigs: Record<number, Record<string, any>>
-export const defaultPageConfig: Record<string, any>
-export function getSpriteConfig(page: number, aspect: string): SpriteConfig
-export interface ClockConfig { type: 'clock'; mode; startTime?; middleTimes?; endTime?; speed?; startDate?; middleDates?; endDate?; trigger? }
-export interface StaticConfig { type: 'static'; svg: string }
-export type SpriteConfig = ClockConfig | StaticConfig | any
-```
+The config of a page that has no entry in `pageConfigs`. Its `pov` is `'redacted'`, and it has an entry for each aspect at a safe default (the space picture `Earth`, a `none` quadrant, a full health bar, an empty deck).
 
 ---
 
-## SpriteRenderers.astro
+## Renderers
 
-`src/components/SpriteRenderers.astro` is a `<script is:inline>` block that populates `window.SpriteRenderers`. It contains one render function per sprite type. The caller passes a DOM container element and a resolved config object; each function sets `container.innerHTML` directly.
+### Clock (`renderClock`)
 
-### Render functions
+Fills the container with a `#clock-canvas` (72×72) and a `#clock-date` label above it, then calls `startClock(canvas, label, config)` from `clock.js`.
 
-#### `renderClockSprite(container, config, initClock)`
+### Static (`renderStatic`)
 
-Renders an outer `<div style="position: relative; width: 72px; height: 72px;">` containing:
-- A `<div id="clock-date">` positioned above (top: -16px) for the date display.
-- A `<canvas id="clock-canvas" width="72" height="72">` for the clock face.
+Sets `container.innerHTML` to `config.svg`. On the light theme, with a character icon for the POV and a `tooltip` in the config, it draws the icon with the tooltip instead.
 
-Then calls `initClock(config)` to start the animation.
+### Breath (`renderBreath`)
 
-#### `renderStaticSprite(container, config, theme, pov, lightCharacterPaths)`
+A scrollable echeladder of 50 levels, with the level names of the POV (`getLevelName`). The rungs have colours from a seeded random palette per character. It has up and down buttons, a draggable thumb and wheel scrolling. It scrolls to the current level when drawn. Its styles are in `public/styles/02-base-layout.css`.
 
-- If `theme === 'light'` **and** `lightCharacterPaths[pov.toLowerCase()]` exists **and** `config.tooltip` is set: renders a `<div class="light-tooltip-container">` containing an `<img class="light-character-icon">` and a `<span class="light-tooltip">`.
-- Otherwise: sets `container.innerHTML = config.svg` directly.
+### God tier (`renderGodTier`)
 
-Used for: space, light, heart, rage, and any other `type: 'static'` config.
+An image of `/images/aspects/<aspect>.svg` at 72×72, with a title such as `Alexis - page of time`.
 
-#### `renderBreathSprite(container, config, pov, getLevelName)`
+### Health bar (`renderHealthBar`)
 
-Renders a scrollable echeladder widget:
-- Outer frame: `<div class="echeladder-outer-frame">` (blue border, "ECHELADDER" label).
-- Inner container: `<div class="echeladder-container">` with a custom scrollbar and content wrapper.
-- Content: 50 `<div class="echeladder-rung">` elements (level 50 at top, level 1 at bottom), colored with a seeded random palette per character.
-- Scroll buttons (▲ / ▼), a draggable thumb, and wheel scroll are all wired up in JavaScript after render.
-- The viewport auto-scrolls to center on `currentLevel`.
+The game's HEALTH VIAL, scaled into the 72×72 box. It shows the current and maximum HP above the vial (unless `showNumbers` is false), and the character's name below it. The vial's styles are in the Switch game's `switch-battle-vial.css`, loaded by `public/styles.css`.
 
-#### `renderGodTierSprite(container, config)`
+On the game page and on every page after it, the vial shows the HP the player last had in the game. Earlier pages use their own life config.
 
-Renders: `<img src="/images/aspects/{aspect}.svg" width="72" height="72">` with a `title` attribute of `"{characterName} - {class} of {aspect}"`.
+### Grist (`renderGrist`)
 
-#### `renderHealthBarSprite(container, config)`
+The grist counter. Its totals come from:
 
-Renders a 72×72 SVG with two `<circle>` elements forming a circular progress ring (stroke `#72EB34`). If `config.showNumbers !== false`, a `<text>` element shows `currentHealth/maxHealth`.
+- the Switch game, while the game has sent totals: `window.__switchGameGrist` (all 21 types, zeros hidden). The game's totals replace the page's own.
+- otherwise the comic: the sum of the POV's deltas on every page up to this one (`gristAt` in `leftSprite.js`).
 
-#### `renderGristSprite(container, config, pov, gristOrder, gristIconPaths, setPageGrist, getCharacterGristAtPage, initGristCounter)`
+Only grist types above zero are shown. Each amount is shown as `1,600`, `12.5k`, `340k`, `4.2M`, or `ZILLION` from a billion. Longer amounts get the `grist-amount-wide` class. Hovering cycles through the types with the wheel. `window.__gristShown` keeps the type the reader scrolled to, across redraws.
 
-1. Calls `setPageGrist(character, pageNumber, deltas)` to register this page's grist delta.
-2. Calls `getCharacterGristAtPage(character, pageNumber)` to compute the cumulative inventory.
-3. Filters to grist types with `amount > 0`.
-4. If none: sets `container.innerHTML = ''` and returns.
-5. Otherwise renders: `<div class="grist-counter"><div class="grist-list">` with one `<div class="grist-item">` per active grist type, each containing an `<img class="grist-icon">` and `<span class="grist-amount">`.
-6. Calls `initGristCounter(count)` after the next animation frame.
+### Strife and sylladex
 
-**Amount format:** `formatAmount` (inside the function) shows values under 10,000 with comma separators (`1,600`), then one decimal below 100 (`12.5k`), whole numbers above (`340k`), and `M` from 999,950 (`4.2M`). 1,000,000,000 or more shows `ZILLION`. Amounts longer than 6 characters get the `grist-amount-wide` class (smaller font, in `public/styles/02-base-layout.css` next to `.grist-amount`).
-
-**Live totals on the game page:** MSPALayout passes `() => window.__switchGameGrist` instead of `getCharacterGristAtPage` while `window.__switchGameGrist` is set. So the grist sprite shows the game's totals (all 21 types, zeros hidden). `GameGristBridge.astro` sets this and re-renders the sprite when the theme is `blood`. `updateLeftSprite` is exposed as `window.updateLeftSprite` for this. A redraw keeps the type the reader scrolled to (`window.__gristShown`) and stays open under the pointer.
-
-#### `SWITCH_GRIST` message
-
-The Switch game (`map/mapGrist.js` `broadcastGrist`) posts `{ type: 'SWITCH_GRIST', grist }` to its parent with targetOrigin = the page origin. `grist` has all 21 names (`Build`, `Amber`, ... `Zillium`) as numbers. The Black King game posts the same message for the grist Alexis holds in the fight (`ui/pageSprites.js`, at most every 300 ms). `GameGristBridge.astro` accepts it only when `event.origin` equals `window.location.origin` and `type` and `grist` have the right shape. Non-numeric values are dropped and negative values clamp to 0.
+`renderStrife` (`strifeSprite.js`) and `renderSylladex` (`sylladexSprite.js`) are described in `docs/sprites-data.md`, with the config they read.
 
 ---
 
-## Data flow: page route to rendered panels
+## Game Data
 
-```
-read/[id]/[page].astro
-  └── MSPALayout.astro (or similar)
-        └── SpriteConfig.astro   (imported, provides getSpriteConfig)
-              └── pageConfigs[page][aspect]   resolved via getSpriteConfig()
-        └── SpriteRenderers.astro  (script sets window.SpriteRenderers)
-        └── Per-aspect panel <div>
-              └── window.SpriteRenderers.render*() called at runtime
-                    └── container.innerHTML = rendered widget HTML
-```
+The Switch and Black King games send their state to the page with `postMessage`. `src/scripts/gameBridge.js` accepts these messages only from the page's own origin. Some messages are also checked against the game's frame. The data is kept on `window`, and the sprites read it from there.
 
-The page route passes the current page number and chapter to the layout. The layout calls `getSpriteConfig(page, aspect)` for each of the 12 aspects. The resulting config objects are passed as inline `define:vars` to the script. At page load time, `window.SpriteRenderers.render*()` is called for each panel.
+| Message from the game | Kept in | Used by |
+|-----------------------|---------|---------|
+| `SWITCH_GRIST` | `window.__switchGameGrist` | grist counter |
+| `SWITCH_STRIFE` | `window.__switchGameStrife` | strife portfolio |
+| `SWITCH_SYLLADEX` | `window.__switchGameSylladex` | sylladex |
+| `SWITCH_HEALTH` | `window.__switchGameHealth` and localStorage `mspa:switch-health` | health vial |
+
+The page sends these to the game:
+
+| Page call | Message to the game |
+|-----------|---------------------|
+| `window.__switchStrifeSet(weaponId)` | `SWITCH_STRIFE_SET` |
+| `window.__switchSylladexAction(action, args)` | `SWITCH_SYLLADEX_ACTION` |
+
+The Switch game sends `SWITCH_GRIST` from `map/mapGrist.js` (`broadcastGrist`). Each amount is a number. A negative value is set to 0, and a non-number is dropped. The Black King game sends the same message for the grist Alexis holds in the fight (`ui/pageSprites.js`), at most every 300 ms.
+
+Each game message is described in `docs/game-switch-map-characters.md` and `docs/game-black-king-contracts.md`.
 
 ---
 
 ## How to configure sprites for a new page
 
 1. Open `src/components/SpriteConfig.astro`.
-2. Add a new entry to `pageConfigs` inside the `configs` object:
+2. Add a new entry to the `configs` object in `pageConfigs`:
 
 ```ts
 42: {
@@ -169,16 +196,13 @@ The page route passes the current page number and chapter to the layout. The lay
   breath: createBreathConfig(12),                       // set level (optional if unchanged)
   light: createLightConfig('Victor appears'),           // tooltip text
   heart: await createHeartConfig('diamond', 'Victor'),  // quadrant + target
-  mind: createMindConfig('worried'),                    // mental state (1-3 words)
   life: createLifeConfig(80, 100),                      // current/max HP
   doom: createDoomConfig([{ name: 'Key', code: 'KEY1' }]),
   blood: createBloodConfig(42, { 'Build': 5, 'Gold': 3 }),
   void: createVoidConfig({ page: 42 }, 'Optional console message.'),
-  hope: createHopeConfig('opal'),                               // pov name (optional)
-  // rage is optional; omit to use defaultPageConfig values
 },
 ```
 
-3. Any aspect not specified falls back to `defaultPageConfig[aspect]`.
-4. `breath` can be omitted; the post-processing passes will use the last level set for that `pov`.
-5. `heart` requires `await` because it loads an SVG asynchronously.
+3. An aspect that is left out is not drawn, unless `leftSprite.js` has a default for it (see "Which Sprite Shows").
+4. `breath` can be omitted. Pass 2 uses the last level set for that `pov`.
+5. `heart` needs `await` because its factory is async.

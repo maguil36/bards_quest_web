@@ -72,7 +72,7 @@ Some chests hold a logic puzzle instead of an item. Any character can open them,
 
 When the switch comes from a dialogue, `startFinalEnding()` waits: `switchToCharacter` sets `endingPending`, and `GameOrchestrator.onDialogueEnded` starts the ending once the dialogue has closed. Input is ignored while the loop is stopped (`handleKeyPress` and `handleCanvasClick` check `isGameRunning`).
 
-`checkEndingType()` returns `'complete'` if the reader has visited `read/2/1` (`hasVisitedReaderPage`). It reads the reader's `progress:visited-series-1` list, which `public/js/reader.js` writes. Otherwise it returns `'incomplete'`.
+`checkEndingType()` returns `'complete'` if the reader has visited `read/2/1` (`hasVisitedReaderPage`). It reads the reader's `progress:visited-series-1` list, which `src/scripts/reader.js` writes. Otherwise it returns `'incomplete'`.
 
 - **Complete:** `playCompleteEnding()` plays `ENDING_VIDEO_SRC` (`assets/ending/ending.mp4`, relative to the game folder). If the video errors, does not start within `ENDING_VIDEO_TIMEOUT_MS` (15 s), or cannot play, it shows the fallback text "Thanks for playing Bards Quest." **The video file is not in the repo** (the game's `assets/` folder does not exist), so the complete ending currently shows the fallback text.
 - **Incomplete:** `startGlitchSequence()` starts the time break visuals (`TimeBreak`, `map/mapTimeBreak.js`) and `showEndCard()` shows the end card with the restart button.

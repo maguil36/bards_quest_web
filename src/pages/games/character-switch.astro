@@ -23,14 +23,7 @@ const gameSeed = seedParam || Math.floor(Math.random() * 1000000);
     </div>
 
     <script>
-        // Listen for game completion message
-        window.addEventListener('message', (event) => {
-            if (event.data === 'gameComplete') {
-                // Navigate to next comic page
-                // Adjust this path based on your comic structure
-                window.location.href = '/read/1/2';
-            }
-        });
+        import '../../scripts/characterSwitch.js';
     </script>
 
     <style>

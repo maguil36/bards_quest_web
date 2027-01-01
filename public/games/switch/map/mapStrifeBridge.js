@@ -10,7 +10,7 @@
 //                 palette: { frame, shade, ink }, capacity, cols, rows,
 //                 slots: [{ id, name, code, juju, bit, fetchable, use, desc, how } | { bit, empty: true }], hand: [{ id, name, code, juju, use, desc, how }],
 //                 items: [{ id, name, code, juju }], potions: [{ id, name, code, count }] }
-//   The playing character's binary deck, for the doom aspect's sylladex (src/components/SylladexSprite.astro): the slots in
+//   The playing character's binary deck, for the doom aspect's sylladex (src/scripts/sylladexSprite.js): the slots in
 //   ring order, then the hand. `use` is true when the item can be used (eaten). `items` lists every held item (deck then
 //   hand) for older readers. Sent the same way: when it changes, and after every request.
 // page -> game: { type: 'SWITCH_SYLLADEX_ACTION', action, slot?, hand? }, action one of 'fetch' (slot), 'use' (slot or hand),
@@ -19,7 +19,7 @@
 //                 result: { ok, message, action, slot?, hand? }.
 // game -> page: { type: 'SWITCH_HEALTH', character, name, color, hp, maxHp }
 //   The playing character's HP, as the stats window shows it (current HP, max from CHARACTER_STATS). The page draws it as
-//   the HEALTH VIAL in the life sprite (src/components/SpriteRenderers.astro) and keeps the last one in localStorage.
+//   the HEALTH VIAL in the life sprite (src/scripts/sprites.js) and keeps the last one in localStorage.
 //   Sent the same way: when it changes, and after every request.
 // Both directions use the page's own origin, and the game only listens to its parent window.
 import { strifeCards, strifeDeck, captchaCode } from './mapStrife.js';

@@ -1,22 +1,22 @@
 # Theme System
 
-The theme system controls the color scheme of the entire site. Every page carries a per-page default theme; users can override it from the Options page; and the embedded game can push theme changes to the parent page via `postMessage`.
+The theme system controls the colour scheme of the site. Every comic page has a default theme. The reader can override it on the Options page. The embedded game can ask the parent page to change its theme with `postMessage`.
 
 ---
 
 ## Priority Order
 
-When `reader.js` resolves which theme to show, it applies this priority (highest first):
+The boot script in `BaseLayout.astro` (before the first paint) and `src/scripts/reader.js` (on comic pages) resolve the theme. The priority is (highest first):
 
-1. **Page overrule** — if `ThemeConfig` returned `overrule: true`, the page theme is always used regardless of user preference.
-2. **User localStorage preference** — if the user chose a specific theme (not `default`), that theme is used.
-3. **Page default** — if `ThemeConfig` returned a theme for this chapter/page, it is used.
-4. **Fallback** — `space` (the dark default) is applied when no other config exists.
+1. **Page overrule**: if the page's `ThemeConfig` has `overrule: true`, its theme is used whatever the reader chose.
+2. **Reader's choice**: a theme the reader picked on the Options page (not `default`) is used. `space` counts as a choice.
+3. **Page default**: the theme `ThemeConfig` gives this chapter and page.
+4. **Fallback**: `space`, the dark default, when no other theme applies.
 
 Special cases:
-- User selects `"default"` → behaves as if no preference is stored; page defaults apply.
-- User selects `"space"` → always dark/no-color regardless of page config (unless overrule).
-- When a user has a non-default/non-space theme selected, all animated transitions are skipped (`instant`) unless the page uses `overrule: true`.
+- The reader picks `default`: the choice is removed, and the page defaults apply.
+- The reader picks `space`: the dark theme is used on every page, unless the page overrules.
+- When the reader has chosen a theme, the page's transitions are turned off (`instant`), unless the page overrules.
 
 ---
 
@@ -41,18 +41,15 @@ export interface ThemeConfig {
 export function getDefaultTheme(chapterId: number, pageNumber: number): ThemeConfig | null
 ```
 
-Returns a `ThemeConfig` object for the given chapter/page, or `null` if no theme is defined (falls back to `space`). Edit the body of this function to add new page themes.
+Returns the `ThemeConfig` of the given chapter and page, or `null` when the page has none (the page then uses `space`, or the reader's own choice). The body of the function holds the page list. It is the only place to edit.
 
-Helper functions (not normally edited):
-- `hasDefaultTheme(chapterId, pageNumber): boolean`
-- `shouldOverruleUserPreference(chapterId, pageNumber): boolean`
-- `getTransitionType(chapterId, pageNumber): string` — returns `'smooth'` if not specified
+The current list covers chapter 1, pages 1 to 20. `MSPALayout.astro` calls it for every comic page, and `src/pages/read/[id]/[page].astro` reads it for the reader's data attributes.
 
 ---
 
 ## Transition Types
 
-All transition types are set via the `data-transition` attribute on `<html>` and matched in `public/styles/01-theme.css` (the site stylesheet index is `public/styles.css`).
+`reader.js` sets the page's transition with the `data-transition` attribute on `<html>`. The CSS rules are in `public/styles/01-theme.css` (`smooth`, `instant`, `fast`, `slow`) and `public/styles/03-base-reader.css` (`fade`, `scroll`).
 
 | Type | CSS duration | Notes |
 |------|-------------|-------|
@@ -60,17 +57,17 @@ All transition types are set via the `data-transition` attribute on `<html>` and
 | `instant` | none | No animation at all |
 | `fast` | 0.5s ease-in-out | Quick change |
 | `slow` | 4s ease-in-out | Dramatic effect |
-| `fade` | 2s ease-in-out + opacity | Like smooth but also fades opacity |
-| `scroll` | JS-driven | Colors interpolate as user scrolls (gradient zone: 10%–90% of scroll); requires `originalTheme` |
-| `crawl` | JS-driven | A gradient band crawls up from the bottom of the viewport as you scroll; requires `originalTheme` |
+| `fade` | 2s ease-in-out, with opacity | Like `smooth`, and the opacity also changes |
+| `scroll` | JS-driven | Colours blend as the reader scrolls. Needs `originalTheme`. |
+| `crawl` | JS-driven | A gradient band crawls up from the bottom of the window as the reader scrolls. Needs `originalTheme`. |
 
 ### scroll transition details
 
-Implemented in `setupScrollTransition(fromTheme, toTheme)` in `reader.js` (line 99). The gradient zone spans 80% of the scroll range (starts at 10%, ends at 90%). Uses eased quadratic interpolation. Updates `--bg-color`, `--text-color`, `--accent-color`, `--panel-bg`, `--bg`, `--text`, `--accent`, `--card`, `--surface` as inline CSS custom properties.
+`setupScrollTransition(fromTheme, toTheme)` in `src/scripts/themeScroll.js`. The colours blend over the middle of the page: the blend starts at 10% of the scroll and ends at 90%, with an eased curve. It sets the inline custom properties `--bg-color`, `--text-color`, `--accent-color`, `--panel-bg`, and the base vars `--bg`, `--text`, `--accent`, `--card`, `--surface`. `data-theme` changes to the target theme at 50% of the scroll. Scrolling back up returns to the first theme.
 
 ### crawl transition details
 
-Implemented in `setupCrawlTransition(fromTheme, toTheme)` in `reader.js` (line 263). A band equal to `2 × viewportHeight` crawls upward at 1.25× scroll speed. Applies a `linear-gradient` directly to `--bg`, `--card`, `--surface` with `background-attachment: fixed`. Text/accent use linear average over full scroll percent.
+`setupCrawlTransition(fromTheme, toTheme)` in `src/scripts/themeScroll.js`. A gradient two windows tall crawls up the page at 1.25 times the scroll speed. It sets a `linear-gradient` on `--bg`, `--card` and `--surface`, with `background-attachment: fixed`. Text and accent colours are averaged over the scroll. `data-theme` changes to the target theme at 80% of the scroll.
 
 ---
 
@@ -80,7 +77,7 @@ Implemented in `setupCrawlTransition(fromTheme, toTheme)` in `reader.js` (line 2
 
 | Theme name | Key color / style |
 |------------|------------------|
-| `space` | Dark (#0f1014 bg), blue accent (#4da3ff) — the default |
+| `space` | Dark (#0f1014 bg), blue accent (#4da3ff). The default. |
 | `breath` | Light (#F3F4F9 bg), blue accent (#007eb4) |
 | `light` | White bg, orange accent (#ff8000) |
 | `time` | Dark with red tint, red accent (#ff4d4d) |
@@ -88,16 +85,16 @@ Implemented in `setupCrawlTransition(fromTheme, toTheme)` in `reader.js` (line 2
 | `mind` | Dark with teal tint, teal accent (#00c2a0) |
 | `hope` | Near-white (color-mix #dddddd/gold 5%), gold accent (#df9f03) |
 | `rage` | Dark with purple tint, cyan accent (#00ffff), magenta text |
-| `life` | Mid-grey (#535353 bg), dark green accent (#043400), CSS `--text: #000000` (black). Note: JS `getThemeColors` table uses `text: '#ffffff'` — these two are inconsistent. |
-| `doom` | Black bg, dark green accent (#204020), CSS `--text: #000000` (black). Note: JS `getThemeColors` table uses `text: '#888888'` — these two are inconsistent. |
+| `life` | Mid-grey (#535353 bg), dark green accent (#043400), CSS `--text: #000000` (black). `THEME_COLORS` in `themeScroll.js` uses `text: '#ffffff'`, so the two disagree. |
+| `doom` | Black bg, dark green accent (#204020), CSS `--text: #000000` (black). `THEME_COLORS` in `themeScroll.js` uses `text: '#888888'`, so the two disagree. |
 | `blood` | Cream (#ffffee bg), dark red text (#800000), navy accent (#100068) |
 | `void` | Dark with indigo tint, indigo accent (#4f46e5) |
 
-The `space` theme is the no-color fallback. When effectiveTheme is `space`, the code calls `document.documentElement.removeAttribute('data-theme')` rather than setting `data-theme="space"` (though a `data-theme="space"` selector also exists as an alias).
+The `space` theme is the no-colour fallback. When the effective theme is `space`, the code removes `data-theme` from `<html>` (`setTheme` in `theme.js`). A `html[data-theme="space"]` selector also exists.
 
 ### Character themes (8 playable characters)
 
-These are the aspect themes mapped to each playable character in the Switch game:
+The Switch game sets the theme of the playing character. These are the mappings in `CHARACTER_ASPECTS` (`public/games/switch/constants.js`):
 
 | Character | Aspect theme |
 |-----------|-------------|
@@ -127,54 +124,51 @@ The `<html>` element carries `data-theme="<name>"`. Each theme overrides these C
 | `--surface` | Slightly different surface (navbar, inner panels) |
 | `--border` | Border color |
 
-Additional scroll-transition dynamic aliases (set by JS as inline styles):
-`--bg-color`, `--text-color`, `--accent-color`, `--panel-bg`
+The scroll and crawl transitions also set the dynamic aliases `--bg-color`, `--text-color`, `--accent-color` and `--panel-bg` as inline styles.
 
-The `data-transition` attribute on `<html>` controls which CSS transition rule applies to background/color/border-color changes.
+The `data-transition` attribute on `<html>` picks the CSS transition rule that applies to background, colour and border-colour changes.
 
 ---
 
 ## localStorage Keys
 
-All keys used by the theme system and related preferences:
-
 | Key | Type | Purpose |
 |-----|------|---------|
-| `mspa:theme` | string | User's chosen theme. Values: a theme name, `'space'`, `'default'`, or absent (defaults to `'default'`) |
-| `mspa:ui:desktop` | `'0'` / `'1'` | Desktop-wide layout mode (widens `.wrap` to 1100px) |
-| `mspa:nav:keyboard` | `'0'` / `'1'` | Keyboard arrow-key page navigation on/off |
-| `mspa:text:contrast` | `'0'` / `'1'` | High-contrast pesterlog text on/off |
+| `mspa:theme` | string | The reader's theme. A theme name, `space`, `default`, or absent (the page defaults apply) |
+| `mspa:ui:desktop` | `'0'` / `'1'` | Wide layout mode (`.wrap` becomes 1100px) |
+| `mspa:nav:keyboard` | `'0'` / `'1'` | Arrow-key page navigation and Space for the dialog, on comic pages |
+| `mspa:text:contrast` | `'0'` / `'1'` | High-contrast text |
 | `mspa:text-size` | number string | Reader text size in px (default `'18'`) |
 | `mspa:font-ui` | string | Site UI font: `'system'`, `'inter'`, `'comic'` |
-| `mspa:pesterlog:default` | `'0'` / `'1'` | Auto-show pesterlog/dialogue box on page load |
+| `mspa:pesterlog:default` | `'0'` / `'1'` | Show the dialogue box on page load |
+| `mspa:clean-language` | `'0'` / `'1'` | Mask swearing in the comic and the Switch game |
+| `mspa:extra-foul` | `'0'` / `'1'` | Added swearing, offered while the Rage theme is chosen |
 | `progress:series-1` | JSON | Read progress: `{ chapter, page, at }` |
+| `progress:visited-series-1` | JSON array | The `"chapter/page"` strings the reader has opened. The Switch game reads it for its ending. |
 | `autosave:series-1` | `'0'` / `'1'` | Auto-log progress on each page turn |
+| `mspa:strife-primary:<character>` | string | The primary weapon chosen on the strife portfolio |
+| `mspa:switch-health` | JSON | The last HP the Switch game reported, with the page it came from |
 
 ---
 
 ## Game → Page postMessage Bridge
 
-When the player switches characters in the Switch game, the game sends a `postMessage` to the parent page to update the site theme.
+When the player switches character in the Switch game, the game asks the parent page to change the site theme.
 
-**Sent from:** `public/games/switch/gameCharacters.js`, `applyCharacterTheme()` (mixed into `SwitchGame` by `game.js`)
+**Sent from:** `public/games/switch/gameCharacters.js`, `applyCharacterTheme()`. It posts `{ type: 'GAME_THEME_CHANGE', theme: string }` to `window.parent`.
 
-**Message shape:**
-```js
-{ type: 'GAME_THEME_CHANGE', theme: string }
-```
-
-**Handler location:** `src/layouts/MSPALayout.astro`, line 842 — inside a `<script>` block at the bottom of the layout.
+**Handler:** `listenForGameTheme()` in `src/scripts/theme.js`. `src/scripts/gameEmbed.js` calls it on every comic page with an embed.
 
 **Handler logic:**
-1. Reads `mspa:theme` from localStorage.
-2. If user has `'default'` or no preference, applies the new theme with a smooth transition (sets `data-transition='instant'`, forces reflow, restores `'smooth'`, then sets `data-theme` in the next animation frame).
-3. If user has a specific theme preference set, the game's message is ignored.
+1. Accepts the message only from the page's own origin, and only when `theme` is one of the twelve theme names.
+2. Ignores it when the reader has chosen a theme (`mspa:theme`), or when the page already shows that theme.
+3. Otherwise it fades to the new theme with the `smooth` transition (`fadeTheme`).
 
 ---
 
 ## How to Add a New Theme
 
-1. **Add CSS vars** — In `public/styles/01-theme.css`, after the existing `html[data-theme="void"]` block (around line 181), add:
+1. **Add CSS vars**: in `public/styles/01-theme.css`, after the `html[data-theme="void"]` block, add:
    ```css
    html[data-theme="yourtheme"] {
      --accent: #...;
@@ -188,14 +182,16 @@ When the player switches characters in the Switch game, the game sends a `postMe
    }
    ```
 
-2. **Add color table entry for scroll/crawl** — In `reader.js`, the `getThemeColors()` helper is defined twice (inside `setupScrollTransition` and `setupCrawlTransition`). Add an entry to both instances:
+2. **Add a colour entry for scroll and crawl**: in `THEME_COLORS` in `src/scripts/themeScroll.js`, add:
    ```js
    'yourtheme': { bg: '#...', text: '#...', accent: '#...', card: '#...', surface: '#...' }
    ```
 
-3. **Assign to pages** — In `src/components/ThemeConfig.astro`, inside `getDefaultTheme()`, add:
+3. **Assign it to pages**: in `src/components/ThemeConfig.astro`, inside `getDefaultTheme()`, add:
    ```ts
    if (chapterId === X && pageNumber === Y) return { theme: 'yourtheme' };
    ```
 
-4. **Expose in Options** — Add `<option value="yourtheme">Your Theme</option>` to the `#opt-theme` select element in the options page template (`src/pages/options.astro` or equivalent).
+4. **Add it to Options**: add `<option value="yourtheme">Your Theme</option>` to the `#opt-theme` select in `src/pages/options.astro`.
+
+5. **Add it to the theme list** in `src/scripts/theme.js` (`THEMES`), so a game can ask for it.

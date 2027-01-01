@@ -4,12 +4,6 @@ export interface VoidMetadataConfig {
   message?: string;
 }
 
-export const voidSprite = {
-  type: 'hidden' as const,
-  metadata: {},
-  message: undefined
-};
-
 function rot13(str: string): string {
   return str.replace(/[a-zA-Z]/g, (char) => {
     const code = char.charCodeAt(0);

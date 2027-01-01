@@ -1,5 +1,5 @@
 // mapStrifeFolio.js: the strife portfolio of the Items window, a copy of the website's open rage folio
-// (src/components/StrifeSprite.astro, styles in public/styles/02-base-layout.css). Same frame image
+// (src/scripts/strifeSprite.js, styles in public/styles/02-base-layout.css). Same frame image
 // (StrifeportfolioFrame.webp, 474 x 328), same geometry constants, same diagonal card layout and clipping, drawn at 1:1
 // and always open. Only the data differs: cards come from mapStrife.js strifeCards (same field mapping as
 // mapStrifeBridge.js: { kind, weapons: [{ id, name }] }). Positions are set through the style object (CSSOM), never as
@@ -8,7 +8,7 @@ import { weaponIcon, kindIcon, strifeCards, strifeDeck } from './mapStrife.js';
 import { weaponInfo } from './mapItems.js';
 import { el } from '../../shared/dom.js';
 
-// Frame geometry, in pixels of StrifeportfolioFrame.webp (identical to StrifeSprite.astro).
+// Frame geometry, in pixels of StrifeportfolioFrame.webp (identical to strifeSprite.js).
 const STAGE = { x: 25, y: 22, w: 425, h: 237, leg: 72, step: 7 };
 const POCKET = { x0: 154, every: 72 };
 const STRIP = { x: 61, y: 286, every: 24, size: 21, slots: 16 };

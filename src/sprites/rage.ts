@@ -3,7 +3,7 @@
 // Two kinds of picture, both under public/images/rage/:
 //   <Kind>kind.webp      black kind silhouette, shown in a strife card's window (the card stands for the kind)
 //   weapons/<id>.webp    colour art of one actual weapon
-// On pages that embed the Switch game the portfolio comes live from the game instead (GameStrifeBridge.astro), and
+// On pages that embed the Switch game the portfolio comes live from the game instead (gameBridge.js), and
 // dragging a weapon onto PRIMARY changes the game's weapon. The eight game characters match the game's starting decks.
 
 export interface StrifeWeapon {
@@ -21,8 +21,6 @@ export interface RageStrifeConfig {
   cards?: StrifeCard[];   // overrides the POV's portfolio from characterStrife
   primary?: string;       // weapon id; default: the first weapon
 }
-
-export const STRIFE_CARD_IMAGE = '/images/rage/Strifecard.webp';
 
 export const kindIconPaths: Record<string, string> = {
   axe: '/images/rage/Axekind.webp',
@@ -79,8 +77,6 @@ export const characterStrife: Record<string, StrifeCard[]> = {
   dhesas: [BOW],
   redacted: [SWORD]
 };
-
-export const rageSprite: RageStrifeConfig = { type: 'strife' };
 
 // rage: createRageConfig()                        the POV's portfolio
 // rage: createRageConfig([{ kind: 'axe', weapons: [...] }], 'chainAxe')   a custom portfolio and primary weapon

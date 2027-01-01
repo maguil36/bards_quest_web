@@ -1,7 +1,7 @@
 // pageSprites.js: what the comic page around the game shows of the fight. The doom aspect's sylladex sprite gets her deck
 // (SWITCH_SYLLADEX) and the blood aspect's grist counter her grist (SWITCH_GRIST). The messages and their fields are the
 // Switch game's own (switch/map/mapStrifeBridge.js sylladexSnapshot, switch/map/mapGrist.js broadcastGrist); the page reads
-// them in src/components/GameStrifeBridge.astro, SylladexSprite.astro and GameGristBridge.astro. Only when embedded.
+// them in src/scripts/gameBridge.js and sylladexSprite.js. Only when embedded.
 //
 // game -> page: the two messages, sent when they change (at most every SEND_MS), and as the answer to a request.
 // page -> game: SWITCH_STRIFE_REQUEST (both, now) and SWITCH_SYLLADEX_ACTION { action, slot?, hand? }, run by `act` (the same

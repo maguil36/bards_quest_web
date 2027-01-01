@@ -28,12 +28,6 @@ export const lightCharacterPaths: Record<string, string> = {
   'redacted': '/images/light/redacted.svg'
 };
 
-export const lightSprite = {
-  type: 'static' as const,
-  svg: '',
-  tooltip: ''
-};
-
 export function createLightConfig(
   tooltip?: string
 ): LightTooltipConfig {

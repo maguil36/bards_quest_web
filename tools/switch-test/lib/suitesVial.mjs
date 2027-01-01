@@ -228,7 +228,7 @@ export async function vialTests({ t, page, freshBattle }) {
         const res = await page.evaluate(() => {
             const c = SwitchDebug.game.battleUI.container, bf = c.querySelector('.battlefield'), box = c.querySelector('.battle-screen') || c;
             const cr = box.getBoundingClientRect(), k = cr.width / box.offsetWidth, b = bf.getBoundingClientRect();
-            // derse.png (1454x998) is drawn with background-size cover, centred: its floor runs from y 815 (under the railing) to the bottom.
+            // derse.webp (1454x998) is drawn with background-size cover, centred: its floor runs from y 815 (under the railing) to the bottom.
             const W = b.width / k, H = b.height / k, s = Math.max(W / 1454, H / 998), top = (b.top - cr.top) / k + (H - 998 * s) / 2;
             const floorTop = top + 815 * s, stageBottom = (b.bottom - cr.top) / k;
             const slots = [...c.querySelectorAll('.sq-slot')].map((el) => {

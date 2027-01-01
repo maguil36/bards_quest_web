@@ -8,7 +8,7 @@
   --sq-ally-h: 98px;   /* 163x222 art at 72 px wide */
   --sq-enemy-h: 79px;  /* 192x210 art at 72 px wide */
   --sq-front: 482px;   /* feet line of the front row: the names (12 px) still fit above the stage bottom (496) */
-  --sq-back: 420px;    /* feet line of the back row: on the checker floor, which starts at y 405 below the railing (derse.png) */
+  --sq-back: 420px;    /* feet line of the back row: on the checker floor, which starts at y 405 below the railing (derse.webp) */
   --sq-vial: 15px;     /* the vial over the head: 13 px plus 2 px of air */
 }
 

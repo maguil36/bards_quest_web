@@ -8,16 +8,16 @@ How a single comic page is assembled in `src/pages/read/[id]/[page].astro`.
 
 The page template renders these elements top-to-bottom inside an `<article id="reader-root">`:
 
-1. **`<PageTitle>`** — `<h1 class="mspa-title">` with the page command string
-2. **Game or Image (conditional)** — `<GameEmbed>` if `shouldShowGame` is true, otherwise `<PageImage>`
-3. **`<PageNarration>`** — narrator text block (only rendered when the chapter/page has narration)
-4. **`<DialogueBox>`** — pesterlog toggle + collapsible dialogue section (only rendered when the page has dialogue)
-5. **`<NavigationCommand>`** — `> Next Page Title` forward-navigation link
-6. **`<UtilityLinks>`** — Begin Anew / Go Back / Log Location / Auto Log / Go to Location / Remove Log bar
+1. **`<PageTitle>`**: `<h1 class="mspa-title">` with the page command string
+2. **Game or Image (conditional)**: `<GameEmbed>` if `shouldShowGame` is true, otherwise `<PageImage>`
+3. **`<PageNarration>`**: narrator text block (only rendered when the chapter/page has narration)
+4. **`<DialogueBox>`**: pesterlog toggle + collapsible dialogue section (only rendered when the page has dialogue)
+5. **`<NavigationCommand>`**: `> Next Page Title` forward-navigation link
+6. **`<UtilityLinks>`**: Begin Anew / Go Back / Log Location / Auto Log / Go to Location / Remove Log bar
 
-A preload `<link rel="preload" as="image">` for the next page's image is injected into the `<head>` slot of `MSPALayout` when the current page is not a game page.
+The `<head>` slot of `MSPALayout` gets a `<link rel="prefetch">` for the next page's image, and one for the next page's address. The image is not prefetched on a game page.
 
-`/js/reader.js` is loaded at the bottom of the article via `<script src="/js/reader.js" defer>`.
+`src/scripts/reader.js` is bundled into the page after the article. `public/js/cleanLanguage.js` is loaded before it.
 
 ---
 
@@ -105,16 +105,17 @@ Only rendered when `shouldShowGame(chapter, currentPage)` is `false`.
 }
 ```
 
-Registered game types: `'switch'` → `/games/switch/index.html`. Unknown `gameType` throws at build time.
+Registered game types: `'switch'` → `/games/switch/index.html` and `'black-king'` → `/games/black-king/index.html`. An unknown `gameType` throws at build time.
 
-Builds the iframe URL as `{gameUrl}?seed={seed}&chapter={chapter.id}&page={page}`. Renders:
+Builds the iframe URL as `{gameUrl}?seed={seed}&chapter={chapter.id}&page={page}`, with `&grist=Name:amount,...` added when the starting grist is not empty. Renders:
 ```html
-<div class="game-embed-container" data-game-type="{gameType}">
-  <iframe src="{fullGameUrl}" width="{width}" height="{height}" class="game-iframe" loading="lazy" style="border: none;"></iframe>
+<div class="game-embed-container" data-game-type="{gameType}" data-next="/read/{chapter.id}/{page + 1}">
+  <iframe src="{fullGameUrl}" width="{width}" height="{height}" class="game-iframe" loading="lazy"></iframe>
+  <button type="button" class="game-touch-play" hidden>Tap to play</button>
 </div>
 ```
 
-An inline `<script>` on the component listens for `window.message` events with `event.data === 'gameComplete'` and navigates to `/read/{chapter.id}/{page + 1}`.
+The component's script imports `src/scripts/gameEmbed.js` and `src/scripts/gameBridge.js`. `gameEmbed.js` navigates to `data-next` when the game sends `gameComplete`. See `docs/centerpiece.md` for the touch and focus behaviour.
 
 Only rendered when `shouldShowGame(chapter, currentPage)` is `true`.
 
@@ -226,7 +227,7 @@ Calls `getPrevHref(chapter, currentPage)` to get `prevHref`. Renders a fixed set
 </div>
 ```
 
-The `href="#"` links and the `aria-pressed` toggle are wired up by `public/js/reader.js`.
+The `href="#"` links and the `aria-pressed` toggle are wired up by `src/scripts/reader.js`.
 
 `prevHref` comes from `getPrevHref()`: page 1 of a chapter links to the last page of the previous chapter, and on 1/1 Go Back is not rendered (no separator either).
 
@@ -239,7 +240,7 @@ In `[page].astro`:
 ```js
 const showGame = shouldShowGame(chapter, currentPage);       // true if getGameConfig returns non-null
 const gameConfig = showGame ? getGameConfig(chapter, currentPage) : null;
-const nextImgSrc = !showGame && nextPage ? getImageSrc(nextPage) : null;  // skip preload for game pages
+const nextImgSrc = !showGame && nextPage ? getImageSrc(nextPage) : null;  // no prefetch on game pages
 ```
 
 In the template:
@@ -251,7 +252,7 @@ In the template:
 )}
 ```
 
-Currently the only game page is chapter 1, page 12 (the Switch game).
+The game pages are chapter 1, page 12 (the Switch game) and chapter 1, page 15 (the Black King fight).
 
 ---
 

@@ -3,11 +3,6 @@ export interface MindTooltipConfig {
   mentalState: string;
 }
 
-export const mindSprite = {
-  type: 'tooltip' as const,
-  mentalState: 'focused'
-};
-
 export function createMindConfig(mentalState: string): MindTooltipConfig {
   return {
     type: 'tooltip',

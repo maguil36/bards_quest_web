@@ -7,18 +7,12 @@ export interface HeartQuadrantConfig {
   targetName?: string;
 }
 
-export const heartQuadrantPaths: Record<QuadrantType, string> = {
+const heartQuadrantPaths: Record<QuadrantType, string> = {
   'heart': '/images/heart/heart.svg',
   'diamond': '/images/heart/diamond.svg',
   'spade': '/images/heart/spade.svg',
   'club': '/images/heart/club.svg',
   'none': '/images/heart/none.svg'
-};
-
-export const heartSprite = {
-  type: 'static' as const,
-  svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><image href="${heartQuadrantPaths['heart']}" x="0" y="0" width="100" height="100"/></svg>`,
-  quadrant: 'heart' as QuadrantType
 };
 
 export async function createHeartConfig(

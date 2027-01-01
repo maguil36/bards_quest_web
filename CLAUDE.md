@@ -11,6 +11,7 @@ This file is the index for Bards Quest. Read it first, then open the doc for you
 ```bash
 npm run dev       # dev server
 npm run build     # build to dist/
+SITE_URL=https://example.org npm run build   # build with the public address: canonical links, sitemap, robots.txt line (docs/build-and-headers.md)
 npm run preview   # preview production build
 npm run test:switch -- <suite>   # Switch auto tests (smoke, fraymotifs, strife, enemy-moves, ai, map, endings, all); see docs/game-switch-debug.md
 npm run test:king -- <suite>     # Black King simulation tests in Node, no browser; no suite runs all
@@ -77,10 +78,11 @@ COMIC STRUCTURE (content.js)
 | Layouts (BaseLayout, MSPALayout) | `docs/layouts.md` |
 | Theme system (priority, CSS vars, postMessage) | `docs/theme-system.md` |
 | Styles (styles.css map) | `docs/styles.md` |
-| Sprites system (SpriteConfig, SpriteRenderers) | `docs/sprites-system.md` |
+| Sprites system (SpriteConfig, leftSprite.js, sprites.js) | `docs/sprites-system.md` |
 | Sprites data (src/sprites/*.ts) | `docs/sprites-data.md` |
 | Centerpiece (all content types, GameEmbed) | `docs/centerpiece.md` |
-| Reader JS (reader.js, options.js, progress.js) | `docs/reader-js.md` |
+| Reader JS (src/scripts/reader.js, options.js, resume.js) | `docs/reader-js.md` |
+| Build steps, SITE_URL, security headers (`public/_headers`), packages and `overrides` | `docs/build-and-headers.md` |
 | Switch game overview, orchestration, file map for the whole game | `docs/game-switch.md` |
 | Map: towers design and ASCII format (`buildMap()` contract) | `docs/game-switch-map-towers.md` |
 | Map: floors, AI, audio, stairs, map checker (`map/checkMap*.mjs`) | `docs/game-switch-map-core.md` |

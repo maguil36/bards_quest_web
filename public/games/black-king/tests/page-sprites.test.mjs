@@ -43,9 +43,9 @@ test('the deck message has the Switch game\'s fields, and every slot and card it
   eq(gristSnapshot(w).grist.Build, 0, 'by the Switch game\'s names');
 });
 
-// The page's readers (src/components/GameStrifeBridge.astro) must name every field the messages carry.
+// The page's readers (src/scripts/gameBridge.js) must name every field the messages carry.
 test('every field of the sprite messages is one the page reads', async () => {
-  const page = readFileSync(new URL('../../../../src/components/GameStrifeBridge.astro', import.meta.url), 'utf8');
+  const page = readFileSync(new URL('../../../../src/scripts/gameBridge.js', import.meta.url), 'utf8');
   const w = createWorld({ scenario: 'empty' });
   deckAction(w, 'fetch', { slot: fetchable(w.sylladex.deck)[0] });   // a card in her hand too
   const m = deckSnapshot(w, () => 'AB');

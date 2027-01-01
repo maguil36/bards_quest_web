@@ -56,7 +56,7 @@ class BattleAnimations {
 
 
     const backgroundImage = new Image();
-    backgroundImage.src = '/games/switch/images/battleUI/derse.png';
+    backgroundImage.src = '/games/switch/images/battleUI/derse.webp';
 
     backgroundImage.onload = () => {
       this.startIntroSequence(callback);

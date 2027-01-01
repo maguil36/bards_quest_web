@@ -1,23 +1,24 @@
-# Reader, Options, Progress, and Resume Scripts
+# Reader, Options and Resume Scripts
 
-These four scripts handle the interactive layer of the comic reader: theme application, keyboard navigation, read-progress saving, and the options UI.
+These scripts handle the interactive layer of the comic reader: the page theme, keyboard navigation, saving the read progress, the Options page, and the resume page. They live in `src/scripts/` and are bundled by Astro into the page. The swearing filter is the one script in `public/js/` (`cleanLanguage.js`), because the Switch game loads it too.
 
 ---
 
 ## reader.js
 
-**Path:** `public/js/reader.js` (568 lines)
+**Path:** `src/scripts/reader.js`
 
-Runs on every comic reader page (`/read/[chapterId]/[page]`). It is loaded inside a `DOMContentLoaded` listener and operates entirely on the `#reader-root` element.
+Runs on every comic reader page (`src/pages/read/[id]/[page].astro`). It works on the `#reader-root` element and reads the page's data from its `data-*` attributes.
 
 ### What it does
 
-- Reads chapter/page metadata from `data-*` attributes on `#reader-root`.
-- Resolves the effective theme (see priority order in `theme-system.md`) and sets `data-theme` on `<html>`.
-- Sets up scroll-based or crawl-based gradient transitions when specified.
-- Saves and loads read progress via localStorage (`progress:series-1`) and a cookie (`savegame`).
-- Wires keyboard navigation (arrow keys, space bar) if enabled.
-- Controls pesterlog/dialogue toggle and autosave behavior.
+- Reads chapter and page metadata from `data-*` attributes on `#reader-root`.
+- Resolves the page's theme (see the priority order in `theme-system.md`) and sets `data-theme` on `<html>`.
+- Starts the scroll or crawl transition when the page has one (`themeScroll.js`).
+- Saves and loads read progress in localStorage (`progress:series-1`) and in a cookie (`savegame`).
+- Records each page the reader opens (`progress:visited-series-1`). The Switch game reads this list for its ending.
+- Runs the swearing filter on the page text and the dialogue (`window.BQClean.cleanTree`), if `cleanLanguage.js` is loaded.
+- Controls the dialogue box and the auto-log setting, and the keyboard keys when they are on.
 
 ### Key data attributes read from `#reader-root`
 
@@ -26,7 +27,7 @@ Runs on every comic reader page (`/read/[chapterId]/[page]`). It is loaded insid
 | `data-chapter` | Current chapter ID (number) |
 | `data-total` | Total pages in chapter (number) |
 | `data-page` | Current page number |
-| `data-default-theme` | Theme name from `ThemeConfig.getDefaultTheme()` |
+| `data-default-theme` | Theme name from `getDefaultTheme()` |
 | `data-original-theme` | `originalTheme` from `ThemeConfig` (for transitions) |
 | `data-overrule-theme` | `'1'` if page forces its theme |
 | `data-transition` | Transition type string |
@@ -35,162 +36,121 @@ Runs on every comic reader page (`/read/[chapterId]/[page]`). It is loaded insid
 
 | Key | Purpose |
 |-----|---------|
-| `mspa:theme` | User's preferred theme (read-only in reader.js) |
-| `progress:series-1` | JSON `{ chapter, page, at }` — save/load progress |
-| `progress:visited-series-1` | JSON array of `"chapter/page"` strings, appended on every reader page load. Read by the Switch ending check (`read/2/1`) |
-| `autosave:series-1` | `'0'`/`'1'` — whether auto-log is on |
-| `mspa:nav:keyboard` | `'0'`/`'1'` — whether keyboard nav is on (read-only) |
-| `mspa:pesterlog:default` | `'0'`/`'1'` — whether to auto-show pesterlog (read-only) |
+| `mspa:theme` | The reader's theme (read only) |
+| `progress:series-1` | JSON `{ chapter, page, at }`: save and load progress |
+| `progress:visited-series-1` | JSON array of `"chapter/page"` strings, appended on every reader page load. The Switch ending check reads it. |
+| `autosave:series-1` | `'0'`/`'1'`: whether auto-log is on |
+| `mspa:nav:keyboard` | `'0'`/`'1'`: whether keyboard navigation is on (read only) |
+| `mspa:pesterlog:default` | `'0'`/`'1'`: whether the dialogue box opens on load (read only) |
+
+### Saved game
+
+`saveData(chapter, page)` writes `{ chapter, page, at }` to localStorage (`progress:series-1`) and to a `savegame` cookie (one year). `loadData()` reads the cookie first and falls back to localStorage. `deleteData()` clears both.
 
 ### Key functions
 
-| Function | Lines | Description |
-|----------|-------|-------------|
-| `setupScrollTransition(fromTheme, toTheme)` | 99–260 | Attaches a scroll listener; interpolates CSS vars between two themes over 10%–90% of scroll range with eased quadratic factor |
-| `setupCrawlTransition(fromTheme, toTheme)` | 263–445 | Attaches a scroll listener; draws a crawling gradient band using `linear-gradient` on `--bg`, `--card`, `--surface` with `background-attachment: fixed` |
-| `saveData(chapter, page)` | 447–452 | Writes `{ chapter, page, at }` to both localStorage (`progress:series-1`) and a `savegame` cookie (1-year expiry) |
-| `loadData()` | 453–459 | Reads from cookie first, falls back to localStorage |
-| `deleteData()` | 461–464 | Clears cookie and localStorage key |
-| `setAuto(on)` | 491–496 | Toggles `autosave:series-1` and updates the `#link-auto` button label |
-| `onKey(e)` | 506–528 | Keyboard handler: `ArrowRight` → next page, `ArrowLeft` → previous comic page (the `link-back` href), `Space` → toggle pesterlog. Key presses with Alt/Ctrl/Cmd held are ignored |
+| Function | Description |
+|----------|-------------|
+| `setupScrollTransition(fromTheme, toTheme)` (`themeScroll.js`) | Blends the theme colours over the middle of the scroll (10% to 90%), and switches the theme at 50% |
+| `setupCrawlTransition(fromTheme, toTheme)` (`themeScroll.js`) | Draws a crawling gradient band on `--bg`, `--card` and `--surface`, and switches the theme at 80% |
+| `saveData(chapter, page)` | Writes the saved game to localStorage and the cookie |
+| `loadData()` | Reads the cookie first, then localStorage |
+| `deleteData()` | Clears the cookie and the localStorage key |
+| `setAuto(on)` | Sets `autosave:series-1` and the label of `#link-auto` |
+| `onKey(e)` | Keyboard handler (only when `mspa:nav:keyboard` is `1`): `ArrowRight` goes to the next page, `ArrowLeft` to the `link-back` href, `Space` shows or hides the dialogue. Keys with Alt, Ctrl or Cmd held are ignored. |
 
 ### Event listeners wired
 
 | Element ID | Event | Action |
 |-----------|-------|--------|
-| `link-save` | click | `saveData(chapterId, cur)` |
+| `link-save` | click | `saveData(chapterId, cur)`, then an alert |
 | `link-auto` | click | Toggle auto-log |
-| `link-load` | click | Load progress and navigate |
+| `link-load` | click | Load the saved page, or an alert when there is none |
 | `link-delete` | click | Confirm, then `deleteData()` |
-| `cmd-next` | click | Auto-save then follow href |
-| `btn-toggle-log` | click | Toggle `hidden` on `#pesterlog` |
-| `document` | keydown | `onKey(e)` — keyboard nav |
+| `cmd-next` | click | When auto-log is on, save the next page, then follow the href |
+| `btn-toggle-log` | click | Show or hide `#pesterlog` |
+| `document` | keydown | `onKey(e)` |
 
 ---
 
 ## options.js
 
-**Path:** `public/js/options.js` (128 lines)
+**Path:** `src/scripts/options.js`
 
-Runs on the Options page. Self-contained IIFE. Reads/writes all user preferences to localStorage and applies them immediately to the current document.
+Runs on the Options page (`src/pages/options.astro`). Each control is saved to localStorage when it changes, and applied to the page at once.
 
 ### localStorage keys managed
 
-All keys are defined in the `K` constant at the top of the file:
+The keys are in the `K` constant at the top of the file:
 
 | Constant | Key | Type | Default | What it controls |
 |----------|-----|------|---------|-----------------|
-| `K.desktop` | `mspa:ui:desktop` | `'0'`/`'1'` | `'0'` | Desktop layout mode: sets `html[data-desktop]` |
-| `K.autologs` | `mspa:pesterlog:default` | `'0'`/`'1'` | `'0'` | Auto-show dialogue/pesterlog on reader pages |
-| `K.keyboard` | `mspa:nav:keyboard` | `'0'`/`'1'` | `'0'` | Arrow-key navigation: sets `html[data-kbd]` |
-| `K.theme` | `mspa:theme` | theme name / `'default'` | absent | Page color theme |
-| `K.pageFont` | `mspa:font-ui` | `'system'`/`'inter'`/`'comic'` | `'system'` | UI font: sets `body[data-font]` |
-| `K.textSize` | `mspa:text-size` | number string | `'18'` | Reader text size: sets `--reader-text` CSS var |
-| `K.contrast` | `mspa:text:contrast` | `'0'`/`'1'` | `'0'` | High-contrast pesterlog: sets `html[data-contrast]` |
+| `K.desktop` | `mspa:ui:desktop` | `'0'`/`'1'` | `'0'` | Wide layout: sets `data-desktop` on `<html>` |
+| `K.autologs` | `mspa:pesterlog:default` | `'0'`/`'1'` | `'0'` | Dialogue box opens on reader pages |
+| `K.keyboard` | `mspa:nav:keyboard` | `'0'`/`'1'` | `'0'` | Keyboard navigation. Read by `reader.js`. |
+| `K.theme` | `mspa:theme` | theme name / `'default'` | absent | Page colour theme |
+| `K.pageFont` | `mspa:font-ui` | `'system'`/`'inter'`/`'comic'` | `'system'` | UI font: sets `data-font` on `<html>` |
+| `K.textSize` | `mspa:text-size` | number string | `'18'` | Reader text size: sets `--reader-text` |
+| `K.contrast` | `mspa:text:contrast` | `'0'`/`'1'` | `'0'` | High-contrast text: sets `data-contrast` on `<html>` |
+| `K.cleanLanguage` | `mspa:clean-language` | `'0'`/`'1'` | `'0'` | Mask swearing (see below) |
+| `K.extraFoul` | `mspa:extra-foul` | `'0'`/`'1'` | `'0'` | Added swearing, Rage theme only (see below) |
 
-### `applyTheme()` function (line 40)
+### Page theme
 
-The main theme-application function:
+`applyTheme()` reads the theme dropdown `#opt-theme`:
 
-```js
-function applyTheme() {
-  const t = selTheme?.value || get(K.theme, 'default') || 'default';
-  if (selTheme) selTheme.value = t;
+- `'default'`: removes `data-theme` and deletes the stored key, so the page defaults apply.
+- `'space'`: removes `data-theme` and stores `'space'`.
+- Any other value: sets `data-theme` and stores the value.
 
-  // Ensure transition attribute is set (default to 'smooth' for options page)
-  if (!document.documentElement.hasAttribute('data-transition')) {
-    document.documentElement.setAttribute('data-transition', 'smooth');
-  }
-
-  if (t === 'default') {
-    document.documentElement.removeAttribute('data-theme');
-    try { localStorage.removeItem(K.theme); } catch {}
-  } else if (t === 'space') {
-    document.documentElement.removeAttribute('data-theme');
-    set(K.theme, 'space');
-  } else {
-    document.documentElement.setAttribute('data-theme', t);
-    set(K.theme, t);
-  }
-}
-```
-
-- `'default'` → removes `data-theme` attribute and deletes the localStorage key (lets per-page themes operate normally).
-- `'space'` → removes `data-theme` attribute but stores `'space'` in localStorage (locks to dark theme).
-- Any other value → sets `data-theme` attribute and stores the value.
+It also sets `data-transition="smooth"` when no transition is set, and runs `applyFoulRows()`.
 
 ### Remove foul language
 
-`#opt-clean-language` stores `mspa:clean-language` (`'1'` on). The filter itself is `public/js/cleanLanguage.js` (`window.BQClean`: `enabled()`, `clean(text)`, `cleanTree(root)`, plus `rage()`, `spicy()`, `addFoul(text)`). It masks swear words, keeping the first letter and the length (`fucking` → `f******`); "hell" and "crap" are left alone, and whole-word lists keep words like "class" and "Dickens" safe.
+`#opt-clean-language` stores `mspa:clean-language` (`'1'` on). The filter is `public/js/cleanLanguage.js`, which sets `window.BQClean`:
+
+| Member | Purpose |
+|--------|---------|
+| `enabled()` | The masking option is on, and Rage is not chosen |
+| `rage()` | The Rage theme is chosen (`mspa:theme` is `rage`) |
+| `spicy()` | Rage is chosen and the extra option is on |
+| `clean(text)` | Returns the text as the options say: added swearing when spicy, masked when enabled, otherwise unchanged |
+| `cleanTree(root)` | Does the same to each text node under `root`. A `WeakSet` keeps it from processing a node twice. |
+| `addFoul(text)` | The added swearing. Deterministic, case-preserving, whole words only. |
+| `KEY`, `EXTRA_KEY` | The localStorage keys of the two options |
+
+Masking keeps the first letter and the length (`fucking` becomes `f******`). "hell" and "crap" are left alone, and whole-word lists keep words like "class" and "Dickens" safe.
+
+- Comic pages: `read/[id]/[page].astro` loads it before `reader.js`. `reader.js` runs `BQClean.cleanTree` on `#reader-root` (page text and chat logs).
+- Switch game: `index.html` loads it before `dialogue/dialogueLogic.js`. `startTextCrawl` cleans each line before the typewriter starts. Masking keeps the length, so a half-typed word is never shown unmasked. Added swearing is applied to the whole line before the typewriter starts.
 
 ### Add extra foul language (Rage theme only)
 
-`#opt-extra-foul` stores `mspa:extra-foul` (`'1'` on). Its row (`#opt-row-extra`) is hidden unless the theme dropdown is `rage`; while Rage is chosen, the "Remove foul language" row (`#opt-row-clean`) is hidden instead. `options.js` `applyFoulRows()` does the swap and runs from `applyTheme`, so it runs on load and on every theme change.
+`#opt-extra-foul` stores `mspa:extra-foul` (`'1'` on). Its row (`#opt-row-extra`) is shown only while the theme dropdown is `rage`. While Rage is chosen, the "Remove foul language" row (`#opt-row-clean`) is hidden instead. `applyFoulRows()` does the switch, and it runs whenever the theme changes.
 
-- `BQClean.rage()` is `localStorage['mspa:theme'] === 'rage'`. `BQClean.spicy()` is rage plus the extra key. `enabled()` (masking) is false while Rage is chosen.
-- `BQClean.clean(text)`: spicy → `addFoul(text)`; else masking when enabled; else unchanged. `cleanTree` makes the same choice per text node and keeps a `WeakSet` of processed nodes, so running it twice never adds swearing twice.
-- `addFoul` is deterministic (no `Math.random`), case-preserving, and works on whole words only. Rules in order: (a) whole-word swaps (very → fucking, really → really fucking, awful → shitty, stupid → fucking stupid, strange/weird → fucked-up, darn/dang → damn, heck → hell); (b) a question starting with What/Where/Who/Why/How gets "the fuck" after the first word; (c) sentence-start interjections (Oh, Wow, Hey, Huh, Well, Man); (d) "the/this/that" + a lowercase word of 4+ letters not in the stop list gets "goddamn " when a char-code sum is divisible by 3; (e) an "!" sentence whose char-code sum is divisible by 4 gets " Fuck!" after it. `\n` ends a sentence too.
-
-- Comic pages: `read/[id]/[page].astro` loads it before `reader.js`, which runs `BQClean.cleanTree` on `#reader-root` (page text and chat logs).
-- Switch game: `index.html` loads it before `dialogue/dialogueLogic.js`; `startTextCrawl` cleans each line before the typewriter starts. Masking keeps the length, so a half-typed word is never shown unmasked. Added swearing is applied to the whole line before the typewriter starts, so it is in place from the first character.
-
-### Data export/import/reset
-
-The options page provides three buttons:
-- `#opt-export` — dumps all keys matching `mspa:*`, `autosave:*`, `progress:*` to a JSON file (`bards-quest-options.json`).
-- `#opt-import` — reads a JSON file and restores matching keys, then reloads.
-- `#opt-reset` — removes all `mspa:*`, `autosave:*`, `progress:*` keys, then reloads.
-
----
-
-## progress.js
-
-**Path:** `public/js/progress.js` (14 lines)
-
-Runs on the index/home page. Reads the saved progress entry and wires the "Resume reading" UI link.
-
-### What it tracks
-
-Reads (read-only) the localStorage key `progress:series-1`, which is written by `reader.js`. The value is a JSON object:
-
-```json
-{ "chapter": 1, "page": 5, "at": 1714000000000 }
-```
-
-### Behavior
-
-On `DOMContentLoaded`:
-1. Parses `progress:series-1` from localStorage.
-2. If a valid `{ chapter, page }` entry exists, sets `#resume-link` href to `/read/{chapter}/{page}` and makes it visible (sets `display: 'inline-flex'`) and hides `#resume-empty` (sets `display: 'none'`).
-3. If no valid entry exists, the function does nothing — both elements remain in their HTML-default display state (there is no else-branch).
+`addFoul` works in these rules, in order: (a) whole-word swaps (very → fucking, really → really fucking, awful → shitty, stupid → fucking stupid, strange/weird → fucked-up, darn/dang → damn, heck → hell); (b) a question starting with What, Where, Who, Why or How gets "the fuck" after the first word; (c) sentence-start interjections (Oh, Wow, Hey, Huh, Well, Man); (d) "the/this/that" followed by a lowercase word of 4 or more letters (not on the stop list) gets "goddamn " when a character-code sum is divisible by 3; (e) an "!" sentence whose character-code sum is divisible by 4 gets " Fuck!" after it. A newline also ends a sentence.
 
 ---
 
 ## resume.js
 
-**Path:** `public/js/resume.js` (12 lines)
+**Path:** `src/scripts/resume.js`
 
-Runs on a dedicated `/resume` route (or wherever it is embedded). Immediately redirects the browser to the saved reading position without showing any UI.
+Runs on the `/resume` page (`src/pages/resume.astro`). It redirects the browser at once, with no UI:
 
-### What it reads/writes
+1. If `progress:series-1` holds a `{ chapter, page }`, it goes to `/read/{chapter}/{page}`.
+2. Otherwise it goes to `/read/1/1`.
+3. If reading the storage fails, it goes to `/map`.
 
-Read-only. Reads `progress:series-1` from localStorage (same key as `progress.js` and `reader.js`).
-
-### Behavior
-
-On `DOMContentLoaded`:
-1. Parses `progress:series-1`.
-2. If `{ chapter, page }` exists → `location.replace('/read/{chapter}/{page}')`.
-3. If no save data → `location.replace('/read/1/1')` (start of chapter 1).
-4. If any error (e.g., localStorage unavailable) → `location.replace('/map')`.
+The script only reads `progress:series-1`. The reader writes it (see `reader.js`).
 
 ---
 
 ## How to Add a New User Preference
 
-Follow the pattern from `options.js`:
+Follow the pattern in `src/scripts/options.js`:
 
-1. **Choose a localStorage key** using the `mspa:` prefix for user preferences, e.g., `mspa:my-feature`.
+1. **Choose a localStorage key** with the `mspa:` prefix, for example `mspa:my-feature`.
 
 2. **Add it to the `K` constant** in `options.js`:
    ```js
@@ -215,8 +175,6 @@ Follow the pattern from `options.js`:
    applyMyFeature();
    ```
 
-4. **Add the corresponding HTML control** (checkbox, select, range) to the options page template with the id matching `#opt-my-feature`.
+4. **Add the HTML control** (checkbox, select or range) to `src/pages/options.astro`, with the id `#opt-my-feature`.
 
-5. **Read the key wherever needed** in other scripts using the same `mspa:my-feature` key directly (or pass it as a data attribute from the server).
-
-The export/import/reset buttons in `options.js` automatically include any key starting with `mspa:`, so no changes to those handlers are required.
+5. **Read the key** in any other script that needs it, with the same `mspa:my-feature` key. The boot script in `BaseLayout.astro` sets the attributes before the first paint, so a setting that changes the first paint must be added there too.

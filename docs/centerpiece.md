@@ -1,6 +1,6 @@
 # Centerpiece
 
-The centerpiece is the main content area of each comic page — the large panel between the sprite columns. It is either a static image or an embedded game, determined at build time by `pageUtils.ts`.
+The centerpiece is the main content area of each comic page: the large panel between the sprite columns. It is either a static image or an embedded game, determined at build time by `pageUtils.ts`.
 
 ---
 
@@ -33,9 +33,16 @@ const gamePages: Record<string, GameConfig> = {
     width: 800,
     height: 600,
   },
-  // additional entries added here
+  '1-15': {
+    gameType: 'black-king',
+    seed: 15,
+    width: 960,
+    height: 600,
+  },
 };
 ```
+
+The two entries are the Switch game on page 12 and the Black King fight on page 15 of chapter 1.
 
 Key format: `"{chapterId}-{pageNumber}"` (e.g., `'1-12'` = chapter 1, page 12).
 
@@ -43,7 +50,7 @@ Key format: `"{chapterId}-{pageNumber}"` (e.g., `'1-12'` = chapter 1, page 12).
 
 ```ts
 export interface GameConfig {
-  gameType: string;   // required — must match a key in GameEmbed's gameFiles map
+  gameType: string;   // required: must match a key in GameEmbed's gameFiles map
   seed?: number;      // optional random seed passed as URL param
   width?: number;     // optional max iframe width (default: 650)
   height?: number;    // optional iframe height; with width, sets the aspect ratio (default: 450)
@@ -54,7 +61,7 @@ export interface GameConfig {
 
 ## Centerpiece content types
 
-### Still image — `PageImage.astro`
+### Still image: `PageImage.astro`
 
 `src/components/PageImage.astro`
 
@@ -88,7 +95,7 @@ This cycles through `/placeholder/page-1.svg`, `/placeholder/page-2.svg`, `/plac
 
 ---
 
-### Game embed — `GameEmbed.astro`
+### Game embed: `GameEmbed.astro`
 
 `src/components/GameEmbed.astro`
 
@@ -109,6 +116,7 @@ This cycles through `/placeholder/page-1.svg`, `/placeholder/page-2.svg`, `/plac
 ```ts
 const gameFiles: Record<string, string> = {
   'switch': '/games/switch/index.html',
+  'black-king': '/games/black-king/index.html',
 };
 ```
 
@@ -116,7 +124,7 @@ Throws `Error: Unknown game type: {gameType}` if the key is not present.
 
 **iframe src pattern:**
 
-The URL comes from the `gameFiles` map in `GameEmbed.astro` — it is not derived mechanically from `gameType`. The pattern `/games/{gameType}/index.html` happens to be correct for the `switch` entry, but custom entries in the map can use any path.
+The URL comes from the `gameFiles` map in `GameEmbed.astro`: it is not derived mechanically from `gameType`. The pattern `/games/{gameType}/index.html` happens to be correct for the `switch` entry, but custom entries in the map can use any path.
 
 **Debug mode:** `?debug=1` on the comic page is passed on to the game in the frame, so `/read/1/15?debug=1` opens that game's debug mode.
 
@@ -128,15 +136,15 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Rub
 
 **`grist` parameter:** the names are the comic's grist names (`src/sprites/blood.ts`), written as is (no escaping). The amounts are the POV character's totals for the page, which `src/pages/read/[id]/[page].astro` computes from the page configs (`blood.deltas` of every page up to the current one, for `blood.character || pov`, positive totals only, in `gristOrder`). The game uses them only for a new game. The game reads this in `map/mapGrist.js` (`comicGrist`).
 
-**Live grist from the game:** the game posts `{ type: 'SWITCH_GRIST', grist: { Build: n, Amber: n, ... } }` to the parent on load and on every save (targetOrigin = the page origin). `src/components/GameGristBridge.astro` (included by the page only when a game is shown) keeps the latest totals in `window.__switchGameGrist`, and the blood sprite then shows them instead of the authored totals (see `docs/sprites-system.md`).
+**Live grist from the game:** the game posts `{ type: 'SWITCH_GRIST', grist: { Build: n, Amber: n, ... } }` to the parent on load and on every save (targetOrigin = the page origin). `src/scripts/gameBridge.js` (loaded by `GameEmbed.astro`) keeps the latest totals in `window.__switchGameGrist`, and the blood sprite then shows them instead of the authored totals (see `docs/sprites-system.md`).
 
-**Live strife portfolio:** the game posts `{ type: 'SWITCH_STRIFE', ... }` with the playing character's strife cards whenever they change. `src/components/GameStrifeBridge.astro` (placed after `GameEmbed`, only when a game is shown) keeps them in `window.__switchGameStrife`, so the rage sprite shows the game's portfolio. Its `window.__switchStrifeSet(weaponId)` posts `SWITCH_STRIFE_SET` to the iframe when the reader drops a weapon on PRIMARY; the game refuses during a strife and the folio shows why. Messages are described in `docs/game-switch-map-characters.md`.
+**Live strife portfolio:** the game posts `{ type: 'SWITCH_STRIFE', ... }` with the playing character's strife cards whenever they change. `src/scripts/gameBridge.js` keeps them in `window.__switchGameStrife`, so the rage sprite shows the game's portfolio. Its `window.__switchStrifeSet(weaponId)` posts `SWITCH_STRIFE_SET` to the iframe when the reader drops a weapon on PRIMARY; the game refuses during a strife and the folio shows why. Messages are described in `docs/game-switch-map-characters.md`.
 
-**Live sylladex:** the same bridge (`map/mapStrifeBridge.js` in the game) also posts `{ type: 'SWITCH_SYLLADEX', character, modus, capacity, items, potions }`, the playing character's captchalogue deck, whenever it changes. `GameStrifeBridge.astro` keeps it in `window.__switchGameSylladex`, so the doom sprite (`SylladexSprite.astro`) shows the game's deck in that character's modus colours (the modus is kept when it is a short lowercase word, else `stack`; the capacity is capped at 200).
+**Live sylladex:** the same bridge (`map/mapStrifeBridge.js` in the game) also posts `{ type: 'SWITCH_SYLLADEX', character, modus, capacity, items, potions }`, the playing character's captchalogue deck, whenever it changes. `src/scripts/gameBridge.js` keeps it in `window.__switchGameSylladex`, so the doom sprite (`src/scripts/sylladexSprite.js`) shows the game's deck in that character's modus colours (the modus is kept when it is a short lowercase word, else `stack`; the capacity is capped at 200).
 
 **The Black King game** sends both too (`public/games/black-king/ui/pageSprites.js`): her deck and the grist she holds in the fight, on load, when they change (at most every 300 ms) and as the answer to `SWITCH_STRIFE_REQUEST`. It also answers `SWITCH_SYLLADEX_ACTION`, so the sprite's FETCH, USE, DROP and CAPTCHALOGUE work on the fight's deck.
 
-**Live health:** the same bridge also posts `{ type: 'SWITCH_HEALTH', character, name, color, hp, maxHp }`, the playing character's HP, on change and on request. `GameStrifeBridge.astro` keeps it in `window.__switchGameHealth` and in localStorage `mspa:switch-health`, and the life sprite (`docs/sprites-data.md`) draws it as the HEALTH VIAL.
+**Live health:** the same bridge also posts `{ type: 'SWITCH_HEALTH', character, name, color, hp, maxHp }`, the playing character's HP, on change and on request. `src/scripts/gameBridge.js` keeps it in `window.__switchGameHealth` and in localStorage `mspa:switch-health`, and the life sprite (`docs/sprites-data.md`) draws it as the HEALTH VIAL.
 
 **Rendered HTML:**
 
@@ -154,29 +162,17 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Rub
 </div>
 ```
 
-**Sizing:** the iframe is `width: 100%` of the reader column, capped at `width` px, with its height set by the aspect ratio. The reader column is narrower than 800px (680px on desktop), and the container has `overflow: hidden`, so a fixed-size iframe would be cut off. Games must scale themselves to fit their iframe window. Switch does this in `public/games/switch/stageFit.js`.
+**Sizing:** the iframe is `width: 100%` of the reader column, capped at `width` px, with its height set by the aspect ratio. The reader column is at most 920px wide (1100px in the wide layout), and the container has `overflow: hidden`, so a fixed-size iframe would be cut off. Games must scale themselves to fit their iframe window. Switch does this in `public/games/switch/stageFit.js`.
 
 **Game completion handler:**
 
-An inline script listens for `message` events via `window.addEventListener('message', ...)` with `event.data === 'gameComplete'` and navigates to `/read/{currentChapter}/{nextPage}`. The game does not post this message yet (see `game-switch.md`, "Touch / phones").
+`src/scripts/gameEmbed.js` listens for `message` events from the page's own origin. On `gameComplete` it navigates to the `data-next` address of the embed, which is `/read/{chapter}/{page + 1}`. The Black King game posts it after its last wave. The Switch game has the function (`swGameComplete`, in `touchControls.js`), but nothing calls it yet (see `docs/game-switch.md`).
 
 **Tap to play (touch devices):**
 
-On a device with a coarse pointer, the inline script hides the iframe (too small for the game's controls) and shows a "Tap to play" button (`.game-touch-play`, rendered with `hidden` and shown by the script). Tapping it navigates this tab to the game's URL with `&touch=1&return=<this comic URL>&next=/read/{chapter}/{page+1}`, so the game runs on its own page with its on-screen controls and a "Back to comic" pill. `?touch=1` on the comic page forces the button for desktop testing; `?touch=0` turns it off. Desktop without `touch=1` is unchanged: the iframe shows, with no button.
+On a device with a coarse pointer, `gameEmbed.js` hides the iframe (too small for the game's controls) and shows a "Tap to play" button (`.game-touch-play`, rendered with `hidden` and shown by the script). Tapping it navigates this tab to the game's URL with `&touch=1&return=<this comic URL>&next=/read/{chapter}/{page+1}`, so the game runs on its own page with its on-screen controls and a "Back to comic" pill. `?touch=1` on the comic page forces the button for desktop testing; `?touch=0` turns it off. Desktop without `touch=1` is unchanged: the iframe shows, with no button.
 
-**Keyboard focus (desktop):** the inline script focuses the iframe when it loads (and again on each load), so arrows and Space reach the game, not the comic page. It skips this while the reader is typing in a field on the page, and on touch devices. The game swallows the scroll keys (arrows, Space, Page Up/Down) while no text field has focus (`gameInput.js`, `SCROLL_KEYS`), so the iframe never chains a scroll to the page. The game's `.game-iframe:focus` has no outline.
-
----
-
-### Planned content types (not yet implemented)
-
-These are noted in the codebase as future possibilities:
-
-- **Alternating images** — a sequence of images cycling on user interaction.
-- **Image + music** — a still image with an audio player.
-- **Video** — an embedded video player.
-
-No component exists for these types yet.
+**Keyboard focus (desktop):** `gameEmbed.js` focuses the iframe when it loads (and again on each load), so arrows and Space reach the game, not the comic page. It skips this while the reader is typing in a field on the page, and on touch devices. The game swallows the scroll keys (arrows, Space, Page Up/Down) while no text field has focus (`gameInput.js`, `SCROLL_KEYS`), so the iframe never chains a scroll to the page. The game's `.game-iframe:focus` has no outline.
 
 ---
 
@@ -202,7 +198,7 @@ No component exists for these types yet.
 
 By default every page without a `gamePages` entry shows an image from `getImageSrc`. To use a real asset:
 
-1. Place the image file in `public/` (for example `images/pages/chapter1/page5.png`).
+1. Place the image file in `public/`, under a path of your choice.
 2. Update `getImageSrc(page)` in `src/utils/pageUtils.ts` to return the correct path for that page number, or refactor the function to accept `chapter` and return a path based on both.
 
 ---

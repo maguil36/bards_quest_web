@@ -131,15 +131,6 @@ export interface TimeClockConfig {
 }
 
 /**
- * Default time sprite configuration
- * Shows real-time UTC clock with current date
- */
-export const timeSprite: TimeClockConfig = {
-  type: 'clock',
-  mode: 'default'
-};
-
-/**
  * Helper function to create time configuration
  */
 export function createTimeConfig(

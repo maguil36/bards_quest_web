@@ -84,12 +84,12 @@ getPageTitle(chapter: any, page: number): string
 
 Returns a human-readable command string for the page.
 
-- Chapter 1 pages 1–18 have hardcoded titles (e.g. page 1 → `"Bard's Quest"`, page 12 → `"Switch Characters"`). Note: the source contains a duplicate `if (page === 3)` — the first returns `"R Find the Boy"` (the actual result) and the second returns `"Device whats Going On"`, which is unreachable dead code. Page 3 always resolves to `"R Find the Boy"`.
+- Chapter 1 pages 1–18 have hardcoded titles (e.g. page 1 → `"Bard's Quest"`, page 12 → `"Switch Characters"`). Note: the source contains a duplicate `if (page === 3)`: the first returns `"R Find the Boy"` (the actual result) and the second returns `"Device whats Going On"`, which is unreachable dead code. Page 3 always resolves to `"R Find the Boy"`.
 - All other pages generate a title by combining a verb from a fixed list (`Examine`, `Deploy`, `Converse`, `Investigate`, `Acquire`, `Combine`, `Confront`, `Consult`) and a subject from a fixed list (`Widget`, `Terminal`, `Memo`, `Artifact`, `Instrument`, `Contraption`, `Console`, `Cache`). The indices are `(chapterId + page) % 8` and `(bookId + page) % 8`.
 
 ### Page text: `src/utils/pageText.ts`
 
-- `getNarrationContent(ch, p)` and `getDialogueContent(ch, p)` hold the per-page narration and dialogue (moved out of `PageNarration.astro` and `DialogueBox.astro`, same behaviour).
+- `getNarrationContent(ch, p)` and `getDialogueContent(ch, p)` hold the per-page narration and dialogue. `PageNarration.astro` and `DialogueBox.astro` render them.
 - `allPages()` returns every page of every chapter in reading order (`PageEntry`: `chapterId`, `bookId`, `chapterInBook`, `chapterTitle`, `page`, `title`, `text`, `href`). `text` is the narration plus dialogue messages. The Adventure Log (`/log`, newest first) and Search (`/search`, index serialised into the page) are both built from it.
 
 ### `getImageSrc(page)`
@@ -149,6 +149,7 @@ Currently registered entry:
 | Key | `gameType` | `seed` | `width` | `height` |
 |-----|-----------|--------|---------|---------|
 | `"1-12"` | `"switch"` | `42` | `800` | `600` |
+| `"1-15"` | `"black-king"` | `15` | `960` | `600` |
 
 Returns `null` if no entry matches.
 
@@ -190,7 +191,7 @@ Iterates every chapter and every page number within it. Produces one route per p
 2. Find the chapter object (or adjust `totalPages` in the generator).
 3. Increment `totalPages` for that chapter.
 4. Add a title entry in `getPageTitle()` in `src/utils/pageUtils.ts` if the page needs a specific title.
-5. Add a narration block in `PageNarration.astro` if the page needs narration text.
+5. Add the narration in `getNarrationContent()` and the dialogue in `getDialogueContent()` (`src/utils/pageText.ts`) if the page needs them.
 6. If the page hosts a game, add an entry to the `gamePages` map in `getGameConfig()`.
 
 ### Add a new chapter

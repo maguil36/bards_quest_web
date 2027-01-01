@@ -5,7 +5,7 @@ export interface HopeGodTierConfig {
   class: string;
 }
 
-export const characterAspects: Record<string, string> = {
+const characterAspects: Record<string, string> = {
   'alexis': 'time',
   'austine': 'space',
   'chloe': 'breath',
@@ -27,13 +27,6 @@ export const characterAspects: Record<string, string> = {
   'gwenhas': 'hope',
   'dhesas': 'rage',
   'redacted': 'void'
-};
-
-export const hopeSprite = {
-  type: 'godtier' as const,
-  characterName: 'Unknown',
-  aspect: 'hope',
-  class: 'page'
 };
 
 export function createHopeConfig(

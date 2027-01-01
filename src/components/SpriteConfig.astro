@@ -30,7 +30,7 @@
  * - Triggers: 'automatic', 'click', 'game'
  *
  * Examples:
- *   time: timeSprite  // Default UTC clock with current date
+ *   time: createTimeConfig('default')  // Default UTC clock with current date
  *   time: createTimeConfig('loop', '12:30:50', '12:30:59', { middleTimes: ['+ 5'], speed: 1 })
  *   time: createTimeConfig('loop', '08:00:00', '17:00:00', { trigger: 'click' })
  *   time: createTimeConfig('loop', '00:00:00', '23:59:59', {
@@ -90,7 +90,7 @@
  *
  * ===== RAGE ASPECT (Strife portfolio) =====
  * The POV character's strife cards (one per weapon kind) and weapons, from characterStrife in src/sprites/rage.ts.
- * On pages with the Switch game it shows the game's live portfolio instead (GameStrifeBridge.astro).
+ * On pages with the Switch game it shows the game's live portfolio instead (gameBridge.js).
  *
  * Examples:
  *   rage: createRageConfig()  // The POV character's portfolio
@@ -141,19 +141,18 @@
  *   void: createVoidConfig({ page: 1 }, 'The journey begins in silence.')
  */
 
-import { defaultSprite } from '../sprites/default';
-import { spaceSprite, createSpaceConfig } from '../sprites/space';
-import { breathSprite, createBreathConfig, setCharacterLevel, getCharacterLevel } from '../sprites/breath';
-import { lightSprite, createLightConfig } from '../sprites/light';
-import { timeSprite, createTimeConfig } from '../sprites/time';
-import { heartSprite, createHeartConfig } from '../sprites/heart';
-import { mindSprite, createMindConfig } from '../sprites/mind';
-import { hopeSprite, createHopeConfig } from '../sprites/hope';
-import { rageSprite, createRageConfig } from '../sprites/rage';
-import { lifeSprite, createLifeConfig } from '../sprites/life';
-import { doomSprite, createDoomConfig } from '../sprites/doom';
-import { bloodSprite, createBloodConfig } from '../sprites/blood';
-import { voidSprite, createVoidConfig } from '../sprites/void';
+import { createSpaceConfig } from '../sprites/space';
+import { createBreathConfig, setCharacterLevel, getCharacterLevel } from '../sprites/breath';
+import { createLightConfig } from '../sprites/light';
+import { createTimeConfig } from '../sprites/time';
+import { createHeartConfig } from '../sprites/heart';
+import { createMindConfig } from '../sprites/mind';
+import { createHopeConfig } from '../sprites/hope';
+import { createRageConfig } from '../sprites/rage';
+import { createLifeConfig } from '../sprites/life';
+import { createDoomConfig } from '../sprites/doom';
+import { createBloodConfig } from '../sprites/blood';
+import { createVoidConfig } from '../sprites/void';
 
 export interface ClockConfig {
   type: 'clock';
@@ -487,18 +486,4 @@ export const defaultPageConfig: Record<string, any> = await (async () => ({
   void: createVoidConfig({ default: true }, '')
 }))();
 
-/**
- * Default fallback configuration for aspects not defined in page configs
- */
-const defaultConfig: SpriteConfig = {
-  type: 'static',
-  svg: defaultSprite
-};
-
-/**
- * Get sprite configuration for a specific page and aspect.
- */
-export function getSpriteConfig(page: number, aspect: string): SpriteConfig {
-  return pageConfigs[page]?.[aspect] || defaultPageConfig[aspect] || defaultConfig;
-}
 ---

@@ -11,7 +11,7 @@ const READER_VISITED_KEY = 'progress:visited-series-1';
 const READER_PROGRESS_KEY = 'progress:series-1';
 
 // True if the comic reader has opened chapter/page. Reads the visit log the
-// reader writes (public/js/reader.js), with a fallback to the saved reader
+// reader writes (src/scripts/reader.js), with a fallback to the saved reader
 // position for saves made before visits were logged.
 function hasVisitedReaderPage(chapter, page) {
     try {

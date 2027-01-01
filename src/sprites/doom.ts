@@ -6,8 +6,8 @@ export interface DoomInventoryItem {
 // The logic gate of a binary deck (the Switch game's binary modi): a slot is fetchable from its neighbours' bits.
 export type DoomGate = 'not' | 'and' | 'or' | 'nor' | 'xor' | 'xnor' | 'nand' | 'buffer';
 
-// The doom aspect's sylladex (src/components/SylladexSprite.astro): the captchalogue deck under a fetch modus.
-// On pages with the Switch game the deck comes live from the game instead (GameStrifeBridge.astro).
+// The doom aspect's sylladex (src/scripts/sylladexSprite.js): the captchalogue deck under a fetch modus.
+// On pages with the Switch game the deck comes live from the game instead (gameBridge.js).
 export interface DoomInventoryConfig {
   type: 'inventory';
   items: DoomInventoryItem[];   // in the order captchalogued: the last one is the newest (the top of a stack)
@@ -16,12 +16,6 @@ export interface DoomInventoryConfig {
   gate?: DoomGate;              // a binary deck under this gate (overrides modus); items fill the first slots in ring order
   bits?: (0 | 1)[];             // a binary deck's slot bits in ring order (its length is the deck size); default: the occupancy (1 on each filled slot)
 }
-
-export const doomSprite = {
-  type: 'inventory' as const,
-  items: [],
-  maxSlots: 8
-};
 
 export function createDoomConfig(
   items: DoomInventoryItem[],

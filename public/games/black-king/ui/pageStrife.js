@@ -1,5 +1,5 @@
 // pageStrife.js: the page's rage sprite and the game share one weapon. Only when the game is embedded in the comic
-// page. The page (src/components/GameStrifeBridge.astro) asks for the portfolio and sets the primary weapon; both
+// page. The page (src/scripts/gameBridge.js) asks for the portfolio and sets the primary weapon; both
 // games use the same messages. The choice is stored under the page's key, so the game starts with it.
 import { WEAPON_ORDER, HAND } from '../data/weapons.js';
 import { canHold } from '../sim/hands.js';

@@ -174,7 +174,7 @@ export function allPages(): PageEntry[] {
         page,
         title: getPageTitle(chapter, page),
         text: parts.join('\n\n'),
-        href: `/read/${chapter.id}/${page}`,
+        href: `/read/${chapter.id}/${page}/`,
       });
     }
   }

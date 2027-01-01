@@ -122,30 +122,4 @@ export function getDefaultTheme(chapterId: number, pageNumber: number): ThemeCon
   return null;
 }
 
-/**
- * Check if a page has a default theme defined.
- * You typically don't need to edit this function.
- */
-export function hasDefaultTheme(chapterId: number, pageNumber: number): boolean {
-  return getDefaultTheme(chapterId, pageNumber) !== null;
-}
-
-/**
- * Check if a page's theme should overrule user preferences.
- * You typically don't need to edit this function.
- */
-export function shouldOverruleUserPreference(chapterId: number, pageNumber: number): boolean {
-  const config = getDefaultTheme(chapterId, pageNumber);
-  return config?.overrule === true;
-}
-
-/**
- * Get the transition type for a specific page.
- * Returns 'smooth' by default if not specified.
- * You typically don't need to edit this function.
- */
-export function getTransitionType(chapterId: number, pageNumber: number): string {
-  const config = getDefaultTheme(chapterId, pageNumber);
-  return config?.transition || 'smooth';
-}
 ---
