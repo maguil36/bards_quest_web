@@ -1,6 +1,6 @@
 # Build, Headers and Deploy
 
-The site is built with Astro into a static `dist/` folder. Three files control what the build does and what the host sends: `astro.config.mjs`, `tools/site/buildSteps.mjs` and `public/_headers`.
+The site is built with Astro into a static `dist/` folder. The folder is not in git: the host runs the build itself. Three files control what the build does and what the host sends: `astro.config.mjs`, `tools/site/buildSteps.mjs` and `public/_headers`.
 
 ---
 
