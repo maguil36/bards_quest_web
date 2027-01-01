@@ -15,17 +15,18 @@
   var root = document.documentElement;
   root.classList.add('sw-touch');
 
-  // Comic page for the Back pill and the next page for gameComplete: paths on this site only. The URL parser decides, as
-  // the browser does, because it drops tabs and newlines ("/<tab>/evil.com" is another site).
-  function localPath(p) {
+  // Comic page for the Back pill and the next page for gameComplete: addresses on this site only. The URL parser decides,
+  // as the browser does ("/<tab>/evil.com" is another site). What comes back is the whole address that was checked: its
+  // path alone could be read as another site ("/.//evil.com" has the path "//evil.com").
+  function siteAddress(p) {
     if (!p || p[0] !== '/') return null;
     try {
       var url = new URL(p, window.location.origin);
-      return url.origin === window.location.origin ? url.pathname + url.search + url.hash : null;
+      return url.origin === window.location.origin ? url.href : null;
     } catch (e) { return null; }
   }
-  var returnUrl = localPath(params.get('return'));
-  var nextUrl = localPath(params.get('next'));
+  var returnUrl = siteAddress(params.get('return'));
+  var nextUrl = siteAddress(params.get('next'));
 
   // Keys as the game reads them (gameInput.js reads e.code, and e.key for the letter keys and Escape).
   var KEYS = {
