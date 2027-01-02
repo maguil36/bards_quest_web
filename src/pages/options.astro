@@ -7,15 +7,17 @@ const canonical = Astro.site ? new URL('/options', Astro.site).toString() : unde
   <p class="muted">Any changes you make here are applied immediately and saved to this browser.</p>
 
   <div class="opt-list">
-    <!-- Desktop mode -->
+    <!-- Layout -->
     <div class="opt-row">
       <div class="opt-label"></div>
       <div class="opt-control">
-        <div class="check-line">
-          <input id="opt-desktop" type="checkbox" />
-          <label for="opt-desktop" class="opt-title">Desktop mode</label>
-        </div>
-        <div class="opt-desc">Use a layout better suited for reading on a desktop computer.</div>
+        <label for="opt-layout" class="opt-title">Layout</label>
+        <div class="opt-desc">Auto uses the mobile layout on phones and in narrow windows, and the desktop layout on computers and tablets.</div>
+        <select id="opt-layout">
+          <option value="auto">Auto</option>
+          <option value="mobile">Mobile</option>
+          <option value="desktop">Desktop</option>
+        </select>
       </div>
     </div>
 

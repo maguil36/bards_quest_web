@@ -135,7 +135,7 @@ The `data-transition` attribute on `<html>` picks the CSS transition rule that a
 | Key | Type | Purpose |
 |-----|------|---------|
 | `mspa:theme` | string | The reader's theme. A theme name, `space`, `default`, or absent (the page defaults apply) |
-| `mspa:ui:desktop` | `'0'` / `'1'` | Wide layout mode (`.wrap` becomes 1100px) |
+| `mspa:ui:layout` | `'auto'` / `'mobile'` / `'desktop'` | The layout (see `docs/layouts.md`) |
 | `mspa:nav:keyboard` | `'0'` / `'1'` | Arrow-key page navigation and Space for the dialog, on comic pages |
 | `mspa:text:contrast` | `'0'` / `'1'` | High-contrast text |
 | `mspa:text-size` | number string | Reader text size in px (default `'18'`) |

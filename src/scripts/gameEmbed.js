@@ -32,6 +32,8 @@ containers.forEach((embed) => {
   if (touchDevice && gameIframe && playButton) {
     gameIframe.hidden = true;
     playButton.hidden = false;
+    const note = embed.querySelector('.game-touch-note');
+    if (note) note.hidden = false;
     playButton.addEventListener('click', () => {
       const here = window.location.pathname + window.location.search;
       window.location.href = `${gameIframe.getAttribute('src')}&touch=1` +

@@ -60,10 +60,12 @@ This is the only inline script of the site. It runs before the first paint, so t
 |--------|-----------------------|-------|
 | `data-page-theme` and `mspa:theme` | `data-theme` | A page theme is used when the page overrules, or when the reader has no theme chosen (or chose `default`). A page that changes theme starts in its `originalTheme`. `space`, `default` and no value leave the attribute off. |
 | *(always)* | `data-transition="instant"` | Stops the transition on load. `src/scripts/reader.js` sets the page's own transition. |
-| `mspa:ui:desktop` | `data-desktop="1"` or `"0"` | Desktop layout |
+| `mspa:ui:layout` | `data-layout="mobile"` or `"desktop"` | The layout (see below) |
 | `mspa:text:contrast` | `data-contrast="high"` or `"normal"` | High-contrast text |
 | `mspa:font-ui` | `data-font` (default `'system'`) | Site UI font. Set on `<html>`. |
 | `mspa:text-size` | `--reader-text` CSS var (default `18px`) | Comic text size |
+
+**Layout.** `mspa:ui:layout` is `auto` (or absent), `mobile` or `desktop`. Auto gives the mobile layout in a window up to 640px wide, and on a touch screen up to 979px wide and 500px high (a phone held sideways). It follows the window while the page is open. `desktop` also sets the viewport to 980px, so a phone shows the page as a computer does. The script puts this into `window.applyLayout()`, which the Options page calls after a choice. All rules of the mobile layout are in `public/styles/07-mobile.css`.
 
 The build hashes every inline script of the site and puts the hashes into the Content-Security-Policy (see `docs/build-and-headers.md`). Every page gets the same boot script text, so it has one hash.
 
@@ -109,6 +111,8 @@ Rendered as `<nav class="mspa-nav">` at the top of `<main class="wrap">`. The li
 The five colours go round the colour wheel and skip blue. Hover and focus states, and the dropdown border, use the group's colour. On wide screens the nav is one line at 12px text. Between 641px and 819px the text is smaller, so it stays on one line. At 640px and below the groups wrap as whole units.
 
 External items get `target="_blank" rel="noopener noreferrer"`.
+
+**Mobile layout.** The groups after the first are in `<div class="mspa-nav-more">`, which is `display: contents` in the desktop layout. In the mobile layout only the first group and the MENU button (`.mspa-nav-menu`) show. The button opens the other groups over the page (`.is-menu-open` on the nav, set by `src/scripts/navDrop.js`), so nothing moves. Escape and a tap outside close them. The links of the FORUM dropdown are in the open menu without their button. One group is drawn by `src/components/MSPANavGroup.astro`.
 
 **Dropdown (`FORUM ▾`).** An item with `dropdown: 'forum'` and a `menu` array renders as `<span class="mspa-nav-drop">`. It holds a `<button class="mspa-nav-drop-btn" aria-haspopup="true" aria-expanded>` and a `<ul class="mspa-nav-drop-menu" role="menu">`. The menu items are `DISCORD` (`#`, external), `XTWITTER` (`https://x.com`, external) and `FORUM` (`#`, external). The menu is absolutely positioned under the button, so it never moves the page. It opens on hover (pointer devices only), on keyboard focus, and on click. `src/scripts/navDrop.js` handles the click toggle, Escape, outside clicks and touch, and keeps `aria-expanded` in step. The CSS classes are `.is-open` (opened by click) and `.is-closed` (closed on purpose, so hover and focus do not reopen it).
 

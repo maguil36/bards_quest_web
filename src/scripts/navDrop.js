@@ -1,4 +1,4 @@
-// navDrop.js: the dropdown in the top nav (FORUM). Hover and focus open it in CSS; this script handles click, Escape, outside clicks and touch.
+// navDrop.js: the MENU button of the mobile layout, and the dropdown in the top nav (FORUM). Hover and focus open it in CSS; this script handles click, Escape, outside clicks and touch.
 // .is-open = opened by click; .is-closed = closed on purpose, so hover/focus do not reopen it until the pointer re-enters or focus moves in.
 const drops = Array.from(document.querySelectorAll('.mspa-nav-drop'));
 const isShown = (drop) => getComputedStyle(drop.querySelector('.mspa-nav-drop-menu')).display !== 'none';
@@ -33,4 +33,21 @@ document.addEventListener('pointerdown', (e) => {
     drop.classList.remove('is-open');
     drop.querySelector('.mspa-nav-drop-btn').setAttribute('aria-expanded', 'false');
   });
+});
+
+// MENU: shows the links over the page. Escape and a tap outside close it.
+const nav = document.querySelector('.mspa-nav');
+const menuButton = nav.querySelector('.mspa-nav-menu');
+const showMenu = (open) => {
+  nav.classList.toggle('is-menu-open', open);
+  menuButton.setAttribute('aria-expanded', String(open));
+};
+menuButton.addEventListener('click', () => showMenu(!nav.classList.contains('is-menu-open')));
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !nav.classList.contains('is-menu-open')) return;
+  showMenu(false);
+  menuButton.focus();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!nav.contains(e.target)) showMenu(false);
 });

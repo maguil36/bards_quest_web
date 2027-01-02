@@ -29,6 +29,9 @@ const gameFiles: Record<string, string> = {
     // 'adventure-game': '/games/adventure-game.html',
 };
 
+// Games with on-screen controls. The others say on a touch device that they need a keyboard or a controller.
+const touchControls = ['switch'].includes(gameType);
+
 const gameUrl = gameFiles[gameType];
 if (!gameUrl) {
     throw new Error(`Unknown game type: ${gameType}`);
@@ -61,6 +64,8 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
         style={`max-width: ${width}px; aspect-ratio: ${width} / ${height};`}
     ></iframe>
 
+    {!touchControls && <p class="game-touch-note" hidden>This game needs a keyboard or a controller.</p>}
+
     <!-- Touch devices (and ?touch=1 for testing; ?touch=0 turns it off): the iframe is too small for the game's on-screen
          controls, so it is hidden and this opens the game on its own page instead. -->
     <button type="button" class="game-touch-play" hidden>Tap to play</button>
@@ -74,6 +79,7 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
 <style>
     .game-embed-container {
         display: flex;
+        flex-wrap: wrap;
         justify-content: center;
         align-items: center;
         margin: 20px 0;
@@ -98,8 +104,16 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
     }
     
     .game-iframe[hidden],
-    .game-touch-play[hidden] {
+    .game-touch-play[hidden],
+    .game-touch-note[hidden] {
         display: none;
+    }
+
+    .game-touch-note {
+        margin: 0;
+        padding: 16px;
+        color: #fff;
+        text-align: center;
     }
 
     .game-touch-play {
@@ -115,13 +129,6 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
         cursor: pointer;
     }
 
-    /* Responsive design */
-    @media (max-width: 768px) {
-        .game-embed-container {
-            margin: 10px -20px;
-        }
-    }
-    
     /* Loading state */
     .game-embed-container::before {
         content: 'Loading game...';

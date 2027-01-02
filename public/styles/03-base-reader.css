@@ -19,12 +19,8 @@ html[data-transition="scroll"] * {
 }
 
 /* =============================
-   Desktop & Accessibility
+   Accessibility
    ============================= */
-html[data-desktop="1"] .wrap {
-  width: min(1100px, 100%);
-}
-
 html[data-contrast="high"] .pesterlog .person1 .handle,
 html[data-contrast="high"] .pesterlog .person1 .msg {
   color: #58d7ff;

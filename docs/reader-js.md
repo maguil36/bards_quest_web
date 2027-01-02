@@ -85,7 +85,7 @@ The keys are in the `K` constant at the top of the file:
 
 | Constant | Key | Type | Default | What it controls |
 |----------|-----|------|---------|-----------------|
-| `K.desktop` | `mspa:ui:desktop` | `'0'`/`'1'` | `'0'` | Wide layout: sets `data-desktop` on `<html>` |
+| `K.layout` | `mspa:ui:layout` | `'auto'`/`'mobile'`/`'desktop'` | absent (auto) | The layout: `window.applyLayout()` (`BaseLayout.astro`) sets `data-layout` on `<html>`. The Auto entry of the menu names the layout it gives. |
 | `K.autologs` | `mspa:pesterlog:default` | `'0'`/`'1'` | `'0'` | Dialogue box opens on reader pages |
 | `K.keyboard` | `mspa:nav:keyboard` | `'0'`/`'1'` | `'0'` | Keyboard navigation. Read by `reader.js`. |
 | `K.theme` | `mspa:theme` | theme name / `'default'` | absent | Page colour theme |

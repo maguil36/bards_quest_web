@@ -162,7 +162,7 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Rub
 </div>
 ```
 
-**Sizing:** the iframe is `width: 100%` of the reader column, capped at `width` px, with its height set by the aspect ratio. The reader column is at most 920px wide (1100px in the wide layout), and the container has `overflow: hidden`, so a fixed-size iframe would be cut off. Games must scale themselves to fit their iframe window. Switch does this in `public/games/switch/stageFit.js`.
+**Sizing:** the iframe is `width: 100%` of the reader column, capped at `width` px, with its height set by the aspect ratio. The reader column is at most 920px wide (640px in the mobile layout), and the container has `overflow: hidden`, so a fixed-size iframe would be cut off. Games must scale themselves to fit their iframe window. Switch does this in `public/games/switch/stageFit.js`.
 
 **Game completion handler:**
 
@@ -170,7 +170,7 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Rub
 
 **Tap to play (touch devices):**
 
-On a device with a coarse pointer, `gameEmbed.js` hides the iframe (too small for the game's controls) and shows a "Tap to play" button (`.game-touch-play`, rendered with `hidden` and shown by the script). Tapping it navigates this tab to the game's URL with `&touch=1&return=<this comic URL>&next=/read/{chapter}/{page+1}`, so the game runs on its own page with its on-screen controls and a "Back to comic" pill. `?touch=1` on the comic page forces the button for desktop testing; `?touch=0` turns it off. Desktop without `touch=1` is unchanged: the iframe shows, with no button.
+On a device with a coarse pointer, `gameEmbed.js` hides the iframe (too small for the game's controls) and shows a "Tap to play" button (`.game-touch-play`, rendered with `hidden` and shown by the script). Tapping it navigates this tab to the game's URL with `&touch=1&return=<this comic URL>&next=/read/{chapter}/{page+1}`, so the game runs on its own page with its on-screen controls and a "Back to comic" pill. `?touch=1` on the comic page forces the button for desktop testing; `?touch=0` turns it off. A game without on-screen controls (`touchControls` in `GameEmbed.astro`) also shows a line that it needs a keyboard or a controller (`.game-touch-note`). Desktop without `touch=1` is unchanged: the iframe shows, with no button.
 
 **Keyboard focus (desktop):** `gameEmbed.js` focuses the iframe when it loads (and again on each load), so arrows and Space reach the game, not the comic page. It skips this while the reader is typing in a field on the page, and on touch devices. The game swallows the scroll keys (arrows, Space, Page Up/Down) while no text field has focus (`gameInput.js`, `SCROLL_KEYS`), so the iframe never chains a scroll to the page. The game's `.game-iframe:focus` has no outline.
 

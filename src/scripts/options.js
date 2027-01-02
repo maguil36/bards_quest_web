@@ -3,7 +3,7 @@ const $ = (s, r = document) => r.querySelector(s);
 
 // Keys
 const K = {
-  desktop: 'mspa:ui:desktop',
+  layout: 'mspa:ui:layout',
   autologs: 'mspa:pesterlog:default',
   keyboard: 'mspa:nav:keyboard',
   theme: 'mspa:theme',
@@ -27,18 +27,20 @@ function set(key, v) {
   try { localStorage.setItem(key, v); } catch {}
 }
 
-// Desktop mode
-const cbDesktop = $('#opt-desktop');
-function applyDesktop() {
-  const on = get(K.desktop, '0') === '1';
-  document.documentElement.setAttribute('data-desktop', on ? '1' : '0');
-  if (cbDesktop) cbDesktop.checked = on;
+// Layout (window.applyLayout is in BaseLayout.astro). The Auto entry also names the layout it gives on this screen.
+const selLayout = $('#opt-layout');
+function showLayout() {
+  const choice = get(K.layout);
+  selLayout.value = choice === 'mobile' || choice === 'desktop' ? choice : 'auto';
+  const now = document.documentElement.getAttribute('data-layout') === 'mobile' ? 'Mobile' : 'Desktop';
+  selLayout.options[0].textContent = selLayout.value === 'auto' ? `Auto (${now})` : 'Auto';
 }
-cbDesktop && cbDesktop.addEventListener('change', () => {
-  set(K.desktop, cbDesktop.checked ? '1' : '0');
-  applyDesktop();
+selLayout.addEventListener('change', () => {
+  set(K.layout, selLayout.value);
+  window.applyLayout();
 });
-applyDesktop();
+new MutationObserver(showLayout).observe(document.documentElement, { attributes: true, attributeFilter: ['data-layout'] });
+showLayout();
 
 // Automatically open logs
 const cbLogs = $('#opt-autologs');

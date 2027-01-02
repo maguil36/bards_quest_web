@@ -22,6 +22,10 @@
   line-height: 1;
 }
 
+/* The groups after the first, and the button that opens them in the mobile layout (07-mobile.css). */
+.mspa-nav .mspa-nav-more { display: contents; }
+.mspa-nav .mspa-nav-menu { display: none; }
+
 .mspa-nav .mspa-nav-group {
   display: inline-flex;
   align-items: center;
@@ -409,56 +413,6 @@
   text-decoration: none;
 }
 
-/* Small screens: the rail becomes a plain heading, the card stacks, the page thumbs shrink. */
-@media (max-width: 640px) {
-  .amap-rail {
-    display: none;
-  }
-
-  .amap-book-heading {
-    position: static;
-    width: auto;
-    height: auto;
-    margin: 0 0 8px;
-    padding: 4px 8px;
-    overflow: visible;
-    clip: auto;
-    white-space: normal;
-    font: bold 14px "Courier New", monospace;
-    letter-spacing: 1px;
-    color: #ffffff;
-    background: var(--rail);
-    display: inline-block;
-  }
-
-  .amap-book {
-    flex-direction: column;
-  }
-
-  .amap-chapters {
-    padding-left: 0;
-  }
-
-  .amap-card {
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .amap-card-thumb {
-    width: 110px;
-    height: 110px;
-  }
-
-  .amap-card-text {
-    padding-top: 4px;
-  }
-
-  .amap-page {
-    width: 72px;
-    height: 72px;
-  }
-}
-
 /* ---- Adventure Log and Search pages (.alog-*, .asrch-*) ---------------- */
 
 /* Shared MSPA-style frame: a grey border round a light panel. */
@@ -640,97 +594,8 @@
   color: inherit;
 }
 
-@media (max-width: 640px) {
-  .alog .alog-title,
-  .asrch .asrch-title,
-  .asrch .asrch-results-title {
-    font-size: 24px;
-  }
-}
-
-/* ---- Phone pass (<= 640px): nav strip, card and page frames ------------- */
-
-@media (max-width: 640px) {
-  /* Top nav: 12px links on 22px lines, each link a ~32px tap row. Groups wrap as whole units. */
-  .mspa-nav {
-    padding: 4px 6px;
-    font-size: 12px;
-    line-height: 22px;
-  }
-
-  .mspa-nav .mspa-nav-group {
-    white-space: nowrap;
-  }
-
-  .mspa-nav .mspa-nav-group a {
-    display: inline-block;
-    padding: 5px 0;
-    line-height: 22px;
-  }
-
-  .mspa-nav .mspa-nav-pencil svg {
-    margin: 0 4px;
-  }
-
-  /* Card and panel: less frame, more content. */
-  .mspa-card {
-    padding: 6px;
-  }
-
-  .mspa-card .panel {
-    padding: 6px;
-  }
-
-  /* Page frames (map, log, search): 4px border, 8px inner padding. */
-  .amap,
-  .alog,
-  .asrch {
-    border-width: 4px;
-  }
-
-  .alog,
-  .asrch {
-    padding: 8px;
-  }
-
-  .amap-head {
-    padding: 14px 8px 16px;
-  }
-
-  .amap-body {
-    padding: 8px 8px 16px;
-  }
-}
-
-/* ---- Site header on phones (BaseLayout .navbar) ------------------------- */
-
-@media (max-width: 640px) {
-  .navbar {
-    height: auto;
-    flex-wrap: wrap;
-    row-gap: 4px;
-    padding-top: 8px;
-    padding-bottom: 8px;
-  }
-
-  .brand-title {
-    white-space: nowrap;
-  }
-
-  .nav-links {
-    display: flex;
-    flex-wrap: wrap;
-  }
-
-  .nav-links a {
-    margin-left: 0;
-    margin-right: 4px;
-    padding: 6px 8px;
-  }
-}
-
 /* Between phone and desktop widths the bar shrinks its text so it stays on one line (it needs ~751px at 12px). */
 @media (min-width: 641px) and (max-width: 819px) {
-  .mspa-nav { font-size: calc((100vw - 40px) * 0.0148); }
-  .mspa-nav .mspa-nav-pencil svg { width: 10px; height: 10px; }
+  html[data-layout="desktop"] .mspa-nav { font-size: calc((100vw - 40px) * 0.0148); }
+  html[data-layout="desktop"] .mspa-nav .mspa-nav-pencil svg { width: 10px; height: 10px; }
 }

@@ -12,10 +12,11 @@ All styles are global. There is no CSS module system or scoped styling. The Astr
 |------|----------|
 | `styles/01-theme.css` | Theme variables (`:root`), the aspect themes (`html[data-theme="..."]`), the transition durations (`html[data-transition="..."]`) |
 | `styles/02-base-layout.css` | The sprite styles: light tooltip, grist counter, strife portfolio (`.strife-sprite`), echeladder (breath) |
-| `styles/03-base-reader.css` | Desktop and accessibility, global reset and utilities (`.container`), header and footer, the site layout (`.wrap`, `.mspa-card`, `.sprite`), the reader (`.reader`, `.mspa-utility`, `.mspa-command`, `.mspa-pester-toggle`), the fade and scroll transitions |
+| `styles/03-base-reader.css` | Accessibility, global reset and utilities (`.container`), header and footer, the site layout (`.wrap`, `.mspa-card`, `.sprite`), the reader (`.reader`, `.mspa-utility`, `.mspa-command`, `.mspa-pester-toggle`), the fade and scroll transitions |
 | `styles/04-pesterlog-options-map.css` | Quest log (`.pesterlog`, persona colours, high contrast, special animations), the Options page (`.opt-*`), and the Map page rules (`.mspa-chapter`, `.mspa-waypoint`) that no page uses |
 | `styles/05-sylladex.css` | The doom aspect's sylladex sprite and its bar (`sylladexSprite.js`) |
-| `styles/06-mspa-nav-map.css` | The top nav colour bar and its FORUM dropdown, `.sr-only`, the Adventure Map (`.amap-*`), the Adventure Log and Search pages (`.alog-*`, `.asrch-*`), the phone layout |
+| `styles/06-mspa-nav-map.css` | The top nav colour bar and its FORUM dropdown, `.sr-only`, the Adventure Map (`.amap-*`), the Adventure Log and Search pages (`.alog-*`, `.asrch-*`) |
+| `styles/07-mobile.css` | The mobile layout, every rule under `html[data-layout="mobile"]` |
 
 `public/styles.css` also imports `/games/switch/css/switch-battle-vial.css` last. The Switch game's health vial is drawn by the life sprite with it.
 
@@ -29,10 +30,11 @@ Each file starts with one or more `/* ============================= */` banners.
 |------|---------------|
 | `01-theme.css` | Theme Variables, Aspect Themes, Theme Transition Animations |
 | `02-base-layout.css` | Bards Quest Layout (the sprite blocks) |
-| `03-base-reader.css` | Desktop & Accessibility, Global Reset & Utilities, Header & Footer, Bards Quest Layout, Reader |
+| `03-base-reader.css` | Accessibility, Global Reset & Utilities, Header & Footer, Bards Quest Layout, Reader |
 | `04-pesterlog-options-map.css` | Quest Log (Pesterlog), Options Page, Map Page |
 | `05-sylladex.css` | (one comment block per part: the corner, the bar, the binary deck, live play) |
-| `06-mspa-nav-map.css` | Top nav, Top nav dropdown, Screen reader only helper, Adventure Map page, Adventure Log and Search pages, phone pass |
+| `06-mspa-nav-map.css` | Top nav, Top nav dropdown, Screen reader only helper, Adventure Map page, Adventure Log and Search pages |
+| `07-mobile.css` | The page, Top nav, Comic page, Options, Map, Map log and search frames, The header of the other pages |
 
 ---
 
@@ -107,7 +109,7 @@ General-purpose centered container. Used on the pages that use `BaseLayout` (for
 .wrap { width: min(920px, 100%); margin: 0 auto; padding: 0 1rem 4rem; }
 ```
 
-The column of the comic layout. When `html[data-desktop="1"]` is set, it expands to `min(1100px, 100%)`.
+The column of the comic layout. It is `min(920px, 100%)` wide, and `min(640px, 100%)` in the mobile layout.
 
 ### `.mspa-nav`
 
@@ -152,7 +154,8 @@ The site footer of `BaseLayout.astro`.
 | Strife portfolio (rage sprite) | `02-base-layout.css` | `.strife-sprite`, `.strife-card`, `.strife-card-window`, `.strife-card-side` |
 | Echeladder (breath sprite) | `02-base-layout.css` | `.echeladder-*` |
 | Sylladex (doom sprite) | `05-sylladex.css` | the corner, the bar, the binary deck and the live-play column |
-| Accessibility / desktop | `03-base-reader.css` | `[data-desktop="1"]`, `[data-contrast="high"]`, `[data-font]` |
+| Accessibility | `03-base-reader.css` | `[data-contrast="high"]`, `[data-font]` |
+| Mobile layout | `07-mobile.css` | `html[data-layout="mobile"] …` |
 
 ---
 
@@ -163,7 +166,7 @@ The site footer of `BaseLayout.astro`.
 - Adventure Map, Log and Search: `.amap-*`, `.alog-*`, `.asrch-*`
 - Options page: `.opt-*` prefix (e.g., `.opt-list`, `.opt-row`, `.opt-control`)
 - Pesterlog characters: class name matches the lowercase character name (`.alexis`, `.opal`, etc.)
-- State and attribute selectors: `html[data-theme="..."]`, `html[data-transition="..."]`, `html[data-desktop="1"]`, `html[data-contrast="high"]`, `html[data-font="..."]`
+- State and attribute selectors: `html[data-theme="..."]`, `html[data-transition="..."]`, `html[data-layout="mobile"]`, `html[data-contrast="high"]`, `html[data-font="..."]`
 
 ---
 
@@ -179,5 +182,5 @@ The site footer of `BaseLayout.astro`.
 3. Use the `.mspa-` prefix for anything inside the comic layout. Use plain names for site-global elements.
 4. Use CSS custom properties (`var(--bg)`, `var(--text)`, etc.) for all colors, so the element follows the active theme.
 5. Do not hardcode dark or light colors. They will break under theme switches.
-6. If the component needs to react to desktop mode, add a rule under `html[data-desktop="1"] .your-class`.
+6. Rules for small screens go in `07-mobile.css`, as `html[data-layout="mobile"] .your-class`. Do not use a width media query: the reader can choose the layout in Options. Tap targets are at least 44px high.
 7. Run `npm run build` after a change to a style file. The build fails if a `url()` in the joined file is relative.

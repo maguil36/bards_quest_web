@@ -36,6 +36,16 @@ const links = [
     <script is:inline>
       (function () {
         var d = document.documentElement;
+        // The layout: the one chosen in Options, or by itself: mobile on a phone (upright or sideways) and in a narrow
+        // window, desktop everywhere else. Desktop on a phone also gives the page a computer's width.
+        var view = document.querySelector('meta[name="viewport"]');
+        var small = matchMedia('(max-width: 640px), (pointer: coarse) and (max-width: 979px) and (max-height: 500px)');
+        window.applyLayout = function () {
+          var choice = saved('mspa:ui:layout');
+          view.content = choice === 'desktop' ? 'width=980' : 'width=device-width, initial-scale=1';
+          if (choice !== 'mobile' && choice !== 'desktop') choice = small.matches ? 'mobile' : 'desktop';
+          d.setAttribute('data-layout', choice);
+        };
         function saved(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
         var page = JSON.parse(d.getAttribute('data-page-theme') || 'null');
         var chosen = saved('mspa:theme');
@@ -43,8 +53,9 @@ const links = [
         // A page that changes theme starts in the one it changes from (src/scripts/reader.js does the change).
         var theme = usePage ? page.originalTheme || page.theme : chosen;
         if (theme && theme !== 'space' && theme !== 'default') d.setAttribute('data-theme', theme);
+        window.applyLayout();
+        small.addEventListener('change', window.applyLayout);
         d.setAttribute('data-transition', 'instant');
-        d.setAttribute('data-desktop', saved('mspa:ui:desktop') === '1' ? '1' : '0');
         d.setAttribute('data-contrast', saved('mspa:text:contrast') === '1' ? 'high' : 'normal');
         d.setAttribute('data-font', saved('mspa:font-ui') || 'system');
         d.style.setProperty('--reader-text', (parseInt(saved('mspa:text-size'), 10) || 18) + 'px');

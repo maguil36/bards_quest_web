@@ -2,6 +2,7 @@
 import BaseLayout from './BaseLayout.astro';
 import { pageConfigs, defaultPageConfig } from '../components/SpriteConfig.astro';
 import { getDefaultTheme } from '../components/ThemeConfig.astro';
+import MSPANavGroup from '../components/MSPANavGroup.astro';
 
 const { title = 'Bards Quest', description = 'Portable archives.', canonical, page = 0, chapterId = 1 } = Astro.props;
 
@@ -26,6 +27,7 @@ const aspectTheme = themeConfig?.originalTheme || themeConfig?.theme || 'space';
 
 // Top nav, in colour groups (tone 1 to 5). Groups are separated by a pencil icon, links inside a group by " | ".
 // An item with `dropdown` is a button that opens a small menu of links (see .mspa-nav-drop in the CSS).
+// In the mobile layout only the first group shows; the MENU button opens the others (public/styles/07-mobile.css).
 const navGroups = [
   { tone: 1, items: [
     { label: 'BARDS QUEST', href: '/' },
@@ -59,52 +61,11 @@ const navGroups = [
   <slot name="head" slot="head" />
   <main class="wrap">
     <nav class="mspa-nav">
-      {navGroups.map((group, g) => (
-        <>
-          <span class={`mspa-nav-group tone-${group.tone}`}>
-            {group.items.map((item, i) => (
-              <>
-                {i !== 0 && <span class="sep" aria-hidden="true">|</span>}
-                {item.dropdown ? (
-                  <span class="mspa-nav-drop">
-                    <button type="button" class="mspa-nav-drop-btn" aria-haspopup="true" aria-expanded="false" aria-controls={`mspa-nav-${item.dropdown}`}>
-                      {item.label}<span class="mspa-nav-caret" aria-hidden="true">▾</span>
-                    </button>
-                    <ul class="mspa-nav-drop-menu" role="menu" id={`mspa-nav-${item.dropdown}`}>
-                      {item.menu.map((sub) => (
-                        <li role="none">
-                          {sub.external ? (
-                            <a role="menuitem" href={sub.href} target="_blank" rel="noopener noreferrer">{sub.label}</a>
-                          ) : (
-                            <a role="menuitem" href={sub.href}>{sub.label}</a>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </span>
-                ) : item.external ? (
-                  <a href={item.href} target="_blank" rel="noopener noreferrer">{item.label}</a>
-                ) : (
-                  <a href={item.href}>{item.label}</a>
-                )}
-              </>
-            ))}
-          </span>
-          {g !== navGroups.length - 1 && (
-            <span class="mspa-nav-pencil" aria-hidden="true">
-              <svg width="12" height="12" viewBox="0 0 12 12" focusable="false">
-                <g transform="rotate(-45 6 6)">
-                  <path d="M0.6 6 L3 3.5 L3 8.5 Z" fill="#e0b97f" />
-                  <path d="M0.6 6 L1.5 5.2 L1.5 6.8 Z" fill="#333333" />
-                  <rect x="3" y="3.5" width="5.5" height="5" fill="#f5b82e" />
-                  <rect x="8.5" y="3.5" width="1.2" height="5" fill="#9a9a9a" />
-                  <rect x="9.7" y="3.5" width="1.8" height="5" rx="0.8" fill="#f07ab0" />
-                </g>
-              </svg>
-            </span>
-          )}
-        </>
-      ))}
+      <MSPANavGroup group={navGroups[0]} />
+      <button type="button" class="mspa-nav-menu" aria-expanded="false" aria-controls="mspa-nav-more">MENU</button>
+      <div class="mspa-nav-more" id="mspa-nav-more">
+        {navGroups.slice(1).map((group) => <MSPANavGroup group={group} pencil />)}
+      </div>
     </nav>
     <script>import '../scripts/navDrop.js';</script>
     <section class="mspa-card">
