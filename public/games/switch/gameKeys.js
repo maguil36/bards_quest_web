@@ -32,6 +32,22 @@ export const TRICKS = [
   { group: 'windows', name: 'Stats pages', keys: '1 to 6, or [ and ]' }
 ];
 
+// The Controls page on a touch screen: one row per on-screen button (touchControls.js). `label` is the button's text.
+export const TOUCH_CONTROLS = [
+  { id: 'move', group: 'move', row: 'Move', label: 'D-pad' },
+  { id: 'run', group: 'move', row: 'Run (on or off)', label: 'Run' },
+  { id: 'interact', group: 'act', row: 'Talk, act, choose', label: 'A' },
+  { id: 'party', group: 'act', row: 'Switch character', label: 'Switch' },
+  { id: 'alchemy', group: 'act', row: 'Alchemizer (Isabela)', label: 'Alchemy' },
+  { id: 'stats', group: 'windows', row: 'Stats', label: 'Stats' },
+  { id: 'quests', group: 'windows', row: 'Quests', label: 'Quests' },
+  { id: 'pause', group: 'windows', row: 'Settings, back', label: 'B' }
+];
+export const TOUCH_TRICKS = [
+  { group: 'act', name: 'Abilities', keys: 'Tap the map: Opal warps there, Isabela makes grist' },
+  { group: 'windows', name: 'Stats pages', keys: 'Tap a tab' }
+];
+
 // Enter, Backquote and the brackets are taken by the menus and the stats pages. Ctrl is allowed for the run key.
 export const keys = createBindings(CONTROLS, {
   allow: ['ControlLeft'],
@@ -43,6 +59,8 @@ const bindings = keys;
 const STORAGE_KEY = 'switchControls';
 const HAS_STORAGE = typeof localStorage !== 'undefined';
 const HAS_WINDOW = typeof window !== 'undefined';
+// True on a phone or touch screen: touchControls.js put the sw-touch class on html. Then the texts name the on-screen buttons.
+export const TOUCH = HAS_WINDOW && typeof document !== 'undefined' && document.documentElement.classList.contains('sw-touch');
 
 function saveControls() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bindings.savedBindings())); } catch (_) { /* no storage: keep playing */ }
@@ -67,8 +85,18 @@ function moveText(upper) {
     return upper ? text.toUpperCase() : text;
 }
 
+// The on-screen button of each control (touchControls.js), for the touch screen.
+const TOUCH_NAMES = { move: 'D-pad', up: '▲', down: '▼', left: '◀', right: '▶', run: 'Run', interact: 'A', party: 'Switch', alchemy: 'Alchemy', stats: 'Stats', quests: 'Quests', controls: 'Controls', pause: 'B' };
+
+// Words that differ on a touch screen.
+const WORDS = TOUCH
+    ? { click: 'tap', Click: 'Tap', howToMove: '{move} moves. {run} turns running on and off.' }
+    : { click: 'click', Click: 'Click', howToMove: '{move} move. Hold {run} to run.' };
+
 function fillWith(text, upper) {
-    return String(text).replace(/\{(\w+)\}/g, (whole, id) => {
+    const worded = String(text).replace(/\{(click|Click|howToMove)\}/g, (whole, word) => WORDS[word]);
+    return worded.replace(/\{(\w+)\}/g, (whole, id) => {
+        if (TOUCH && Object.hasOwn(TOUCH_NAMES, id)) return upper ? TOUCH_NAMES[id].toUpperCase() : TOUCH_NAMES[id];
         if (id === 'move') return moveText(upper);
         if (id === 'run') return bindings.keysOf('run').map((code) => bindings.codeLabel(code)).join(' or ');
         if (!CONTROLS.some((c) => c.id === id)) return whole;
@@ -79,7 +107,8 @@ function fillWith(text, upper) {
     });
 }
 
-// '{interact}' becomes 'SPACE' (the key's name in capitals), '{move}' 'Arrows or WASD', '{run}' 'Ctrl or Shift'.
+// '{interact}' becomes 'SPACE' (the key's name in capitals), '{move}' 'Arrows or WASD', '{run}' 'Ctrl or Shift'. On a
+// touch screen they are the on-screen buttons: 'A', 'D-PAD', 'RUN'. '{click}' is 'click' or 'tap'.
 export function fill(text) { return fillWith(text, true); }
 // The same, but 'Space' and 'Tab' as written in a sentence.
 export function fillPlain(text) { return fillWith(text, false); }
@@ -194,7 +223,7 @@ if (HAS_WINDOW) {
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('keyup', onKey, true);
     // The classic scripts (battle text, map signs) draw their key names with these.
-    window.swKeys = { fill, fillPlain };
+    window.swKeys = { fill, fillPlain, touch: TOUCH };
 }
 
 export default bindings;

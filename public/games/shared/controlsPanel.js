@@ -2,6 +2,8 @@
 // buttons) as caps: click one, press the new key, and the two swap if the key was another control's. RESET CONTROLS
 // puts the table's keys back. The game passes its tables and its bindings (shared/bindings.js); `capture` is the
 // game's input layer. With pad: false there is no Keyboard/Controller switch and the bar holds RESET CONTROLS only.
+// A control may have `label`: a fixed text, shown as its one cap (no capture, no keys). When every control has one
+// (a touch screen's list of buttons), there is no bar and no foot line either.
 // Its way out is the game's (onBack).
 import { el } from './dom.js';
 import { createNav } from './nav.js';
@@ -50,7 +52,8 @@ export function createControlsPanel(parent, {
     if (w) w.cancel();
   }
 
-  const visible = (c, pad) => (pad ? padOf(c.id) !== undefined : keysOf(c.id).length > 0);
+  const allFixed = controls.every((c) => c.label);
+  const visible = (c, pad) => !!c.label || (pad ? padOf(c.id) !== undefined : keysOf(c.id).length > 0);
   const fixedOn = (c, pad) => (pad ? c.fixed === true || c.fixed === 'pad' : c.fixed === true);
   const trickText = (t, pad) => {
     const s = pad ? (t.pad !== undefined ? t.pad : t.keys) : t.keys;
@@ -59,6 +62,7 @@ export function createControlsPanel(parent, {
 
   // One key or button: a plain text when the player cannot change it, else a cap that starts a capture.
   function cap(c, slot, pad) {
+    if (c.label) return el('span', 'gs-cp-cap is-fixed', c.label);
     const text = pad ? padLabel(padOf(c.id)) : codeLabel(keysOf(c.id)[slot]);
     if (fixedOn(c, pad)) return el('span', 'gs-cp-cap is-fixed', text);
     const key = `cap-${pad ? 'pad' : 'kb'}-${c.id}-${slot}`;
@@ -113,7 +117,8 @@ export function createControlsPanel(parent, {
     line.dataset.row = '';
     const caps = el('div', 'gs-cp-caps');
     for (const c of controls) {
-      if (pad) caps.append(cap(c, 0, true));
+      if (c.label) caps.append(cap(c, 0, pad));
+      else if (pad) caps.append(cap(c, 0, true));
       else keysOf(c.id).forEach((_, slot) => caps.append(cap(c, slot, false)));
     }
     line.append(el('div', 'gs-cp-name', name), caps);
@@ -184,7 +189,8 @@ export function createControlsPanel(parent, {
     const cols = el('div', 'gs-cp-cols');
     cols.append(...groupBoxes(pad));
     list.append(cols);
-    root.append(head, bar, list, el('div', 'gs-cp-foot', 'Click a key, then press the new one. Esc cancels.'));
+    if (allFixed) root.append(head, list);
+    else root.append(head, bar, list, el('div', 'gs-cp-foot', 'Click a key, then press the new one. Esc cancels.'));
     list.scrollTop = top;
   }
 
@@ -195,7 +201,7 @@ export function createControlsPanel(parent, {
       dev = hasPad && padNow ? 'pad' : 'kb';
       root.style.display = 'flex';
       render();
-      nav.focus(hasPad ? `dev-${dev}` : 'cp-close');
+      nav.focus(hasPad && !allFixed ? `dev-${dev}` : 'cp-close');
     },
     close() {
       stop();

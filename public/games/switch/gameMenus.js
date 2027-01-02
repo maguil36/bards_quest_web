@@ -6,7 +6,7 @@
 import { createSettingsPanel } from '../shared/settingsPanel.js';
 import { createControlsPanel } from '../shared/controlsPanel.js';
 import { fullscreen } from '../shared/fullscreen.js';
-import { keys, CONTROLS, CONTROL_GROUPS, TRICKS, capture, fill } from './gameKeys.js';
+import { keys, CONTROLS, CONTROL_GROUPS, TRICKS, TOUCH, TOUCH_CONTROLS, TOUCH_TRICKS, capture, fill } from './gameKeys.js';
 
 const PAGE_KEYS = { KeyC: 'controls', KeyE: 'stats', KeyQ: 'quests' };
 const PAGE_BUTTON = { controls: 'btn-controls', stats: 'btn-stats', quests: 'btn-quests' };
@@ -33,7 +33,7 @@ export const gameMenuMethods = {
         const am = () => this.audioManager;
 
         this.settingsPanel = createSettingsPanel(center, {
-            keyText: (id) => (keys.keysOf(id)[0] ? keys.codeLabel(keys.keysOf(id)[0]) : ''),
+            keyText: (id) => (!TOUCH && keys.keysOf(id)[0] ? keys.codeLabel(keys.keysOf(id)[0]) : ''),
             fullscreen,
             music: { get: () => am().getVolume(), set: (v) => am().setVolume(v), preview() {} },
             sfx: { get: () => am().getSfxVolume(), set: (v) => am().setSfxVolume(v), preview: () => am().previewSfx() },
@@ -43,9 +43,9 @@ export const gameMenuMethods = {
             onReset: () => this.resetGame()
         });
         this.controlsPanel = createControlsPanel(center, {
-            controls: CONTROLS,
+            controls: TOUCH ? TOUCH_CONTROLS : CONTROLS,
             groups: CONTROL_GROUPS,
-            tricks: TRICKS,
+            tricks: TOUCH ? TOUCH_TRICKS : TRICKS,
             bindings: keys,
             capture,
             pad: false,

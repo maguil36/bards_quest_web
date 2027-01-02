@@ -4,7 +4,7 @@
 export const MAP_ABILITY_TEXTS = {
   opal: {
     lines: [
-      'Click a spot on screen to teleport there (1F and 2F only, clear line of sight, open floor to land on).',
+      '{Click} a spot on screen to teleport there (1F and 2F only, clear line of sight, open floor to land on).',
       'Walk into a boulder to push it.'
     ],
     lent: 'Lends her boulder pushing. Her teleport is not lent.'
@@ -23,7 +23,7 @@ export const MAP_ABILITY_TEXTS = {
   },
   isabela: {
     lines: [
-      'Click anywhere on the map to make 100 Build grist.',
+      '{Click} anywhere on the map to make 100 Build grist.',
       '{interact} at a gap to fill it for 10 Build grist.',
       '{alchemy} opens the Alchemizer (grist and items make new things).',
       'Only she can open the Zillium chest.'

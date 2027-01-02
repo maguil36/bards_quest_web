@@ -5,7 +5,7 @@ import { el, strifePortfolioEl, canChooseStart } from './mapStrifeUI.js';
 import { weaponFacts, weaponAbilityText, jujuAbilityText } from './mapStrifeAbilities.js';
 import { weaponInfo } from './mapItems.js';
 import { sylladexPageFor } from './sylladex/ui/index.js';
-import { fillPlain } from '../gameKeys.js';
+import { fillPlain, TOUCH } from '../gameKeys.js';
 
 // Sylladex page: the character's fetch-modus page (map/sylladex/ui/index.js). `ui` is the character window (its
 // updateStatsModal re-renders the window after an action).
@@ -31,7 +31,7 @@ export function strifePageEl(gs, char, { onPick } = {}) {
   const folio = el('div', 'pf-folio');
   folio.append(strifePortfolioEl(gs, char.id, { onPick }));
   left.append(folio);
-  if (canChooseStart(gs, char.id)) left.append(el('div', 'pf-hint', fillPlain(`Click a card, or use Up/Down and {interact}, to choose what ${char.name} starts a strife with.`)));
+  if (canChooseStart(gs, char.id)) left.append(el('div', 'pf-hint', fillPlain(TOUCH ? `Tap a card to choose what ${char.name} starts a strife with.` : `Click a card, or use Up/Down and {interact}, to choose what ${char.name} starts a strife with.`)));
 
   const { start } = strifeDeck(gs, char.id);
   const held = weaponFacts(start);

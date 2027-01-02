@@ -3,7 +3,7 @@
 // with "Never mind". Keyboard: arrows or WASD move, Space or Enter picks, Escape cancels; mouse click works too. While
 // open, the map is paused (GameOrchestrator.update skips it) and this takes the keys, so they do not reach the map.
 // Built with createElement and textContent; the look comes from css/switch-menus.css.
-import { fillPlain } from '../gameKeys.js';
+import { fillPlain, TOUCH } from '../gameKeys.js';
 import { AXES } from './mapAlchemy.js';
 import { el } from '../../shared/dom.js';
 
@@ -68,7 +68,7 @@ export class MapAxePickUI {
     panel.append(
       el('div', 'sw-title axe-pick-title', 'Which axe?'),
       list,
-      el('div', 'axe-pick-hint', fillPlain('Arrows choose, {interact} picks, Esc cancels'))
+      el('div', 'axe-pick-hint', TOUCH ? 'Tap one, or B to cancel' : fillPlain('Arrows choose, {interact} picks, Esc cancels'))
     );
     backdrop.append(panel);
     this.root = backdrop;

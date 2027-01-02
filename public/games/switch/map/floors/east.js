@@ -40,7 +40,7 @@ export const FLOORS = [
       "######*############################*######",
     ],
     signs: [
-      "The span has fallen. Isabela can rebuild it with grist (click to make more).",
+      "The span has fallen. Isabela can rebuild it with grist ({click} to make more).",
       "The vault past the broken span keeps what the spire forgot. Build your way across.",
     ],
     chests: [

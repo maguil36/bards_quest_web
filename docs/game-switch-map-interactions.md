@@ -219,7 +219,7 @@ The table is `gameKeys.js` (`CONTROLS`): Move (up, left, down, right, run), Act 
 - Untrusted events (touch buttons, debug tools, the translation's own events) are never translated.
 - Text fields and the range sliders keep their keys. A Ctrl chord is a browser shortcut while Ctrl is not the run key.
 - Keys saved in `switchControls` are loaded at start. A rebinding clears the held keys and redraws the prompts (`refreshKeyPrompts` in `gameMenus.js`).
-- Texts that name a key use `fill()` (capitals, as in the prompts: `SPACE: Talk`) or `fillPlain()` (as in sentences). Classic scripts call `window.swKeys.fill`. With the table's keys every string is what it was before.
+- Texts that name a key use `fill()` (capitals, as in the prompts: `SPACE: Talk`) or `fillPlain()` (as in sentences). On a touch screen (`TOUCH`) they name the on-screen button instead (`A`, `B`, `D-PAD`, `Run`). Classic scripts call `window.swKeys.fill`. With the table's keys every string is what it was before.
 - Enter, Backquote and the brackets are not bindable (the menus and the stats pages use them).
 
 ## Files

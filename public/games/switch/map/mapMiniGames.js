@@ -411,7 +411,7 @@ class LogicPuzzleMiniGame {
     ctx.fillText('Make the board match the target.', W / 2, 78);
     ctx.fillText(cfg.rule, W / 2, 96);
     ctx.fillStyle = '#b8a9d6';
-    ctx.fillText('Pressing twice undoes it (2 moves). Esc or X to quit.', W / 2, H - 14);
+    ctx.fillText(window.swKeys.touch ? 'Pressing twice undoes it (2 moves). B or X to quit.' : 'Pressing twice undoes it (2 moves). Esc or X to quit.', W / 2, H - 14);
 
     // hover preview
     const affected = new Set();

@@ -12,9 +12,10 @@
     // Touch (touchControls.js): the controls take a panel at the bottom (portrait) or a column on each side (landscape).
     // #gameContainer is inset by the same amounts in css/switch-touch.css, so its box is the room left for the stage.
     if (document.documentElement.classList.contains('sw-touch')) {
-      var portrait = window.innerHeight > window.innerWidth;
-      document.documentElement.classList.toggle('sw-portrait', portrait);
-      document.documentElement.classList.toggle('sw-landscape', !portrait);
+      // Not sw-portrait: that is the class of the dialogue's character pictures, which take no taps.
+      var upright = window.innerHeight > window.innerWidth;
+      document.documentElement.classList.toggle('sw-upright', upright);
+      document.documentElement.classList.toggle('sw-sideways', !upright);
       var container = document.getElementById('gameContainer');
       if (container) room = { w: container.clientWidth, h: container.clientHeight };
     }

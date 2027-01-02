@@ -5,7 +5,7 @@
 // map/mapStatsStrife.js, map/mapStatsFray.js and map/mapStatsPortfolio.js; the styles are in css/switch-stats.css.
 import { ABILITIES, CHARACTER_STATS } from '../battle/battleCombatData.js';
 import { MAP_ABILITY_TEXTS } from './mapAbilityTexts.js';
-import { fill, fillPlain } from '../gameKeys.js';
+import { fill, fillPlain, TOUCH } from '../gameKeys.js';
 import { questStepText } from './mapQuestLogUI.js';
 import { CHARACTER_QUESTS } from './mapQuestData.js';
 import { CHARACTERS } from './mapCharacters.js';
@@ -25,7 +25,11 @@ const AREA_KEY_INDEX = {};
 STATS_AREAS.forEach((_, i) => { AREA_KEY_INDEX[`Digit${i + 1}`] = i; AREA_KEY_INDEX[`Numpad${i + 1}`] = i; });
 const ACTIVATE_KEYS = ['Space', 'Enter', 'NumpadEnter'];
 const ARROW_DIR = { ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 }, ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 } };
-const KEY_HINTS = {
+const KEY_HINTS = TOUCH ? {
+  sylladex: 'Tap a card, then choose what to do  ·  B: close',
+  portfolio: 'Tap the weapon to use  ·  B: close',
+  grist: 'Tap the grist to download  ·  B: close'
+} : {
   sylladex: 'Arrows: move  ·  Enter / {interact}: choose  ·  A / D: character  ·  1-6: area  ·  Esc: close',
   portfolio: 'Arrows: move  ·  Enter / {interact}: pick this weapon  ·  A / D: character  ·  1-6: area  ·  Esc: close',
   grist: 'Arrows: move  ·  Enter / {interact}: download  ·  A / D: character  ·  1-6: area  ·  Esc: close'

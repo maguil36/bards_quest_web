@@ -4,9 +4,10 @@
 // Hovering or focusing an option shows its name, category and tooltip in the description bar at the bottom of the area.
 import { STRIFE_OPTIONS, STRIFE_CATEGORIES } from '../battle/battleCombatData.js';
 import { el } from './mapStrifeUI.js';
+import { TOUCH } from '../gameKeys.js';
 
 const ART_BASE = '/games/switch/images/battleUI/strife_options/';
-const HINT = 'Hover an option to see what it does';
+const HINT = TOUCH ? 'Tap an option to see what it does' : 'Hover an option to see what it does';
 
 // ui: the MapCharacterStatsUI (ui.gameState). Returns a fresh element.
 export function strifeAreaEl(ui, characterId) {

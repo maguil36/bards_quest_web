@@ -111,7 +111,7 @@ Shared constants and helpers that more than one mixin needs go in a `*Shared.js`
 | `css/switch-dialogue.css` | Dialogue box, name plate, portraits, interaction menu. |
 | `css/switch-hud.css` | Inventory, current quest and abilities panels. |
 | `css/switch-ending.css` | Ending overlays, themed fallback title card and end card. |
-| `stageFit.js` | Scales `#gameStage` to the window. With touch on, it fits the stage into the room the controls leave and sets `sw-portrait` or `sw-landscape` on `<html>`. |
+| `stageFit.js` | Scales `#gameStage` to the window. With touch on, it fits the stage into the room the controls leave and sets `sw-upright` or `sw-sideways` on `<html>`. |
 | `touchControls.js` | On-screen D-pad, A, B and pill buttons for touch screens, built into `#touchControls` (see "Touch / phones"). Classic script, loaded after `stageFit.js`. |
 | `css/switch-touch.css` | Touch layout and button styles, all scoped to `html.sw-touch`. |
 | `fonts/` | Self-hosted Press Start 2P. |
@@ -170,7 +170,9 @@ Working notes in this folder are not part of the game and are not documented her
 - The controls send synthetic `keydown`/`keyup` events on `document`, with the same `key`, `code` and `keyCode` as the keyboard. The game handles them with no touch code of its own. Key mapping: `docs/game-switch-map-interactions.md`.
 - D-pad: a held direction sends a repeat `keydown` (`repeat: true`) every 150 ms after a 320 ms delay, so the dialogue menu scrolls like a held key. Other keys send one `keydown` on press and a `keyup` on release.
 - Run is a toggle. It holds `ShiftLeft` down (the game reads run from held keys) and direction events carry `shiftKey` while it is on.
-- Layout (`stageFit.js`, `css/switch-touch.css`): portrait puts the stage above a 190 px panel (pills on top, D-pad left, A and B right). Landscape puts the stage between two 150 px columns (pills and A/B on the right, D-pad left).
+- Layout (`stageFit.js`, `css/switch-touch.css`): portrait puts the stage above a 300 px panel (pills in three columns on top, a 174 px D-pad left, A (76 px) and B (62 px) right). Landscape puts the stage between two 150 px columns (pills in two columns and A/B on the right, D-pad left). In portrait, a line at the top says "Turn your phone sideways for a bigger picture" when the screen is at least 720 px tall.
+- Texts name the on-screen buttons, not the keys. `gameKeys.js` exports `TOUCH` (the `sw-touch` class is on `<html>`) and `TOUCH_NAMES` (D-pad, A, B, Run, Switch, Alchemy, and so on). `fill()`, and `window.swKeys.fill` for the classic scripts, write `A` for `{interact}` and `D-PAD` for `{move}` when `TOUCH` is on. Fixed texts that name keys check `TOUCH` (or `window.swKeys.touch`) and have a touch version beside the keyboard one.
+- The Controls page on a touch screen lists the on-screen buttons (`TOUCH_CONTROLS`, with `label` rows) and the touch tricks (`TOUCH_TRICKS`), instead of the keys. Those rows have no keys to change.
 - `?return=<comic path>` (set by `GameEmbed.astro`'s "Tap to play") adds a "Back to comic" pill. Only same-origin paths starting with `/` are accepted. `?next=<comic path>` is the page `window.swGameComplete()` goes to when the game runs on its own page.
 - Not in the game yet: nothing posts `gameComplete`, so `swGameComplete()` has no caller. Its parent branch posts the message when the game is in an iframe.
 

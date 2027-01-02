@@ -171,7 +171,7 @@
   var runBtn = null;
 
   if (returnUrl) {
-    var back = el('button', 'sw-touch-btn sw-touch-pill', 'Back to comic', 'Back to the comic page');
+    var back = el('button', 'sw-touch-btn sw-touch-pill sw-touch-back', 'Back to comic', 'Back to the comic page');
     back.type = 'button';
     back.addEventListener('click', function () { window.location.href = returnUrl; });
     pills.appendChild(back);
@@ -188,10 +188,13 @@
     p.type = 'button';
     bindHold(p, d[1]);
     pills.appendChild(p);
-    if (d[1] === 'g') alchPill = p;
+    if (d[1] === 'g') {
+      alchPill = p;
+      p.classList.add('sw-touch-wide');
+    }
   });
 
-  runBtn = el('button', 'sw-touch-btn sw-touch-pill', 'Run', 'Run: hold to move faster (toggle)');
+  runBtn = el('button', 'sw-touch-btn sw-touch-pill', 'Run', 'Run: on or off');
   runBtn.type = 'button';
   runBtn.setAttribute('aria-pressed', 'false');
   runBtn.addEventListener('click', function () {
@@ -226,9 +229,13 @@
   box.appendChild(pills);
   box.appendChild(pad);
   box.appendChild(actions);
+
+  // Portrait only (css/switch-touch.css): a line that asks for the sideways view, which the stage gives more room to.
+  var turn = el('div', 'sw-touch-turn', 'Turn your phone for a bigger picture', '');
+  document.body.appendChild(turn);
   document.body.appendChild(box);
 
-  // The stage fits the room the controls leave (stageFit.js reads html.sw-touch and sets sw-portrait / sw-landscape).
+  // The stage fits the room the controls leave (stageFit.js reads html.sw-touch and sets sw-upright / sw-sideways).
   if (typeof window.swFitStage === 'function') window.swFitStage();
 
   // For the game's gameComplete: inside the comic page's iframe, tell the page; on its own page, go to the next comic page.

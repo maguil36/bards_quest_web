@@ -36,6 +36,7 @@ preview() }`. The buttons' names are `close`, `resume`, `fullscreen`, `btn-contr
 `createControlsPanel(parent, { controls, groups, tricks, bindings, capture, pad, useKeyboard, onBack })` returns
 `{ open(padNow, fromSettings), close(), setDevice(pad), capturing(), nav, isOn }`. `capture(fn, box)` is the game's input
 layer's capture; with `pad: false` there is no Keyboard/Controller switch and the bar holds RESET CONTROLS only.
+A control may have `label`: a fixed text shown as its one cap (no capture, no keys). It is always visible. When every control has a `label`, the panel has no bar (no Reset) and no foot line, and the focus starts on the X. The Switch game's touch screen uses this for its on-screen buttons.
 
 ## The way back
 

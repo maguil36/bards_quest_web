@@ -77,10 +77,10 @@ export const FLOORS = [
       'Rubble blocks the way. Alexis smashes it with {interact}. If Alexis is following you, she smashes it for you.',
       'A mind seal. Press {interact} to solve it as a logic puzzle. Austine wearing the Ability Amulet reads it at once.',
       'A gate. Something nearby opens it. Pull a lever with {interact}. Pull it again to put it back.',
-      'Barred, and nothing outside opens it. Opal can warp: click a spot she can see and she appears there, even through bars. Then pull the lever inside.',
+      'Barred, and nothing outside opens it. Opal can warp: {click} a spot she can see and she appears there, even through bars. Then pull the lever inside.',
       'Opal walks into a boulder to push it. Push one into a hole to fill it. Walk away and loose boulders roll back where they started.',
       'The concourse above. The two spires rise from its far ends.',
-      '{move} move. Hold {run} to run. {interact} talks and acts. {quests} opens the quest log, {stats} your stats. Your cards are in {stats}, Sylladex: click a modus card there to learn how it works.',
+      '{howToMove} {interact} talks and acts. {quests} opens the quest log, {stats} your stats. Your cards are in {stats}, Sylladex: {click} a modus card there to learn how it works.',
       'A teammate following you lends their ability: Opal pushes, Alexis smashes, Isabela fills, Austine reads seals.',
       'Guards see straight ahead. Step into their sight to fight, or slip past. None come down here.',
       'Nothing climbs down this far. This floor is safe.',
@@ -91,7 +91,7 @@ export const FLOORS = [
       'A hold plate. The gate is open only while someone stands on it. Ask a teammate to Wait here on it, then walk in.',
       'A lever plate. Step on it once and it flips its lever, which keeps the gate open. Pull the lever with {interact} to shut it again.',
       "Chloe's plate, the big one. Only Chloe can hold it, with her pet beside her.",
-      'A gap. Isabela fills it with {interact} (10 Build grist). Opal can warp straight across: click the island.',
+      'A gap. Isabela fills it with {interact} (10 Build grist). Opal can warp straight across: {click} the island.',
     ],
     // Two chests in the hall: one anyone opens (38,21), one only Isabela opens (43,21).
     chests: [

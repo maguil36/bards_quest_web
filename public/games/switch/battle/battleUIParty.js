@@ -12,6 +12,7 @@ import { escapeHtml } from './battleUIShared.js';
 import { battlerName } from './battleNames.js';
 import { vialMarkup, setVial, paintVial } from './battleVial.js';
 import { chargeColor } from './fraymotifStyle.js';
+import { TOUCH } from '../gameKeys.js';
 
 // The colour of the markers (css/switch-battle-party.css, --sq-mark): an ally's own colour (its Fraymotif charge colour), red
 // on an enemy (the strife effects' red).
@@ -111,9 +112,9 @@ export const partyMethods = {
 
   // { name, rest }: the coloured lead word(s) and the rest of the banner line, or null.
   squadBannerText() {
-    if (this.targetMode) return { name: 'PICK A TARGET', rest: '   ARROWS   ENTER   ESC' };
+    if (this.targetMode) return { name: 'PICK A TARGET', rest: TOUCH ? '   TAP ONE   B: BACK' : '   ARROWS   ENTER   ESC' };
     if (this.currentPhase === 'selecting' && this.squadView && this.squadView.allies.filter(a => a.hp > 0).length > 1) {
-      return { name: displayName(this.combatData.player), rest: `'S TURN${this.canCancelCommand ? '   ESC: BACK' : ''}` };
+      return { name: displayName(this.combatData.player), rest: `'S TURN${this.canCancelCommand ? (TOUCH ? '   B: BACK' : '   ESC: BACK') : ''}` };
     }
     return null;
   },

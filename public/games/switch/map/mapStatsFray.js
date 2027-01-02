@@ -6,10 +6,11 @@ import { fraymotifPlainText } from '../battle/fraymotifs/registry.js';
 import { isPartyFraymotif } from '../battle/battleFraymotifData.js';
 import { paintFraymotifButton, paintChargeBar, buildPartnerHexes, chargeColor } from '../battle/fraymotifStyle.js';
 import { el } from './mapStrifeUI.js';
+import { TOUCH } from '../gameKeys.js';
 
 // Same value as the battle's full charge bar (battle/battleUIFraymotif.js; not imported: that module pulls in battleUIShared.js).
 const CHARGE_MAX = 1000;
-const HINT = 'Hover a fraymotif to see what it does';
+const HINT = TOUCH ? 'Tap a fraymotif to see what it does' : 'Hover a fraymotif to see what it does';
 const NO_FRAYMOTIFS = 'No fraymotifs.';
 const BACKGROUND_DIR = '/games/switch/images/battleUI/';
 
