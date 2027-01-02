@@ -168,7 +168,7 @@ Every sylladex page is built from one shared look, from the user's reference ima
 
 ### Reference images and art
 
-The user requires a 1-for-1 conversion of the reference images, so the game ships them as the art. The originals are in `/Users/ma/Desktop/sylledex/` (WebP, outside the repo). The game's copies are in `public/games/switch/images/sylladex/`:
+The user requires a 1-for-1 conversion of the reference images, so the game ships them as the art. The originals are in the folder `sylledex` on the author's desktop (WebP, outside the repo). The game's copies are in `public/games/switch/images/sylladex/`:
 
 | Path | What it is |
 |---|---|

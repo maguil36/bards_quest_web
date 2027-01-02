@@ -252,7 +252,7 @@ Interfaces between the modules: `game-black-king-contracts.md`. Files stay under
 
 ## 12. Testing anything instantly
 
-- **Scenarios:** `index.html?scene=<name>` starts directly in any situation: `sandbox`, `weapon-<id>`, `abuse-<id>-<n>`, `motif-<id>`, `enemy-<move>`, `spawn-<type>`, `pawn-panic`, `sylladex`, `wave-<n>`. The full list is `sim/scenarios.js`.
+- **Scenarios:** `index.html?scene=<name>` starts directly in any situation (an unknown name plays the normal game): `sandbox`, `weapon-<id>`, `abuse-<id>-<n>`, `motif-<id>`, `enemy-<move>`, `spawn-<type>`, `pawn-panic`, `sylladex`, `wave-<n>`. The full list is `sim/scenarios.js`.
 - **Film strip:** `tools/strip.js` films the running game, with scripted keys, into one picture.
 - **Debug panel (`?debug=1`, on the game's own address or on the comic page, `/read/1/15?debug=1`):** spawn pawns, fill Rage or Anthem, god mode, freeze AI, free dodge (on from the start: dodges in Tempest Tonic take no Rage), slow motion, step one frame, show hitboxes and AI states, live tuning sliders with copy to clipboard.
 - **Console:** `window.BlackKing` (end of `main.js`) gives browser tests the world, `restart(scene)`, `step(n)`, `pause()`, `resume()`, `spawn(type)`, `setSpeed(x)`, `stats()` and the quest log.

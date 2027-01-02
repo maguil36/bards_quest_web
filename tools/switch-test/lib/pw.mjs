@@ -1,9 +1,10 @@
 // pw.mjs: finds playwright-core and a system Chrome, with a clear message when either is missing.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const FALLBACK_PW = '/Users/ma/.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core';
+const FALLBACK_PW = path.join(os.homedir(), '.npm/_npx/9833c18b2d85bc59/node_modules/playwright-core');
 const DEFAULT_CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 
 export async function loadPlaywright() {

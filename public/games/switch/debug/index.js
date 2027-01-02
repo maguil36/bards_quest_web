@@ -44,8 +44,14 @@ export function installDebug(game) {
     const api = { ...core, ...battle, ...ai, ...seen, ready: core.whenReady() };
     delete api.whenReady;
     // ?debug=1&preset=all: everyone playable (Victor too), God and No fights on. For looking around, e.g. every sylladex.
+    // Nothing of it is saved and the save is never deleted, so a link with it cannot change anyone's game.
     const presetAll = /[?&]preset=all\b/.test(location.search);
-    if (presetAll) { core.flags.god = true; core.flags.noEncounters = true; }
+    if (presetAll) {
+        core.flags.god = true;
+        core.flags.noEncounters = true;
+        game.gameState.saveLocked = true;
+        game.gameState.wipeSave = () => {};
+    }
     api.panel = createPanel(api);
     window.SwitchDebug = api;
     if (presetAll) api.ready.then(() => { api.unlockAll({ victor: true }); api.god(true); api.noEncounters(true); });

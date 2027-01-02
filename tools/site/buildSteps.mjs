@@ -17,7 +17,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DEV_ONLY = [
-  'games/black-king/tests', 'games/black-king/tools',
+  'games/black-king/tests', 'games/black-king/tools', 'games/black-king/audio/make-dummies.mjs', 'placeholder/README.txt',
+  'games/switch/debug/sylladex-kit-preview.html', 'games/switch/debug/sylladexKitPreview.js',
   /^games\/switch\/map\/checkMap\w*\.mjs$/, 'games/switch/map/sylladex/checkBinaryModus.mjs', /\.md$/, /(^|\/)\.DS_Store$/
 ];
 const GAME_PAGES = ['games/switch/index.html', 'games/black-king/index.html'];

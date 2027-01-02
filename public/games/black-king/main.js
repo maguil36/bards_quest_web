@@ -7,6 +7,7 @@ import { onWeapon, refuse } from './sim/hands.js';
 import { forgetPress, deckAction } from './sim/sylladex.js';
 import { startingGrist } from '../switch/map/mapGrist.js';
 import { spawnEnemy } from './sim/enemies/index.js';
+import { SCENARIOS } from './sim/scenarios.js';
 import { abortMotif } from './sim/motifs/index.js';
 import { FRAYMOTIFS } from './data/fraymotifs.js';
 import { BUDGET } from './data/visuals.js';
@@ -67,8 +68,8 @@ const byId = (id) => document.getElementById(id);
 
 async function boot() {
   const params = new URLSearchParams(location.search);
-  const sceneName = params.get('scene') || 'demo';
-  const sceneMode = !!params.get('scene');
+  const sceneMode = Object.hasOwn(SCENARIOS, params.get('scene') || '');   // an unknown name plays the normal game
+  const sceneName = sceneMode ? params.get('scene') : 'demo';
   const seed = Number(params.get('seed')) || 1;
   const debugMode = params.get('debug') === '1';
   const embedded = window.parent !== window && !sceneMode;   // in the comic page
