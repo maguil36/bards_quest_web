@@ -73,7 +73,7 @@ export function render(container, config, pov) {
             <div class="custom-scrollbar" style="position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: #f1f1ec; border-right: 2px solid #4a92f7; z-index: 1;">
               <button class="scrollbar-button scrollbar-up" style="width: 100%; height: 10px; background: #f1f1ec; border: none; color: #000; cursor: pointer; font-size: 6px; display: flex; align-items: center; justify-content: center; padding: 0;" aria-label="Scroll up">▲</button>
               <div class="scrollbar-track" style="position: relative; height: calc(100% - 20px); background: #f1f1ec;">
-                <div class="scrollbar-thumb" style="position: absolute; width: 100%; background: #aac9eb; cursor: grab; border: 1px outset #6f89b0; touch-action: none;"></div>
+                <div class="scrollbar-thumb" style="position: absolute; width: 100%; background: #aac9eb; cursor: grab; border: 1px outset #6f89b0;"></div>
               </div>
               <button class="scrollbar-button scrollbar-down" style="width: 100%; height: 10px; background: #f1f1ec; border: none; color: #000; cursor: pointer; font-size: 6px; display: flex; align-items: center; justify-content: center; padding: 0;" aria-label="Scroll down">▼</button>
             </div>
@@ -146,6 +146,7 @@ export function render(container, config, pov) {
   let startThumbTop = 0;
 
   scrollbarThumb.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse') return;   // a finger: the list's own drag below
     isDragging = true;
     startY = e.clientY;
     startThumbTop = parseInt(scrollbarThumb.style.top) || 0;
@@ -197,16 +198,26 @@ export function render(container, config, pov) {
     updateScroll(currentScroll + delta);
   });
 
-  // A finger drags the list: it follows the finger. The scrollbar keeps its own controls.
+  // A finger drags the list, which follows it. On the scrollbar the thumb follows it instead. The pointer is captured only
+  // once it moves, so a tap on an arrow stays a tap.
+  echeladderContainer.style.touchAction = 'none';
   let rungDrag = null;
   echeladderContainer.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'mouse' || e.target.closest('.custom-scrollbar')) return;
-    rungDrag = { startY: e.clientY, startScroll: Math.abs(parseInt(echeladderContent.style.top) || 0) };
-    echeladderContainer.setPointerCapture(e.pointerId);
+    if (e.pointerType === 'mouse') return;
+    const onBar = !!e.target.closest('.custom-scrollbar');
+    rungDrag = {
+      startY: e.clientY,
+      startScroll: Math.abs(parseInt(echeladderContent.style.top) || 0),
+      ratio: onBar ? -scrollableHeight / (trackHeight - thumbHeight) : 1
+    };
   });
   echeladderContainer.addEventListener('pointermove', (e) => {
     if (!rungDrag) return;
-    updateScroll(rungDrag.startScroll - (e.clientY - rungDrag.startY));
+    const moved = e.clientY - rungDrag.startY;
+    if (!rungDrag.moving && Math.abs(moved) < 5) return;
+    if (!rungDrag.moving) echeladderContainer.setPointerCapture(e.pointerId);
+    rungDrag.moving = true;
+    updateScroll(rungDrag.startScroll - moved * rungDrag.ratio);
   });
   const endRungDrag = () => { rungDrag = null; };
   echeladderContainer.addEventListener('pointerup', endRungDrag);

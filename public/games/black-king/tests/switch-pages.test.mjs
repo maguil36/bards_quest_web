@@ -14,8 +14,9 @@ async function withBrowser(fn) {
     clear: () => { writes.push(['clear']); store.clear(); }
   };
   const posts = [];
+  const listened = [];
   const parent = { postMessage: (msg) => posts.push(msg) };
-  const win = { parent, location: { origin: 'http://localhost' }, addEventListener() {}, removeEventListener() {}, innerWidth: 1000, innerHeight: 800 };
+  const win = { parent, location: { origin: 'http://localhost' }, addEventListener: (type) => listened.push(type), removeEventListener() {}, innerWidth: 1000, innerHeight: 800 };
   win.window = win;
   const stubs = { window: win, localStorage: storage, document: { createElement: () => ({ style: {}, classList: { add() {}, remove() {} } }), addEventListener() {}, body: { append() {} } }, getComputedStyle: () => ({ getPropertyValue: () => '' }) };
   const saved = {};
@@ -24,7 +25,7 @@ async function withBrowser(fn) {
     Object.defineProperty(globalThis, name, { value, writable: true, configurable: true });
   }
   try {
-    return await fn({ store, writes, posts });
+    return await fn({ store, writes, posts, listened });
   } finally {
     for (const [name, desc] of Object.entries(saved)) {
       if (desc) Object.defineProperty(globalThis, name, desc);
@@ -32,6 +33,13 @@ async function withBrowser(fn) {
     }
   }
 }
+
+// First, because a module loads only once: the Switch game's key translation (gameKeys.js) must not come along.
+test('loading the Switch pages listens to no keys', () => withBrowser(async ({ listened }) => {
+  const { loadSwitch } = await import('../ui/switchPages.js');
+  await loadSwitch();
+  ok(!listened.some((type) => type.startsWith('key')), `window listeners: ${listened.join(', ')}`);
+}));
 
 test('the Switch stand-in is Alexis alone; her grist is the fight\'s, and Opal holds none', () => withBrowser(async () => {
   const { loadSwitch } = await import('../ui/switchPages.js');

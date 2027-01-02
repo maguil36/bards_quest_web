@@ -45,10 +45,15 @@ export const gameUIMethods = {
     syncTouchWindow() {
         if (!TOUCH) return;
         const open = (id) => { const e = document.getElementById(id); return !!e && e.style.display === 'block'; };
+        const page = ['characterStatsModal', 'questLogModal', 'alchemizerModal'].find(open) ||
+            (this.menuView === 'controls' || this.menuView === 'settings' ? this.menuView : '');
+        if (page === (this._touchWindow || '')) return;
+        this._touchWindow = page;
         const root = document.documentElement;
-        const on = ['characterStatsModal', 'questLogModal', 'alchemizerModal'].some(open) || this.menuView === 'controls';
-        if (on === root.classList.contains('sw-window')) return;
-        root.classList.toggle('sw-window', on);
+        root.classList.toggle('sw-window', !!page);
+        root.classList.toggle('sw-settings', page === 'settings');
+        // Every window starts at its top left corner.
+        document.getElementById('gameContainer').scrollTo(0, 0);
         window.swFitStage();
     },
 

@@ -7,7 +7,7 @@
 import { pixelButton } from './kit.js';
 import { gateLabel, ringLeft, ringRight, graceOf, GATE_MIN_CARDS } from '../binary.js';
 import { el, truthTable, GATE_RULE } from './binaryParts.js';
-import { TOUCH } from '../../../gameKeys.js';
+import { TOUCH } from '../../../touchText.js';
 
 // The tabs, in the order of the modus cards: the first is the array (Isabela's is the recipe).
 function guideTabs(charId, gate) {

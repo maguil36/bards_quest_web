@@ -5,8 +5,8 @@ html.sw-touch { overscroll-behavior: none; }
 html.sw-touch body { touch-action: manipulation; }
 
 /* The stage's window (#gameContainer) gives the controls their room. */
-html.sw-touch.sw-upright { --sw-panel: 300px; }
-html.sw-touch.sw-upright #gameContainer { bottom: calc(var(--sw-panel) + env(safe-area-inset-bottom, 0px)); }
+html.sw-touch.sw-upright { --touch-panel: 300px; }
+html.sw-touch.sw-upright #gameContainer { bottom: calc(var(--touch-panel) + env(safe-area-inset-bottom, 0px)); }
 html.sw-touch.sw-sideways #gameContainer {
    left: calc(150px + env(safe-area-inset-left, 0px));
    right: calc(150px + env(safe-area-inset-right, 0px));
@@ -26,7 +26,7 @@ html.sw-touch #touchControls {
 }
 html.sw-touch.sw-upright #touchControls {
    inset: auto 0 0 0;
-   height: calc(var(--sw-panel) + env(safe-area-inset-bottom, 0px));
+   height: calc(var(--touch-panel) + env(safe-area-inset-bottom, 0px));
 }
 
 .sw-touch-btn {
@@ -158,23 +158,33 @@ html.sw-touch.sw-sideways .sw-touch-b { width: 52px; height: 52px; }
 
 body:has(.sw-portrait.is-shown) .sw-touch-note { display: none !important; }
 
-/* An open window (stats, quests, alchemizer, controls): the stage is wider than the screen and moves sideways under a
-   finger. Upright, only the D-pad, A and B stay under it. */
-html.sw-touch.sw-pan #gameContainer { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; overscroll-behavior: contain; }
-html.sw-touch.sw-upright.sw-window { --sw-panel: 200px; }
-html.sw-touch.sw-upright.sw-window .sw-touch-pills { display: none; }
+/* An open window (stats, quests, alchemizer, controls, settings): the stage is bigger than its room and moves under a
+   finger. Upright, only the D-pad, A and B stay under it. Sideways it gets the whole screen but a strip for B. */
+html.sw-touch.sw-pan #gameContainer { overflow: auto; justify-content: flex-start; align-items: flex-start; overscroll-behavior: contain; }
+html.sw-touch.sw-pan #gameFrame { margin: auto; }
+html.sw-touch.sw-pan.sw-settings #gameContainer { overflow-x: hidden; }
+html.sw-touch.sw-pan.sw-settings .sw-touch-swipe { display: none; }
+html.sw-touch.sw-window .sw-touch-pills { display: none; }
+html.sw-touch.sw-upright.sw-window { --touch-panel: 200px; }
+html.sw-touch.sw-sideways.sw-window #gameContainer { left: env(safe-area-inset-left, 0px); right: calc(64px + env(safe-area-inset-right, 0px)); }
+html.sw-touch.sw-sideways.sw-window :is(.sw-touch-pad, .sw-touch-a) { display: none; }
+html.sw-touch.sw-sideways.sw-window .sw-touch-actions { right: calc(6px + env(safe-area-inset-right, 0px)); }
 
-/* Dialogue, held upright: the text box is as wide as the screen, right above the buttons, and the speaker stands on it. */
-html.sw-touch.sw-upright { --sw-dialogue: clamp(128px, 25vh, 230px); }
+/* Dialogue: only the buttons it needs stay. Upright the pills go, sideways everything but A. */
+html.sw-touch body:has(#dialogueBox[style*="block"]) .sw-touch-pills,
+html.sw-touch.sw-sideways body:has(#dialogueBox[style*="block"]) :is(.sw-touch-pad, .sw-touch-b) { display: none; }
+
+/* Upright: the text box is as wide as the screen, right above the D-pad, and the speaker stands on it. */
+html.sw-touch.sw-upright { --touch-dialogue: clamp(128px, 25vh, 230px); }
 html.sw-touch.sw-upright #dialogueBox,
 html.sw-touch.sw-upright #dialogueBox.encounter-mode {
    top: auto;
-   bottom: calc(var(--sw-panel) + 8px + env(safe-area-inset-bottom, 0px));
+   bottom: calc(208px + env(safe-area-inset-bottom, 0px));
    left: 8px;
    right: 8px;
    width: auto;
    max-height: none;
-   min-height: var(--sw-dialogue);
+   min-height: var(--touch-dialogue);
    padding: 20px 16px 26px;
    transform: none;
    z-index: 102;   /* over the portraits: a long text grows up in front of them */
@@ -186,9 +196,59 @@ html.sw-touch.sw-upright #dialogueBox.speaker-player:not(.encounter-mode) #dialo
 html.sw-touch.sw-upright #dialogueBox #dialoguePrompt { right: 12px; }
 html.sw-touch.sw-upright .sw-portrait {
    top: auto;
-   bottom: calc(var(--sw-panel) + var(--sw-dialogue) + 6px + env(safe-area-inset-bottom, 0px));
-   height: calc(100dvh - var(--sw-panel) - var(--sw-dialogue) - 14px - env(safe-area-inset-bottom, 0px));
+   bottom: calc(206px + var(--touch-dialogue) + env(safe-area-inset-bottom, 0px));
+   height: calc(100dvh - 214px - var(--touch-dialogue) - env(safe-area-inset-bottom, 0px));
 }
+
+/* Sideways: the big portraits of the desktop layout stay. The box goes from the left edge to the column of A. */
+html.sw-touch.sw-sideways #dialogueBox {
+   --touch-a: calc(92px + env(safe-area-inset-right, 0px));
+   left: 12px;
+   right: var(--touch-a);
+   width: auto;
+   max-width: none;
+   min-height: 0;
+   padding: 20px 16px 24px;
+   transform: translateY(-50%);
+   font-size: 12px;
+   line-height: 1.6;
+}
+html.sw-touch.sw-sideways #dialogueBox.speaker-npc { --sw-clear: calc(var(--sw-portrait-w) + 4px); padding-left: var(--sw-clear); }
+html.sw-touch.sw-sideways #dialogueBox.speaker-player { --sw-clear: max(16px, calc(var(--sw-portrait-w) - var(--touch-a) + 16px)); padding-right: var(--sw-clear); }
+html.sw-touch.sw-sideways #dialogueBox.encounter-mode { bottom: 12px; max-height: none; padding: 20px 16px 24px; transform: none; }
+
+/* The smallest phones: the longest line of the game still fits. */
+@media (max-width: 350px), (max-height: 350px) {
+   html.sw-touch:is(.sw-upright, .sw-sideways) #dialogueBox { font-size: 11px; line-height: 1.5; }
+}
+
+/* The choices beside a character: big enough for a finger at any size of the picture. */
+html.sw-touch #interactionMenu { font-size: max(var(--sw-fs-body), calc(9px / var(--sw-scale, 1))); }
+html.sw-touch #interactionMenu .menu-option { display: flex; align-items: center; min-height: calc(36px / var(--sw-scale, 1)); box-sizing: border-box; }
+
+/* The text of a strife option or a Fraymotif (battleUIBadges.js tooltipElement): at the bottom, because the options are at
+   the top left of the picture. Upright it is where the pills are, sideways between the D-pad and B. Taps go through it. */
+html.sw-touch #battleTooltip {
+   position: fixed;
+   left: 8px;
+   right: 8px;
+   bottom: calc(206px + env(safe-area-inset-bottom, 0px));
+   width: auto;
+   z-index: 2100;
+   padding: 10px 12px;
+   font-size: 10px;
+   line-height: 1.6;
+   pointer-events: none;
+}
+html.sw-touch.sw-sideways #battleTooltip {
+   left: calc(154px + env(safe-area-inset-left, 0px));
+   right: calc(154px + env(safe-area-inset-right, 0px));
+   bottom: 4px;
+   font-size: 9px;
+   line-height: 1.5;
+}
+html.sw-touch.sw-upright body:has(#battleTooltip[style*="block"]) .sw-touch-pills { display: none; }
+.tip-tap-again { margin-top: 8px; color: var(--sw-gold); }
 
 /* No number keys on a touch screen. */
 html.sw-touch .stats-tab-key { display: none; }

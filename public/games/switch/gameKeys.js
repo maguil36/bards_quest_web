@@ -3,6 +3,10 @@
 // key is turned into the table's key before any other listener sees it. This file must be the FIRST module script in
 // index.html, so its window capture listeners run before every other one. It loads in Node too (the map tools import it).
 import { createBindings } from '../shared/bindings.js';
+import { TOUCH } from './touchText.js';
+
+// On a touch screen the texts name the on-screen buttons.
+export { TOUCH };
 
 export const CONTROL_GROUPS = [
   { id: 'move', name: 'Move' },
@@ -59,8 +63,6 @@ const bindings = keys;
 const STORAGE_KEY = 'switchControls';
 const HAS_STORAGE = typeof localStorage !== 'undefined';
 const HAS_WINDOW = typeof window !== 'undefined';
-// True on a phone or touch screen: touchControls.js put the sw-touch class on html. Then the texts name the on-screen buttons.
-export const TOUCH = HAS_WINDOW && typeof document !== 'undefined' && document.documentElement.classList.contains('sw-touch');
 
 function saveControls() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(bindings.savedBindings())); } catch (_) { /* no storage: keep playing */ }

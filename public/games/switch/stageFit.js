@@ -3,12 +3,14 @@
 // scaled stage so layout, getBoundingClientRect() and mouse mapping all agree. Classic script, runs before the game.
 (function () {
   var W = 640, H = 480;
+  var SETTINGS_W = 436;   // the settings panel (420) and a little air
 
   function fit() {
     var frame = document.getElementById('gameFrame');
     var stage = document.getElementById('gameStage');
     if (!frame || !stage) return;
     var room = { w: window.innerWidth, h: window.innerHeight };
+    var container = null;
     // Touch (touchControls.js): the controls take a panel at the bottom (portrait) or a column on each side (landscape).
     // #gameContainer is inset by the same amounts in css/switch-touch.css, so its box is the room left for the stage.
     if (document.documentElement.classList.contains('sw-touch')) {
@@ -16,19 +18,24 @@
       var upright = window.innerHeight > window.innerWidth;
       document.documentElement.classList.toggle('sw-upright', upright);
       document.documentElement.classList.toggle('sw-sideways', !upright);
-      var container = document.getElementById('gameContainer');
+      container = document.getElementById('gameContainer');
       if (container) room = { w: container.clientWidth, h: container.clientHeight };
     }
     var s = window.gsStageScale(room.w, room.h);
-    // A window open on a touch screen (gameUI.js syncChrome sets sw-window): its text needs more than the fitted size.
-    // The stage fills the height, and a finger moves it sideways (#gameContainer scrolls, css/switch-touch.css).
-    if (document.documentElement.classList.contains('sw-window')) s = Math.max(s, Math.min(room.h / H, 1.2));
-    document.documentElement.classList.toggle('sw-pan', W * s > room.w + 4);
+    // A window open on a touch screen (gameUI.js syncTouchWindow): its text needs more than the fitted size. The stage fills
+    // the room one way and a finger moves it the other way (#gameContainer scrolls, css/switch-touch.css). The settings
+    // panel is narrower than the stage, so there the panel fills the width.
+    var root = document.documentElement;
+    var settings = root.classList.contains('sw-settings');
+    if (settings) s = Math.max(s, Math.min(room.w / SETTINGS_W, 1.2));
+    else if (root.classList.contains('sw-window')) s = Math.max(s, Math.min(Math.max(room.w / W, room.h / H), 1.2));
+    root.classList.toggle('sw-pan', W * s > room.w + 4 || H * s > room.h + 4);
     frame.style.width = Math.round(W * s) + 'px';
     frame.style.height = Math.round(H * s) + 'px';
     stage.style.transform = 'scale(' + s + ')';
     document.documentElement.style.setProperty('--sw-scale', String(s));
     window.__swScale = s;
+    if (settings && container) container.scrollLeft = (container.scrollWidth - container.clientWidth) / 2;
   }
 
   window.swFitStage = fit;

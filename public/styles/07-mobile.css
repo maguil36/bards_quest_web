@@ -179,7 +179,7 @@ html[data-layout="mobile"] .wrap:has(.reader):has(.echeladder-outer-frame) .spri
 
 html[data-layout="mobile"] .wrap:has(.echeladder-outer-frame) .reader .mspa-title {
   padding-left: 112px;
-  font-size: clamp(15px, 5vw, 26px);
+  font-size: clamp(13px, 4.6vw, 26px);
 }
 
 /* Up here they open downwards. */

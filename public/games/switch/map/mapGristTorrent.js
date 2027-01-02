@@ -8,7 +8,7 @@
 import { GRIST_TYPES, GRIST_PLAYERS, gristLimit, gristSpeed, gristType, formatGristAmount, formatGristShort } from './mapGrist.js';
 import { CHARACTERS } from './mapCharacters.js';
 import { el } from './mapStrifeUI.js';
-import { fillPlain } from '../gameKeys.js';
+import { CLICK, click } from '../touchText.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const PAGE_SIZE = 4;
@@ -246,7 +246,7 @@ function tableEl(view) {
   const body = el('div', 'gt-tbody');
   const rows = visibleTransfers(gs);
   if (!rows.length) {
-    body.append(el('div', 'gt-none', gs.gristTransfers.length ? 'Nothing in this filter.' : fillPlain(`{Click} another player's grist to download it to ${nameOf(gs.currentCharacter)}.`)));
+    body.append(el('div', 'gt-none', gs.gristTransfers.length ? 'Nothing in this filter.' : `${CLICK} another player's grist to download it to ${nameOf(gs.currentCharacter)}.`));
   }
   for (const t of rows) body.append(rowEl(gs, t));
   table.append(head, body);
@@ -313,7 +313,7 @@ function paint(view) {
   }
   const msg = root.querySelector('.gt-msg');
   if (msg) {
-    msg.textContent = ui.message || fillPlain(`{Click} another player's grist to download it to ${nameOf(gs.currentCharacter)}`);
+    msg.textContent = ui.message || `${CLICK} another player's grist to download it to ${nameOf(gs.currentCharacter)}`;
     msg.classList.toggle('is-error', ui.isError);
     msg.classList.toggle('is-hint', !ui.message);
   }
@@ -334,7 +334,7 @@ function paintTile(gs, tile) {
   const held = gs.getGrist(type, id);
   const limit = gristLimit(id, type);
   tile.className = tileClasses(gs, id, type).join(' ');
-  const hint = id === gs.currentCharacter ? '' : fillPlain(` — {click} to download to ${nameOf(gs.currentCharacter)}`);
+  const hint = id === gs.currentCharacter ? '' : ` — ${click} to download to ${nameOf(gs.currentCharacter)}`;
   tile.title = `${typeName(type)}: ${formatGristAmount(held)} / ${formatGristAmount(limit)}${hint}`;
   tile.querySelector('.gt-fill').style.width = `${pct(held, limit)}%`;
   tile.querySelector('.gt-num').textContent = held < 100000 ? formatGristAmount(held) : formatGristShort(held);

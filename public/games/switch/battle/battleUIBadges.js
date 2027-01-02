@@ -28,6 +28,7 @@ export const badgeMethods = {
 
   // The tooltip frame: its border is forced to the theme gold by css/switch-battle-fx.css.
   renderTooltipElement() {
+    if (TOUCH) { this.hideTouchTip(); return ''; }
     return '<div id="battleTooltip" class="battle-tooltip"></div>';
   },
 
@@ -170,7 +171,7 @@ export const badgeMethods = {
   },
 
   displayTooltip(button) {
-    const tip = this.container?.querySelector('#battleTooltip');
+    const tip = this.tooltipElement();
     const frameEl = this.container?.querySelector('.battle-screen');
     const text = button?.dataset?.tooltip;
     if (!tip || !frameEl || !text) {
@@ -183,12 +184,13 @@ export const badgeMethods = {
     else tip.textContent = text;
     // On a touch screen the first tap of an option says that the next tap uses it (see firstTap in battleUIHandlers.js).
     if (TOUCH && this.tapArmed === button) {
-      tip.insertAdjacentHTML('beforeend', '<div class="tip-tap-again" style="margin-top: 8px;">Tap again to use it</div>');
+      tip.insertAdjacentHTML('beforeend', '<div class="tip-tap-again">Tap again to use it</div>');
     }
     // A fraymotif's row labels (Who / Does / If / Reward) are in the caster's colour.
     if (button.dataset.fmColor) tip.style.setProperty('--fm-label', button.dataset.fmColor);
     else tip.style.removeProperty('--fm-label');
     tip.style.display = 'block';
+    if (TOUCH) return;   // css/switch-touch.css gives it its place
 
     const frame = frameEl.getBoundingClientRect();
     const rect = button.getBoundingClientRect();
@@ -214,7 +216,24 @@ export const badgeMethods = {
 
   hideTooltip() {
     this.cancelTooltipDelay();
-    const tip = this.container?.querySelector('#battleTooltip');
+    const tip = this.tooltipElement();
     if (tip) tip.style.display = 'none';
+  },
+
+  // On a touch screen the picture is small, so the tooltip is a child of <body> at a size that can be read
+  // (css/switch-touch.css). It is made once; a new battle screen starts with it hidden.
+  tooltipElement() {
+    if (!TOUCH) return this.container?.querySelector('#battleTooltip');
+    if (!this.touchTip) {
+      this.touchTip = document.createElement('div');
+      this.touchTip.id = 'battleTooltip';
+      this.touchTip.className = 'battle-tooltip';
+      document.body.appendChild(this.touchTip);
+    }
+    return this.touchTip;
+  },
+
+  hideTouchTip() {
+    if (this.touchTip) this.touchTip.style.display = 'none';
   }
 };
