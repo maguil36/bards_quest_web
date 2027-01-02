@@ -87,7 +87,17 @@ html[data-layout="mobile"] .mspa-nav .mspa-nav-menu:focus-visible {
 }
 
 html[data-layout="mobile"] .mspa-nav.is-menu-open .mspa-nav-menu {
+  position: relative;
+  z-index: 1000;
   background: #000000;
+}
+
+/* A clear layer over the page while the menu is open. It takes the tap that closes the menu, so nothing under it is pressed. */
+html[data-layout="mobile"] .mspa-nav.is-menu-open::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 999;
 }
 
 html[data-layout="mobile"] .mspa-nav .mspa-nav-more {
@@ -169,6 +179,7 @@ html[data-layout="mobile"] .wrap:has(.reader):has(.echeladder-outer-frame) .spri
 
 html[data-layout="mobile"] .wrap:has(.echeladder-outer-frame) .reader .mspa-title {
   padding-left: 112px;
+  font-size: clamp(15px, 5vw, 26px);
 }
 
 /* Up here they open downwards. */
@@ -416,4 +427,26 @@ html[data-layout="mobile"] .nav-links a {
   margin-left: 0;
   margin-right: 4px;
   padding: 10px 8px;
+}
+
+/* ---- Links in a paragraph: a bigger tap area that moves no line ---- */
+
+html[data-layout="mobile"] .mspa-card p:not(.mspa-command) > a {
+  padding: 11px 4px;
+  margin: 0 -4px;
+}
+
+/* ---- Touch targets on the games page and the header brand: at least 44px high ---- */
+
+html[data-layout="mobile"] main.games a:not(.play-full),
+html[data-layout="mobile"] main.games button,
+html[data-layout="mobile"] .navbar .brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+/* Shown only on touch devices (games/index.astro), so only its height is set here. */
+html[data-layout="mobile"] main.games a.play-full {
+  min-height: 44px;
 }

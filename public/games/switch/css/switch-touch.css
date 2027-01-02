@@ -5,7 +5,8 @@ html.sw-touch { overscroll-behavior: none; }
 html.sw-touch body { touch-action: manipulation; }
 
 /* The stage's window (#gameContainer) gives the controls their room. */
-html.sw-touch.sw-upright #gameContainer { bottom: calc(300px + env(safe-area-inset-bottom, 0px)); }
+html.sw-touch.sw-upright { --sw-panel: 300px; }
+html.sw-touch.sw-upright #gameContainer { bottom: calc(var(--sw-panel) + env(safe-area-inset-bottom, 0px)); }
 html.sw-touch.sw-sideways #gameContainer {
    left: calc(150px + env(safe-area-inset-left, 0px));
    right: calc(150px + env(safe-area-inset-right, 0px));
@@ -25,7 +26,7 @@ html.sw-touch #touchControls {
 }
 html.sw-touch.sw-upright #touchControls {
    inset: auto 0 0 0;
-   height: calc(300px + env(safe-area-inset-bottom, 0px));
+   height: calc(var(--sw-panel) + env(safe-area-inset-bottom, 0px));
 }
 
 .sw-touch-btn {
@@ -138,10 +139,11 @@ html.sw-touch.sw-sideways .sw-touch-actions { bottom: 24px; }
 html.sw-touch.sw-sideways .sw-touch-a { width: 64px; height: 64px; }
 html.sw-touch.sw-sideways .sw-touch-b { width: 52px; height: 52px; }
 
-/* The turn line, under the top of the portrait screen. Only when the screen is tall enough to spare the room. */
-.sw-touch-turn { display: none; }
+/* A line at the top of the upright screen, when it is tall enough to spare the room: turn the phone, or swipe. */
+.sw-touch-note { display: none; }
 @media (min-height: 720px) {
-   html.sw-touch.sw-upright .sw-touch-turn {
+   html.sw-touch.sw-upright:not(.sw-pan) .sw-touch-turn,
+   html.sw-touch.sw-upright.sw-pan .sw-touch-swipe {
       display: block;
       position: fixed;
       top: calc(10px + env(safe-area-inset-top, 0px));
@@ -153,6 +155,43 @@ html.sw-touch.sw-sideways .sw-touch-b { width: 52px; height: 52px; }
       pointer-events: none;
    }
 }
+
+body:has(.sw-portrait.is-shown) .sw-touch-note { display: none !important; }
+
+/* An open window (stats, quests, alchemizer, controls): the stage is wider than the screen and moves sideways under a
+   finger. Upright, only the D-pad, A and B stay under it. */
+html.sw-touch.sw-pan #gameContainer { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; overscroll-behavior: contain; }
+html.sw-touch.sw-upright.sw-window { --sw-panel: 200px; }
+html.sw-touch.sw-upright.sw-window .sw-touch-pills { display: none; }
+
+/* Dialogue, held upright: the text box is as wide as the screen, right above the buttons, and the speaker stands on it. */
+html.sw-touch.sw-upright { --sw-dialogue: clamp(128px, 25vh, 230px); }
+html.sw-touch.sw-upright #dialogueBox,
+html.sw-touch.sw-upright #dialogueBox.encounter-mode {
+   top: auto;
+   bottom: calc(var(--sw-panel) + 8px + env(safe-area-inset-bottom, 0px));
+   left: 8px;
+   right: 8px;
+   width: auto;
+   max-height: none;
+   min-height: var(--sw-dialogue);
+   padding: 20px 16px 26px;
+   transform: none;
+   z-index: 102;   /* over the portraits: a long text grows up in front of them */
+   font-size: 12px;
+   line-height: 1.7;
+}
+html.sw-touch.sw-upright #dialogueBox.speaker-npc #dialogueName { left: 12px; right: auto; }
+html.sw-touch.sw-upright #dialogueBox.speaker-player:not(.encounter-mode) #dialogueName { left: auto; right: 12px; }
+html.sw-touch.sw-upright #dialogueBox #dialoguePrompt { right: 12px; }
+html.sw-touch.sw-upright .sw-portrait {
+   top: auto;
+   bottom: calc(var(--sw-panel) + var(--sw-dialogue) + 6px + env(safe-area-inset-bottom, 0px));
+   height: calc(100dvh - var(--sw-panel) - var(--sw-dialogue) - 14px - env(safe-area-inset-bottom, 0px));
+}
+
+/* No number keys on a touch screen. */
+html.sw-touch .stats-tab-key { display: none; }
 
 /* The settings gear: a bigger touch area, the same look. */
 html.sw-touch #settingsButton::after { content: ''; position: absolute; inset: calc(-12px / var(--sw-scale, 1)); }

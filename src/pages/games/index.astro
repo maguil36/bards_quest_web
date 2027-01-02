@@ -8,7 +8,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   .frame-4x3 { aspect-ratio: 4 / 3; }
   iframe { width: 100%; height: 100%; display: block; }
   .jump { margin-top: 1rem; }
-  /* Phones: the preview is too small to play in, so a button opens the game full page with touch controls. */
+  /* Phones: no preview, it is too small to play in. A button opens the game full page with touch controls. */
   .play-full { display: none; }
   @media (pointer: coarse) { .play-full { display: inline-block; } }
 </style>
@@ -18,7 +18,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
     <h1>Playable Demo</h1>
     <p class="hero-sub">This is a sandboxed HTML5/canvas demo embedded as static files.</p>
     <div class="frame frame-4x3">
-      <iframe src="/games/switch/index.html" sandbox="allow-scripts allow-pointer-lock allow-popups allow-same-origin" title="Game Demo"></iframe>
+      <iframe data-src="/games/switch/index.html" sandbox="allow-scripts allow-pointer-lock allow-popups allow-same-origin" title="Game Demo"></iframe>
     </div>
     <p class="jump"><a class="button play-full" href="/games/switch/index.html?touch=1&return=%2Fgames">Play full screen →</a></p>
     <p class="jump">
@@ -29,5 +29,10 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
   <script>
     import { listenForGameTheme } from '../../scripts/theme.js';
     listenForGameTheme();
+
+    // A hidden game would still run and write a save, so a phone does not load it.
+    const preview = document.querySelector<HTMLIFrameElement>('.frame iframe')!;
+    if (window.matchMedia('(pointer: coarse)').matches) preview.parentElement!.hidden = true;
+    else preview.src = preview.dataset.src!;
   </script>
 </BaseLayout>

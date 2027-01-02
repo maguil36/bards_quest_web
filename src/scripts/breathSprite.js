@@ -73,11 +73,11 @@ export function render(container, config, pov) {
             <div class="custom-scrollbar" style="position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: #f1f1ec; border-right: 2px solid #4a92f7; z-index: 1;">
               <button class="scrollbar-button scrollbar-up" style="width: 100%; height: 10px; background: #f1f1ec; border: none; color: #000; cursor: pointer; font-size: 6px; display: flex; align-items: center; justify-content: center; padding: 0;" aria-label="Scroll up">▲</button>
               <div class="scrollbar-track" style="position: relative; height: calc(100% - 20px); background: #f1f1ec;">
-                <div class="scrollbar-thumb" style="position: absolute; width: 100%; background: #aac9eb; cursor: grab; border: 1px outset #6f89b0;"></div>
+                <div class="scrollbar-thumb" style="position: absolute; width: 100%; background: #aac9eb; cursor: grab; border: 1px outset #6f89b0; touch-action: none;"></div>
               </div>
               <button class="scrollbar-button scrollbar-down" style="width: 100%; height: 10px; background: #f1f1ec; border: none; color: #000; cursor: pointer; font-size: 6px; display: flex; align-items: center; justify-content: center; padding: 0;" aria-label="Scroll down">▼</button>
             </div>
-            <div class="echeladder-content-wrapper" style="position: absolute; width: calc(100% - 10px); left: 10px; top: 0; bottom: 0; overflow: hidden; border: 2px solid #4a92f7; border-left: none;">
+            <div class="echeladder-content-wrapper" style="position: absolute; width: calc(100% - 10px); left: 10px; top: 0; bottom: 0; overflow: hidden; border: 2px solid #4a92f7; border-left: none; touch-action: none;">
               <div class="echeladder-content" style="position: relative; width: 100%;">
                 ${rungs}
               </div>
@@ -196,4 +196,19 @@ export function render(container, config, pov) {
     const delta = e.deltaY > 0 ? rungHeight : -rungHeight;
     updateScroll(currentScroll + delta);
   });
+
+  // A finger drags the list: it follows the finger. The scrollbar keeps its own controls.
+  let rungDrag = null;
+  echeladderContainer.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' || e.target.closest('.custom-scrollbar')) return;
+    rungDrag = { startY: e.clientY, startScroll: Math.abs(parseInt(echeladderContent.style.top) || 0) };
+    echeladderContainer.setPointerCapture(e.pointerId);
+  });
+  echeladderContainer.addEventListener('pointermove', (e) => {
+    if (!rungDrag) return;
+    updateScroll(rungDrag.startScroll - (e.clientY - rungDrag.startY));
+  });
+  const endRungDrag = () => { rungDrag = null; };
+  echeladderContainer.addEventListener('pointerup', endRungDrag);
+  echeladderContainer.addEventListener('pointercancel', endRungDrag);
 }

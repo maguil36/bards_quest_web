@@ -1,5 +1,5 @@
 // gameUI.js: uI methods of SwitchGame. Mixed into SwitchGame.prototype by game.js; `this` is the game.
-import { fill } from './gameKeys.js';
+import { fill, TOUCH } from './gameKeys.js';
 import { itemName } from './map/mapItems.js';
 
 export const gameUIMethods = {
@@ -37,7 +37,19 @@ export const gameUIMethods = {
             this._chromeHidden = hidden;
             document.body.classList.toggle('sw-chrome-hidden', hidden);
         }
+        this.syncTouchWindow();
         return hidden;
+    },
+
+    // On a touch screen the pages with small text get a bigger stage (stageFit.js) and the buttons under them make room.
+    syncTouchWindow() {
+        if (!TOUCH) return;
+        const open = (id) => { const e = document.getElementById(id); return !!e && e.style.display === 'block'; };
+        const root = document.documentElement;
+        const on = ['characterStatsModal', 'questLogModal', 'alchemizerModal'].some(open) || this.menuView === 'controls';
+        if (on === root.classList.contains('sw-window')) return;
+        root.classList.toggle('sw-window', on);
+        window.swFitStage();
     },
 
     updateSettingsPanel() {

@@ -8,6 +8,7 @@ import { ringLeft, ringRight } from '../binary.js';
 import { el, itemCard, emptyCard, gateLine, makeWireLayer, drawWires, recipeBack, cookbookBack } from './binaryParts.js';
 import { modusGuideEl, setGuideEscape } from './modusGuide.js';
 import { setItemTip } from './itemTip.js';
+import { fillPlain } from '../../../gameKeys.js';
 
 // Per character: sel ({ slot } | { hand } | null), captch (hand index in captchalogue mode, or null), flip (null | 'modus'
 // | 'recipe' | 'cookbook'), shake (the next render shakes the selected card), message (the last action's reply).
@@ -84,7 +85,7 @@ export function binaryPageEl(ui, gs, char, { rerender } = {}) {
     detail.append(el('div', 'syl-bin-detail-title', `in hand: ${selHand.name}`));
     if (selHand.description) detail.append(el('div', 'syl-bin-detail-text', selHand.description));
   } else {
-    detail.append(el('div', 'syl-bin-detail-text', 'Select a card in the sylladex or a hand. New here? Click a modus card (top right) to see how each modus works.'));
+    detail.append(el('div', 'syl-bin-detail-text', fillPlain('Select a card in the sylladex or a hand. New here? {Click} a modus card (top right) to see how each modus works.')));
   }
 
   // ---- actions (the engine decides; a refusal gives the reason in the status line) ----
@@ -197,7 +198,7 @@ export function binaryPageEl(ui, gs, char, { rerender } = {}) {
         palette: gate,
         onClick: () => {
           st.captch = st.captch === k ? null : k;
-          st.message = st.captch === null ? '' : `Click a slot to put the ${card.name} back: an empty slot, or any slot when the deck is full (a swap).`;
+          st.message = st.captch === null ? '' : fillPlain(`{Click} a slot to put the ${card.name} back: an empty slot, or any slot when the deck is full (a swap).`);
           refresh();
         }
       }));

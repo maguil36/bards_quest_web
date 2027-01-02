@@ -110,12 +110,12 @@ Registered game types: `'switch'` → `/games/switch/index.html` and `'black-kin
 Builds the iframe URL as `{gameUrl}?seed={seed}&chapter={chapter.id}&page={page}`, with `&grist=Name:amount,...` added when the starting grist is not empty. Renders:
 ```html
 <div class="game-embed-container" data-game-type="{gameType}" data-next="/read/{chapter.id}/{page + 1}">
-  <iframe src="{fullGameUrl}" width="{width}" height="{height}" class="game-iframe" loading="lazy"></iframe>
+  <iframe data-src="{fullGameUrl}" width="{width}" height="{height}" class="game-iframe"></iframe>
   <button type="button" class="game-touch-play" hidden>Tap to play</button>
 </div>
 ```
 
-The component's script imports `src/scripts/gameEmbed.js` and `src/scripts/gameBridge.js`. `gameEmbed.js` navigates to `data-next` when the game sends `gameComplete`. See `docs/centerpiece.md` for the touch and focus behaviour.
+The component's script imports `src/scripts/gameEmbed.js` and `src/scripts/gameBridge.js`. `gameEmbed.js` loads the game from `data-src` (not on a touch device), and navigates to `data-next` when the game sends `gameComplete`. See `docs/centerpiece.md` for the touch and focus behaviour.
 
 Only rendered when `shouldShowGame(chapter, currentPage)` is `true`.
 

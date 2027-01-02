@@ -48,6 +48,7 @@ document.addEventListener('keydown', (e) => {
   showMenu(false);
   menuButton.focus();
 });
-document.addEventListener('pointerdown', (e) => {
-  if (!nav.contains(e.target)) showMenu(false);
+// The layer over the page belongs to the nav, so a tap on it has the nav as target: it only closes the menu.
+nav.addEventListener('click', (e) => {
+  if (e.target === nav) showMenu(false);
 });

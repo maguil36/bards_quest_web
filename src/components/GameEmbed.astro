@@ -54,20 +54,20 @@ const fullGameUrl = `${gameUrl}?${gameParams.toString()}${gristParam ? `&grist=$
 
 <div class="game-embed-container" data-game-type={gameType} data-next={`/read/${chapter?.id || 1}/${(page || 1) + 1}`}>
     <iframe
-        src={fullGameUrl}
+        data-src={fullGameUrl}
         width={width}
         height={height}
         class="game-iframe"
         title={`${gameType} game`}
         allow="fullscreen; gamepad; autoplay"
-        loading="lazy"
         style={`max-width: ${width}px; aspect-ratio: ${width} / ${height};`}
     ></iframe>
 
     {!touchControls && <p class="game-touch-note" hidden>This game needs a keyboard or a controller.</p>}
 
     <!-- Touch devices (and ?touch=1 for testing; ?touch=0 turns it off): the iframe is too small for the game's on-screen
-         controls, so it is hidden and this opens the game on its own page instead. -->
+         controls, so it is hidden, never loaded (gameEmbed.js sets its src from data-src only off touch), and this opens
+         the game on its own page instead. -->
     <button type="button" class="game-touch-play" hidden>Tap to play</button>
 
     <script>

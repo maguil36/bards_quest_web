@@ -25,6 +25,8 @@ class BattleUI {
   // takes the strife tooltip away at once (and cancels its 2 s wait), see showTooltipForButton in battleUIBadges.js.
   get currentPhase() { return this._phase; }
   set currentPhase(phase) {
+    // A new menu or turn: a tap on an option is a first tap again (firstTap in battleUIHandlers.js).
+    if (phase !== this._phase) this.tapArmed = null;
     this._phase = phase;
     if (phase !== 'selecting') this.hideTooltip();
   }
@@ -47,6 +49,7 @@ class BattleUI {
     this.alternateNotice = '';
     this.tooltipTimer = null;
     this.tooltipButton = null;
+    this.tapArmed = null;   // the option a first touch tap has picked; the next tap on it uses it
     // Party / squad battles (battleUIParty.js): null in a 1 vs 1 battle.
     this.squadView = null;
     this.targetMode = null;

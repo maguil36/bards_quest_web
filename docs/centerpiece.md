@@ -151,16 +151,17 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Rub
 ```html
 <div class="game-embed-container" data-game-type="{gameType}">
   <iframe
-    src="{fullGameUrl}"
+    data-src="{fullGameUrl}"
     width="{width}"
     height="{height}"
     class="game-iframe"
     title="{gameType} game"
-    loading="lazy"
     style="max-width: {width}px; aspect-ratio: {width} / {height};"
   ></iframe>
 </div>
 ```
+
+The address is in `data-src`, not `src`, and the frame has no `loading` attribute. The frame stays blank until `gameEmbed.js` sets `src` from `data-src`, and that only happens off touch devices (see below). So a phone never loads the game in the hidden frame, and never runs it or writes its save. Anything that reads the frame (`gameBridge.js`, `leftSprite.js`) finds it by `iframe.game-iframe` and does not need `src`. Its `contentWindow` is blank until the game loads, and the bridge posts nothing to a blank frame.
 
 **Sizing:** the iframe is `width: 100%` of the reader column, capped at `width` px, with its height set by the aspect ratio. The reader column is at most 920px wide (640px in the mobile layout), and the container has `overflow: hidden`, so a fixed-size iframe would be cut off. Games must scale themselves to fit their iframe window. Switch does this in `public/games/switch/stageFit.js`.
 
@@ -170,9 +171,11 @@ Example: `/games/switch/index.html?seed=42&chapter=1&page=12&grist=Quartz:12,Rub
 
 **Tap to play (touch devices):**
 
-On a device with a coarse pointer, `gameEmbed.js` hides the iframe (too small for the game's controls) and shows a "Tap to play" button (`.game-touch-play`, rendered with `hidden` and shown by the script). Tapping it navigates this tab to the game's URL with `&touch=1&return=<this comic URL>&next=/read/{chapter}/{page+1}`, so the game runs on its own page with its on-screen controls and a "Back to comic" pill. `?touch=1` on the comic page forces the button for desktop testing; `?touch=0` turns it off. A game without on-screen controls (`touchControls` in `GameEmbed.astro`) also shows a line that it needs a keyboard or a controller (`.game-touch-note`). Desktop without `touch=1` is unchanged: the iframe shows, with no button.
+On a device with a coarse pointer, `gameEmbed.js` hides the iframe (too small for the game's controls), never sets its `src`, so the game is not loaded there, and shows a "Tap to play" button (`.game-touch-play`, rendered with `hidden` and shown by the script). Tapping it navigates this tab to the game's `data-src` URL (plus `&debug=1` when the comic page has `debug=1`) with `&touch=1&return=<this comic URL>&next=/read/{chapter}/{page+1}`, so the game runs on its own page with its on-screen controls and a "Back to comic" pill. `?touch=1` on the comic page forces the button for desktop testing; `?touch=0` turns it off. A game without on-screen controls (`touchControls` in `GameEmbed.astro`) also shows a line that it needs a keyboard or a controller (`.game-touch-note`). Desktop without `touch=1` is unchanged: the iframe shows, with no button.
 
-**Keyboard focus (desktop):** `gameEmbed.js` focuses the iframe when it loads (and again on each load), so arrows and Space reach the game, not the comic page. It skips this while the reader is typing in a field on the page, and on touch devices. The game swallows the scroll keys (arrows, Space, Page Up/Down) while no text field has focus (`gameInput.js`, `SCROLL_KEYS`), so the iframe never chains a scroll to the page. The game's `.game-iframe:focus` has no outline.
+**Debug mode:** on the comic page, `?debug=1` adds `&debug=1` to the frame's `src` (set by `gameEmbed.js` from `data-src`).
+
+**Keyboard focus (desktop):** `gameEmbed.js` focuses the iframe when it loads (and again on each load, and once when it sets `src`), so arrows and Space reach the game, not the comic page. It skips this while the reader is typing in a field on the page, and on touch devices. The game swallows the scroll keys (arrows, Space, Page Up/Down) while no text field has focus (`gameInput.js`, `SCROLL_KEYS`), so the iframe never chains a scroll to the page. The game's `.game-iframe:focus` has no outline.
 
 ---
 

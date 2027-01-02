@@ -3,6 +3,7 @@
 // Methods are mixed into BattleUI.prototype by battleUI.js; `this` is the BattleUI instance.
 
 import { getFraymotifAbilities, missingPartners, partnerNames, pooledCharge } from './battleFraymotifData.js';
+import { TOUCH } from '../gameKeys.js';
 
 export const handlerMethods = {
   setupEventListeners() {
@@ -37,6 +38,14 @@ export const handlerMethods = {
         this.textRenderer.finishTyping();
       }
     });
+
+    // On a touch screen a tap outside the options takes back a first tap: the next tap on an option is a first tap again.
+    document.addEventListener('pointerdown', (e) => {
+      if (!TOUCH || !this.tapArmed || e.pointerType === 'mouse') return;
+      if (e.target.closest && e.target.closest('.action-button, .fraymotif-ability-button')) return;
+      this.tapArmed = null;
+      this.hideTooltip();
+    }, true);
   },
 
   attachButtonHandlers() {
@@ -47,6 +56,7 @@ export const handlerMethods = {
 
     this.container.querySelectorAll('.action-button').forEach((button) => {
       button.addEventListener('click', (e) => {
+        if (this.firstTap(e, button)) return;
         // Buttons are disabled for the 600 ms cooldown after each render, and only the 'selecting' phase takes a
         // choice: during the intro (which the cooldown can end before) or a turn in progress, a click does nothing.
         if (this.buttonCooldownActive || this.currentPhase !== 'selecting') return;
@@ -79,6 +89,7 @@ export const handlerMethods = {
 
     this.container.querySelectorAll('.fraymotif-ability-button').forEach((button) => {
       button.addEventListener('click', (e) => {
+        if (this.firstTap(e, button)) return;
         const abilityIndex = parseInt(e.currentTarget.dataset.fraymotifIndex);
         const player = this.combatData?.player;
         const fraymotifCharge = player?.fraymotifCharge || 0;
@@ -112,6 +123,35 @@ export const handlerMethods = {
     this.attachPotionHandlers();
     this.attachPotionTargetHandlers();
     this.attachAlternateHandlers();
+  },
+
+  // On a touch screen a finger cannot hover, so a tap on a strife option or a Fraymotif ability is a first tap: it moves
+  // the focus there and shows its tooltip at once, ending with "Tap again to use it". The next tap on that button uses
+  // it. Only real taps count (e.isTrusted): a keyboard press uses the focused button at once. Returns true when the
+  // click must stop here. A strife option that cannot be used now (the cooldown, or another phase) only shows its tooltip.
+  firstTap(e, button) {
+    if (!TOUCH || !e.isTrusted) return false;
+    const isStrife = button.classList.contains('action-button');
+    const unusable = isStrife && (this.buttonCooldownActive || this.currentPhase !== 'selecting');
+    if (!unusable && this.tapArmed === button) {
+      this.tapArmed = null;
+      return false;
+    }
+    this.tapArmed = unusable ? null : button;
+    const allButtons = this.inputHandler.getNavigableButtons();
+    const buttonIndex = allButtons.indexOf(button);
+    if (buttonIndex !== -1) {
+      this.focusedButtonIndex = buttonIndex;
+      this.inputHandler.updateButtonFocus(allButtons);
+    }
+    // The focus above starts a 2 s wait for a strife option; a tap shows the tooltip at once instead.
+    this.cancelTooltipDelay();
+    if (isStrife) {
+      this.tooltipButton = button;
+      button.classList.add('tip-shown');
+    }
+    this.displayTooltip(button);
+    return true;
   },
 
   // Hovering a button moves the keyboard focus to it (so the focus ring and tooltip follow the mouse).

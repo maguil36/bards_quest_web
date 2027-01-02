@@ -3,6 +3,7 @@
 
 import { escapeHtml, STAT_BADGE_LABELS } from './battleUIShared.js';
 import { partnerNames } from './battleFraymotifData.js';
+import { TOUCH } from '../gameKeys.js';
 import { fraymotifPlainText, fraymotifTextTokens } from './fraymotifs/registry.js';
 
 // A strife option's tooltip appears after this long on the button (the CSS shine in css/switch-battle-fx.css runs for the same 2 s).
@@ -180,6 +181,10 @@ export const badgeMethods = {
     // A fraymotif carries its coloured rows as HTML (data-tooltip-html); every other tooltip is plain text.
     if (button.dataset.tooltipHtml) tip.innerHTML = button.dataset.tooltipHtml;
     else tip.textContent = text;
+    // On a touch screen the first tap of an option says that the next tap uses it (see firstTap in battleUIHandlers.js).
+    if (TOUCH && this.tapArmed === button) {
+      tip.insertAdjacentHTML('beforeend', '<div class="tip-tap-again" style="margin-top: 8px;">Tap again to use it</div>');
+    }
     // A fraymotif's row labels (Who / Does / If / Reward) are in the caster's colour.
     if (button.dataset.fmColor) tip.style.setProperty('--fm-label', button.dataset.fmColor);
     else tip.style.removeProperty('--fm-label');

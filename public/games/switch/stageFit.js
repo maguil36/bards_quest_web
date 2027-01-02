@@ -20,6 +20,10 @@
       if (container) room = { w: container.clientWidth, h: container.clientHeight };
     }
     var s = window.gsStageScale(room.w, room.h);
+    // A window open on a touch screen (gameUI.js syncChrome sets sw-window): its text needs more than the fitted size.
+    // The stage fills the height, and a finger moves it sideways (#gameContainer scrolls, css/switch-touch.css).
+    if (document.documentElement.classList.contains('sw-window')) s = Math.max(s, Math.min(room.h / H, 1.2));
+    document.documentElement.classList.toggle('sw-pan', W * s > room.w + 4);
     frame.style.width = Math.round(W * s) + 'px';
     frame.style.height = Math.round(H * s) + 'px';
     stage.style.transform = 'scale(' + s + ')';

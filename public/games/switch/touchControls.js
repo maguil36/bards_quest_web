@@ -197,12 +197,21 @@
   runBtn = el('button', 'sw-touch-btn sw-touch-pill', 'Run', 'Run: on or off');
   runBtn.type = 'button';
   runBtn.setAttribute('aria-pressed', 'false');
-  runBtn.addEventListener('click', function () {
-    runOn = !runOn;
-    runBtn.classList.toggle('is-on', runOn);
-    runBtn.setAttribute('aria-pressed', String(runOn));
-    fire(runOn ? 'keydown' : 'keyup', KEYS.shift, false);
-  });
+  function setRun(on) {
+    runOn = on;
+    runBtn.classList.toggle('is-on', on);
+    runBtn.setAttribute('aria-pressed', String(on));
+    fire(on ? 'keydown' : 'keyup', KEYS.shift, false);
+  }
+  runBtn.addEventListener('click', function () { setRun(!runOn); });
+  // The game forgets its held keys when the page loses the focus (gameInput.js), so the buttons let go too.
+  function letGo() {
+    padPointer = null;
+    setDir(null);
+    if (runOn) setRun(false);
+  }
+  window.addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); });
   pills.appendChild(runBtn);
 
   // The Alchemy pill follows the HUD button, which the game shows only while Isabela plays (gameUI.js updateAlchemizerButton).
@@ -231,8 +240,15 @@
   box.appendChild(actions);
 
   // Portrait only (css/switch-touch.css): a line that asks for the sideways view, which the stage gives more room to.
-  var turn = el('div', 'sw-touch-turn', 'Turn your phone for a bigger picture', '');
-  document.body.appendChild(turn);
+  // While an open window is wider than the screen, the line says how to see the rest of it.
+  document.body.appendChild(el('div', 'sw-touch-note sw-touch-turn', 'Turn your phone for a bigger picture', ''));
+  document.body.appendChild(el('div', 'sw-touch-note sw-touch-swipe', 'Swipe sideways to see the rest', ''));
+
+  // A tap on the dialogue goes on, like A.
+  document.getElementById('dialogueBox').addEventListener('click', function () {
+    fire('keydown', KEYS.a, false);
+    fire('keyup', KEYS.a, false);
+  });
   document.body.appendChild(box);
 
   // The stage fits the room the controls leave (stageFit.js reads html.sw-touch and sets sw-upright / sw-sideways).

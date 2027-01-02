@@ -7,6 +7,7 @@
 import { pixelButton } from './kit.js';
 import { gateLabel, ringLeft, ringRight, graceOf, GATE_MIN_CARDS } from '../binary.js';
 import { el, truthTable, GATE_RULE } from './binaryParts.js';
+import { TOUCH } from '../../../gameKeys.js';
 
 // The tabs, in the order of the modus cards: the first is the array (Isabela's is the recipe).
 function guideTabs(charId, gate) {
@@ -124,7 +125,9 @@ function binaryPage() {
   example.append(bitRow('after', [1, 1, 1, 0], 1));
   example.append(para('slot [1] is full now: 0 -> 1', 'syl-guide-line'));
   wrap.append(example);
-  wrap.append(para('A slot filling or emptying changes what the cards NEXT to it can do (see your gate). Hover FETCH, or a slot while captchaloguing, to see which cards would lock (red) or unlock (green) before you act.'));
+  // A hover previews what a FETCH or a captchalogue does. A tap does it at once, so a touch screen has no preview.
+  wrap.append(para('A slot filling or emptying changes what the cards NEXT to it can do (see your gate).' + (TOUCH ? ''
+    : ' Hover FETCH, or a slot while captchaloguing, to see which cards would lock (red) or unlock (green) before you act.')));
   return wrap;
 }
 

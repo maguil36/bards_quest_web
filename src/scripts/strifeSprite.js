@@ -229,9 +229,14 @@ export function render(container, config, pov) {
 
   // ---- open and close ----
   function fit() {
-    var left = container.getBoundingClientRect().left;
-    var room = Math.max(160, document.documentElement.clientWidth - Math.max(left, 0) - 8);
-    folio.style.setProperty('--strife-scale', String(Math.min(1, room / FRAME_W)));
+    var rect = container.getBoundingClientRect();
+    var room = Math.max(160, document.documentElement.clientWidth - Math.max(rect.left, 0) - 8);
+    var scale = Math.min(1, room / FRAME_W);
+    // The mobile layout opens the folio downwards from its top (the frame is 328px high), so it must fit the height below.
+    if (document.documentElement.dataset.layout === 'mobile') {
+      scale = Math.min(scale, Math.max(0.5, (window.innerHeight - rect.top - 8) / 328));
+    }
+    folio.style.setProperty('--strife-scale', String(scale));
   }
   function setOpen(open) {
     if (open) fit();

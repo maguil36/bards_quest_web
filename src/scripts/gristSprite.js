@@ -102,19 +102,59 @@ export function render(container, config, pov, inventory) {
       updateDisplay(false);
     });
 
+    // Moves the shown grist by one (1 = next, -1 = previous) and redraws it.
+    function step(by, expanded = counter.matches(':hover')) {
+      currentIndex = (currentIndex + by + totalItems) % totalItems;
+      window.__gristShown = items[currentIndex]?.dataset.grist;
+      updateDisplay(expanded);
+    }
+
     counter.addEventListener('wheel', (e) => {
       e.preventDefault();
-
-      if (e.deltaY > 0) {
-        currentIndex = (currentIndex + 1) % totalItems;
-      } else {
-        currentIndex = (currentIndex - 1 + totalItems) % totalItems;
-      }
-      window.__gristShown = items[currentIndex]?.dataset.grist;
-
-      const isHovering = counter.matches(':hover');
-      updateDisplay(isHovering);
+      step(e.deltaY > 0 ? 1 : -1);
     });
+
+    // Touch: a vertical drag steps once per 24px (up: next, down: previous). A tap without a drag steps to the next
+    // grist when the counter was already open, and opens it otherwise. Mouse input is not handled here.
+    counter.style.touchAction = 'none';
+    let touchGesture = null;
+    counter.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      touchGesture = { startY: e.clientY, anchorY: e.clientY, wasExpanded: counter.classList.contains('expanded'), dragged: false };
+      counter.setPointerCapture(e.pointerId);
+    });
+    counter.addEventListener('pointermove', (e) => {
+      if (!touchGesture) return;
+      if (Math.abs(e.clientY - touchGesture.startY) > 8) touchGesture.dragged = true;
+      while (e.clientY - touchGesture.anchorY <= -24) {
+        touchGesture.anchorY -= 24;
+        step(1, true);
+      }
+      while (e.clientY - touchGesture.anchorY >= 24) {
+        touchGesture.anchorY += 24;
+        step(-1, true);
+      }
+    });
+    const endTouch = (e) => {
+      const gesture = touchGesture;
+      touchGesture = null;
+      if (!gesture || e.type === 'pointercancel' || gesture.dragged) return;
+      if (gesture.wasExpanded) step(1, true);
+      else updateDisplay(true);
+    };
+    counter.addEventListener('pointerup', endTouch);
+    counter.addEventListener('pointercancel', endTouch);
+
+    // A tap anywhere else closes the counter. The emulated mouseleave may already do this; this listener makes sure.
+    // It removes itself once the counter has been redrawn away.
+    const closeOnOutsideTap = (e) => {
+      if (!counter.isConnected) {
+        document.removeEventListener('pointerdown', closeOnOutsideTap);
+        return;
+      }
+      if (e.pointerType !== 'mouse' && !counter.contains(e.target)) updateDisplay(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideTap);
 
     counter.style.cursor = 'pointer';
   }

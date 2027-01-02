@@ -14,17 +14,11 @@ containers.forEach((embed) => {
 });
 
 containers.forEach((embed) => {
-  let gameIframe = embed.querySelector('.game-iframe');
+  const gameIframe = embed.querySelector('.game-iframe');
   const playButton = embed.querySelector('.game-touch-play');
-
-  // ?debug=1 on the comic page opens the game in the frame in debug mode too. A new frame takes the old one's place: the
-  // old one may already be loading, and then a changed src can be ignored.
-  if (gameIframe && new URLSearchParams(window.location.search).get('debug') === '1') {
-    const debugFrame = gameIframe.cloneNode();
-    debugFrame.src += '&debug=1';
-    gameIframe.replaceWith(debugFrame);
-    gameIframe = debugFrame;
-  }
+  // ?debug=1 on the comic page opens the game in debug mode too.
+  const debug = new URLSearchParams(window.location.search).get('debug') === '1';
+  const debugSuffix = debug ? '&debug=1' : '';
 
   // Tap to play: the game opens in this tab, with its own controls, and "Back to comic" returns here.
   const urlTouch = new URLSearchParams(window.location.search).get('touch');
@@ -36,13 +30,14 @@ containers.forEach((embed) => {
     if (note) note.hidden = false;
     playButton.addEventListener('click', () => {
       const here = window.location.pathname + window.location.search;
-      window.location.href = `${gameIframe.getAttribute('src')}&touch=1` +
+      window.location.href = `${gameIframe.dataset.src}${debugSuffix}&touch=1` +
         `&return=${encodeURIComponent(here)}&next=${encodeURIComponent(embed.dataset.next)}`;
     });
   }
 
+  // The frame is loaded here, and never on a touch device: hidden, the game would still run and write a save.
   // Keyboard focus goes to the game as soon as it loads, so arrows and Space move the player instead of
-  // scrolling the comic page. Not while the reader is typing in a field on the page, and not on touch devices.
+  // scrolling the comic page. Not while the reader is typing in a field on the page.
   if (gameIframe && !touchDevice) {
     const focusGame = () => {
       const active = document.activeElement;
@@ -50,6 +45,7 @@ containers.forEach((embed) => {
       if (!typing) gameIframe.focus();
     };
     gameIframe.addEventListener('load', focusGame);
+    gameIframe.src = gameIframe.dataset.src + debugSuffix;
     focusGame();
   }
 });
