@@ -226,29 +226,34 @@ html.sw-touch.sw-sideways #dialogueBox.encounter-mode { bottom: 12px; max-height
 html.sw-touch #interactionMenu { font-size: max(var(--sw-fs-body), calc(9px / var(--sw-scale, 1))); }
 html.sw-touch #interactionMenu .menu-option { display: flex; align-items: center; min-height: calc(36px / var(--sw-scale, 1)); box-sizing: border-box; }
 
-/* The text of a strife option or a Fraymotif (battleUIBadges.js tooltipElement): at the bottom, because the options are at
-   the top left of the picture. Upright it is where the pills are, sideways between the D-pad and B. Taps go through it. */
+/* The text of a strife option or a Fraymotif (battleUIBadges.js displayTooltip). The options are at the top left of the
+   picture: upright it stands at the bottom, where the pills are, and sideways on the right, above B and A. Taps go through it. */
 html.sw-touch #battleTooltip {
    position: fixed;
    left: 8px;
    right: 8px;
    bottom: calc(206px + env(safe-area-inset-bottom, 0px));
    width: auto;
-   z-index: 2100;
+   z-index: 1999;
    padding: 10px 12px;
    font-size: 10px;
    line-height: 1.6;
    pointer-events: none;
 }
 html.sw-touch.sw-sideways #battleTooltip {
-   left: calc(154px + env(safe-area-inset-left, 0px));
-   right: calc(154px + env(safe-area-inset-right, 0px));
-   bottom: 4px;
-   font-size: 9px;
-   line-height: 1.5;
+   top: 4px;
+   left: var(--tip-left, 50%);
+   right: calc(6px + env(safe-area-inset-right, 0px));
+   bottom: auto;
 }
-html.sw-touch.sw-upright body:has(#battleTooltip[style*="block"]) .sw-touch-pills { display: none; }
-.tip-tap-again { margin-top: 8px; color: var(--sw-gold); }
+html.sw-touch .tip-tap-again { margin-top: 8px; }
+@media (max-width: 350px), (max-height: 350px) {
+   html.sw-touch:is(.sw-upright, .sw-sideways) #battleTooltip { padding: 7px 9px; font-size: 9px; line-height: 1.45; }
+   html.sw-touch .tip-tap-again { margin-top: 4px; }
+}
+html.sw-touch body:not(:has(#combatUI[style*="block"])) #battleTooltip { display: none !important; }
+html.sw-touch body:has(#combatUI[style*="block"]):has(#battleTooltip[style*="block"]) .sw-touch-pills { display: none; }
+html.sw-touch .tip-tap-again { color: var(--sw-gold); }
 
 /* No number keys on a touch screen. */
 html.sw-touch .stats-tab-key { display: none; }

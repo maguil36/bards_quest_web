@@ -121,9 +121,10 @@ export class DialogueOrchestrator extends BaseOrchestrator {
         if (!this.dialogueManager.startAxeGiftDialogue(axeId, axeName)) return;
 
         this.isActive = true;
-        this.beginLine('isabela');
-        this.game.showingDialogue = true;
-        this.showBox();
+        this.game.gameOrchestrator.enterDialogueMode(() => {
+            this.beginLine('isabela');
+            this.showBox();
+        });
     }
 
     endDialogue() {

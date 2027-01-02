@@ -190,7 +190,12 @@ export const badgeMethods = {
     if (button.dataset.fmColor) tip.style.setProperty('--fm-label', button.dataset.fmColor);
     else tip.style.removeProperty('--fm-label');
     tip.style.display = 'block';
-    if (TOUCH) return;   // css/switch-touch.css gives it its place
+    if (TOUCH) {
+      // css/switch-touch.css gives it its place; held sideways it starts where the options end.
+      const options = button.closest('.fraymotif-panel') || button;
+      tip.style.setProperty('--tip-left', `${options.getBoundingClientRect().right + 6}px`);
+      return;
+    }
 
     const frame = frameEl.getBoundingClientRect();
     const rect = button.getBoundingClientRect();

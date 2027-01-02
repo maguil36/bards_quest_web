@@ -182,6 +182,10 @@ html[data-layout="mobile"] .wrap:has(.echeladder-outer-frame) .reader .mspa-titl
   font-size: clamp(13px, 4.6vw, 26px);
 }
 
+@media (max-width: 340px) {
+  html[data-layout="mobile"] .wrap:has(.echeladder-outer-frame) .reader .mspa-title { font-size: 13px; }
+}
+
 /* Up here they open downwards. */
 html[data-layout="mobile"] .wrap:has(.reader) .strife-folio {
   top: 0;

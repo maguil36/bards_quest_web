@@ -172,34 +172,27 @@ export class GameOrchestrator extends BaseOrchestrator {
         this.emit('modeChanged', 'battle');
     }
 
-    switchToDialogueMode(npcId) {
+    // `open` puts the dialogue up. Only in this mode does a line's text appear letter by letter (update above).
+    enterDialogueMode(open) {
         this.currentMode = 'dialogue';
         this.game.showingDialogue = true;
 
         this.mapOrchestrator.pause();
-        this.dialogueOrchestrator.startDialogue(npcId);
+        open();
 
         this.emit('modeChanged', 'dialogue');
+    }
+
+    switchToDialogueMode(npcId) {
+        this.enterDialogueMode(() => this.dialogueOrchestrator.startDialogue(npcId));
     }
 
     showInteractionMenu(npcId) {
-        this.currentMode = 'dialogue';
-        this.game.showingDialogue = true;
-
-        this.mapOrchestrator.pause();
-        this.dialogueOrchestrator.showInteractionMenuMode(npcId);
-
-        this.emit('modeChanged', 'dialogue');
+        this.enterDialogueMode(() => this.dialogueOrchestrator.showInteractionMenuMode(npcId));
     }
 
     switchToEncounterDialogueMode(agent) {
-        this.currentMode = 'dialogue';
-        this.game.showingDialogue = true;
-
-        this.mapOrchestrator.pause();
-        this.dialogueOrchestrator.startEncounterDialogue(agent);
-
-        this.emit('modeChanged', 'dialogue');
+        this.enterDialogueMode(() => this.dialogueOrchestrator.startEncounterDialogue(agent));
     }
 
     switchCharacter(characterId) {

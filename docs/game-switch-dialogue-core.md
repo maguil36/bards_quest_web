@@ -109,6 +109,6 @@ Portrait images are under `images/characters/`.
 | `dialogue/dialogueAmulet.js` | Classic script. Adds the Ability Amulet hand-over (`amuletMenuOption`, `startAmuletDialogue`) to `DialogueManager.prototype`. |
 | `dialogue/dialoguePortraitLogic.js` | Classic script. `DialoguePortraitManager`: portrait slots, per-line portrait choice, encounter layout. |
 | `gameDialogue.js` | `SwitchGame` mixin: dialogue UI show and hide, interaction menu, advance and close. |
-| `orchestration/GameOrchestrator.js` | `switchToDialogueMode`, `switchToEncounterDialogueMode`, `showInteractionMenu`, `onDialogueEnded`, `onMinigameRequested`. |
+| `orchestration/GameOrchestrator.js` | `enterDialogueMode` (every dialogue on the map starts through it), `switchToDialogueMode`, `switchToEncounterDialogueMode`, `showInteractionMenu`, `onDialogueEnded`, `onMinigameRequested`. |
 | `map/mapInteractions.js` | Starts the interaction menu when Space is pressed near an NPC. |
 | `css/switch-dialogue.css` | Dialogue box (a child of `<body>`, fixed and centred in the window; `speaker-player` and `speaker-npc` pad the text away from the portrait; `encounter-mode` moves it to the bottom), name plate (on the speaker's side: left for the NPC, right for the player), portraits (`.sw-portrait`, shown with `.is-shown`, hidden when the image is missing) and the interaction menu (`.menu-option.is-selected`). The markup is `#dialogueName`, `#dialogueText`, `#dialoguePrompt`, filled by `showDialogueUI()` in `gameDialogue.js`. |
